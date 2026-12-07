@@ -33,11 +33,15 @@ jobs:
           npm --prefix web ci
           cd web && npx playwright install --with-deps chromium
       - run: make check
+      # Also when the check fails: then Playwright's failure output is what you need.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: e2e-screenshots
-          path: web/screenshots/
-          if-no-files-found: error
+          path: |
+            web/screenshots/
+            web/test-results/
+          if-no-files-found: warn
 
   secrets:
     runs-on: ubuntu-latest
