@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("a fresh store shows the inbox with nothing to review", async ({ page }, testInfo) => {
@@ -12,5 +13,12 @@ test("a fresh store shows the inbox with nothing to review", async ({ page }, te
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(page.getByText("Nada que revisar")).toBeVisible();
 
-  await page.screenshot({ path: `screenshots/inbox-${testInfo.project.name}.png`, fullPage: true });
+  // From the test directory, not the cwd, so they always land in the git-ignored web/screenshots/.
+  const path = join(
+    testInfo.project.testDir,
+    "..",
+    "screenshots",
+    `inbox-${testInfo.project.name}.png`,
+  );
+  await page.screenshot({ path, fullPage: true });
 });

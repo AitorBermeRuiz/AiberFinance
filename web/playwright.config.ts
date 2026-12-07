@@ -16,7 +16,8 @@ const web = "http://127.0.0.1:4180";
 
 export default defineConfig({
   testDir: "e2e",
-  forbidOnly: !!process.env.CI,
+  // Always: there is no CI yet, so `make check` is the only gate a stray test.only could slip past.
+  forbidOnly: true,
   use: { baseURL: web },
   projects: [
     // iPhone size in Chromium: one browser to install; WebKit stays out until a test needs it.
