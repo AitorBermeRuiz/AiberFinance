@@ -32,7 +32,9 @@ web-check: $(WEB_DEPS)
 contract-check: $(WEB_DEPS)
 	$(GENERATE_API_TYPES) | diff -u $(API_TYPES) -
 
+# The browser lives outside node_modules, so it is checked on every run; installed, it is a no-op.
 e2e: $(WEB_DEPS)
+	cd web && npx playwright install chromium
 	$(WEB) e2e
 
 api-types: $(WEB_DEPS)
@@ -41,4 +43,3 @@ api-types: $(WEB_DEPS)
 # npm, unlike uv, does not install on demand: reinstall whenever the lockfile changes.
 $(WEB_DEPS): web/package-lock.json
 	npm --prefix web ci
-	cd web && npx playwright install chromium
