@@ -1,12 +1,20 @@
 """The API test harness: a fresh temporary store per test, driven through HTTP."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
+
+CAPTURE_TOKEN = "test-capture-token"
+DEMO_STARTUP_DATA = Path(__file__).parents[1] / "demo" / "startup.sql"
+# Tests run on a fixed day: 5 November 2026, 13:00 in Madrid.
+NOW = datetime(2026, 11, 5, 13, 0, tzinfo=ZoneInfo("Europe/Madrid"))
 
 
 @pytest.fixture
@@ -16,5 +24,25 @@ def store_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def api(store_path: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(store_path)) as client:
+    app = create_app(
+        store_path,
+        capture_token=CAPTURE_TOKEN,
+        startup_data=DEMO_STARTUP_DATA,
+        now=lambda: NOW,
+    )
+    with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def capture(api: TestClient) -> Callable[..., httpx2.Response]:
+    """Post a notice the way the workflow does: raw text and the token header."""
+
+    def post(raw_text: str, source: str = "openbank") -> httpx2.Response:
+        return api.post(
+            "/api/capture/notices",
+            json={"source": source, "raw_text": raw_text},
+            headers={"X-Api-Token": CAPTURE_TOKEN},
+        )
+
+    return post

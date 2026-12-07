@@ -9,7 +9,7 @@ WEB_DEPS = web/node_modules/.package-lock.json
 
 # The web's API types are generated from the service's OpenAPI document. The store path is
 # never opened: the document needs no running service.
-OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api import create_app; print(json.dumps(create_app(pathlib.Path("unused.db")).openapi()))'
+OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api import create_app; print(json.dumps(create_app(pathlib.Path("unused.db"), capture_token="unused").openapi()))'
 API_TYPES = web/src/api/schema.ts
 GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 

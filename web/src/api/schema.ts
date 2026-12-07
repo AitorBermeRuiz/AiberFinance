@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/capture/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture Notices */
+        post: operations["capture_notices_api_capture_notices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inbox": {
         parameters: {
             query?: never;
@@ -25,6 +42,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CaptureAnswer */
+        CaptureAnswer: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "ignored";
+            /** Movement Id */
+            movement_id?: number | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** Inbox */
         Inbox: {
             /** Count */
@@ -36,6 +68,54 @@ export interface components {
         InboxMovement: {
             /** Id */
             id: number;
+            /** Account */
+            account: string;
+            /** Card */
+            card: string | null;
+            /** Date */
+            date: string;
+            /** Time */
+            time: string | null;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Merchant */
+            merchant: string | null;
+            /** Splits */
+            splits: components["schemas"]["InboxSplit"][];
+        };
+        /** InboxSplit */
+        InboxSplit: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Kind */
+            kind: string;
+            /** Category */
+            category: string | null;
+        };
+        /** Notice */
+        Notice: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "openbank" | "caixabank";
+            /** Raw Text */
+            raw_text: string;
+            /** Received At */
+            received_at?: string | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -46,6 +126,41 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    capture_notices_api_capture_notices_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Notice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_inbox_api_inbox_get: {
         parameters: {
             query?: never;

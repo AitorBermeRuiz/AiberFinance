@@ -15,14 +15,21 @@ cd service
 uv sync
 ```
 
-Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git):
+Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
 
 ```sh
 cd service
-AIBERFINANCE_STORE=dev.db uv run uvicorn --factory aiberfinance.api:app_from_env --reload
+AIBERFINANCE_STORE=dev.db AIBERFINANCE_STARTUP_DATA=demo/startup.sql AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+  uv run uvicorn --factory aiberfinance.api:app_from_env --reload
 ```
 
-Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation.
+Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
+
+```sh
+export AIBERFINANCE_CAPTURE_TOKEN=dev-token
+curl -X POST http://127.0.0.1:8000/api/capture/notices -H "X-Api-Token: $AIBERFINANCE_CAPTURE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"source": "openbank", "raw_text": "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en SUPERMERCADO EJEMPLO ES."}'
+```
 
 ## The web app
 
