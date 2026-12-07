@@ -5,6 +5,7 @@ description = "Self-hosted personal finance service: the API and the owner of th
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.165.2",
+    "pydantic>=2.14.4",
     "uvicorn>=0.56.0",
 ]
 
