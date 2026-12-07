@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -10,12 +10,15 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from aiberfinance.capture import CaptureAnswer, Notice, capture_notice
 from aiberfinance.inbox import Inbox, read_inbox
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.store import Store
+
+CAPTURE_PATH = "/api/capture/notices"
+NO_TOKEN = "Falta el token de captura o no es el correcto."
 
 
 def create_app(
@@ -45,18 +48,30 @@ def create_app(
             status_code=422, content={"detail": f"Petición no válida en: {fields}."}
         )
 
-    def require_capture_token(x_api_token: Annotated[str, Header()] = "") -> None:
+    def has_capture_token(x_api_token: str) -> bool:
         # Bytes: compare_digest refuses non-ASCII text. An empty token never matches.
-        if not capture_token or not hmac.compare_digest(
+        return bool(capture_token) and hmac.compare_digest(
             x_api_token.encode(), capture_token.encode()
-        ):
-            raise HTTPException(
-                status_code=401,
-                detail="Falta el token de captura o no es el correcto.",
-            )
+        )
 
-    # A dependency, so a caller without the token is refused before the body is read.
-    @app.post("/api/capture/notices", dependencies=[Depends(require_capture_token)])
+    # A middleware, because FastAPI parses a JSON body before it runs any dependency:
+    # a caller without the token gets a 401 even for a body that is not JSON.
+    @app.middleware("http")
+    async def refuse_capture_without_token(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path == CAPTURE_PATH and not has_capture_token(
+            request.headers.get("x-api-token", "")
+        ):
+            return JSONResponse(status_code=401, content={"detail": NO_TOKEN})
+        return await call_next(request)
+
+    # Also a dependency, so the OpenAPI document names the header.
+    def require_capture_token(x_api_token: Annotated[str, Header()] = "") -> None:
+        if not has_capture_token(x_api_token):
+            raise HTTPException(status_code=401, detail=NO_TOKEN)
+
+    @app.post(CAPTURE_PATH, dependencies=[Depends(require_capture_token)])
     def capture_notices(notice: Notice) -> CaptureAnswer:
         return capture_notice(store, notice, now())
 

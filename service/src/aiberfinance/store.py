@@ -36,18 +36,20 @@ class Store:
             schema = files("aiberfinance").joinpath("schema.sql").read_text()
             startup = startup_data.read_text() if startup_data else ""
             # One transaction, so a crash never leaves a half-built store at version 0.
+            # Newlines, so a file ending in a "--" comment cannot swallow the COMMIT.
             connection.executescript(
-                f"BEGIN; {schema} {startup} "
-                f"PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                f"BEGIN;\n{schema}\n{startup}\n"
+                f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
             )
 
     def card_by_last4(self, last4: str) -> tuple[int, int] | None:
-        """The (card id, account id) of the card ending in these digits, if any."""
+        """The (card id, account id) of the one card ending in these digits; None when
+        no card or several cards do, as guessing could book it to the wrong account."""
         with self._connect() as connection:
-            row = connection.execute(
-                "SELECT id, account_id FROM card WHERE last4 = ?", (last4,)
-            ).fetchone()
-            return None if row is None else (row[0], row[1])
+            rows = connection.execute(
+                "SELECT id, account_id FROM card WHERE last4 = ? LIMIT 2", (last4,)
+            ).fetchall()
+            return (rows[0][0], rows[0][1]) if len(rows) == 1 else None
 
     def add_expense(
         self,
@@ -83,11 +85,13 @@ class Store:
             )
             movement_id = cursor.lastrowid
             assert movement_id is not None
-            connection.execute(
+            split = connection.execute(
                 "INSERT INTO split (movement_id, amount_cents, kind, category_id) "
                 "SELECT ?, ?, 'expense', id FROM category WHERE name = ?",
                 (movement_id, amount_cents, category),
             )
+            if split.rowcount != 1:  # raising rolls the movement back too
+                raise LookupError(f"the store has no category {category!r}")
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:

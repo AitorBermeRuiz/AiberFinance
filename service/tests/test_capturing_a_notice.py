@@ -4,7 +4,11 @@ from pathlib import Path
 
 import httpx2
 import pytest
+from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, NOW
 from fastapi.testclient import TestClient
+
+from aiberfinance.api import create_app
+from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]
 
@@ -62,6 +66,62 @@ def test_a_caller_without_the_token_learns_nothing_about_the_body(
 
     assert answer.status_code == 401
     assert answer.json() == {"detail": "Falta el token de captura o no es el correcto."}
+
+
+def test_a_caller_without_the_token_learns_nothing_from_a_body_that_is_not_json(
+    api: TestClient,
+) -> None:
+    answer = api.post(
+        "/api/capture/notices",
+        content="{not json",
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert answer.status_code == 401
+
+
+def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
+    store_path: Path, tmp_path: Path
+) -> None:
+    startup = tmp_path / "startup.sql"
+    startup.write_text(
+        DEMO_STARTUP_DATA.read_text()
+        + "INSERT INTO card (account_id, kind, name, last4, start_date) VALUES "
+        "((SELECT id FROM account WHERE name = 'CaixaBank'), 'credit', "
+        "'Otra tarjeta', '0000', '2026-11-01');"
+    )
+    app = create_app(
+        store_path, capture_token=CAPTURE_TOKEN, startup_data=startup, now=lambda: NOW
+    )
+    with TestClient(app) as api:
+        answer = api.post(
+            "/api/capture/notices",
+            json={"source": "openbank", "raw_text": CARD_PURCHASE},
+            headers={"X-Api-Token": CAPTURE_TOKEN},
+        )
+
+        assert answer.json() == {"status": "ignored", "movement_id": None}
+        assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+
+
+def test_an_expense_in_a_category_the_store_lacks_is_refused_and_stores_nothing(
+    api: TestClient, store_path: Path
+) -> None:
+    with pytest.raises(LookupError):
+        Store(store_path).add_expense(
+            account_id=1,
+            card_id=None,
+            day=NOW.date(),
+            time=None,
+            amount_cents=500,
+            source="manual",
+            merchant="BAR EJEMPLO ES",
+            category="No existe",
+            status="pending",
+            created_at=NOW,
+        )
+
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
 
 
 def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
