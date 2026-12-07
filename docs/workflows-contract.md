@@ -1,0 +1,54 @@
+# Contract with the workflows repo
+
+What joins this repo to the private workflows repo (ADR 0010). The workflow engine is the only public door: it receives the iOS Shortcut calls and forwards them to the service. A change to this contract lands here first, then in the workflows repo; nothing checks it across the two.
+
+Server details (host names, webhook paths, network layout) are not written here: they live in `.env` and the private notes.
+
+## Capture a notice
+
+`POST /api/capture/notices`
+
+The raw text of one bank notice, exactly as it arrived. The service reads it; the caller never parses anything.
+
+### Header
+
+| Header | Value |
+|---|---|
+| `X-Api-Token` | The capture token, the service's `AIBERFINANCE_CAPTURE_TOKEN`. Kept in `.env` on both sides, never committed. |
+
+Without the right token the service answers `401` and stores nothing, before reading the body.
+
+### Body (JSON)
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `source` | `"openbank"` or `"caixabank"` | yes | The bank that sent the notice. |
+| `raw_text` | string, 1 to 2000 characters | yes | The notice text, untouched. |
+| `received_at` | ISO 8601 date and time | no | When the notice arrived. Without a zone it is read as Madrid time. When missing, the service uses its own clock. |
+
+A body that does not fit, or carries unknown fields, is refused with `422` and stores nothing.
+
+Example, made-up:
+
+```json
+{
+  "source": "openbank",
+  "raw_text": "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en SUPERMERCADO EJEMPLO ES.",
+  "received_at": "2026-11-03T13:45:20+01:00"
+}
+```
+
+### Answers
+
+`200` with one of:
+
+| `status` | Meaning |
+|---|---|
+| `created` | The notice became a movement; `movement_id` is its id. |
+| `ignored` | Not a movement, or not one the service reads yet. Nothing was stored. |
+
+```json
+{ "status": "created", "movement_id": 1 }
+```
+
+Errors are `{"detail": "<one sentence in Spanish>"}`: `401` for the token, `422` for the body.
