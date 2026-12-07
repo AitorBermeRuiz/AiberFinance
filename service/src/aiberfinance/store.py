@@ -24,6 +24,11 @@ class Store:
                     f"{self._path} has schema version {version}; "
                     f"this service knows version {SCHEMA_VERSION}"
                 )
+            if connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                raise RuntimeError(
+                    f"{self._path} holds tables but no schema version: "
+                    "it is not an AiberFinance store"
+                )
             schema = files("aiberfinance").joinpath("schema.sql").read_text()
             # One transaction, so a crash never leaves a half-built store at version 0.
             connection.executescript(
