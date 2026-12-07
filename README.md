@@ -45,6 +45,8 @@ and open http://localhost:5173. The browser sees one origin: Vite forwards `/api
 
 The web's API types in `web/src/api/schema.ts` are generated from the service's OpenAPI document. After changing the API, regenerate them from the repo root with `make api-types` and commit the result.
 
+The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
+
 ## Checks
 
 ```sh
