@@ -39,7 +39,7 @@ CREATE TABLE card (
   name        TEXT NOT NULL, -- the owner's name for it ("Tarjeta de crédito")
   -- The last four digits: only to tell which card a notice speaks of.
   -- They live here and nowhere else, and never leave the API or reach the AI.
-  last4       TEXT CHECK (length(last4) = 4),
+  last4       TEXT CHECK (last4 GLOB '[0-9][0-9][0-9][0-9]'),
   -- The card's start date and its figure just before that day:
   -- credit, the unsettled amount; virtual, what was left; debit, nothing.
   -- A purchase dated earlier is history: it does not count in the unsettled.
@@ -86,7 +86,8 @@ CREATE TABLE category (
   -- month. Its movements move to another one, and its caps for earlier months
   -- are kept, so those months' budgets do not change.
   retired_from_month  TEXT,
-  CHECK (permanent = 0 OR retired_from_month IS NULL)
+  CHECK (permanent = 0 OR retired_from_month IS NULL),
+  CHECK (asset_id IS NULL OR kind = 'expense')
 ) STRICT;
 
 -- Cap (glossary: tope) of an expense category, from the month it is valid.
