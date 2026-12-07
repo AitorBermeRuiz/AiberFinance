@@ -37,8 +37,10 @@ e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(WEB) e2e
 
+# Through a temp file, so a failed generation never leaves schema.ts empty.
 api-types: $(WEB_DEPS)
-	$(GENERATE_API_TYPES) > $(API_TYPES)
+	$(GENERATE_API_TYPES) > $(API_TYPES).tmp
+	mv $(API_TYPES).tmp $(API_TYPES)
 
 # npm, unlike uv, does not install on demand: reinstall whenever the lockfile changes.
 $(WEB_DEPS): web/package-lock.json
