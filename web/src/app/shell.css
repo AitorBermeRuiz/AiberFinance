@@ -39,3 +39,27 @@ p {
 .muted {
   color: var(--muted);
 }
+
+.movements {
+  list-style: none;
+  margin: var(--gap) 0 0;
+  padding: 0;
+}
+
+/* Merchant and amount on top; date and proposed category below. */
+.movements li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--gap);
+  padding: var(--gap) 0;
+  border-top: 1px solid var(--line);
+}
+
+.movements .merchant {
+  overflow-wrap: anywhere;
+}
+
+.movements .amount {
+  font-family: var(--font-figures);
+  text-align: right;
+}
