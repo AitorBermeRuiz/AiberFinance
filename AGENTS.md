@@ -16,6 +16,10 @@ Code, commits, PRs, the spec and tickets are in English. `GLOSSARY.md` and `docs
 
 `docs/adr/` holds the accepted decisions. The detail behind each one lives in `.scratch/finanzas-automaticas/map.md`, the planning map, and its tickets in `issues/` next to it.
 
+## Code navigation
+
+CodeGraph indexes this repo into `.codegraph/`, which is git-ignored, so each machine builds its own with `codegraph init`. Where that folder exists, reach for CodeGraph first whenever it gets you there faster than reading files: locating a symbol, tracing callers and callees, sizing what a change touches. `codegraph explore "<symbol names or question>"` returns the relevant source with the call paths between them; the `codegraph_explore` MCP tool gives the same output.
+
 ## Agent skills
 
 ### Issue tracker
