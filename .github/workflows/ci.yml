@@ -8,8 +8,13 @@ on:
 # Nothing by default: each job asks for what it needs.
 permissions: {}
 
+# A new push to a pull request makes its earlier run pointless; main keeps every run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # The required check: the same command that runs before every push.
+  # The required check: the same `make check` you run locally.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -29,7 +34,7 @@ jobs:
           node-version-file: web/.nvmrc
           package-manager-cache: false
       # `make check` installs the browser; a fresh Linux also needs the system libraries it links to.
-      - name: Browser system libraries
+      - name: Web dependencies, browser and its system libraries
         run: |
           npm --prefix web ci
           cd web && npx playwright install --with-deps chromium
