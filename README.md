@@ -26,7 +26,7 @@ Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows
 
 ## The web app
 
-`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs Node and npm. Set it up once, and again whenever `web/package-lock.json` changes:
+`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs npm and the Node version that `web/.nvmrc` names. Set it up once, and again whenever `web/package-lock.json` changes:
 
 ```sh
 cd web
