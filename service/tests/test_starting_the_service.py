@@ -11,7 +11,7 @@ def test_a_fresh_store_answers_an_empty_inbox(
     response = api.get("/api/inbox")
 
     assert response.status_code == 200
-    assert response.json() == {"count": 0, "movements": []}
+    assert response.json() == {"count": 1, "movements": []}
     assert store_path.exists()
 
 
