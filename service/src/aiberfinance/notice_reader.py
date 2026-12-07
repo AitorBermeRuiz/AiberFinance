@@ -53,9 +53,11 @@ def read_notice(
         last4, day, month, time, amount, merchant = m.groups()
         # The notice has no year: a day later than its arrival is from last year.
         year = received.year - ((int(month), int(day)) > (received.month, received.day))
-        return CardPurchase(
-            date(year, int(month), int(day)), time, _cents(amount), merchant, last4
-        )
+        try:
+            day_of_purchase = date(year, int(month), int(day))
+        except ValueError:
+            return None  # a day that does not exist is not a notice we can read
+        return CardPurchase(day_of_purchase, time, _cents(amount), merchant, last4)
 
     if m := _BIZUM_RECEIVED.match(text):
         amount, contact, memo = m.groups()

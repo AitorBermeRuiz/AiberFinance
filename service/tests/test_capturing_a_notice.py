@@ -80,6 +80,7 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         ("Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena", "openbank"),
         ("Has consultado el CVV de tu tarjeta acabada en 0000", "openbank"),
         ("Texto que no es ningún aviso", "openbank"),
+        (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
         # A card nobody has: the statement brings that purchase later.
         (CARD_PURCHASE.replace("**0000", "**9999"), "openbank"),
         # CaixaBank emails are read in a later milestone.
