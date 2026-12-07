@@ -23,7 +23,9 @@ export function InboxScreen() {
   return (
     <section className="card" aria-busy={read.state === "reading"}>
       <h1>Bandeja</h1>
-      <p className="muted">{describe(read)}</p>
+      <p className="muted" role="status">
+        {describe(read)}
+      </p>
     </section>
   );
 }
