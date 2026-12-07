@@ -80,6 +80,17 @@ def test_a_purchase_written_in_december_and_received_in_january_is_last_year() -
     assert parsed.date == date(2026, 12, 31)
 
 
+def test_a_purchase_dated_just_after_its_arrival_is_this_year() -> None:
+    # The phone's clock can run a minute behind the bank's around midnight.
+    text = (
+        "Openbank info: pago con tu tarjeta **0000 el 06/11 00:01 por 5,00 EUR en "
+        "BAR EJEMPLO ES."
+    )
+    parsed = read_notice(text, datetime(2026, 11, 5, 23, 59))
+    assert isinstance(parsed, CardPurchase)
+    assert parsed.date == date(2026, 11, 6)
+
+
 def test_an_arrival_time_with_a_zone_is_read_in_madrid_time() -> None:
     text = "Has recibido un Bizum de 1,00  EUR de Ana López G. por Cena"
     parsed = read_notice(text, datetime(2026, 10, 24, 22, 12, tzinfo=UTC))

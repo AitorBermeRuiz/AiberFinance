@@ -6,7 +6,7 @@ every other text reads to nothing.
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 MADRID = ZoneInfo("Europe/Madrid")
@@ -51,8 +51,10 @@ def read_notice(
 
     if m := _CARD_PURCHASE.match(text):
         last4, day, month, time, amount, merchant = m.groups()
-        # The notice has no year: a day later than its arrival is from last year.
-        year = received.year - ((int(month), int(day)) > (received.month, received.day))
+        # The notice has no year: a day later than the day after its arrival is from
+        # last year. One day of slack, as the two clocks can disagree around midnight.
+        tomorrow = received.date() + timedelta(days=1)
+        year = tomorrow.year - ((int(month), int(day)) > (tomorrow.month, tomorrow.day))
         try:
             day_of_purchase = date(year, int(month), int(day))
         except ValueError:
