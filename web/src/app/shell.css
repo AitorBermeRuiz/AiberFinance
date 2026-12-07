@@ -1,0 +1,41 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(420px circle at top left, var(--glow), transparent), var(--bg);
+  color: var(--ink);
+  font: 15px / 1.45 var(--font-text);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+.shell {
+  max-width: 1152px;
+  margin: auto;
+  padding: var(--inset);
+}
+
+.kicker {
+  font: 650 12px / 1.4 var(--font-figures);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: var(--inset);
+  margin-top: var(--gap);
+}
+
+.muted {
+  color: var(--muted);
+}

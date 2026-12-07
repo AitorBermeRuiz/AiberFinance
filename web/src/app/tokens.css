@@ -1,0 +1,44 @@
+/* The agreed visual style, Aiber Bermejo: burgundy with a pink glow, rounded type and
+   monospaced figures. Dark is the default; the light palette follows the device. */
+:root {
+  color-scheme: dark;
+  --bg: #1b1113;
+  --surface: #24171a;
+  --ink: #f6eef0;
+  --muted: #aa989c;
+  --line: #3c262b;
+  --accent: #f497a9;
+  --warn: #f5d547;
+  --over: #ff859b;
+  --expected: #d9ccd0;
+  --glow: #f497a938;
+
+  --font-text: ui-rounded, system-ui, sans-serif;
+  --font-figures: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --round: 14px;
+  --inset: 16px;
+  --gap: 12px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #faedef;
+    --surface: #fff8fa;
+    --ink: #301a20;
+    --muted: #63474f;
+    --line: #e3c9cf;
+    --accent: #982844;
+    --warn: #785300;
+    --over: #a7223a;
+    --expected: #67515b;
+    --glow: transparent;
+  }
+}
+
+@media (min-width: 700px) {
+  :root {
+    --inset: 28px;
+  }
+}
