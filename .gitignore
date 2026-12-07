@@ -22,6 +22,9 @@ __pycache__/
 # Node
 node_modules/
 dist/
+web/screenshots/
+web/test-results/
+web/playwright-report/
 
 # Local data
 *.db

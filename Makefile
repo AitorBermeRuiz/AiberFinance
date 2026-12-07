@@ -1,13 +1,47 @@
 # One command runs every check. Each recipe line stops `make` when it fails.
 
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+
 SERVICE = uv run --locked --directory service
+WEB = npm --prefix web run
+WEB_DEPS = web/node_modules/.package-lock.json
 
-.PHONY: check service-check
+# The web's API types are generated from the service's OpenAPI document. The store path is
+# never opened: the document needs no running service.
+OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api import create_app; print(json.dumps(create_app(pathlib.Path("unused.db")).openapi()))'
+API_TYPES = web/src/api/schema.ts
+GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
-check: service-check
+.PHONY: check service-check web-check contract-check e2e api-types
+
+check: service-check web-check contract-check e2e
 
 service-check:
 	$(SERVICE) ruff check
 	$(SERVICE) ruff format --check
 	$(SERVICE) mypy
 	$(SERVICE) pytest
+
+web-check: $(WEB_DEPS)
+	$(WEB) lint
+	$(WEB) typecheck
+	$(WEB) test
+
+# Fails when the committed API types no longer match the service: run `make api-types`.
+contract-check: $(WEB_DEPS)
+	$(GENERATE_API_TYPES) | diff -u $(API_TYPES) -
+
+# The browser lives outside node_modules, so it is checked on every run; installed, it is a no-op.
+e2e: $(WEB_DEPS)
+	cd web && npx playwright install chromium
+	$(WEB) e2e
+
+# Through a temp file, so a failed generation never leaves schema.ts empty.
+api-types: $(WEB_DEPS)
+	$(GENERATE_API_TYPES) > $(API_TYPES).tmp
+	mv $(API_TYPES).tmp $(API_TYPES)
+
+# npm, unlike uv, does not install on demand: reinstall whenever the lockfile changes.
+$(WEB_DEPS): web/package-lock.json
+	npm --prefix web ci

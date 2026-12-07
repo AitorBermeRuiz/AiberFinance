@@ -24,10 +24,40 @@ AIBERFINANCE_STORE=dev.db uv run uvicorn --factory aiberfinance.api:app_from_env
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation.
 
+## The web app
+
+`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs Node and npm. Set it up once, and again whenever `web/package-lock.json` changes:
+
+```sh
+cd web
+npm ci
+npx playwright install chromium
+```
+
+Run it together with the service: start the service as above in one terminal, then in a second one:
+
+```sh
+cd web
+npm run dev
+```
+
+and open http://localhost:5173. The browser sees one origin: Vite forwards `/api` to the service at `http://127.0.0.1:8000` (set `AIBERFINANCE_API` to point elsewhere), so nothing configures CORS.
+
+The web's API types in `web/src/api/schema.ts` are generated from the service's OpenAPI document. After changing the API, regenerate them from the repo root with `make api-types` and commit the result.
+
+The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
+
 ## Checks
 
 ```sh
 make check
 ```
 
-runs, from the repo root, everything that must pass before a change lands: the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest).
+runs, from the repo root, everything that must pass before a change lands:
+
+- the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
+- the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
+- the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
+- the end-to-end suite (Playwright), which starts the service on a fresh store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves one screenshot per size in `web/screenshots/`.
+
+It installs the web's dependencies when `web/package-lock.json` changes.
