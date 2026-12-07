@@ -1,0 +1,5 @@
+.scratch/
+design/
+.git/
+.env
+.env.*

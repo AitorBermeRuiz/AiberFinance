@@ -1,0 +1,33 @@
+# Private workspace: real bank data, planning notes and design boards. Never committed.
+.scratch/
+design/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
+
+# Agent tooling
+.codegraph/
+.claude/settings.local.json
