@@ -26,7 +26,7 @@ Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows
 
 ## The web app
 
-`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs Node and npm. Set it up once, and again whenever `web/package-lock.json` changes:
+`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs npm and the Node version that `web/.nvmrc` names. Set it up once, and again whenever `web/package-lock.json` changes:
 
 ```sh
 cd web
@@ -61,3 +61,5 @@ runs, from the repo root, everything that must pass before a change lands:
 - the end-to-end suite (Playwright), which starts the service on a fresh store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves one screenshot per size in `web/screenshots/`.
 
 It installs the web's dependencies when `web/package-lock.json` changes.
+
+GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Two more jobs run beside it: gitleaks scans the new commits for secrets and zizmor lints the workflows.

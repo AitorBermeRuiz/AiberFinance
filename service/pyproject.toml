@@ -30,3 +30,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.uv]
+# CI installs this uv too (setup-uv reads it), so both run the same resolver.
+required-version = ">=0.8.15,<0.9"
