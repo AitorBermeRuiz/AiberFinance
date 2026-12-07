@@ -1,5 +1,21 @@
 # AiberFinance
 
+Self-hosted personal finance system for a single owner, built in this public repo: bank movements come in automatically, cash is entered by hand, and each month the records reconcile with the bank statements. It is still being designed: the domain lives in `GLOSSARY.md` and the decisions in `docs/adr/`.
+
+## Private data
+
+`.scratch/` and `design/` are git-ignored and hold real bank data, planning notes and design boards; `.gitignore` is the only thing keeping them out of this public repo. They stay on this machine: never add them to git or copy their contents anywhere.
+
+Everything committed or published to GitHub (code, tests, docs, issues, PRs) uses made-up data in the real shape: invented people ("Ana López G."), card `**0000`, generic merchants ("Supermercado Ejemplo"), invented amounts. Nothing about the server goes in either (domain, webhook path, network layout): point to `.env` or the private notes instead.
+
+## Language
+
+Code, commits, PRs, the spec and tickets are in English. `GLOSSARY.md` and `docs/adr/` are in Spanish; when writing in English, use each glossary term's `_English_` name.
+
+## Decisions
+
+`docs/adr/` holds the accepted decisions. The detail behind each one lives in `.scratch/finanzas-automaticas/map.md`, the planning map, and its tickets in `issues/` next to it.
+
 ## Agent skills
 
 ### Issue tracker
