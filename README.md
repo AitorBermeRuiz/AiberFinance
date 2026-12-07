@@ -3,3 +3,31 @@
 Self-hosted personal finance tracker for a single user: bank movements are captured automatically, cash is entered by hand, and every month the records are reconciled against the bank statements.
 
 Work in progress. The domain language is in [GLOSSARY.md](GLOSSARY.md) and the design decisions in [docs/adr/](docs/adr/); both are written in Spanish.
+
+## The service
+
+`service/` is the Python API (FastAPI) and the only owner of the store, a single SQLite file. It needs [uv](https://docs.astral.sh/uv/), which installs the right Python by itself.
+
+Set it up:
+
+```sh
+cd service
+uv sync
+```
+
+Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git):
+
+```sh
+cd service
+AIBERFINANCE_STORE=dev.db uv run uvicorn --factory aiberfinance.api:app_from_env --reload
+```
+
+Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation.
+
+## Checks
+
+```sh
+make check
+```
+
+runs, from the repo root, everything that must pass before a change lands: the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest).
