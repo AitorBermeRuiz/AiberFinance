@@ -16,7 +16,7 @@ const web = "http://127.0.0.1:4180";
 
 export default defineConfig({
   testDir: "e2e",
-  // Always: there is no CI yet, so `make check` is the only gate a stray test.only could slip past.
+  // Always, not only in CI: a stray test.only would let a local `make check` pass on one test.
   forbidOnly: true,
   use: { baseURL: web },
   projects: [
