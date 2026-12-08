@@ -134,6 +134,27 @@ class Store:
             )
             return cursor.lastrowid
 
+    def spent_by_category(self, month: str) -> list[dict[str, Any]]:
+        """Every expense category with the sum of its expense splits dated in this
+        month ('YYYY-MM'), pending or confirmed; Otros last."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            # A correlated sum: a join would let splits of other months in.
+            rows = connection.execute(
+                """
+                SELECT c.name AS category,
+                       (SELECT ifnull(sum(s.amount_cents), 0)
+                          FROM split s JOIN movement m ON m.id = s.movement_id
+                         WHERE s.category_id = c.id AND s.kind = 'expense'
+                           AND substr(m.date, 1, 7) = :month) AS spent_cents
+                  FROM category c
+                 WHERE c.kind = 'expense'
+                 ORDER BY c.permanent, c.name
+                """,
+                {"month": month},
+            )
+            return [dict(row) for row in rows]
+
     def _movements(self, where: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
