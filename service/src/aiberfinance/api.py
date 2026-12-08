@@ -8,16 +8,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
+from aiberfinance.budget import Budget, read_budget
 from aiberfinance.capture import CaptureAnswer, Notice, capture_notice
-from aiberfinance.inbox import Inbox, read_inbox
+from aiberfinance.inbox import (
+    Change,
+    Inbox,
+    NoSuchMovement,
+    NotPending,
+    confirm_movement,
+    read_inbox,
+)
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.store import Store
 
 CAPTURE_PATH = "/api/capture/notices"
+MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 NO_TOKEN = "Falta el token de captura o no es el correcto."
 
 
@@ -78,6 +87,22 @@ def create_app(
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
         return read_inbox(store)
+
+    @app.post("/api/movements/{movement_id}/confirm")
+    def confirm(movement_id: int) -> Change:
+        try:
+            return confirm_movement(store, movement_id, now())
+        except NoSuchMovement as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        except NotPending as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @app.get("/api/budget")
+    def get_budget(
+        month: Annotated[str | None, Query(pattern=MONTH)] = None,
+    ) -> Budget:
+        """month defaults to this month on the service's clock."""
+        return read_budget(store, month or now().strftime("%Y-%m"))
 
     return app
 

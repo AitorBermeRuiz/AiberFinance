@@ -40,14 +40,14 @@ p {
   color: var(--muted);
 }
 
-.movements {
+.rows {
   list-style: none;
   margin: var(--gap) 0 0;
   padding: 0;
 }
 
-/* Merchant and amount on top; date and proposed category below. */
-.movements li {
+/* Name and amount on top; in the inbox, date and proposed category below. */
+.rows li {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 2px var(--gap);
@@ -55,11 +55,39 @@ p {
   border-top: 1px solid var(--line);
 }
 
-.movements .merchant {
+.rows .merchant {
   overflow-wrap: anywhere;
 }
 
-.movements .amount {
+.rows .amount {
   font-family: var(--font-figures);
   text-align: right;
+}
+
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--gap);
+}
+
+.rows button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+nav [aria-current="page"],
+.rows button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
 }

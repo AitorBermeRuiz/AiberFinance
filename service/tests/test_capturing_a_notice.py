@@ -4,19 +4,13 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, NOW
+from conftest import CAPTURE_TOKEN, CARD_PURCHASE, DEMO_STARTUP_DATA, NOW
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
 from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]
-
-# Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
-CARD_PURCHASE = (
-    "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en "
-    "SUPERMERCADO EJEMPLO ES."
-)
 
 
 def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
@@ -164,13 +158,16 @@ def test_any_other_notice_is_ignored_and_stores_nothing(
 def test_no_response_and_no_stored_text_holds_the_last_four_digits(
     api: TestClient, capture: Capture, store_path: Path
 ) -> None:
+    created = capture(CARD_PURCHASE)
     answers = [
-        capture(CARD_PURCHASE),
+        created,
         capture(CARD_PURCHASE + " " + "x" * 2000),  # too long: refused with a 422
         api.get("/api/inbox"),
+        # Its summary and the change log's copy of the movement are scanned too.
+        api.post(f"/api/movements/{created.json()['movement_id']}/confirm"),
     ]
 
-    assert [a.status_code for a in answers] == [200, 422, 200]
+    assert [a.status_code for a in answers] == [200, 422, 200, 200]
     for answer in answers:
         assert "0000" not in answer.text
     # Every text in every table; only card.last4 may hold them (ADR 0009).

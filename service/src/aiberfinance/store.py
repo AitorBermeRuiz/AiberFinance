@@ -100,12 +100,68 @@ class Store:
 
     def pending_movements(self) -> list[dict[str, Any]]:
         """Pending movements, oldest first, each with its splits."""
+        return self._movements("m.status = 'pending'", ())
+
+    def movement(self, movement_id: int) -> dict[str, Any] | None:
+        """One movement with its splits, as pending_movements gives them; None when
+        there is no such movement."""
+        found = self._movements("m.id = ?", (movement_id,))
+        return found[0] if found else None
+
+    def confirm(
+        self, movement_id: int, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Confirm a pending movement and log the change for undo; the change id, or
+        None when the movement is not pending."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            # The write lock from the start, so nothing changes the row once read.
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM movement WHERE id = ? AND status = 'pending'",
+                (movement_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            connection.execute(
+                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
+            )
+            before = {"movement": [dict(row)]}
+            cursor = connection.execute(
+                "INSERT INTO change_log (changed_at, action, summary, before_json) "
+                "VALUES (?, 'confirm', ?, ?)",
+                (changed_at.strftime("%Y-%m-%d %H:%M"), summary, json.dumps(before)),
+            )
+            return cursor.lastrowid
+
+    def spent_by_category(self, month: str) -> list[dict[str, Any]]:
+        """Every expense category with the sum of its expense splits dated in this
+        month ('YYYY-MM'), pending or confirmed; Otros last."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            # A correlated sum: a join would let splits of other months in.
+            rows = connection.execute(
+                """
+                SELECT c.name AS category,
+                       (SELECT ifnull(sum(s.amount_cents), 0)
+                          FROM split s JOIN movement m ON m.id = s.movement_id
+                         WHERE s.category_id = c.id AND s.kind = 'expense'
+                           AND substr(m.date, 1, 7) = :month) AS spent_cents
+                  FROM category c
+                 WHERE c.kind = 'expense'
+                 ORDER BY c.permanent, c.name
+                """,
+                {"month": month},
+            )
+            return [dict(row) for row in rows]
+
+    def _movements(self, where: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                """
+                f"""
                 SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.merchant,
+                       m.amount_cents, m.merchant, m.status,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
                                  'category', k.name))
@@ -114,9 +170,10 @@ class Store:
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id
-                 WHERE m.status = 'pending'
+                 WHERE {where}
                  ORDER BY m.date, m.time, m.id
-                """
+                """,  # where is always a literal from this class, never input
+                params,
             )
             return [dict(row) | {"splits": json.loads(row["splits"])} for row in rows]
 

@@ -15,6 +15,11 @@ CAPTURE_TOKEN = "test-capture-token"
 DEMO_STARTUP_DATA = Path(__file__).parents[1] / "demo" / "startup.sql"
 # Tests run on a fixed day: 5 November 2026, 13:00 in Madrid.
 NOW = datetime(2026, 11, 5, 13, 0, tzinfo=ZoneInfo("Europe/Madrid"))
+# Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
+CARD_PURCHASE = (
+    "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en "
+    "SUPERMERCADO EJEMPLO ES."
+)
 
 
 @pytest.fixture
