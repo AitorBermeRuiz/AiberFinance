@@ -67,7 +67,7 @@ runs, from the repo root, everything that must pass before a change lands:
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
 - the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
-- the end-to-end suite (Playwright), which starts the service on a fresh store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves one screenshot per size in `web/screenshots/`.
+- the end-to-end suite (Playwright), which starts the service on a fresh store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves a screenshot of each screen at each size in `web/screenshots/`.
 
 It installs the web's dependencies when `web/package-lock.json` changes.
 
