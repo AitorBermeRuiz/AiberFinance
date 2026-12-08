@@ -45,9 +45,10 @@ fix: $(WEB_DEPS)
 	$(WEB) fix
 
 # Service and web together on a local made-up store (dev.db, git-ignored); Ctrl+C stops both.
-# kill 0 ends the whole process group, so no --reload child survives the exit.
+# kill 0 ends the whole process group, so no --reload child survives the exit. It signals this
+# shell too, so the traps are cleared first: bash 5 crashes when they re-enter themselves.
 dev: $(WEB_DEPS)
-	trap 'kill 0' INT TERM EXIT; \
+	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
 	AIBERFINANCE_STORE=$(CURDIR)/dev.db AIBERFINANCE_STARTUP_DATA=$(CURDIR)/service/demo/startup.sql \
 	AIBERFINANCE_CAPTURE_TOKEN=dev-token \
 	  $(SERVICE) uvicorn --factory aiberfinance.api:app_from_env --reload & \
