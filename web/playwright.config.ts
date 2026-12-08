@@ -9,6 +9,8 @@ process.env.AIBERFINANCE_E2E_STORE ??= join(
   mkdtempSync(join(tmpdir(), "aiberfinance-e2e-")),
   "store.db",
 );
+// A made-up token: the service refuses notices without it.
+process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN ??= "test-capture-token";
 
 // Ports of their own, so a dev server on its dev store is never reused by mistake.
 const service = "http://127.0.0.1:8010";
@@ -28,7 +30,18 @@ export default defineConfig({
     {
       command:
         "uv run --locked --directory ../service uvicorn --factory aiberfinance.api:app_from_env --port 8010",
-      env: { AIBERFINANCE_STORE: process.env.AIBERFINANCE_E2E_STORE },
+      env: {
+        AIBERFINANCE_STORE: process.env.AIBERFINANCE_E2E_STORE,
+        AIBERFINANCE_CAPTURE_TOKEN: process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN,
+        // Absolute, like the store: the made-up accounts, cards and categories.
+        AIBERFINANCE_STARTUP_DATA: join(
+          import.meta.dirname,
+          "..",
+          "service",
+          "demo",
+          "startup.sql",
+        ),
+      },
       url: `${service}/api/inbox`,
       reuseExistingServer: false,
     },

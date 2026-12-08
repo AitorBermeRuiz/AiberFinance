@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { formatCents } from "../../format/cents.ts";
 
 type Inbox = components["schemas"]["Inbox"];
+type InboxMovement = components["schemas"]["InboxMovement"];
 
 type InboxRead = { state: "reading" } | { state: "failed" } | { state: "read"; inbox: Inbox };
 
@@ -26,7 +28,26 @@ export function InboxScreen() {
       <p className="muted" role="status">
         {describe(read)}
       </p>
+      {read.state === "read" && read.inbox.movements.length > 0 && (
+        <ul className="movements">
+          {read.inbox.movements.map((movement) => (
+            <MovementRow key={movement.id} movement={movement} />
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+function MovementRow({ movement }: { movement: InboxMovement }) {
+  const categories = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
+  return (
+    <li>
+      <span className="merchant">{movement.merchant ?? "Sin comercio"}</span>
+      <span className="amount">{formatCents(movement.amount_cents)}</span>
+      <span className="muted">{movement.date}</span>
+      <span className="muted">{categories}</span>
+    </li>
   );
 }
 

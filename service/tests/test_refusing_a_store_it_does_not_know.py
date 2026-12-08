@@ -8,7 +8,7 @@ from aiberfinance.api import create_app
 
 
 def _start(store_path: Path) -> None:
-    with TestClient(create_app(store_path)):
+    with TestClient(create_app(store_path, capture_token="test-capture-token")):
         pass
 
 

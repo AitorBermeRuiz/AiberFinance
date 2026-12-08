@@ -23,6 +23,9 @@ CREATE TABLE account (
   id    INTEGER PRIMARY KEY,
   name  TEXT NOT NULL UNIQUE,
   kind  TEXT NOT NULL CHECK (kind IN ('bank', 'cash', 'investments')),
+  -- The bank whose notices speak of it, as a notice's source names it
+  -- ('openbank', 'caixabank'); none for cash or investments. Open list, no CHECK.
+  bank  TEXT,
   -- Start date. The opening balance is the one just before that day.
   -- A movement dated earlier is history: it counts in its month's totals,
   -- but not in the balance.
@@ -89,6 +92,11 @@ CREATE TABLE category (
   CHECK (permanent = 0 OR retired_from_month IS NULL),
   CHECK (asset_id IS NULL OR kind = 'expense')
 ) STRICT;
+
+-- Otros is fixed by the spec: the last step when proposing an expense. It cannot be
+-- removed. Every other category is the owner's start-up data.
+INSERT INTO category (name, kind, description, permanent)
+VALUES ('Otros', 'expense', 'Lo que no encaja en ninguna otra categoría.', 1);
 
 -- Cap (glossary: tope) of an expense category, from the month it is valid.
 -- A month's cap is the row with the highest from_month not after it, while

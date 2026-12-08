@@ -15,12 +15,31 @@ def test_a_fresh_store_answers_an_empty_inbox(
     assert store_path.exists()
 
 
+def test_start_up_data_ending_in_a_comment_still_builds_the_store(
+    store_path: Path, tmp_path: Path
+) -> None:
+    startup = tmp_path / "startup.sql"
+    startup.write_text(
+        "INSERT INTO account (name, kind, start_date) VALUES "
+        "('Efectivo', 'cash', '2026-11-01'); -- the last line, with no newline"
+    )
+
+    with TestClient(
+        create_app(store_path, capture_token="test-capture-token", startup_data=startup)
+    ) as api:
+        response = api.get("/api/inbox")
+
+    assert response.json() == {"count": 0, "movements": []}
+
+
 def test_an_existing_store_opens_without_changing_its_data(store_path: Path) -> None:
-    with TestClient(create_app(store_path)):
+    with TestClient(create_app(store_path, capture_token="test-capture-token")):
         pass
     before = store_path.read_bytes()
 
-    with TestClient(create_app(store_path)) as second_run:
+    with TestClient(
+        create_app(store_path, capture_token="test-capture-token")
+    ) as second_run:
         response = second_run.get("/api/inbox")
 
     assert response.json() == {"count": 0, "movements": []}
