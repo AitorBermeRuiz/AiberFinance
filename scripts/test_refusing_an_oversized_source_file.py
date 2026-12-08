@@ -1,0 +1,92 @@
+"""The pre-commit size check, run the way the hook runs it, on staged changes."""
+
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+CHECK = Path(__file__).with_name("check_file_size.py")
+# The limit is about 5,000 tokens, estimated as bytes divided by four.
+AT_LIMIT = "x" * 20_000
+OVER_LIMIT = "x" * 20_004
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    # Git exports GIT_DIR and friends to its hooks: under pre-push they would point the
+    # commands below at the real repo instead of this temporary one.
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    yield tmp_path
+
+
+def stage(repo: Path, name: str, content: str) -> None:
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    subprocess.run(["git", "add", name], cwd=repo, check=True)
+
+
+def run_check() -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CHECK)], capture_output=True, text=True, check=False
+    )
+
+
+def test_an_oversized_source_file_is_refused_by_name_and_size(repo: Path) -> None:
+    stage(repo, "service/src/aiberfinance/big.py", OVER_LIMIT)
+    stage(repo, "service/src/aiberfinance/fits.py", AT_LIMIT)
+
+    result = run_check()
+
+    assert result.returncode == 1
+    assert (
+        "service/src/aiberfinance/big.py: 20,004 bytes, ~5,001 tokens" in result.stderr
+    )
+    assert "fits.py" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "GLOSSARY.md",
+        "docs/adr/0001-almacen-e-interfaz-propios.md",
+        "service/tests/test_capturing_a_notice.py",
+        "scripts/test_refusing_an_oversized_source_file.py",
+        "web/e2e/a-confirmed-card-purchase-counts-in-the-budget.spec.ts",
+        "web/src/format/cents.test.ts",
+        "service/uv.lock",
+        "web/package-lock.json",
+        "web/src/api/schema.ts",
+    ],
+)
+def test_docs_tests_lock_files_and_generated_code_are_exempt(
+    repo: Path, name: str
+) -> None:
+    stage(repo, name, OVER_LIMIT)
+
+    assert run_check().returncode == 0
+
+
+def test_a_binary_file_is_not_measured(repo: Path) -> None:
+    stage(repo, "web/public/icon.png", "\0" + OVER_LIMIT)
+
+    assert run_check().returncode == 0
+
+
+def test_only_the_staged_content_is_measured(repo: Path) -> None:
+    stage(repo, "service/src/aiberfinance/grows.py", "small\n")
+    (repo / "service/src/aiberfinance/grows.py").write_text(OVER_LIMIT)
+
+    assert run_check().returncode == 0
+
+
+def test_a_file_at_the_limit_passes(repo: Path) -> None:
+    stage(repo, "service/src/aiberfinance/fits.py", AT_LIMIT)
+
+    assert run_check().returncode == 0

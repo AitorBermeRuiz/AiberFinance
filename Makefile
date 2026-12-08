@@ -15,7 +15,7 @@ GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
 .PHONY: check service-check web-check contract-check e2e api-types dev fix
 
-check: service-check web-check contract-check e2e
+check: hooks-check service-check web-check contract-check e2e
 
 service-check:
 	$(SERVICE) ruff check
@@ -36,6 +36,11 @@ contract-check: $(WEB_DEPS)
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(WEB) e2e
+
+# Tests the size check the pre-commit hook runs, with the service's Python and pytest.
+.PHONY: hooks-check
+hooks-check:
+	$(SERVICE) pytest ../scripts
 
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
