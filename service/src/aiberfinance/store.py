@@ -113,20 +113,20 @@ class Store:
     ) -> int | None:
         """Confirm a pending movement and log the change for undo; the change id, or
         None when the movement is not pending."""
-        with self._connect() as connection, connection:  # the second commits both
+        with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
-            # Updating first takes the write lock, so nothing changes it in between.
-            updated = connection.execute(
-                "UPDATE movement SET status = 'confirmed' "
-                "WHERE id = ? AND status = 'pending'",
-                (movement_id,),
-            )
-            if updated.rowcount == 0:
-                return None
+            # The write lock from the start, so nothing changes the row once read.
+            connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT * FROM movement WHERE id = ?", (movement_id,)
+                "SELECT * FROM movement WHERE id = ? AND status = 'pending'",
+                (movement_id,),
             ).fetchone()
-            before = {"movement": [dict(row) | {"status": "pending"}]}
+            if row is None:
+                return None
+            connection.execute(
+                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
+            )
+            before = {"movement": [dict(row)]}
             cursor = connection.execute(
                 "INSERT INTO change_log (changed_at, action, summary, before_json) "
                 "VALUES (?, 'confirm', ?, ?)",

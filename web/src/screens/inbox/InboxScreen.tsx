@@ -25,22 +25,21 @@ export function InboxScreen() {
       );
   }, []);
 
-  function confirm(id: number) {
-    fetch(`/api/movements/${id}/confirm`, { method: "POST" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.detail ?? "No se ha podido confirmar.");
-        return body as Change;
-      })
-      .then(
-        (change) => {
-          setOutcome(change.summary);
-          setRead((read) =>
-            read.state === "read" ? { ...read, inbox: without(read.inbox, id) } : read,
-          );
-        },
-        (error: Error) => setOutcome(error.message),
+  async function confirm(id: number) {
+    // null when the service cannot be reached or does not answer JSON.
+    const response = await fetch(`/api/movements/${id}/confirm`, { method: "POST" }).catch(
+      () => null,
+    );
+    const body = await response?.json().catch(() => null);
+    setOutcome(
+      response?.ok ? (body as Change).summary : (body?.detail ?? "No se ha podido confirmar."),
+    );
+    // Confirmed now, or already confirmed or gone (409, 404): no longer pending either way.
+    if (response?.ok || response?.status === 409 || response?.status === 404) {
+      setRead((current) =>
+        current.state === "read" ? { ...current, inbox: without(current.inbox, id) } : current,
       );
+    }
   }
 
   return (
