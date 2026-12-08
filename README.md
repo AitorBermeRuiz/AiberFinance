@@ -15,6 +15,8 @@ cd service
 uv sync
 ```
 
+To see it all running, `make dev` from the repo root installs what is missing and starts the service and the web on a made-up local store (`dev.db`), then open http://localhost:5173; Ctrl+C stops both. The rest of this section is the same thing by hand.
+
 Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
 
 ```sh
