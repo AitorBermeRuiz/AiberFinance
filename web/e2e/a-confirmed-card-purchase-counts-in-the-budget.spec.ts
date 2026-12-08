@@ -30,6 +30,8 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   const row = page.getByRole("listitem").filter({ hasText: merchant });
   await expect(row).toContainText(/-12,40\s€/);
   await expect(row).toContainText("Otros");
+  // The demo store's pending purchases wait beside it: more rows than the two sizes can add.
+  expect(await page.getByRole("listitem").count()).toBeGreaterThan(2);
   await page.screenshot({ path: screenshot(testInfo, "inbox"), fullPage: true });
 
   await row.getByRole("button", { name: "Confirmar" }).click();
@@ -43,7 +45,8 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
 
   await expect(page.getByRole("heading", { name: "Presupuesto" })).toBeVisible();
   const otros = page.getByRole("listitem").filter({ hasText: "Otros" });
-  // The other screen size may have spent too, so the exact figure is the API tests' job.
+  // The demo store spends nothing in Otros, so what it shows is this purchase. The other
+  // screen size may have spent too, so the exact figure is the API tests' job.
   await expect(otros).toContainText(/\d,\d{2}\s€/);
   await expect(otros).not.toContainText("0,00 €");
   await page.screenshot({ path: screenshot(testInfo, "budget"), fullPage: true });
