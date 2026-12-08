@@ -21,7 +21,7 @@ Run it locally. The store is created on first start at the path in `AIBERFINANCE
 
 ```sh
 cd service
-uv run python demo/generate.py demo.db
+rm -f demo.db && uv run python demo/generate.py demo.db
 AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
   uv run uvicorn --factory aiberfinance.api:app_from_env --reload
 ```
