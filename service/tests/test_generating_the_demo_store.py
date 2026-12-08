@@ -72,6 +72,8 @@ def test_every_month_of_three_years_spends_in_several_categories(
     for month in whole_months:
         categories = [name for name, cents in spent(demo, month).items() if cents]
         assert len(categories) >= 4, month
+        # Otros stays empty: the end-to-end test tells its own purchase by it.
+        assert "Otros" not in categories, month
     assert not any(spent(demo, "2023-10").values())
     assert not any(spent(demo, "2026-12").values())
 

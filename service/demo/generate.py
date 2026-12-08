@@ -16,7 +16,8 @@ STARTUP_DATA = Path(__file__).with_name("startup.sql")
 DAYS = 3 * 365
 PENDING = 8  # the most recent purchases, still waiting in the inbox
 
-# The start-up cards by bank and last four digits, and how often each one pays.
+# The start-up cards by bank and last four digits, and the weight of each one: how
+# often it pays.
 CARDS = (
     ("openbank", "0000", 6),
     ("openbank", "0001", 3),
@@ -25,7 +26,8 @@ CARDS = (
 )
 
 # Category, merchant as a notice writes it, cheapest and dearest purchase in cents,
-# and how often it is bought.
+# and its weight: how often it is bought. None is in Otros: the end-to-end test tells
+# its own purchase by it.
 MERCHANTS = (
     ("Alimentación", "SUPERMERCADO EJEMPLO ES", 800, 9500, 20),
     ("Alimentación", "FRUTERIA EJEMPLO CIUDAD EJEMP ES", 300, 2500, 8),
@@ -58,8 +60,8 @@ def generate(path: Path, seed: int, today: date) -> None:
     store = Store(path)
     store.open(STARTUP_DATA)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
-    card_weights = [often for *_, often in CARDS]
-    merchant_weights = [often for *_, often in MERCHANTS]
+    card_weights = [weight for *_, weight in CARDS]
+    merchant_weights = [weight for *_, weight in MERCHANTS]
     # From none to three purchases a day, each at its own minute, oldest first.
     moments = sorted(
         datetime.combine(
