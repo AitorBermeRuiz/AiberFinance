@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
 
@@ -13,7 +13,8 @@ export function InboxScreen() {
   // The summary of the last change, or why it could not be done.
   const [outcome, setOutcome] = useState("");
 
-  useEffect(() => {
+  // Also after a refused confirm: only the service knows what is still pending.
+  const load = useCallback(() => {
     fetch("/api/inbox")
       .then((response) => {
         if (!response.ok) throw new Error(`GET /api/inbox answered ${response.status}`);
@@ -25,6 +26,8 @@ export function InboxScreen() {
       );
   }, []);
 
+  useEffect(load, [load]);
+
   async function confirm(id: number) {
     // null when the service cannot be reached or does not answer JSON.
     const response = await fetch(`/api/movements/${id}/confirm`, { method: "POST" }).catch(
@@ -34,11 +37,12 @@ export function InboxScreen() {
     setOutcome(
       response?.ok ? (body as Change).summary : (body?.detail ?? "No se ha podido confirmar."),
     );
-    // Confirmed now, or already confirmed or gone (409, 404): no longer pending either way.
-    if (response?.ok || response?.status === 409 || response?.status === 404) {
+    if (response?.ok) {
       setRead((current) =>
         current.state === "read" ? { ...current, inbox: without(current.inbox, id) } : current,
       );
+    } else {
+      load();
     }
   }
 
