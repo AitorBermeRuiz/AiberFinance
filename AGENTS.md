@@ -1,6 +1,6 @@
 # AiberFinance
 
-Self-hosted personal finance system for a single owner, built in this public repo: bank movements come in automatically, cash is entered by hand, and each month the records reconcile with the bank statements. It is still being designed: the domain lives in `GLOSSARY.md` and the decisions in `docs/adr/`.
+Self-hosted personal finance system for a single owner, built in this public repo: bank movements come in automatically, cash is entered by hand, and each month the records reconcile with the bank statements. `service/` is the Python API and `web/` the React app that shows it; `README.md` says how to run both.
 
 ## Private data
 
@@ -8,23 +8,30 @@ Self-hosted personal finance system for a single owner, built in this public rep
 
 Everything committed or published to GitHub (code, tests, docs, issues, PRs) uses made-up data in the real shape: invented people ("Ana López G."), card `**0000`, generic merchants ("Supermercado Ejemplo"), invented amounts. Nothing about the server goes in either (domain, webhook path, network layout): point to `.env` or the private notes instead.
 
+## Building
+
+- **Spec**: GitHub issue #3, built one milestone at a time. A ticket's `Spec:` line names the sections and user stories it implements. The spec is 60 KB, so save it once (`gh issue view 3 --json body -q .body > <temp file>`) and read those by heading or story number. Its `### Architecture` and `## Testing Decisions` sections hold the rules every change follows.
+- **Progress**: `.scratch/finanzas-automaticas/hitos.md`. Its first two sections are what a ticket needs: «De un vistazo» says which milestone is in progress, and the table «Dónde está cada cosa» locates the private planning material (drafts, real samples and the reasoning behind each decision).
+- **Layout**: `service/src/aiberfinance/` has one module per area, and `store.py` is the only code that touches SQLite. `service/tests/` has one file per behaviour, driven through the HTTP API with the fixtures in `conftest.py`. `service/demo/startup.sql` is the made-up start-up data. `web/src/screens/` has one folder per screen, and `web/e2e/` holds the end-to-end tests.
+- **Checks**: `make check` runs everything that must pass before a change lands. Run `make fix` before it: it formats and applies the linters' safe fixes. After changing the API, `make api-types` regenerates the web's types.
+
 ## Language
 
-Code, commits, PRs, the spec and tickets are in English. `GLOSSARY.md` and `docs/adr/` are in Spanish; when writing in English, use each glossary term's `_English_` name.
+Code, commits, PRs, the spec and tickets are in English; the interface's texts are in Spanish. `GLOSSARY.md` and `docs/adr/` are in Spanish; when writing in English, use each glossary term's `_English_` name.
 
 ## Decisions
 
-`docs/adr/` holds the accepted decisions. The detail behind each one lives in `.scratch/finanzas-automaticas/map.md`, the planning map, and its tickets in `issues/` next to it.
+`docs/adr/` holds the accepted decisions; where the spec and an ADR disagree, the ADR wins. The reasoning behind each one is in the planning map, which the table in `hitos.md` locates.
 
-## Code navigation
+## CodeGraph
 
-CodeGraph indexes this repo into `.codegraph/`, which is git-ignored, so each machine builds its own with `codegraph init`. Where that folder exists, reach for CodeGraph first whenever it gets you there faster than reading files: locating a symbol, tracing callers and callees, sizing what a change touches. `codegraph explore "<symbol names or question>"` returns the relevant source with the call paths between them; the `codegraph_explore` MCP tool gives the same output.
+`.codegraph/` is git-ignored, so each machine builds its own index with `codegraph init`.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, which are public: tickets carry only made-up data. See `docs/agents/issue-tracker.md`.
+Issues live in this repo's GitHub Issues, which are public. Read one with `gh issue view <n> --json title,body,comments`; `--comments` alone prints the comments without the body. See `docs/agents/issue-tracker.md` to create, link or close one.
 
 ### Triage labels
 
@@ -32,4 +39,4 @@ The five default triage labels, unchanged (`needs-triage`, `needs-info`, `ready-
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, both written in Spanish. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. Find a term by its name in code with ``grep -n -B3 -A2 '_English_: `split`' GLOSSARY.md``. See `docs/agents/domain.md`.
