@@ -23,6 +23,9 @@ CREATE TABLE account (
   id    INTEGER PRIMARY KEY,
   name  TEXT NOT NULL UNIQUE,
   kind  TEXT NOT NULL CHECK (kind IN ('bank', 'cash', 'investments')),
+  -- The bank whose notices speak of it, as a notice's source names it
+  -- ('openbank', 'caixabank'); none for cash or investments. Open list, no CHECK.
+  bank  TEXT,
   -- Start date. The opening balance is the one just before that day.
   -- A movement dated earlier is history: it counts in its month's totals,
   -- but not in the balance.

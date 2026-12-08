@@ -31,9 +31,7 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
     parsed = read_notice(notice.raw_text, notice.received_at or now)
     if not isinstance(parsed, CardPurchase):
         return IGNORED  # a received Bizum becomes a movement in milestone 2
-    # shortcut: the account comes from the card; the received Bizum carries no card,
-    # so milestone 2 needs a way from the notice's source to its account.
-    card = store.card_by_last4(parsed.card_last4)
+    card = store.card_by_last4(notice.source, parsed.card_last4)
     if card is None:
         return IGNORED  # the statement brings it later
     card_id, account_id = card

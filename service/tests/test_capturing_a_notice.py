@@ -87,7 +87,7 @@ def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
     startup.write_text(
         DEMO_STARTUP_DATA.read_text()
         + "INSERT INTO card (account_id, kind, name, last4, start_date) VALUES "
-        "((SELECT id FROM account WHERE name = 'CaixaBank'), 'credit', "
+        "((SELECT id FROM account WHERE name = 'Openbank'), 'credit', "
         "'Otra tarjeta', '0000', '2026-11-01');"
     )
     app = create_app(
@@ -143,6 +143,8 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
         # A card nobody has: the statement brings that purchase later.
         (CARD_PURCHASE.replace("**0000", "**9999"), "openbank"),
+        # A CaixaBank card in an Openbank notice: never booked to another bank.
+        (CARD_PURCHASE.replace("**0000", "**0003"), "openbank"),
         # CaixaBank emails are read in a later milestone.
         (CARD_PURCHASE, "caixabank"),
     ],

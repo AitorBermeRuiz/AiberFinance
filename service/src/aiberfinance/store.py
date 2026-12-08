@@ -42,12 +42,16 @@ class Store:
                 f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
             )
 
-    def card_by_last4(self, last4: str) -> tuple[int, int] | None:
-        """The (card id, account id) of the one card ending in these digits; None when
-        no card or several cards do, as guessing could book it to the wrong account."""
+    def card_by_last4(self, bank: str, last4: str) -> tuple[int, int] | None:
+        """The (card id, account id) of the one card of this bank ending in these
+        digits; None when no card or several do, as guessing could book it to the
+        wrong account."""
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT id, account_id FROM card WHERE last4 = ? LIMIT 2", (last4,)
+                "SELECT card.id, card.account_id FROM card "
+                "JOIN account ON account.id = card.account_id "
+                "WHERE account.bank = ? AND card.last4 = ? LIMIT 2",
+                (bank, last4),
             ).fetchall()
             return (rows[0][0], rows[0][1]) if len(rows) == 1 else None
 

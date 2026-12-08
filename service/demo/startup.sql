@@ -4,11 +4,11 @@
 -- Loaded once, into a new store, in the same transaction that creates it.
 -- Otros comes with the schema: it is fixed by the spec, not start-up data.
 
-INSERT INTO account (name, kind, start_date, opening_balance_cents) VALUES
-  ('Openbank', 'bank', '2026-11-01', 150000),
-  ('CaixaBank', 'bank', '2026-11-01', 80000),
-  ('Efectivo', 'cash', '2026-11-01', 5000),
-  ('Inversiones', 'investments', '2026-11-01', 1000000);
+INSERT INTO account (name, kind, bank, start_date, opening_balance_cents) VALUES
+  ('Openbank', 'bank', 'openbank', '2026-11-01', 150000),
+  ('CaixaBank', 'bank', 'caixabank', '2026-11-01', 80000),
+  ('Efectivo', 'cash', NULL, '2026-11-01', 5000),
+  ('Inversiones', 'investments', NULL, '2026-11-01', 1000000);
 
 INSERT INTO card (account_id, kind, name, last4, start_date, opening_cents) VALUES
   ((SELECT id FROM account WHERE name = 'Openbank'), 'debit', 'Tarjeta de débito', '0000', '2026-11-01', 0),
