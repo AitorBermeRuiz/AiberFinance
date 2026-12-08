@@ -38,20 +38,23 @@ e2e: $(WEB_DEPS)
 	$(WEB) e2e
 
 # The git hooks live in .githooks/; `make hooks` points git at them, once per clone. The path
-# is relative, so each worktree runs the hooks of its own checkout. hooks-check tests the size
-# check the pre-commit hook runs, with the service's Python and pytest.
+# is relative, so each worktree runs the hooks of its own checkout. hooks-check holds the
+# hooks' scripts in scripts/ to the service's standards, with its tools and settings.
 .PHONY: hooks hooks-check
 hooks:
 	git config core.hooksPath .githooks
 
 hooks-check:
+	$(SERVICE) ruff check ../scripts
+	$(SERVICE) ruff format --check ../scripts
+	$(SERVICE) mypy ../scripts
 	$(SERVICE) pytest ../scripts
 
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
 fix: $(WEB_DEPS)
-	$(SERVICE) ruff check --fix --exit-zero
-	$(SERVICE) ruff format
+	$(SERVICE) ruff check --fix --exit-zero . ../scripts
+	$(SERVICE) ruff format . ../scripts
 	$(WEB) fix
 
 # Service and web together on a local made-up store (dev.db, git-ignored); Ctrl+C stops both.

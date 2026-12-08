@@ -64,7 +64,7 @@ make check
 
 runs, from the repo root, everything that must pass before a change lands:
 
-- the test of the pre-commit size check (see the git hooks below);
+- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests;
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
 - the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
