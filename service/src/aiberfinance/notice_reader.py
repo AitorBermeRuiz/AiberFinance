@@ -6,7 +6,7 @@ every other text reads to nothing.
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 MADRID = ZoneInfo("Europe/Madrid")
@@ -50,16 +50,19 @@ def read_notice(
     )
 
     if m := _CARD_PURCHASE.match(text):
-        last4, day, month, time, amount, merchant = m.groups()
+        last4, day, month, hour, amount, merchant = m.groups()
         # The notice has no year: a day later than the day after its arrival is from
         # last year. One day of slack, as the two clocks can disagree around midnight.
         tomorrow = received.date() + timedelta(days=1)
         year = tomorrow.year - ((int(month), int(day)) > (tomorrow.month, tomorrow.day))
         try:
             day_of_purchase = date(year, int(month), int(day))
+            time.fromisoformat(hour)
         except ValueError:
-            return None  # a day that does not exist is not a notice we can read
-        return CardPurchase(day_of_purchase, time, _cents(amount), merchant, last4)
+            return None  # a day or time that does not exist is not a notice we can read
+        if not (cents := _cents(amount)):
+            return None  # nothing paid is not a movement
+        return CardPurchase(day_of_purchase, hour, cents, merchant, last4)
 
     if m := _BIZUM_RECEIVED.match(text):
         amount, contact, memo = m.groups()

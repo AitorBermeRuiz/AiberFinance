@@ -141,6 +141,8 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         ("Has consultado el CVV de tu tarjeta acabada en 0000", "openbank"),
         ("Texto que no es ningún aviso", "openbank"),
         (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
+        (CARD_PURCHASE.replace("13:45", "25:99"), "openbank"),  # no such time
+        (CARD_PURCHASE.replace("12,40", "0,00"), "openbank"),  # nothing paid
         # A card nobody has: the statement brings that purchase later.
         (CARD_PURCHASE.replace("**0000", "**9999"), "openbank"),
         # A CaixaBank card in an Openbank notice: never booked to another bank.

@@ -117,6 +117,12 @@ def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
         # The shape of a card purchase, but no such day.
         "Openbank info: pago con tu tarjeta **0000 el 31/02 10:00 por 5,00 EUR en "
         "BAR EJEMPLO ES.",
+        # No such time.
+        "Openbank info: pago con tu tarjeta **0000 el 03/11 25:99 por 5,00 EUR en "
+        "BAR EJEMPLO ES.",
+        # Nothing paid: no movement can be zero.
+        "Openbank info: pago con tu tarjeta **0000 el 03/11 10:00 por 0,00 EUR en "
+        "BAR EJEMPLO ES.",
     ],
 )
 def test_any_other_text_reads_to_nothing(text: str) -> None:
