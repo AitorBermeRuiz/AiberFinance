@@ -33,8 +33,8 @@ class Store:
                     f"{self._path} holds tables but no schema version: "
                     "it is not an AiberFinance store"
                 )
-            schema = files("aiberfinance").joinpath("schema.sql").read_text()
-            startup = startup_data.read_text() if startup_data else ""
+            schema = files("aiberfinance").joinpath("schema.sql").read_text("utf-8")
+            startup = startup_data.read_text("utf-8") if startup_data else ""
             # One transaction, so a crash never leaves a half-built store at version 0.
             # Newlines, so a file ending in a "--" comment cannot swallow the COMMIT.
             connection.executescript(
