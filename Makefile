@@ -13,7 +13,7 @@ OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api impo
 API_TYPES = web/src/api/schema.ts
 GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
-.PHONY: check service-check web-check contract-check e2e api-types
+.PHONY: check service-check web-check contract-check e2e api-types dev fix
 
 check: service-check web-check contract-check e2e
 
@@ -36,6 +36,24 @@ contract-check: $(WEB_DEPS)
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(WEB) e2e
+
+# Repairs what the checks only report and a tool can mend: formatting and the linters' safe
+# fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
+fix: $(WEB_DEPS)
+	$(SERVICE) ruff check --fix --exit-zero
+	$(SERVICE) ruff format
+	$(WEB) fix
+
+# Service and web together on a local made-up store (dev.db, git-ignored); Ctrl+C stops both.
+# kill 0 ends the whole process group, so no --reload child survives the exit. It signals this
+# shell too, so the traps are cleared first: bash 5 crashes when they re-enter themselves.
+dev: $(WEB_DEPS)
+	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
+	AIBERFINANCE_STORE=$(CURDIR)/dev.db AIBERFINANCE_STARTUP_DATA=$(CURDIR)/service/demo/startup.sql \
+	AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+	  $(SERVICE) uvicorn --factory aiberfinance.api:app_from_env --reload & \
+	$(WEB) dev & \
+	wait
 
 # Through a temp file, so a failed generation never leaves schema.ts empty.
 api-types: $(WEB_DEPS)

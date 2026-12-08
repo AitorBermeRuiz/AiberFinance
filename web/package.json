@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "biome ci",
+    "fix": "biome check --write",
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test"
