@@ -37,8 +37,13 @@ e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(WEB) e2e
 
-# Tests the size check the pre-commit hook runs, with the service's Python and pytest.
-.PHONY: hooks-check
+# The git hooks live in .githooks/; `make hooks` points git at them, once per clone. The path
+# is relative, so each worktree runs the hooks of its own checkout. hooks-check tests the size
+# check the pre-commit hook runs, with the service's Python and pytest.
+.PHONY: hooks hooks-check
+hooks:
+	git config core.hooksPath .githooks
+
 hooks-check:
 	$(SERVICE) pytest ../scripts
 
