@@ -100,12 +100,47 @@ class Store:
 
     def pending_movements(self) -> list[dict[str, Any]]:
         """Pending movements, oldest first, each with its splits."""
+        return self._movements("m.status = 'pending'", ())
+
+    def movement(self, movement_id: int) -> dict[str, Any] | None:
+        """One movement with its splits, as pending_movements gives them; None when
+        there is no such movement."""
+        found = self._movements("m.id = ?", (movement_id,))
+        return found[0] if found else None
+
+    def confirm(
+        self, movement_id: int, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Confirm a pending movement and log the change for undo; the change id, or
+        None when the movement is not pending."""
+        with self._connect() as connection, connection:  # the second commits both
+            connection.row_factory = sqlite3.Row
+            # Updating first takes the write lock, so nothing changes it in between.
+            updated = connection.execute(
+                "UPDATE movement SET status = 'confirmed' "
+                "WHERE id = ? AND status = 'pending'",
+                (movement_id,),
+            )
+            if updated.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (movement_id,)
+            ).fetchone()
+            before = {"movement": [dict(row) | {"status": "pending"}]}
+            cursor = connection.execute(
+                "INSERT INTO change_log (changed_at, action, summary, before_json) "
+                "VALUES (?, 'confirm', ?, ?)",
+                (changed_at.strftime("%Y-%m-%d %H:%M"), summary, json.dumps(before)),
+            )
+            return cursor.lastrowid
+
+    def _movements(self, where: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                """
+                f"""
                 SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.merchant,
+                       m.amount_cents, m.merchant, m.status,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
                                  'category', k.name))
@@ -114,9 +149,10 @@ class Store:
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id
-                 WHERE m.status = 'pending'
+                 WHERE {where}
                  ORDER BY m.date, m.time, m.id
-                """
+                """,  # where is always a literal from this class, never input
+                params,
             )
             return [dict(row) | {"splits": json.loads(row["splits"])} for row in rows]
 
