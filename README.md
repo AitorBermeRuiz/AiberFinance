@@ -71,4 +71,6 @@ runs, from the repo root, everything that must pass before a change lands:
 
 It installs the web's dependencies when `web/package-lock.json` changes.
 
+When the linter or formatter check fails, `make fix` repairs what a tool can: it formats both parts and applies the linters' safe fixes.
+
 GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Two more jobs run beside it: gitleaks scans the new commits for secrets and zizmor lints the workflows.
