@@ -21,7 +21,8 @@ export default defineConfig({
   testDir: "e2e",
   // Always, not only in CI: a stray test.only would let a local `make check` pass on one test.
   forbidOnly: true,
-  use: { baseURL: web },
+  // The owner's zone, as the service's clock: a runner in UTC would date entries in another month.
+  use: { baseURL: web, timezoneId: "Europe/Madrid" },
   projects: [
     // iPhone size in Chromium: one browser to install; WebKit stays out until a test needs it.
     { name: "iphone", use: { ...devices["iPhone 15"], defaultBrowserType: "chromium" } },
