@@ -1,14 +1,17 @@
 """Proposals: what the code proposes for a new movement, and why in one sentence."""
 
 from collections.abc import Callable
-from typing import Literal, NamedTuple
+from datetime import date
+from typing import Any, Literal, NamedTuple
 
 from aiberfinance.store import Store
 
 
 class Proposal(NamedTuple):
-    category: str
-    basis: str  # where it comes from: 'memory', or 'fallback' when no step applies
+    category: str | None  # None for a refund: it counts in its expense's
+    # Where it comes from: 'memory', 'search', or 'fallback' when no step applies.
+    basis: str
+    refund_of: int | None = None  # the expense a refund pays back
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -24,13 +27,39 @@ def propose_expense(
     )
 
 
-def reason(basis: str, category: str, merchant: str | None, memo: str | None) -> str:
-    """The proposal's basis and category in one Spanish sentence for the owner."""
+def propose_incoming_payment(store: Store, *, day: date, amount_cents: int) -> Proposal:
+    """The first step that applies, in order; Otros ingresos when none does."""
+    return next(
+        (p for step in _INCOMING_STEPS if (p := step(store, day, amount_cents))),
+        OTROS_INGRESOS,
+    )
+
+
+def reason(
+    basis: str,
+    category: str | None,
+    merchant: str | None,
+    memo: str | None,
+    refund_of: dict[str, Any] | None = None,
+) -> str:
+    """The proposal in one Spanish sentence for the owner. refund_of: the proposed
+    expense's who and date, None when it was deleted or it is not a refund."""
+    if basis == "search":
+        if refund_of is None:
+            return "Se propuso como reembolso de un gasto que ya no existe."
+        who = refund_of["who"] or "un gasto sin comercio"
+        day = f"{refund_of['date'][8:10]}/{refund_of['date'][5:7]}"
+        return (
+            f"Reembolso de {who} del {day}: el gasto más reciente de los últimos 30 "
+            "días donde cabe."
+        )
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
     if basis == "fallback" and category == OTROS_INGRESOS.category:
-        return f"Los ingresos aún no se proponen: van a {category}."
+        return (
+            f"Ningún gasto de los últimos 30 días tiene sitio para él: va a {category}."
+        )
     if basis == "fallback":
         return f"No se parece a nada confirmado: va a {category}."
     raise ValueError(f"no reason for the basis {basis!r}")
@@ -76,6 +105,19 @@ _LINKING_WORDS = {"DE", "DEL", "EL", "LA", "LAS", "LOS"}
 def _memo_key(memo: str) -> tuple[str, ...]:
     return tuple(memo.casefold().split())
 
+
+def _latest_expense_it_fits(
+    store: Store, day: date, amount_cents: int
+) -> Proposal | None:
+    """Step 9: the most recent of the expenses the payment can pay back."""
+    candidates = store.refund_candidates(day, amount_cents)
+    return Proposal(None, "search", refund_of=candidates[0]) if candidates else None
+
+
+# Steps 1 to 8 of the spec's order come with their tickets, each in its place.
+_INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
+    _latest_expense_it_fits,
+)
 
 _EXPENSE_STEPS: tuple[
     Callable[[Store, str | None, str | None], Proposal | None], ...

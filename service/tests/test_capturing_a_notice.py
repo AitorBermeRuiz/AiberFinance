@@ -26,7 +26,8 @@ PROPOSED_IN_OTROS = {
 }
 PROPOSED_IN_OTROS_INGRESOS = {
     "basis": "fallback",
-    "reason": "Los ingresos aún no se proponen: van a Otros ingresos.",
+    "reason": "Ningún gasto de los últimos 30 días tiene sitio para él: va a Otros "
+    "ingresos.",
 }
 
 
@@ -53,9 +54,16 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "status": "pending",
                 "note": None,
                 "splits": [
-                    {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
+                    {
+                        "amount_cents": 1240,
+                        "kind": "expense",
+                        "category": "Otros",
+                        "refund_of": None,
+                    }
                 ],
                 "proposal": PROPOSED_IN_OTROS,
+                "refunded_cents": 0,
+                "remaining_cents": 1240,
             }
         ],
     }
@@ -81,9 +89,16 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             "status": "pending",
             "note": None,
             "splits": [
-                {"amount_cents": 2500, "kind": "income", "category": "Otros ingresos"}
+                {
+                    "amount_cents": 2500,
+                    "kind": "income",
+                    "category": "Otros ingresos",
+                    "refund_of": None,
+                }
             ],
             "proposal": PROPOSED_IN_OTROS_INGRESOS,
+            "refunded_cents": None,
+            "remaining_cents": None,
         }
     ]
 
@@ -100,9 +115,16 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "merchant": "TIENDA EJEMPLO S.L",
                 "contact": None,
                 "splits": [
-                    {"amount_cents": 4735, "kind": "expense", "category": "Otros"}
+                    {
+                        "amount_cents": 4735,
+                        "kind": "expense",
+                        "category": "Otros",
+                        "refund_of": None,
+                    }
                 ],
                 "proposal": PROPOSED_IN_OTROS,
+                "refunded_cents": 0,
+                "remaining_cents": 4735,
             },
         ),
         (
@@ -110,13 +132,20 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             {
                 "date": "2026-11-02",
                 "time": "16:40",
-                "amount_cents": -125000,
+                "amount_cents": -123456,
                 "merchant": None,
                 "contact": None,
                 "splits": [
-                    {"amount_cents": 125000, "kind": "expense", "category": "Otros"}
+                    {
+                        "amount_cents": 123456,
+                        "kind": "expense",
+                        "category": "Otros",
+                        "refund_of": None,
+                    }
                 ],
                 "proposal": PROPOSED_IN_OTROS,
+                "refunded_cents": 0,
+                "remaining_cents": 123456,
             },
         ),
         (
@@ -132,9 +161,12 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                         "amount_cents": 25000,
                         "kind": "income",
                         "category": "Otros ingresos",
+                        "refund_of": None,
                     }
                 ],
                 "proposal": PROPOSED_IN_OTROS_INGRESOS,
+                "refunded_cents": None,
+                "remaining_cents": None,
             },
         ),
     ],

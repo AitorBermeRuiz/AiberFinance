@@ -22,7 +22,12 @@ def test_undoing_a_confirm_returns_the_movement_to_the_inbox(
     inbox = api.get("/api/inbox").json()
     assert [m["id"] for m in inbox["movements"]] == [movement_id]
     assert inbox["movements"][0]["splits"] == [
-        {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
+        {
+            "amount_cents": 1240,
+            "kind": "expense",
+            "category": "Otros",
+            "refund_of": None,
+        }
     ]
 
 

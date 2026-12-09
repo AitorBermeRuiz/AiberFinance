@@ -36,7 +36,12 @@ def test_an_expense_at_a_new_merchant_is_proposed_in_otros_saying_why(
     movement = inbox_movement(api, movement_id)
 
     assert movement["splits"] == [
-        {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
+        {
+            "amount_cents": 1240,
+            "kind": "expense",
+            "category": "Otros",
+            "refund_of": None,
+        }
     ]
     assert movement["proposal"] == FIRST_TIME
 
@@ -53,7 +58,12 @@ def test_the_next_expense_at_a_merchant_is_proposed_as_last_corrected(
     # Pending: memory only proposes. A rule would have confirmed it.
     assert movement["status"] == "pending"
     assert movement["splits"] == [
-        {"amount_cents": 3000, "kind": "expense", "category": "Alimentación"}
+        {
+            "amount_cents": 3000,
+            "kind": "expense",
+            "category": "Alimentación",
+            "refund_of": None,
+        }
     ]
     assert movement["proposal"] == {
         "basis": "memory",

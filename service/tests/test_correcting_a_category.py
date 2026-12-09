@@ -46,7 +46,7 @@ def test_the_note_is_kept_on_the_movement_without_long_numbers(
     assert movement["status"] == "confirmed"
     assert movement["note"] == "Regalo pagado con"
     assert movement["splits"] == [
-        {"amount_cents": 1240, "kind": "expense", "category": "Ocio"}
+        {"amount_cents": 1240, "kind": "expense", "category": "Ocio", "refund_of": None}
     ]
 
 
@@ -75,7 +75,12 @@ def test_undoing_a_correction_returns_the_expense_to_the_inbox_as_proposed(
     movement = api.get(f"/api/movements/{movement_id}").json()
     assert (movement["status"], movement["note"]) == ("pending", None)
     assert movement["splits"] == [
-        {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
+        {
+            "amount_cents": 1240,
+            "kind": "expense",
+            "category": "Otros",
+            "refund_of": None,
+        }
     ]
     assert spent(api)["Ocio"] == 0
 

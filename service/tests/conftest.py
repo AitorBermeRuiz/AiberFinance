@@ -20,15 +20,16 @@ CARD_PURCHASE = (
     "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en "
     "SUPERMERCADO EJEMPLO ES."
 )
-# One of each other kind. No amount holds "0000" in cents, so the privacy test can look
-# for the card's and the account's digits in every answer.
+# One of each other kind. No amount, nor what an expense has left, holds "0000" in
+# cents, so the privacy test can look for the card's and the account's digits in every
+# answer.
 BIZUM_RECEIVED = "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
 BIZUM_PURCHASE = (
     "Te informamos de que acabas de realizar una compra con BIZUM de 47,35  EUR en "
     "TIENDA EJEMPLO S.L."
 )
 TRANSFER_MADE = (
-    "Has realizado una transferencia inmediata por importe de 1250,00 EUR desde tu "
+    "Has realizado una transferencia inmediata por importe de 1234,56 EUR desde tu "
     "cuenta **0000 el 02-11-2026 16:40. +info: 91 0000000"
 )
 TRANSFER_RECEIVED = (
