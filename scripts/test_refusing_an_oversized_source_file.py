@@ -59,6 +59,7 @@ def test_an_oversized_source_file_is_refused_by_name_and_size(repo: Path) -> Non
         "scripts/test_refusing_an_oversized_source_file.py",
         "web/e2e/a-confirmed-card-purchase-counts-in-the-budget.spec.ts",
         "web/src/format/cents.test.ts",
+        "web/src/screens/inbox/InboxScreen.test.tsx",
         "service/uv.lock",
         "web/package-lock.json",
         "web/src/api/schema.ts",
