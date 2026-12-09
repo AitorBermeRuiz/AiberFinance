@@ -12,8 +12,15 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
+from aiberfinance.accounts import Accounts, read_accounts
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
-from aiberfinance.capture import CaptureAnswer, Notice, capture_notice
+from aiberfinance.capture import (
+    CaptureAnswer,
+    Cash,
+    Notice,
+    capture_cash,
+    capture_notice,
+)
 from aiberfinance.changes import (
     CannotUndo,
     Change,
@@ -32,11 +39,21 @@ from aiberfinance.inbox import (
     confirm_movement,
     read_inbox,
 )
-from aiberfinance.movements import Movement, NoSuchMovement, read_movement
+from aiberfinance.movements import (
+    HandEntry,
+    InvalidEntry,
+    Movement,
+    NoSuchMovement,
+    delete_movement,
+    enter_movement,
+    read_movement,
+)
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.store import Store
 
-CAPTURE_PATH = "/api/capture/notices"
+# The public door: everything under it requires the token header, so a new capture
+# operation is closed until it is given the token too.
+CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 NO_TOKEN = "Falta el token de captura o no es el correcto."
 
@@ -80,7 +97,7 @@ def create_app(
     async def refuse_capture_without_token(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.url.path == CAPTURE_PATH and not has_capture_token(
+        if request.url.path.startswith(CAPTURE_DOOR) and not has_capture_token(
             request.headers.get("x-api-token", "")
         ):
             return JSONResponse(status_code=401, content={"detail": NO_TOKEN})
@@ -91,9 +108,13 @@ def create_app(
         if not has_capture_token(x_api_token):
             raise HTTPException(status_code=401, detail=NO_TOKEN)
 
-    @app.post(CAPTURE_PATH, dependencies=[Depends(require_capture_token)])
+    @app.post(f"{CAPTURE_DOOR}notices", dependencies=[Depends(require_capture_token)])
     def capture_notices(notice: Notice) -> CaptureAnswer:
         return capture_notice(store, notice, now())
+
+    @app.post(f"{CAPTURE_DOOR}cash", dependencies=[Depends(require_capture_token)])
+    def capture_cash_expense(cash: Cash) -> CaptureAnswer:
+        return capture_cash(store, cash, now())
 
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
@@ -103,6 +124,20 @@ def create_app(
     def get_movement(movement_id: int) -> Movement:
         try:
             return read_movement(store, movement_id)
+        except NoSuchMovement as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+
+    @app.post("/api/movements")
+    def enter(entry: HandEntry) -> Movement:
+        try:
+            return enter_movement(store, entry, now())
+        except InvalidEntry as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @app.delete("/api/movements/{movement_id}")
+    def delete(movement_id: int) -> Change:
+        try:
+            return delete_movement(store, movement_id, now())
         except NoSuchMovement as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
 
@@ -138,6 +173,10 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(error)) from None
         except CannotUndo as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @app.get("/api/accounts")
+    def get_accounts() -> Accounts:
+        return read_accounts(store)
 
     @app.get("/api/categories")
     def get_categories() -> Categories:

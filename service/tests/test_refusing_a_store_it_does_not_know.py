@@ -16,10 +16,11 @@ def test_a_store_from_another_schema_version_is_refused_untouched(
     store_path: Path,
 ) -> None:
     with sqlite3.connect(store_path) as connection:
-        connection.execute("PRAGMA user_version = 2")
+        # Version 1 predates AUTOINCREMENT: undoing a delete could overwrite newer rows.
+        connection.execute("PRAGMA user_version = 1")
     before = store_path.read_bytes()
 
-    with pytest.raises(RuntimeError, match="schema version 2"):
+    with pytest.raises(RuntimeError, match="schema version 1"):
         _start(store_path)
 
     assert store_path.read_bytes() == before

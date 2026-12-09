@@ -9,10 +9,10 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any, Literal
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
-UNDOABLE_TABLES = frozenset({"movement", "split"})
+UNDOABLE_TABLES = frozenset({"movement", "split", "proposal"})
 
 
 class Store:
@@ -44,6 +44,13 @@ class Store:
                 f"BEGIN;\n{schema}\n{startup}\n"
                 f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
             )
+
+    def accounts(self) -> list[dict[str, Any]]:
+        """Every account: id, name and kind."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute("SELECT id, name, kind FROM account ORDER BY id")
+            return [dict(row) for row in rows]
 
     def card_by_last4(self, bank: str, last4: str) -> tuple[int, int] | None:
         """The (card id, account id) of the one card of this bank ending in these
@@ -180,15 +187,7 @@ class Store:
             ).fetchone()
             if found is None:
                 return None
-            before = {
-                table: [
-                    dict(row)
-                    for row in connection.execute(
-                        f"SELECT * FROM {table} WHERE {column} = ?", (movement_id,)
-                    )
-                ]
-                for table, column in (("movement", "id"), ("split", "movement_id"))
-            }
+            before = _rows_of(connection, movement_id)
             # In place: undo puts rows back by id, so a new split would stay beside it.
             connection.execute(
                 "UPDATE split SET category_id = ? WHERE movement_id = ? "
@@ -200,6 +199,22 @@ class Store:
                 (note, movement_id),
             )
             return _log_change(connection, "correct", summary, before, changed_at)
+
+    def delete(
+        self, movement_id: int, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Delete a movement, its splits and proposals (they cascade), logging their
+        rows for undo; the change id, or None when there is no such movement."""
+        # shortcut: a refund or transfer pair pointing at it fails the foreign key;
+        # handle it when those tickets create such rows.
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            before = _rows_of(connection, movement_id)
+            if not before["movement"]:
+                return None
+            connection.execute("DELETE FROM movement WHERE id = ?", (movement_id,))
+            return _log_change(connection, "delete", summary, before, changed_at)
 
     def change(self, change_id: int) -> dict[str, Any] | None:
         """One change log entry without its rows; None when there is no such change."""
@@ -378,6 +393,23 @@ class Store:
             yield connection
         finally:
             connection.close()
+
+
+def _rows_of(
+    connection: sqlite3.Connection, movement_id: int
+) -> dict[str, list[dict[str, Any]]]:
+    """A movement's rows and those pointing at it, in the order undo restores them."""
+    return {
+        table: [
+            dict(row)
+            for row in connection.execute(
+                f"SELECT * FROM {table} WHERE "  # literals of this module
+                f"{'id' if table == 'movement' else 'movement_id'} = ?",
+                (movement_id,),
+            )
+        ]
+        for table in ("movement", "split", "proposal")
+    }
 
 
 def _log_change(

@@ -116,6 +116,18 @@ label {
   gap: 2px;
 }
 
+/* The "+" form: one field under another, as wide as a phone. */
+.entry {
+  display: grid;
+  gap: var(--gap);
+  max-width: 28rem;
+  margin-top: var(--gap);
+}
+
+.entry button {
+  justify-self: start;
+}
+
 select,
 input {
   font: inherit;

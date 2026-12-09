@@ -19,6 +19,15 @@ class Notice(BaseModel):
     received_at: datetime | None = None  # when it arrived; now when missing
 
 
+class Cash(BaseModel):
+    """A cash expense from the iOS Shortcut: what was paid and what for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount_cents: int = Field(gt=0)
+    memo: str | None = Field(default=None, max_length=500)
+
+
 class CaptureAnswer(BaseModel):
     status: Literal["created", "ignored"]
     movement_id: int | None = None
@@ -55,6 +64,29 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         source="captured",
         merchant=merchant,
         contact=trimmed(parsed.contact),
+        memo=memo,
+        category=proposal.category,
+        basis=proposal.basis,
+        status="pending",
+        created_at=now,
+    )
+    return CaptureAnswer(status="created", movement_id=movement_id)
+
+
+def capture_cash(store: Store, cash: Cash, now: datetime) -> CaptureAnswer:
+    """A pending expense in the cash account, dated now: typed while paying."""
+    # Unpacking fails loudly unless there is exactly one: no statement would bring a
+    # lost cash expense back.
+    (account_id,) = [a["id"] for a in store.accounts() if a["kind"] == "cash"]
+    memo = trimmed(cash.memo)
+    proposal = propose_expense(store, merchant=None, memo=memo)
+    movement_id = store.add_movement(
+        account_id=account_id,
+        card_id=None,
+        day=now.date(),
+        time=now.strftime("%H:%M"),
+        amount_cents=-cash.amount_cents,
+        source="manual",  # typed by the owner: rules on bank text do not apply
         memo=memo,
         category=proposal.category,
         basis=proposal.basis,
