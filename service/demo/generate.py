@@ -1,5 +1,7 @@
-"""Generates the demo store: the made-up start-up data plus about three years of
-made-up card purchases, the most recent ones still pending.
+"""Generates the demo store.
+
+The made-up start-up data plus about three years of made-up card purchases, the most
+recent ones still pending.
 
     uv run python demo/generate.py [--seed N] PATH
 """
@@ -62,7 +64,7 @@ def generate(path: Path, seed: int, today: date) -> None:
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]
     merchant_weights = [weight for *_, weight in MERCHANTS]
-    # From none to three purchases a day, each at its own minute, oldest first.
+    # From none to three purchases a day, oldest first.
     moments = sorted(
         datetime.combine(
             today - timedelta(days=days_ago),
