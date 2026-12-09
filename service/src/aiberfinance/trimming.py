@@ -8,8 +8,9 @@ so a different cut would re-import old lines as new.
 import re
 
 _LONG_NUMBER_DIGITS = 10  # cards 16, IBANs and CCCs 20+, contracts and loans 11+
-# A reference always holds a digit: the word after it is not cut.
-_MANDATE = re.compile(r"\b(REF\.?\s*MANDATO:?)\s*\S*\d\S*", re.IGNORECASE)
+# Label and reference go together: a label left behind would take the next word with
+# a digit for another reference on the next pass. A reference always holds a digit.
+_MANDATE = re.compile(r"\bREF\.?\s*MANDATO:?\s*\S*\d\S*", re.IGNORECASE)
 _TAX_ID = re.compile(
     r"\b(?:\d{8}-?[A-Z]"  # NIF
     r"|[XYZ]-?\d{7}-?[A-Z]"  # NIE
@@ -29,7 +30,7 @@ def trim(text: str) -> str:
 
 
 def _cut_once(text: str) -> str:
-    text = _MANDATE.sub(r"\1", text)
+    text = _MANDATE.sub("", text)
     text = _TAX_ID.sub("", text)
     text = _NUMBER.sub(_cut_if_long, text)
     return " ".join(text.split())

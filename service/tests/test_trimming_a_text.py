@@ -32,11 +32,16 @@ from aiberfinance.trimming import trim
         ("TITULAR 00000000T Y OTRO", "TITULAR Y OTRO"),
         ("NIE X0000000T", "NIE"),
         ("EMPRESA EJEMPLO S.L. B00000000", "EMPRESA EJEMPLO S.L."),
-        # A mandate reference: the label stays, the reference goes.
+        # A mandate reference goes with its label; what follows it stays.
         (
             "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO 0000ABCD1111",
-            "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO",
+            "RECIBO EMPRESA EJEMPLO S.A.",
         ),
+        (
+            "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO 0000ABCD1111 25,00 EUR",
+            "RECIBO EMPRESA EJEMPLO S.A. 25,00 EUR",
+        ),
+        ("RECIBO REF. MANDATO 00000000T TIENDA24 ES", "RECIBO TIENDA24 ES"),
     ],
 )
 def test_account_card_tax_and_mandate_numbers_are_cut(text: str, trimmed: str) -> None:
@@ -66,7 +71,7 @@ def test_the_rest_of_the_text_is_kept(text: str) -> None:
             "TRANSFERENCIA DE , NIF , CONCEPTO Cena",
         ),
         # The word after a cut mandate reference is not a reference.
-        ("REF. MANDATO 0000ABCD1111 TIENDA EJEMPLO", "REF. MANDATO TIENDA EJEMPLO"),
+        ("REF. MANDATO 0000ABCD1111 TIENDA24 EJEMPLO", "TIENDA24 EJEMPLO"),
         # Two short numbers a cut brings together make a long one, cut too.
         ("PEDIDO 12345 00000000T 67890", "PEDIDO"),
     ],
