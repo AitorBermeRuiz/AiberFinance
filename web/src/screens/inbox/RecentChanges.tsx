@@ -4,9 +4,11 @@ type LoggedChange = components["schemas"]["LoggedChange"];
 
 export function RecentChanges({
   changes,
+  busy,
   onUndo,
 }: {
   changes: LoggedChange[];
+  busy: boolean;
   onUndo: (id: number) => void;
 }) {
   return (
@@ -20,10 +22,10 @@ export function RecentChanges({
             <li key={change.id}>
               <span>{change.summary}</span>
               <span className="muted">{change.changed_at}</span>
-              {change.undone ? (
+              {change.is_undo ? null : change.undone ? (
                 <span className="muted">Ya deshecho</span>
               ) : (
-                <button type="button" onClick={() => onUndo(change.id)}>
+                <button type="button" disabled={busy} onClick={() => onUndo(change.id)}>
                   Deshacer
                 </button>
               )}

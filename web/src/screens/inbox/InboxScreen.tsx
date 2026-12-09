@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { postChange } from "../../api/change.ts";
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
@@ -15,12 +15,18 @@ export function InboxScreen() {
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
   const [changes, setChanges] = useState<LoggedChange[]>([]);
+  // While a change is on its way: a second tap would be refused and hide the first's summary.
+  const [busy, setBusy] = useState(false);
+  const lastLoad = useRef(0);
 
   // After every change, refused ones too: only the service knows what is pending now.
   const load = useCallback(() => {
+    // Only the newest load may show: an older answer arriving late would bring back the past.
+    const thisLoad = ++lastLoad.current;
+    const newest = () => thisLoad === lastLoad.current;
     fetch("/api/changes")
       .then((response) => (response.ok ? response.json() : null))
-      .then((body) => body && setChanges(body.changes))
+      .then((body) => body && newest() && setChanges(body.changes))
       .catch(() => {}); // the list is a convenience: the inbox says when the service is down
     fetch("/api/inbox")
       .then((response) => {
@@ -28,28 +34,29 @@ export function InboxScreen() {
         return response.json() as Promise<Inbox>;
       })
       .then(
-        (inbox) => setRead({ state: "read", inbox }),
-        () => setRead({ state: "failed" }),
+        (inbox) => newest() && setRead({ state: "read", inbox }),
+        () => newest() && setRead({ state: "failed" }),
       );
   }, []);
 
   useEffect(load, [load]);
 
-  async function confirm(id: number) {
-    const answer = await postChange(`/api/movements/${id}/confirm`, "No se ha podido confirmar.");
+  // undoable: whether the change made can itself be undone (an undo cannot).
+  async function change(path: string, fallback: string, undoable: boolean) {
+    setBusy(true);
+    const answer = await postChange(path, fallback);
     setOutcome(
       "change" in answer
-        ? { text: answer.change.summary, undo: answer.change.change_id }
+        ? { text: answer.change.summary, ...(undoable && { undo: answer.change.change_id }) }
         : { text: answer.refused },
     );
+    setBusy(false);
     load();
   }
-
-  async function undo(changeId: number) {
-    const answer = await postChange(`/api/changes/${changeId}/undo`, "No se ha podido deshacer.");
-    setOutcome({ text: "change" in answer ? answer.change.summary : answer.refused });
-    load();
-  }
+  const confirm = (id: number) =>
+    change(`/api/movements/${id}/confirm`, "No se ha podido confirmar.", true);
+  const undo = (changeId: number) =>
+    change(`/api/changes/${changeId}/undo`, "No se ha podido deshacer.", false);
 
   const lastChangeId = outcome.undo;
   return (
@@ -65,6 +72,7 @@ export function InboxScreen() {
             <button
               type="button"
               aria-label="Deshacer el último cambio"
+              disabled={busy}
               onClick={() => undo(lastChangeId)}
             >
               Deshacer
@@ -77,18 +85,27 @@ export function InboxScreen() {
               <MovementRow
                 key={movement.id}
                 movement={movement}
+                busy={busy}
                 onConfirm={() => confirm(movement.id)}
               />
             ))}
           </ul>
         )}
       </section>
-      <RecentChanges changes={changes} onUndo={undo} />
+      <RecentChanges changes={changes} busy={busy} onUndo={undo} />
     </>
   );
 }
 
-function MovementRow({ movement, onConfirm }: { movement: InboxMovement; onConfirm: () => void }) {
+function MovementRow({
+  movement,
+  busy,
+  onConfirm,
+}: {
+  movement: InboxMovement;
+  busy: boolean;
+  onConfirm: () => void;
+}) {
   const categories = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
   return (
     <li>
@@ -96,7 +113,7 @@ function MovementRow({ movement, onConfirm }: { movement: InboxMovement; onConfi
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
       <span className="muted">{categories}</span>
-      <button type="button" onClick={onConfirm}>
+      <button type="button" disabled={busy} onClick={onConfirm}>
         Confirmar
       </button>
     </li>
