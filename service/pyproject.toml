@@ -28,9 +28,11 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "hypothesis>=6.170.35",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "schemathesis>=4.35.3",
     "xlrd>=2.0.2",
 ]
 
