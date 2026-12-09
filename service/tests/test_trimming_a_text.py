@@ -67,6 +67,8 @@ from aiberfinance.trimming import trim
             "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO ABCDEFG 0000111A222333",
             "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO ABCDEFG",
         ),
+        # Also when one of its runs is long on its own: the rest does not stay behind.
+        ("RECIBO EMPRESA EJEMPLO 0000111122A3333", "RECIBO EMPRESA EJEMPLO"),
     ],
 )
 def test_account_card_tax_and_mandate_numbers_are_cut(text: str, trimmed: str) -> None:
