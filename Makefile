@@ -5,6 +5,10 @@ SHELL := /bin/bash
 
 SERVICE = uv run --locked --directory service
 WEB = npm --prefix web run
+# Reading or writing text with the platform's default encoding fails the test that does it (PEP 597).
+# Schemathesis reads its own settings schema that way as pytest loads it: the one exception.
+PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning \
+  -W ignore::EncodingWarning:schemathesis.config._validator
 WEB_DEPS = web/node_modules/.package-lock.json
 
 # The web's API types are generated from the service's OpenAPI document. The store path is
@@ -15,13 +19,13 @@ GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
 .PHONY: check service-check web-check contract-check e2e api-types dev fix
 
-check: hooks-check service-check web-check contract-check e2e
+check: hooks hooks-check service-check web-check contract-check e2e
 
 service-check:
 	$(SERVICE) ruff check
 	$(SERVICE) ruff format --check
 	$(SERVICE) mypy
-	$(SERVICE) pytest
+	$(PYTEST)
 
 web-check: $(WEB_DEPS)
 	$(WEB) lint
@@ -37,7 +41,8 @@ e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(WEB) e2e
 
-# The git hooks live in .githooks/; `make hooks` points git at them, once per clone. The path
+# The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
+# so no clone that has been checked commits without them. The path
 # is relative, so each worktree runs the hooks of its own checkout. hooks-check holds the
 # hooks' scripts in scripts/ to the service's standards, with its tools and settings.
 .PHONY: hooks hooks-check
@@ -48,7 +53,13 @@ hooks-check:
 	$(SERVICE) ruff check ../scripts
 	$(SERVICE) ruff format --check ../scripts
 	$(SERVICE) mypy ../scripts
-	$(SERVICE) pytest ../scripts
+	$(PYTEST) ../scripts
+
+# Not part of `check` nor of CI: it needs the private samples in .scratch/. Run it after
+# changing the notice reader or the text trimming; it prints counts, never a sample's text.
+.PHONY: private-check
+private-check:
+	uv run --locked --project service python scripts/private_check.py
 
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.

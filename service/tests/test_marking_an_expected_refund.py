@@ -12,7 +12,7 @@ Capture = Callable[..., httpx2.Response]
 def test_marking_half_of_an_expense_says_what_is_owed_and_does_not_confirm_it(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
     answer = api.put(
         f"/api/movements/{dinner}/expected-refund", json={"fraction": "1/2"}
@@ -20,11 +20,11 @@ def test_marking_half_of_an_expense_says_what_is_owed_and_does_not_confirm_it(
 
     assert answer.status_code == 200
     assert answer.json()["summary"] == (
-        "Por cobrar 20,00 € de RESTAURANTE EJEMPLO ES 40,00 € del 01/11 en Otros."
+        "Por cobrar 20,05 € de RESTAURANTE EJEMPLO ES 40,10 € del 01/11 en Otros."
     )
     movement = api.get(f"/api/movements/{dinner}").json()
     assert movement["status"] == "pending"
-    assert (movement["expected_refund_cents"], movement["owed_cents"]) == (2000, 2000)
+    assert (movement["expected_refund_cents"], movement["owed_cents"]) == (2005, 2005)
 
 
 @pytest.mark.parametrize(
@@ -44,29 +44,29 @@ def test_a_fraction_of_what_the_expense_cost_is_rounded_to_cents(
 def test_a_free_amount_can_be_expected_back_up_to_what_the_expense_cost(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
     whole = api.put(
-        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 4000}
+        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 4010}
     )
     more = api.put(
-        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 4001}
+        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 4011}
     )
 
     assert whole.json()["summary"] == (
-        "Por cobrar 40,00 € de RESTAURANTE EJEMPLO ES 40,00 € del 01/11 en Otros."
+        "Por cobrar 40,10 € de RESTAURANTE EJEMPLO ES 40,10 € del 01/11 en Otros."
     )
     assert (more.status_code, more.json()) == (
         422,
-        {"detail": "No puedes esperar más de lo que costó: 40,00 €."},
+        {"detail": "No puedes esperar más de lo que costó: 40,10 €."},
     )
-    assert api.get(f"/api/movements/{dinner}").json()["owed_cents"] == 4000
+    assert api.get(f"/api/movements/{dinner}").json()["owed_cents"] == 4010
 
 
 def test_what_is_owed_goes_down_with_each_refund_and_the_mark_stays_once_collected(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     api.put(f"/api/movements/{dinner}/expected-refund", json={"fraction": "1/2"})
 
     api.post(
@@ -74,24 +74,24 @@ def test_what_is_owed_goes_down_with_each_refund_and_the_mark_stays_once_collect
         json={"account": "Efectivo", "amount_cents": 800, "date": "2026-11-04"},
     )
     after_one = api.get(f"/api/movements/{dinner}").json()
-    capture(BIZUM_RECEIVED)  # 25 €: more than the 12 € still owed
+    capture(BIZUM_RECEIVED)  # 25 €: more than the 12,05 € still owed
     collected = api.get(f"/api/movements/{dinner}").json()
 
-    assert (after_one["refunded_cents"], after_one["owed_cents"]) == (800, 1200)
+    assert (after_one["refunded_cents"], after_one["owed_cents"]) == (800, 1205)
     assert collected["refunded_cents"] == 3300
-    assert (collected["expected_refund_cents"], collected["owed_cents"]) == (2000, 0)
+    assert (collected["expected_refund_cents"], collected["owed_cents"]) == (2005, 0)
 
 
 def test_the_owner_removes_a_mark_that_will_never_be_collected(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     api.put(f"/api/movements/{dinner}/expected-refund", json={"fraction": "1/2"})
 
     answer = api.put(f"/api/movements/{dinner}/expected-refund", json={})
 
     assert answer.json()["summary"] == (
-        "Ya no está por cobrar RESTAURANTE EJEMPLO ES 40,00 € del 01/11 en Otros."
+        "Ya no está por cobrar RESTAURANTE EJEMPLO ES 40,10 € del 01/11 en Otros."
     )
     movement = api.get(f"/api/movements/{dinner}").json()
     assert (movement["expected_refund_cents"], movement["owed_cents"]) == (None, None)
@@ -100,7 +100,7 @@ def test_the_owner_removes_a_mark_that_will_never_be_collected(
 def test_removing_a_mark_from_an_expense_that_has_none_is_refused(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     changes = api.get("/api/changes").json()
 
     answer = api.put(f"/api/movements/{dinner}/expected-refund", json={})
@@ -115,21 +115,21 @@ def test_removing_a_mark_from_an_expense_that_has_none_is_refused(
 def test_undoing_a_mark_leaves_the_expense_as_it_was_before_it(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     api.post(f"/api/movements/{dinner}/confirm")
     api.put(f"/api/movements/{dinner}/expected-refund", json={"fraction": "1/2"})
     change = api.put(
-        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 1500}
+        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 1000}
     ).json()
 
     answer = api.post(f"/api/changes/{change['change_id']}/undo")
 
     assert answer.json()["summary"] == (
-        "Deshecho: Por cobrar 15,00 € de RESTAURANTE EJEMPLO ES 40,00 € del 01/11 en "
+        "Deshecho: Por cobrar 10,00 € de RESTAURANTE EJEMPLO ES 40,10 € del 01/11 en "
         "Otros."
     )
     movement = api.get(f"/api/movements/{dinner}").json()
-    assert (movement["status"], movement["owed_cents"]) == ("confirmed", 2000)
+    assert (movement["status"], movement["owed_cents"]) == ("confirmed", 2005)
 
 
 def test_only_an_expense_can_be_marked(api: TestClient, capture: Capture) -> None:
@@ -157,7 +157,7 @@ def test_only_an_expense_can_be_marked(api: TestClient, capture: Capture) -> Non
 def test_a_mark_that_is_neither_a_fraction_offered_nor_an_amount_is_refused(
     api: TestClient, capture: Capture, mark: dict[str, object]
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
     answer = api.put(f"/api/movements/{dinner}/expected-refund", json=mark)
 

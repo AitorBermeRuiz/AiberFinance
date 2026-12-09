@@ -23,7 +23,8 @@ def test_start_up_data_ending_in_a_comment_still_builds_the_store(
     startup = tmp_path / "startup.sql"
     startup.write_text(
         "INSERT INTO account (name, kind, start_date) VALUES "
-        "('Efectivo', 'cash', '2026-11-01'); -- the last line, with no newline"
+        "('Efectivo', 'cash', '2026-11-01'); -- the last line, with no newline",
+        encoding="utf-8",
     )
 
     with TestClient(

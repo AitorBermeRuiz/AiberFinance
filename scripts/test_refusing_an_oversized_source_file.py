@@ -27,13 +27,13 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def stage(repo: Path, name: str, content: str) -> None:
     path = repo / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
+    path.write_text(content, encoding="utf-8")
     subprocess.run(["git", "add", name], cwd=repo, check=True)
 
 
 def run_check() -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(CHECK)], capture_output=True, text=True, check=False
+        [sys.executable, str(CHECK)], capture_output=True, encoding="utf-8", check=False
     )
 
 
@@ -81,7 +81,9 @@ def test_a_binary_file_is_not_measured(repo: Path) -> None:
 
 def test_only_the_staged_content_is_measured(repo: Path) -> None:
     stage(repo, "service/src/aiberfinance/grows.py", "small\n")
-    (repo / "service/src/aiberfinance/grows.py").write_text(OVER_LIMIT)
+    (repo / "service/src/aiberfinance/grows.py").write_text(
+        OVER_LIMIT, encoding="utf-8"
+    )
 
     assert run_check().returncode == 0
 

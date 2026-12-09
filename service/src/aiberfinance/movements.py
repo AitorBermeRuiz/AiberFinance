@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.proposals import propose_expense, propose_incoming_payment, reason
 from aiberfinance.store import Store
@@ -87,7 +88,7 @@ class HandEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     account: str
-    amount_cents: int  # signed: negative = money out
+    amount_cents: Cents
     date: date
     memo: str | None = Field(default=None, max_length=500)
     category: str | None = None

@@ -3,7 +3,7 @@
 -- Conventions
 --   * Tables, columns and fixed values are in English (ADR 0008). Each comment
 --     names the GLOSSARY.md term it stands for.
---   * Money: integer cents in columns ending in _cents (7241 = 72,41 €, ADR 0007).
+--   * Money: integer cents in columns ending in _cents (7243 = 72,43 €, ADR 0007).
 --   * Days: 'YYYY-MM-DD'. Months: 'YYYY-MM'. Times: 'HH:MM'. Moments: 'YYYY-MM-DD HH:MM'.
 --   * Closed lists (split kind, status, card kind...) have a CHECK. Open lists
 --     (source, basis, remembered.kind, change_log.action) do not: in SQLite,

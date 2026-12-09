@@ -1,5 +1,6 @@
 """The API test harness: a fresh temporary store per test, driven through HTTP."""
 
+import os
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
@@ -7,9 +8,18 @@ from zoneinfo import ZoneInfo
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from hypothesis import settings
 
 from aiberfinance.api import create_app
+
+# The generated tests run inside `make check`, so by default they try the same examples on
+# every run: a red push can always be reproduced. HYPOTHESIS_PROFILE=hunt tries many more,
+# new ones each time, to look for a failure by hand.
+settings.register_profile("check", derandomize=True, max_examples=40, deadline=None)
+settings.register_profile("hunt", max_examples=2000, deadline=None)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "check"))
 
 CAPTURE_TOKEN = "test-capture-token"
 DEMO_STARTUP_DATA = Path(__file__).parents[1] / "demo" / "startup.sql"
@@ -39,7 +49,7 @@ CARD_REFUND = (
     "ZAPATERIA EJEMPLO ES."
 )
 TRANSFER_RECEIVED = (
-    "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
+    "Transferencia de 260,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
     'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
     "+info: 900000000"
 )
@@ -50,15 +60,19 @@ def store_path(tmp_path: Path) -> Path:
     return tmp_path / "store.db"
 
 
-@pytest.fixture
-def api(store_path: Path) -> Iterator[TestClient]:
-    app = create_app(
+def demo_app(store_path: Path) -> FastAPI:
+    """The service every test drives: the demo's start-up data and a fixed clock."""
+    return create_app(
         store_path,
         capture_token=CAPTURE_TOKEN,
         startup_data=DEMO_STARTUP_DATA,
         now=lambda: NOW,
     )
-    with TestClient(app) as client:
+
+
+@pytest.fixture
+def api(store_path: Path) -> Iterator[TestClient]:
+    with TestClient(demo_app(store_path)) as client:
         yield client
 
 

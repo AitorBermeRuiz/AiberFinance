@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import (
     Movement,
@@ -42,7 +43,7 @@ class SplitChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: str | None = None
-    refund_of: int | None = None  # the id of the expense it pays back
+    refund_of: Id | None = None  # the expense it pays back
     note: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
@@ -59,7 +60,7 @@ class ExpectedRefund(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     fraction: Literal["1/2", "2/3", "3/4"] | None = None
-    amount_cents: int | None = Field(default=None, gt=0)
+    amount_cents: PositiveCents | None = None
 
     @model_validator(mode="after")
     def at_most_one(self) -> Self:

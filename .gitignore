@@ -18,6 +18,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+.hypothesis/
 
 # Node
 node_modules/
@@ -34,3 +35,4 @@ web/playwright-report/
 # Agent tooling
 .codegraph/
 .claude/settings.local.json
+.claude/worktrees/

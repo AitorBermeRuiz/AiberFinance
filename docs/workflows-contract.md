@@ -67,7 +67,7 @@ The same `X-Api-Token` as for a notice. Without the right token the service answ
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `amount_cents` | integer above 0 | yes | What was paid, in cents: 3,50 € is `350`. The caller turns the typed euros into cents. |
+| `amount_cents` | integer above 0 | yes | What was paid, in cents: 3,70 € is `370`. The caller turns the typed euros into cents. |
 | `memo` | string, up to 500 characters | no | What it was for. Trimmed before it is stored, like every text. |
 
 A body that does not fit, or carries unknown fields, is refused with `422` and stores nothing.

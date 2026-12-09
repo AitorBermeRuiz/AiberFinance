@@ -11,8 +11,10 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
 
 from aiberfinance.accounts import Accounts, read_accounts
+from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
     CaptureAnswer,
@@ -61,6 +63,10 @@ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 NO_TOKEN = "Falta el token de captura o no es el correcto."
 
 
+class Refusal(BaseModel):
+    detail: str  # why the request was refused: one Spanish sentence for the owner
+
+
 def create_app(
     store_path: Path,
     *,
@@ -76,7 +82,10 @@ def create_app(
         store.open(startup_data)
         yield
 
-    app = FastAPI(title="AiberFinance", lifespan=lifespan)
+    # Every refusal has one shape; FastAPI would document another for a 422.
+    app = FastAPI(
+        title="AiberFinance", lifespan=lifespan, responses={422: {"model": Refusal}}
+    )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(
@@ -124,7 +133,7 @@ def create_app(
         return read_inbox(store)
 
     @app.get("/api/movements/{movement_id}")
-    def get_movement(movement_id: int) -> Movement:
+    def get_movement(movement_id: Id) -> Movement:
         try:
             return read_movement(store, movement_id)
         except NoSuchMovement as error:
@@ -138,7 +147,7 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(error)) from None
 
     @app.delete("/api/movements/{movement_id}")
-    def delete(movement_id: int) -> Change:
+    def delete(movement_id: Id) -> Change:
         try:
             return delete_movement(store, movement_id, now())
         except NoSuchMovement as error:
@@ -147,7 +156,7 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(error)) from None
 
     @app.post("/api/movements/{movement_id}/confirm")
-    def confirm(movement_id: int) -> Change:
+    def confirm(movement_id: Id) -> Change:
         try:
             return confirm_movement(store, movement_id, now())
         except NoSuchMovement as error:
@@ -156,7 +165,7 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(error)) from None
 
     @app.put("/api/movements/{movement_id}/splits")
-    def choose(movement_id: int, choice: SplitChoice) -> Change:
+    def choose(movement_id: Id, choice: SplitChoice) -> Change:
         try:
             return choose_split(store, movement_id, choice, now())
         except NoSuchMovement as error:
@@ -167,7 +176,7 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(error)) from None
 
     @app.put("/api/movements/{movement_id}/expected-refund")
-    def expect(movement_id: int, expected: ExpectedRefund) -> Change:
+    def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
         try:
             return expect_refund(store, movement_id, expected, now())
         except NoSuchMovement as error:
@@ -182,7 +191,7 @@ def create_app(
         return read_recent_changes(store)
 
     @app.post("/api/changes/{change_id}/undo")
-    def undo(change_id: int) -> Change:
+    def undo(change_id: Id) -> Change:
         try:
             return undo_change(store, change_id, now())
         except NoSuchChange as error:

@@ -1,9 +1,13 @@
 #!/bin/sh
 # Refuses a message carrying AI attribution: a Co-Authored-By trailer or a "Generated with"
 # line, emoji included. Comment lines and the diff under `git commit -v`'s scissors line are
-# left out first, as git leaves them out of the commit.
+# left out first, as git leaves them out of the commit. Then refuses a message holding a real
+# value from the private samples. The paths start at this file, as git gives a hook no fixed
+# folder.
 if sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" |
   grep -qiE '^[[:space:]]*co-authored-by:|^[^[:alnum:]]*generated with'; then
   echo 'commit-msg: remove the AI attribution (a Co-Authored-By trailer or a "Generated with" line).' >&2
   exit 1
 fi
+here=$(dirname "$0")
+exec uv run --quiet --locked --project "$here/../service" python "$here/../scripts/check_private_values.py" "$1"

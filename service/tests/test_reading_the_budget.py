@@ -68,20 +68,20 @@ def test_a_month_written_wrong_is_refused_with_a_spanish_sentence(
 def test_a_refund_lowers_its_expense_in_that_expense_category_and_month(
     api: TestClient, capture: Capture
 ) -> None:
-    capture(CARD_PURCHASE.replace("12,40", "40,00"))
+    capture(CARD_PURCHASE.replace("12,40", "40,10"))
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
-    assert spent(api, "2026-11")["Otros"] == 1500  # pending, it counts as proposed
+    assert spent(api, "2026-11")["Otros"] == 1510  # pending, it counts as proposed
 
     api.post(f"/api/movements/{payment}/confirm")
 
-    assert spent(api, "2026-11")["Otros"] == 1500
+    assert spent(api, "2026-11")["Otros"] == 1510
 
 
 def test_a_refund_arriving_the_next_month_lowers_the_month_of_its_expense(
     api: TestClient, capture: Capture
 ) -> None:
-    capture(CARD_PURCHASE.replace("03/11", "25/10").replace("12,40", "40,00"))
+    capture(CARD_PURCHASE.replace("03/11", "25/10").replace("12,40", "40,10"))
     capture(BIZUM_RECEIVED)  # 5 November
 
-    assert spent(api, "2026-10")["Otros"] == 1500
+    assert spent(api, "2026-10")["Otros"] == 1510
     assert spent(api, "2026-11")["Otros"] == 0

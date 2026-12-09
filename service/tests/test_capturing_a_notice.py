@@ -161,12 +161,12 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             {
                 "date": "2026-11-05",
                 "time": "13:00",
-                "amount_cents": 25000,
+                "amount_cents": 26000,
                 "merchant": None,
                 "contact": None,
                 "splits": [
                     {
-                        "amount_cents": 25000,
+                        "amount_cents": 26000,
                         "kind": "income",
                         "category": "Otros ingresos",
                         "refund_of": None,
@@ -240,9 +240,10 @@ def test_a_bizum_when_the_bank_has_two_accounts_is_ignored(
 ) -> None:
     startup = tmp_path / "startup.sql"
     startup.write_text(
-        DEMO_STARTUP_DATA.read_text()
+        DEMO_STARTUP_DATA.read_text("utf-8")
         + "INSERT INTO account (name, kind, bank, start_date) VALUES "
-        "('Otra cuenta Openbank', 'bank', 'openbank', '2026-11-01');"
+        "('Otra cuenta Openbank', 'bank', 'openbank', '2026-11-01');",
+        encoding="utf-8",
     )
     app = create_app(
         store_path, capture_token=CAPTURE_TOKEN, startup_data=startup, now=lambda: NOW
@@ -266,10 +267,11 @@ def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
 ) -> None:
     startup = tmp_path / "startup.sql"
     startup.write_text(
-        DEMO_STARTUP_DATA.read_text()
+        DEMO_STARTUP_DATA.read_text("utf-8")
         + "INSERT INTO card (account_id, kind, name, last4, start_date) VALUES "
         "((SELECT id FROM account WHERE name = 'Openbank'), 'credit', "
-        "'Otra tarjeta', '0000', '2026-11-01');"
+        "'Otra tarjeta', '0000', '2026-11-01');",
+        encoding="utf-8",
     )
     app = create_app(
         store_path, capture_token=CAPTURE_TOKEN, startup_data=startup, now=lambda: NOW
@@ -361,7 +363,7 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
             "openbank",
         ),
         (
-            "Info: Se cargarán 250,00EUR por liquidación tarjeta crédito. Ten el "
+            "Info: Se cargarán 260,00EUR por liquidación tarjeta crédito. Ten el "
             "importe disponible en cuenta *0000 el ultimo día hábil de mes y evita "
             "impagos.",
             "openbank",

@@ -33,7 +33,7 @@ def test_confirming_a_pending_expense_takes_it_out_of_the_inbox(
         # A transfer says neither who nor what.
         (
             TRANSFER_RECEIVED,
-            "Confirmado Sin contacto 250,00 € del 05/11 en Otros ingresos.",
+            "Confirmado Sin contacto 260,00 € del 05/11 en Otros ingresos.",
         ),
         (
             TRANSFER_MADE,

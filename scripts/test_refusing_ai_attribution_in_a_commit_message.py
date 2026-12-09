@@ -11,7 +11,7 @@ SCISSORS = "# ------------------------ >8 ------------------------"
 
 def run_hook(tmp_path: Path, message: str) -> int:
     message_file = tmp_path / "COMMIT_EDITMSG"
-    message_file.write_text(message)
+    message_file.write_text(message, encoding="utf-8")
     return subprocess.run([HOOK, message_file], check=False).returncode
 
 

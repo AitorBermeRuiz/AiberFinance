@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from aiberfinance.bounds import MAX_CENTS
+
 MADRID = ZoneInfo("Europe/Madrid")
 _AMOUNT = r"(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})"
 # The day as the notice writes it, and a time that exists.
@@ -99,13 +101,13 @@ def _movement(
     groups: dict[str, str], sign: int, received: datetime
 ) -> NoticeMovement | None:
     """The movement from a pattern's named groups; None for a day that does not exist
-    or for nothing paid, as no movement can be zero."""
+    or for an amount no movement can have: nothing, or more than the store keeps."""
     if "day" in groups:
         day, time = _day(groups["day"], received), groups["time"]
     else:  # no date in the text: it happened when it arrived
         day, time = received.date(), received.strftime("%H:%M")
     cents = _cents(groups["amount"])
-    if day is None or not cents:
+    if day is None or not 0 < cents <= MAX_CENTS:
         return None
     return NoticeMovement(
         day,

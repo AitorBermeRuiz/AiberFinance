@@ -23,7 +23,7 @@ def generate(path: Path, *options: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(GENERATE), "--today", f"{NOW:%Y-%m-%d}", *options, path],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
 
 

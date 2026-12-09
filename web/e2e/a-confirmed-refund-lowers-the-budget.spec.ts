@@ -25,7 +25,7 @@ const SIZES = {
     merchant: "MODA EJEMPLO MAC ES",
     category: "Ropa",
     time: "23:58",
-    paid: "2000,00",
+    paid: "2100,00",
     back: "950,00",
     backCents: 95000,
   },
