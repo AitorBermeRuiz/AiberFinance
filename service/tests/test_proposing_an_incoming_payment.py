@@ -172,8 +172,8 @@ def test_a_payment_equal_to_what_an_expected_refund_is_owed_goes_there_first(
     ]
     assert movement["proposal"] == {
         "basis": "expected_exact",
-        "reason": "Reembolso de CINES EJEMPLO ES del 31/10: está por cobrar y le falta "
-        "justo este importe.",
+        "reason": "Reembolso de CINES EJEMPLO ES del 31/10: estaba por cobrar y le "
+        "faltaba justo este importe.",
     }
 
 
@@ -209,8 +209,8 @@ def test_a_payment_that_fits_in_what_an_expected_refund_is_owed_goes_there_next(
     assert movement["splits"][0]["refund_of"] == cinema
     assert movement["proposal"] == {
         "basis": "expected",
-        "reason": "Reembolso de CINES EJEMPLO ES del 31/10: está por cobrar y este "
-        "pago cabe en lo que le falta.",
+        "reason": "Reembolso de CINES EJEMPLO ES del 31/10: estaba por cobrar y "
+        "este pago cabía en lo que le faltaba.",
     }
 
 

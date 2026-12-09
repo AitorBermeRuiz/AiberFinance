@@ -59,7 +59,7 @@ test("an expense marked expected refund says what is owed until a payment of tha
   await page.reload();
 
   await expect(pending.filter({ hasText: memo })).toContainText(
-    `Reembolso de ${merchant} del ${today}: está por cobrar y le falta justo este importe.`,
+    `Reembolso de ${merchant} del ${today}: estaba por cobrar y le faltaba justo este importe.`,
   );
   // Collected: the mark clears by itself.
   await expect(expense).toBeVisible();

@@ -63,10 +63,11 @@ def reason(
     raise ValueError(f"no reason for the basis {basis!r}")
 
 
-# Per basis of a proposed refund, what made the search choose its expense.
+# Per basis of a proposed refund, what made the search choose its expense, in the past:
+# the sentence is rebuilt on every read, and the mark may be gone by then.
 _WHY_THAT_EXPENSE = {
-    "expected_exact": "está por cobrar y le falta justo este importe",
-    "expected": "está por cobrar y este pago cabe en lo que le falta",
+    "expected_exact": "estaba por cobrar y le faltaba justo este importe",
+    "expected": "estaba por cobrar y este pago cabía en lo que le faltaba",
     "search": "el gasto más reciente de los últimos 30 días donde cabe",
 }
 
