@@ -28,6 +28,8 @@ from aiberfinance.trimming import trim
         # A long number written right against letters: the letters stay.
         ("TIENDA EJEMPLO REF00001111222 ES", "TIENDA EJEMPLO REF ES"),
         ("CARGO 4000123456789010EUR", "CARGO EUR"),
+        # A phone number goes with its "+": a merchant may write it in its name.
+        ("TIENDA EJEMPLO +00000000000 LU", "TIENDA EJEMPLO LU"),
         # An amount, a date or a time next to a long number is not part of it.
         ("25,00 4000 1234 5678 9010", "25,00"),
         ("03/11/2026 4000 1234 5678 9010", "03/11/2026"),

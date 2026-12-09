@@ -23,8 +23,9 @@ _TAX_ID = re.compile(
 # never joins either, and groups are taken whole (possessive), so the rule cannot split
 # one to make it fit. Letters written right against the number do not shield it, and
 # they stay: "REF00001111222" keeps "REF", which a rule on the merchant may look for.
+# A "+" in front goes with it: a merchant may write its phone number in its name.
 _GROUP = r"(?<!\d[.,:/-])\d{2,}+(?![.,:/-]\d)"
-_NUMBER = re.compile(rf"(?:\b[A-Z]{{2}}\d{{2}} ?|(?<!\d)){_GROUP}(?: {_GROUP})*")
+_NUMBER = re.compile(rf"(?:\b[A-Z]{{2}}\d{{2}} ?|(?<!\d)\+?){_GROUP}(?: {_GROUP})*")
 # A word whose digits are split by letters and add up to a long number goes whole,
 # before _NUMBER can take only its longest run: a bank writes a mandate reference in
 # two words, the second like "0000111A222333".
