@@ -13,8 +13,9 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each buys at its own merchant.
-  const merchant = `SUPERMERCADO EJEMPLO ${testInfo.project.name.toUpperCase()}`;
+  // Both screen sizes share one store and may run at once: each buys at its own merchant. None
+  // of the demo store's starts like it, so memory proposes nothing and it waits in Otros.
+  const merchant = `TIENDA PRESUPUESTO ${testInfo.project.name.toUpperCase()}`;
   // Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
   const cardPurchase = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por 12,40 EUR en ${merchant}.`;
   // Through the page's origin, which forwards /api to the service as in production.

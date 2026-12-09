@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { postChange } from "../../api/change.ts";
+import { sendChange } from "../../api/change.ts";
 import type { components } from "../../api/schema.ts";
-import { formatCents } from "../../format/cents.ts";
+import { MovementRow } from "./MovementRow.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
 
 type Inbox = components["schemas"]["Inbox"];
-type InboxMovement = components["schemas"]["InboxMovement"];
+type Category = components["schemas"]["Category"];
 type LoggedChange = components["schemas"]["LoggedChange"];
 
 type InboxRead = { state: "reading" } | { state: "failed" } | { state: "read"; inbox: Inbox };
@@ -18,6 +18,20 @@ export function InboxScreen() {
   // While a change is on its way: a second tap would be refused and hide the first's summary.
   const [busy, setBusy] = useState(false);
   const lastLoad = useRef(0);
+  const [expenseCategories, setExpenseCategories] = useState<Category[]>([]);
+
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (body) =>
+          body &&
+          setExpenseCategories(
+            body.categories.filter((category: Category) => category.kind === "expense"),
+          ),
+      )
+      .catch(() => {}); // without them the owner can still confirm what is proposed
+  }, []);
 
   // After every change, refused ones too: only the service knows what is pending now.
   const load = useCallback(() => {
@@ -41,10 +55,11 @@ export function InboxScreen() {
 
   useEffect(load, [load]);
 
-  // undoable: whether the change made can itself be undone (an undo cannot).
-  async function change(path: string, fallback: string, undoable: boolean) {
+  // undoable: whether the change made can itself be undone (an undo cannot). put: the body of
+  // a PUT; without one, a POST.
+  async function change(path: string, fallback: string, undoable: boolean, put?: object) {
     setBusy(true);
-    const answer = await postChange(path, fallback);
+    const answer = await sendChange(path, fallback, put);
     setOutcome(
       "change" in answer
         ? { text: answer.change.summary, ...(undoable && { undo: answer.change.change_id }) }
@@ -55,6 +70,11 @@ export function InboxScreen() {
   }
   const confirm = (id: number) =>
     change(`/api/movements/${id}/confirm`, "No se ha podido confirmar.", true);
+  const choose = (id: number, category: string, note: string) =>
+    change(`/api/movements/${id}/splits`, "No se ha podido cambiar la categoría.", true, {
+      category,
+      note,
+    });
   const undo = (changeId: number) =>
     change(`/api/changes/${changeId}/undo`, "No se ha podido deshacer.", false);
 
@@ -85,8 +105,10 @@ export function InboxScreen() {
               <MovementRow
                 key={movement.id}
                 movement={movement}
+                categories={expenseCategories}
                 busy={busy}
                 onConfirm={() => confirm(movement.id)}
+                onChoose={(category, note) => choose(movement.id, category, note)}
               />
             ))}
           </ul>
@@ -94,35 +116,6 @@ export function InboxScreen() {
       </section>
       <RecentChanges changes={changes} busy={busy} onUndo={undo} />
     </>
-  );
-}
-
-function MovementRow({
-  movement,
-  busy,
-  onConfirm,
-}: {
-  movement: InboxMovement;
-  busy: boolean;
-  onConfirm: () => void;
-}) {
-  const categories = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
-  // Money in names its contact. A transfer says neither who nor what.
-  const who =
-    movement.merchant ??
-    movement.contact ??
-    (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
-  return (
-    <li>
-      <span className="merchant">{who}</span>
-      <span className="amount">{formatCents(movement.amount_cents)}</span>
-      <span className="muted">{movement.date}</span>
-      <span className="muted">{categories}</span>
-      {movement.memo && <span className="muted">{movement.memo}</span>}
-      <button type="button" disabled={busy} onClick={onConfirm}>
-        Confirmar
-      </button>
-    </li>
   );
 }
 
