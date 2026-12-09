@@ -79,12 +79,12 @@ def generate(path: Path, seed: int, today: date) -> None:
         category, merchant, cheapest, dearest, _ = rng.choices(
             MERCHANTS, merchant_weights
         )[0]
-        store.add_expense(
+        store.add_movement(
             account_id=account_id,
             card_id=card_id,
             day=moment.date(),
             time=f"{moment:%H:%M}",
-            amount_cents=rng.randint(cheapest, dearest),
+            amount_cents=-rng.randint(cheapest, dearest),
             source="captured",
             merchant=merchant,
             category=category,

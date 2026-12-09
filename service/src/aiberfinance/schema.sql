@@ -93,10 +93,12 @@ CREATE TABLE category (
   CHECK (asset_id IS NULL OR kind = 'expense')
 ) STRICT;
 
--- Otros is fixed by the spec: the last step when proposing an expense. It cannot be
--- removed. Every other category is the owner's start-up data.
-INSERT INTO category (name, kind, description, permanent)
-VALUES ('Otros', 'expense', 'Lo que no encaja en ninguna otra categoría.', 1);
+-- Otros and Otros ingresos are fixed by the spec: the last step when proposing an
+-- expense and an incoming payment. They cannot be removed. Every other category is the
+-- owner's start-up data.
+INSERT INTO category (name, kind, description, permanent) VALUES
+  ('Otros', 'expense', 'Lo que no encaja en ninguna otra categoría.', 1),
+  ('Otros ingresos', 'income', 'Cualquier otro ingreso.', 1);
 
 -- Cap (glossary: tope) of an expense category, from the month it is valid.
 -- A month's cap is the row with the highest from_month not after it, while

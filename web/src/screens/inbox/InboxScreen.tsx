@@ -107,12 +107,18 @@ function MovementRow({
   onConfirm: () => void;
 }) {
   const categories = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
+  // Money in names its contact. A transfer says neither who nor what.
+  const who =
+    movement.merchant ??
+    movement.contact ??
+    (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
   return (
     <li>
-      <span className="merchant">{movement.merchant ?? "Sin comercio"}</span>
+      <span className="merchant">{who}</span>
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
       <span className="muted">{categories}</span>
+      {movement.memo && <span className="muted">{movement.memo}</span>}
       <button type="button" disabled={busy} onClick={onConfirm}>
         Confirmar
       </button>

@@ -1,77 +1,150 @@
 """Reads the raw text of a bank notice, moved from the previous bot. Patterns, no AI.
 
-Today it reads one Openbank date form ("el DD/MM HH:MM") and two kinds of notice;
-every other text reads to nothing.
+Today it reads the five kinds of Openbank notice that are a movement; every other text,
+the notices that are not a movement included, reads to nothing.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 MADRID = ZoneInfo("Europe/Madrid")
-_AMOUNT = r"(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})"
-_CARD_PURCHASE = re.compile(
-    r"^Openbank info: pago con tu tarjeta \*\*(\d{4}) el (\d{2})/(\d{2}) (\d{2}:\d{2}) "
-    rf"por {_AMOUNT} EUR en (.+)$"
-)
-_BIZUM_RECEIVED = re.compile(
-    rf"^Has recibido un Bizum de {_AMOUNT} EUR de (.+?) por (.+)$"
+_AMOUNT = r"(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})"
+# The day as the notice writes it, and a time that exists.
+_WHEN = r"el (?P<day>\S+) (?P<time>(?:[01]\d|2[0-3]):[0-5]\d)"
+_ACCOUNT = r"\*+\d{4}"  # the account's last digits: read past, never kept
+_MORE_INFO = r"(?:\. .*)?"  # what follows the movement: a phone number, settings tips
+
+# Each kind of notice that is a movement, and its sign: -1 money out, +1 money in.
+_MOVEMENTS = (
+    (  # card purchase
+        re.compile(
+            r"^Openbank info: pago con tu tarjeta \*\*(?P<card>\d{4}) "
+            rf"{_WHEN} por {_AMOUNT} EUR en (?P<merchant>.+)$"
+        ),
+        -1,
+    ),
+    (  # Bizum purchase
+        re.compile(
+            r"^Te informamos de que acabas de realizar una compra con BIZUM de "
+            rf"{_AMOUNT} EUR en (?P<merchant>.+)$"
+        ),
+        -1,
+    ),
+    (  # transfer made
+        re.compile(
+            rf"^Has realizado una transferencia inmediata por importe de {_AMOUNT} EUR "
+            rf"desde tu cuenta {_ACCOUNT} {_WHEN}{_MORE_INFO}$"
+        ),
+        -1,
+    ),
+    (  # received Bizum
+        re.compile(
+            # " ." is the bank's dot for a contact's missing second initial.
+            rf"^Has recibido un Bizum de {_AMOUNT} EUR de (?P<contact>.+?)(?: \.)? "
+            r"por (?P<memo>.+)$"
+        ),
+        +1,
+    ),
+    (  # received transfer
+        re.compile(
+            rf"^Transferencia de {_AMOUNT} EUR recibida en tu cuenta {_ACCOUNT}"
+            rf"{_MORE_INFO}$"
+        ),
+        +1,
+    ),
 )
 
 
 @dataclass(frozen=True)
-class CardPurchase:
+class NoticeMovement:
+    """The movement a notice tells of."""
+
     date: date
     time: str  # HH:MM
-    amount_cents: int  # positive: what the notice says was paid
-    merchant: str
-    card_last4: str
+    amount_cents: int  # signed, as the store keeps it: negative = money out
+    merchant: str | None = None
+    contact: str | None = None
+    memo: str | None = None
+    card_last4: str | None = None  # the card it was paid with, if any
 
 
-@dataclass(frozen=True)
-class BizumReceived:
-    date: date
-    time: str  # HH:MM
-    amount_cents: int
-    contact: str
-    memo: str
-
-
-def read_notice(
-    raw_text: str, received_at: datetime
-) -> CardPurchase | BizumReceived | None:
-    """Read a card purchase or a received Bizum; None for any other text."""
+def read_notice(raw_text: str, received_at: datetime) -> NoticeMovement | None:
+    """The movement a notice tells of; None for any other text."""
     text = " ".join(raw_text.split()).removesuffix(".")
     received = (
         received_at.replace(tzinfo=MADRID)
         if received_at.tzinfo is None
         else received_at.astimezone(MADRID)
     )
-
-    if m := _CARD_PURCHASE.match(text):
-        last4, day, month, hour, amount, merchant = m.groups()
-        # The notice has no year: a day later than the day after its arrival is from
-        # last year. One day of slack, as the two clocks can disagree around midnight.
-        tomorrow = received.date() + timedelta(days=1)
-        year = tomorrow.year - ((int(month), int(day)) > (tomorrow.month, tomorrow.day))
-        try:
-            day_of_purchase = date(year, int(month), int(day))
-            time.fromisoformat(hour)
-        except ValueError:
-            return None  # a day or time that does not exist is not a notice we can read
-        if not (cents := _cents(amount)):
-            return None  # nothing paid is not a movement
-        return CardPurchase(day_of_purchase, hour, cents, merchant, last4)
-
-    if m := _BIZUM_RECEIVED.match(text):
-        amount, contact, memo = m.groups()
-        # No date in the text: it happened when it arrived.
-        return BizumReceived(
-            received.date(), received.strftime("%H:%M"), _cents(amount), contact, memo
-        )
-
+    for pattern, sign in _MOVEMENTS:
+        if m := pattern.match(text):
+            return _movement(m.groupdict(), sign, received)
     return None
+
+
+def _movement(
+    groups: dict[str, str], sign: int, received: datetime
+) -> NoticeMovement | None:
+    """The movement from a pattern's named groups; None for a day that does not exist
+    or for nothing paid, as no movement can be zero."""
+    if "day" in groups:
+        day, time = _day(groups["day"], received), groups["time"]
+    else:  # no date in the text: it happened when it arrived
+        day, time = received.date(), received.strftime("%H:%M")
+    cents = _cents(groups["amount"])
+    if day is None or not cents:
+        return None
+    return NoticeMovement(
+        day,
+        time,
+        sign * cents,
+        merchant=groups.get("merchant"),
+        contact=groups.get("contact"),
+        memo=_memo(groups.get("memo"), groups.get("contact")),
+        card_last4=groups.get("card"),
+    )
+
+
+def _day(written: str, received: datetime) -> date | None:
+    """The day a notice writes, in any of its forms ('3/11', '03/11', '2026-11-03',
+    '03-11-2026'); None for a day that does not exist."""
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", written):
+            return date.fromisoformat(written)
+        if re.fullmatch(r"\d{2}-\d{2}-\d{4}", written):
+            return datetime.strptime(written, "%d-%m-%Y").date()
+        if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})", written):
+            day, month = int(m[1]), int(m[2])
+            # No year: a day later than the day after its arrival is from last year. One
+            # day of slack, as the two clocks can disagree around midnight.
+            tomorrow = received.date() + timedelta(days=1)
+            year = tomorrow.year - ((month, day) > (tomorrow.month, tomorrow.day))
+            return date(year, month, day)
+    except ValueError:
+        pass
+    return None
+
+
+def _memo(memo: str | None, contact: str | None) -> str | None:
+    """None for the bank's ways to write an empty memo: '-', or 'Bizum de' and the
+    start of the contact's name, with any case and accents."""
+    if memo is None or memo == "-":
+        return None
+    folded = _folded(memo)
+    if folded.startswith("bizum de ") and _folded(contact or "").startswith(
+        folded.removeprefix("bizum de ")
+    ):
+        return None
+    return memo
+
+
+def _folded(text: str) -> str:
+    """'Ana López' -> 'ana lopez'"""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def _cents(amount: str) -> int:

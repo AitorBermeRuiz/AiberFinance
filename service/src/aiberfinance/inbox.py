@@ -22,6 +22,8 @@ class InboxMovement(BaseModel):
     time: str | None
     amount_cents: int
     merchant: str | None
+    contact: str | None
+    memo: str | None
     splits: list[InboxSplit]
 
 
@@ -58,10 +60,10 @@ def _describe(movement: InboxMovement) -> str:
     """'SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros'"""
     day = date.fromisoformat(movement.date).strftime("%d/%m")
     categories = ", ".join(s.category or "Reembolso" for s in movement.splits)
-    return (
-        f"{movement.merchant or 'Sin comercio'} {_euros(abs(movement.amount_cents))} "
-        f"del {day} en {categories}"
-    )
+    who = movement.merchant or movement.contact
+    if who is None:  # a transfer says neither who nor what
+        who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
+    return f"{who} {_euros(abs(movement.amount_cents))} del {day} en {categories}"
 
 
 def _euros(cents: int) -> str:
