@@ -17,8 +17,11 @@ _TAX_ID = re.compile(
     r"|[ABCDEFGHJNPQRSUVW]-?\d{7}[0-9A-J])\b"  # CIF
 )
 # Digit groups of two or more joined by single spaces, after an optional IBAN country
-# prefix; a lone digit never joins, so "...9010 2" keeps its "2".
-_NUMBER = re.compile(r"\b(?:[A-Z]{2}\d{2} ?)?\d{2,}(?: \d{2,})*\b")
+# prefix; a lone digit never joins, so "...9010 2" keeps its "2". A group that opens
+# an amount, a date or a time ("25,00", "2026-11-03", "13:45") never joins either, and
+# groups are taken whole (possessive), so the rule cannot split one to make it fit.
+_GROUP = r"\d{2,}+(?![.,:/-]\d)"
+_NUMBER = re.compile(rf"\b(?:[A-Z]{{2}}\d{{2}} ?)?{_GROUP}(?: {_GROUP})*\b")
 
 
 def trim(text: str) -> str:
