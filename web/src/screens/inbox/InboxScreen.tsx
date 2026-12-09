@@ -52,7 +52,7 @@ export function InboxScreen() {
   useEffect(load, [load]);
 
   // undoable: whether the change made can itself be undone (an undo cannot). put: the body of
-  // a PUT; without one, a POST.
+  // a PUT; without one, a POST. Whether the service made the change.
   async function change(path: string, fallback: string, undoable: boolean, put?: object) {
     setBusy(true);
     const answer = await sendChange(path, fallback, put);
@@ -63,6 +63,7 @@ export function InboxScreen() {
     );
     setBusy(false);
     load();
+    return "change" in answer;
   }
   const confirm = (id: number) =>
     change(`/api/movements/${id}/confirm`, "No se ha podido confirmar.", true);

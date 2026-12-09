@@ -22,16 +22,16 @@ export function MovementRow({
   busy: boolean;
   onConfirm: () => void;
   onChoose: (category: string, note: string) => void;
-  /** Marks the expense expected refund, or clears the mark with neither field. */
-  onExpect: (expected: ExpectedRefund) => void;
+  /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
+  onExpect: (expected: ExpectedRefund) => Promise<boolean>;
 }) {
   // The form open under the row, if any.
   const [open, setOpen] = useState<"category" | "expected" | null>(null);
   const toggle = (form: "category" | "expected") => setOpen(open === form ? null : form);
-  // Marking does not confirm, so the row stays: its form closes instead.
-  const expect = (expected: ExpectedRefund) => {
-    setOpen(null);
-    onExpect(expected);
+  // Marking does not confirm, so the row stays: its form closes instead. Refused, it stays
+  // open with what was typed, to correct it.
+  const expect = async (expected: ExpectedRefund) => {
+    if (await onExpect(expected)) setOpen(null);
   };
   const proposed = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
   // Money in names its contact. A transfer says neither who nor what.
@@ -111,6 +111,14 @@ export function MovementRow({
               pattern="\d+([.,]\d{1,2})?"
               title="En euros, como 12,40"
               required
+              // Nothing expected back is no mark: the service would refuse it.
+              onChange={(event) =>
+                event.currentTarget.setCustomValidity(
+                  parseCents(event.currentTarget.value) === 0
+                    ? "Escribe un importe mayor que cero."
+                    : "",
+                )
+              }
             />
           </label>
           <button type="submit" disabled={busy}>

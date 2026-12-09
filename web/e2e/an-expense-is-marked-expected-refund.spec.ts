@@ -43,6 +43,20 @@ test("an expense marked expected refund says what is owed until a payment of tha
   const expense = pending.filter({ has: page.getByText(merchant, { exact: true }) });
   await expense.getByRole("button", { name: "Por cobrar" }).click();
   await page.screenshot({ path: screenshot(testInfo, "inbox-marking"), fullPage: true });
+  // Nothing expected back is no mark: the form says so before anything is sent.
+  const other = expense.getByLabel("Otro importe");
+  await other.fill("0");
+  await expense.getByRole("button", { name: "Guardar" }).click();
+  await expect(other).toHaveJSProperty("validationMessage", "Escribe un importe mayor que cero.");
+  // A refused amount stays typed, to correct it rather than type it again.
+  await other.fill("99,00");
+  await expense.getByRole("button", { name: "Guardar" }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: `No puedes esperar más de lo que costó: ${size.paid} €.` }),
+  ).toBeVisible();
+  await expect(other).toHaveValue("99,00");
   await expense.getByRole("button", { name: "1/2" }).click();
 
   await expect(
