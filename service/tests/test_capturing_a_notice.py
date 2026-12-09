@@ -168,9 +168,33 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
     ]
 
     assert [a.status_code for a in answers] == [200, 422, 200, 200]
+    assert_nowhere("0000", answers, store_path)
+
+
+def test_a_long_number_in_a_notice_is_cut_before_the_movement_is_stored(
+    api: TestClient, capture: Capture, store_path: Path
+) -> None:
+    notice = CARD_PURCHASE.replace(
+        "SUPERMERCADO EJEMPLO ES", "TIENDA EJEMPLO 4000 1234 5678 9010 ES"
+    )
+    created = capture(notice)
+    inbox = api.get("/api/inbox")
+    answers = [
+        created,
+        inbox,
+        api.post(f"/api/movements/{created.json()['movement_id']}/confirm"),
+    ]
+
+    assert inbox.json()["movements"][0]["merchant"] == "TIENDA EJEMPLO ES"
+    # Fragments, so that a number cut only in part is caught too.
+    for fragment in ("4000 1234", "5678 9010", "9010"):
+        assert_nowhere(fragment, answers, store_path)
+
+
+def assert_nowhere(text: str, answers: list[httpx2.Response], store_path: Path) -> None:
+    """No answer and no stored text holds text; only card.last4 may (ADR 0009)."""
     for answer in answers:
-        assert "0000" not in answer.text
-    # Every text in every table; only card.last4 may hold them (ADR 0009).
+        assert text not in answer.text
     with sqlite3.connect(store_path) as connection:
         tables = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
@@ -181,4 +205,4 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
             for row in cursor:
                 for column, value in zip(columns, row, strict=True):
                     if (table, column) != ("card", "last4") and isinstance(value, str):
-                        assert "0000" not in value, f"{table}.{column}"
+                        assert text not in value, f"{table}.{column}"
