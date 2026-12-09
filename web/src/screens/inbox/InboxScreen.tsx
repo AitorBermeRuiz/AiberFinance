@@ -51,7 +51,7 @@ export function InboxScreen() {
     load();
   }
 
-  const lastChange = outcome.undo;
+  const lastChangeId = outcome.undo;
   return (
     <>
       <section className="card" aria-busy={read.state === "reading"}>
@@ -61,11 +61,11 @@ export function InboxScreen() {
         </p>
         <div className="outcome">
           <p role="status">{outcome.text}</p>
-          {lastChange !== undefined && (
+          {lastChangeId !== undefined && (
             <button
               type="button"
               aria-label="Deshacer el último cambio"
-              onClick={() => undo(lastChange)}
+              onClick={() => undo(lastChangeId)}
             >
               Deshacer
             </button>

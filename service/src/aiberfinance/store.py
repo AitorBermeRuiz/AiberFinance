@@ -190,11 +190,11 @@ class Store:
             if touched_later:
                 return "changed_after"
             before: dict[str, list[dict[str, Any]]] = json.loads(before_json)
-            now_rows = {}
+            rows_before_undo = {}
             for table, rows in before.items():
                 if table not in UNDOABLE_TABLES:
                     raise ValueError(f"change {change_id} holds rows of {table!r}")
-                now_rows[table] = [
+                rows_before_undo[table] = [
                     dict(row)
                     for row in connection.execute(
                         f"SELECT * FROM {table} WHERE id IN "
@@ -211,7 +211,7 @@ class Store:
             cursor = connection.execute(
                 "INSERT INTO change_log (changed_at, action, summary, before_json) "
                 "VALUES (?, 'undo', ?, ?)",
-                (moment, summary, json.dumps(now_rows)),
+                (moment, summary, json.dumps(rows_before_undo)),
             )
             assert cursor.lastrowid is not None
             return cursor.lastrowid

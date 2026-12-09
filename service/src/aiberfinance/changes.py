@@ -33,12 +33,14 @@ class CannotUndo(Exception):
     pass
 
 
-RECENT = 50  # enough to find a wrong tap; older changes stay in the log
+RECENT_LIMIT = 50  # enough to find a wrong tap; older changes stay in the log
 
 
 def read_recent_changes(store: Store) -> RecentChanges:
     return RecentChanges(
-        changes=[LoggedChange.model_validate(c) for c in store.recent_changes(RECENT)]
+        changes=[
+            LoggedChange.model_validate(c) for c in store.recent_changes(RECENT_LIMIT)
+        ]
     )
 
 
