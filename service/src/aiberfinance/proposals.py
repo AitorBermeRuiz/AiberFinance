@@ -1,6 +1,6 @@
 """Proposals: what the code proposes for a new movement, and why in one sentence."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Any, Literal, NamedTuple
 
@@ -9,7 +9,8 @@ from aiberfinance.store import Store
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
-    # Where it comes from: 'memory', 'search', or 'fallback' when no step applies.
+    # Where it comes from: 'memory', 'expected_exact', 'expected', 'search', or
+    # 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
 
@@ -44,15 +45,12 @@ def reason(
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund."""
-    if basis == "search":
+    if basis in _WHY_THAT_EXPENSE:
         if refund_of is None:
             return "Se propuso como reembolso de un gasto que ya no existe."
         who = refund_of["who"] or "un gasto sin comercio"
         day = date.fromisoformat(refund_of["date"]).strftime("%d/%m")
-        return (
-            f"Reembolso de {who} del {day}: el gasto más reciente de los últimos 30 "
-            "días donde cabe."
-        )
+        return f"Reembolso de {who} del {day}: {_WHY_THAT_EXPENSE[basis]}."
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
@@ -63,6 +61,14 @@ def reason(
     if basis == "fallback":
         return f"No se parece a nada confirmado: va a {category}."
     raise ValueError(f"no reason for the basis {basis!r}")
+
+
+# Per basis of a proposed refund, what made the search choose its expense.
+_WHY_THAT_EXPENSE = {
+    "expected_exact": "está por cobrar y le falta justo este importe",
+    "expected": "está por cobrar y este pago cabe en lo que le falta",
+    "search": "el gasto más reciente de los últimos 30 días donde cabe",
+}
 
 
 def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | None:
@@ -106,16 +112,56 @@ def _memo_key(memo: str) -> tuple[str, ...]:
     return tuple(memo.casefold().split())
 
 
+def _expected_refund_owed_just_that(
+    store: Store, day: date, amount_cents: int
+) -> Proposal | None:
+    """Step 3: an expense marked expected refund that is still owed exactly the
+    payment."""
+    return _refund_of_the_latest(
+        "expected_exact",
+        (
+            expense
+            for expense in store.refund_candidates(day, amount_cents)
+            if expense["owed_cents"] == amount_cents
+        ),
+    )
+
+
+def _expected_refund_it_fits(
+    store: Store, day: date, amount_cents: int
+) -> Proposal | None:
+    """Step 6: another expense marked expected refund, when the payment fits in what
+    it is still owed. Never an asset's expense: only its tenant's rule settles those."""
+    return _refund_of_the_latest(
+        "expected",
+        (
+            expense
+            for expense in store.refund_candidates(day, amount_cents)
+            if (expense["owed_cents"] or 0) >= amount_cents and not expense["of_asset"]
+        ),
+    )
+
+
 def _latest_expense_it_fits(
     store: Store, day: date, amount_cents: int
 ) -> Proposal | None:
     """Step 9: the most recent of the expenses the payment can pay back."""
-    candidates = store.refund_candidates(day, amount_cents)
-    return Proposal(None, "search", refund_of=candidates[0]) if candidates else None
+    return _refund_of_the_latest("search", store.refund_candidates(day, amount_cents))
 
 
-# Steps 1 to 8 of the spec's order come with their tickets, each in its place.
+def _refund_of_the_latest(
+    basis: str, expenses: Iterable[dict[str, Any]]
+) -> Proposal | None:
+    """The refund of the first of those expenses, which come the latest first."""
+    expense = next(iter(expenses), None)
+    return Proposal(None, basis, refund_of=expense["id"]) if expense else None
+
+
+# Steps 1, 2, 4, 5, 7 and 8 of the spec's order come with their tickets, each in its
+# place.
 _INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
+    _expected_refund_owed_just_that,
+    _expected_refund_it_fits,
     _latest_expense_it_fits,
 )
 
