@@ -1,8 +1,10 @@
 from pathlib import Path
 
+import pytest
+from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA
 from fastapi.testclient import TestClient
 
-from aiberfinance.api import create_app
+from aiberfinance.api import app_from_env, create_app
 
 
 def test_a_fresh_store_answers_an_empty_inbox(
@@ -44,3 +46,19 @@ def test_an_existing_store_opens_without_changing_its_data(store_path: Path) -> 
 
     assert response.json() == {"count": 0, "movements": []}
     assert store_path.read_bytes() == before
+
+
+def test_the_environment_names_the_store_and_its_start_up_data(
+    store_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The way the deployed service starts: uvicorn's factory reads the environment.
+    monkeypatch.setenv("AIBERFINANCE_STORE", str(store_path))
+    monkeypatch.setenv("AIBERFINANCE_CAPTURE_TOKEN", CAPTURE_TOKEN)
+    monkeypatch.setenv("AIBERFINANCE_STARTUP_DATA", str(DEMO_STARTUP_DATA))
+
+    with TestClient(app_from_env()) as api:
+        budget = api.get("/api/budget").json()
+
+    assert store_path.exists()
+    # Otros comes with the schema; Alimentación only with the start-up data.
+    assert "Alimentación" in [row["category"] for row in budget["categories"]]
