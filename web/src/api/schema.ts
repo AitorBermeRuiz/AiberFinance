@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Movement */
+        get: operations["get_movement_api_movements__movement_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/confirm": {
         parameters: {
             query?: never;
@@ -49,6 +66,23 @@ export interface paths {
         put?: never;
         /** Confirm */
         post: operations["confirm_api_movements__movement_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose */
+        put: operations["choose_api_movements__movement_id__splits_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -83,6 +117,23 @@ export interface paths {
         put?: never;
         /** Undo */
         post: operations["undo_api_changes__change_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Categories */
+        get: operations["get_categories_api_categories_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -130,6 +181,33 @@ export interface components {
             /** Movement Id */
             movement_id?: number | null;
         };
+        /** Categories */
+        Categories: {
+            /** Categories */
+            categories: components["schemas"]["Category"][];
+        };
+        /** Category */
+        Category: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income";
+            /** Description */
+            description: string;
+        };
+        /**
+         * CategoryChoice
+         * @description What the owner chose for an expense: its category, and why if they wish.
+         */
+        CategoryChoice: {
+            /** Category */
+            category: string;
+            /** Note */
+            note?: string | null;
+        };
         /** CategorySpent */
         CategorySpent: {
             /** Category */
@@ -157,10 +235,23 @@ export interface components {
             /** Count */
             count: number;
             /** Movements */
-            movements: components["schemas"]["InboxMovement"][];
+            movements: components["schemas"]["Movement"][];
         };
-        /** InboxMovement */
-        InboxMovement: {
+        /** LoggedChange */
+        LoggedChange: {
+            /** Id */
+            id: number;
+            /** Changed At */
+            changed_at: string;
+            /** Summary */
+            summary: string;
+            /** Undone */
+            undone: boolean;
+            /** Is Undo */
+            is_undo: boolean;
+        };
+        /** Movement */
+        Movement: {
             /** Id */
             id: number;
             /** Account */
@@ -179,30 +270,23 @@ export interface components {
             contact: string | null;
             /** Memo */
             memo: string | null;
+            /** Status */
+            status: string;
+            /** Note */
+            note: string | null;
             /** Splits */
-            splits: components["schemas"]["InboxSplit"][];
+            splits: components["schemas"]["Split"][];
+            proposal: components["schemas"]["MovementProposal"] | null;
         };
-        /** InboxSplit */
-        InboxSplit: {
-            /** Amount Cents */
-            amount_cents: number;
-            /** Kind */
-            kind: string;
-            /** Category */
-            category: string | null;
-        };
-        /** LoggedChange */
-        LoggedChange: {
-            /** Id */
-            id: number;
-            /** Changed At */
-            changed_at: string;
-            /** Summary */
-            summary: string;
-            /** Undone */
-            undone: boolean;
-            /** Is Undo */
-            is_undo: boolean;
+        /**
+         * MovementProposal
+         * @description What the code proposed, as proposed: the owner's choice is in the splits.
+         */
+        MovementProposal: {
+            /** Basis */
+            basis: string;
+            /** Reason */
+            reason: string;
         };
         /** Notice */
         Notice: {
@@ -220,6 +304,15 @@ export interface components {
         RecentChanges: {
             /** Changes */
             changes: components["schemas"]["LoggedChange"][];
+        };
+        /** Split */
+        Split: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Kind */
+            kind: string;
+            /** Category */
+            category: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -298,6 +391,37 @@ export interface operations {
             };
         };
     };
+    get_movement_api_movements__movement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Movement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirm_api_movements__movement_id__confirm_post: {
         parameters: {
             query?: never;
@@ -308,6 +432,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_movements__movement_id__splits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -376,6 +535,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_categories_api_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categories"];
                 };
             };
         };

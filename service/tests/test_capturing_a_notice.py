@@ -20,6 +20,14 @@ from aiberfinance.api import create_app
 from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]
+PROPOSED_IN_OTROS = {
+    "basis": "fallback",
+    "reason": "No se parece a nada confirmado: va a Otros.",
+}
+PROPOSED_IN_OTROS_INGRESOS = {
+    "basis": "fallback",
+    "reason": "Los ingresos aún no se proponen: van a Otros ingresos.",
+}
 
 
 def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
@@ -42,9 +50,12 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "merchant": "SUPERMERCADO EJEMPLO ES",
                 "contact": None,
                 "memo": None,
+                "status": "pending",
+                "note": None,
                 "splits": [
                     {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
                 ],
+                "proposal": PROPOSED_IN_OTROS,
             }
         ],
     }
@@ -67,9 +78,12 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             "merchant": None,
             "contact": "Ana López G.",
             "memo": "Cena",
+            "status": "pending",
+            "note": None,
             "splits": [
                 {"amount_cents": 2500, "kind": "income", "category": "Otros ingresos"}
             ],
+            "proposal": PROPOSED_IN_OTROS_INGRESOS,
         }
     ]
 
@@ -88,6 +102,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "splits": [
                     {"amount_cents": 4735, "kind": "expense", "category": "Otros"}
                 ],
+                "proposal": PROPOSED_IN_OTROS,
             },
         ),
         (
@@ -101,6 +116,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "splits": [
                     {"amount_cents": 125000, "kind": "expense", "category": "Otros"}
                 ],
+                "proposal": PROPOSED_IN_OTROS,
             },
         ),
         (
@@ -118,6 +134,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                         "category": "Otros ingresos",
                     }
                 ],
+                "proposal": PROPOSED_IN_OTROS_INGRESOS,
             },
         ),
     ],
@@ -134,6 +151,8 @@ def test_every_other_openbank_movement_is_pending_in_the_openbank_account(
             "account": "Openbank",
             "card": None,
             "memo": None,
+            "status": "pending",
+            "note": None,
             **movement,
         }
     ]
@@ -245,6 +264,7 @@ def test_a_movement_in_a_category_the_store_lacks_is_refused_and_stores_nothing(
             source="manual",
             merchant="BAR EJEMPLO ES",
             category=category,
+            basis="fallback",
             status="pending",
             created_at=NOW,
         )

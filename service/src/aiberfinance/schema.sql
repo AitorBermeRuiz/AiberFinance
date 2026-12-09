@@ -266,7 +266,8 @@ CREATE TABLE proposal (
   movement_id   INTEGER NOT NULL REFERENCES movement(id) ON DELETE CASCADE,
   author        TEXT NOT NULL CHECK (author IN ('code', 'ai')),
   -- Where it comes from. Today: 'rule', 'built_in', 'memory', 'search',
-  -- 'series', 'rule_expected', 'ai'. Open list, no CHECK.
+  -- 'series', 'rule_expected', 'ai', and 'fallback' for Otros or Otros ingresos
+  -- when no step applies. Open list, no CHECK.
   basis         TEXT,
   rule_id       INTEGER REFERENCES rule(id) ON DELETE SET NULL,
   amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0),

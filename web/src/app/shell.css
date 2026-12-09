@@ -98,8 +98,36 @@ nav {
   justify-self: start;
 }
 
+/* A row's buttons, and the form to choose another category, across the whole row. */
+.rows .actions,
+.rows .wide {
+  grid-column: 1 / -1;
+}
+
+.rows .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+label {
+  display: grid;
+  gap: 2px;
+}
+
+select,
+input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: 6px 10px;
+}
+
 nav [aria-current="page"],
-.rows button {
+.rows button:not([aria-expanded]) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--bg);

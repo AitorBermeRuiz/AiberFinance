@@ -12,6 +12,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from aiberfinance.notice_reader import MADRID
+from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")
@@ -79,6 +80,12 @@ def generate(path: Path, seed: int, today: date) -> None:
         category, merchant, cheapest, dearest, _ = rng.choices(
             MERCHANTS, merchant_weights
         )[0]
+        # The pending ones are proposed as a captured notice is; the history before
+        # them came without a proposal.
+        pending = position >= first_pending
+        proposal = (
+            propose_expense(store, merchant=merchant, memo=None) if pending else None
+        )
         store.add_movement(
             account_id=account_id,
             card_id=card_id,
@@ -87,8 +94,9 @@ def generate(path: Path, seed: int, today: date) -> None:
             amount_cents=-rng.randint(cheapest, dearest),
             source="captured",
             merchant=merchant,
-            category=category,
-            status="pending" if position >= first_pending else "confirmed",
+            category=proposal.category if proposal else category,
+            basis=proposal.basis if proposal else None,
+            status="pending" if pending else "confirmed",
             created_at=moment,  # its notice arrives as it is paid
         )
 

@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from aiberfinance.budget import Budget, read_budget
+from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import CaptureAnswer, Notice, capture_notice
 from aiberfinance.changes import (
     CannotUndo,
@@ -23,12 +23,16 @@ from aiberfinance.changes import (
     undo_change,
 )
 from aiberfinance.inbox import (
+    CategoryChoice,
     Inbox,
-    NoSuchMovement,
+    NoSuchCategory,
+    NotAnExpense,
     NotPending,
+    choose_category,
     confirm_movement,
     read_inbox,
 )
+from aiberfinance.movements import Movement, NoSuchMovement, read_movement
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.store import Store
 
@@ -95,6 +99,13 @@ def create_app(
     def get_inbox() -> Inbox:
         return read_inbox(store)
 
+    @app.get("/api/movements/{movement_id}")
+    def get_movement(movement_id: int) -> Movement:
+        try:
+            return read_movement(store, movement_id)
+        except NoSuchMovement as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: int) -> Change:
         try:
@@ -103,6 +114,17 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(error)) from None
         except NotPending as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @app.put("/api/movements/{movement_id}/splits")
+    def choose(movement_id: int, choice: CategoryChoice) -> Change:
+        try:
+            return choose_category(store, movement_id, choice, now())
+        except NoSuchMovement as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        except NotAnExpense as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+        except NoSuchCategory as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
 
     @app.get("/api/changes")
     def get_changes() -> RecentChanges:
@@ -116,6 +138,10 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(error)) from None
         except CannotUndo as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @app.get("/api/categories")
+    def get_categories() -> Categories:
+        return read_categories(store)
 
     @app.get("/api/budget")
     def get_budget(

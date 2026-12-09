@@ -6,8 +6,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.notice_reader import read_notice
+from aiberfinance.proposals import OTROS_INGRESOS, propose_expense
 from aiberfinance.store import Store
-from aiberfinance.trimming import trim
+from aiberfinance.trimming import trimmed
 
 
 class Notice(BaseModel):
@@ -39,7 +40,12 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         card_id, account_id = card or (None, None)
     if account_id is None:
         return IGNORED  # not one account or card of ours: the statement brings it later
-    # No rule, memory or AI yet: the proposal falls through to Otros or Otros ingresos.
+    merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
+    proposal = (
+        propose_expense(store, merchant=merchant, memo=memo)
+        if parsed.amount_cents < 0
+        else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
+    )
     movement_id = store.add_movement(
         account_id=account_id,
         card_id=card_id,
@@ -47,16 +53,12 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         time=parsed.time,
         amount_cents=parsed.amount_cents,
         source="captured",
-        merchant=_trimmed(parsed.merchant),
-        contact=_trimmed(parsed.contact),
-        memo=_trimmed(parsed.memo),
-        category="Otros" if parsed.amount_cents < 0 else "Otros ingresos",
+        merchant=merchant,
+        contact=trimmed(parsed.contact),
+        memo=memo,
+        category=proposal.category,
+        basis=proposal.basis,
         status="pending",
         created_at=now,
     )
     return CaptureAnswer(status="created", movement_id=movement_id)
-
-
-def _trimmed(text: str | None) -> str | None:
-    """The text trimmed, or None when nothing is left of it."""
-    return trim(text or "") or None
