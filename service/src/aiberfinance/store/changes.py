@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.movements import REFUNDED
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset({"movement", "split", "proposal"})
@@ -99,17 +100,22 @@ class ChangesStore(StoreBase):
 
     def delete(
         self, movement_id: int, *, summary: str, changed_at: datetime
-    ) -> int | None:
+    ) -> int | Literal["has_refunds"] | None:
         """Delete a movement, its splits and proposals (they cascade), logging their
-        rows for undo; the change id, or None when there is no such movement."""
-        # shortcut: a refund or transfer pair pointing at it fails the foreign key;
-        # handle it when those tickets create such rows.
+        rows for undo; the change id, None when there is no such movement, or
+        has_refunds for an expense refunds point at: they would point at nothing."""
+        # shortcut: a transfer pair pointing at it fails the foreign key; handle it
+        # when transfers create such rows.
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             before = _rows_of(connection, movement_id)
             if not before["movement"]:
                 return None
+            if connection.execute(
+                "SELECT 1 FROM split WHERE refund_of_id = ? LIMIT 1", (movement_id,)
+            ).fetchone():
+                return "has_refunds"
             connection.execute("DELETE FROM movement WHERE id = ?", (movement_id,))
             return _log_change(connection, "delete", summary, before, changed_at)
 
@@ -139,11 +145,22 @@ class ChangesStore(StoreBase):
 
     def undo(
         self, change_id: int, *, summary: str, changed_at: datetime
-    ) -> int | Literal["already_undone", "changed_after", "is_an_undo"]:
+    ) -> int | Literal["already_undone", "changed_after", "is_an_undo", "refund_gone"]:
         """Put back the rows a change touched, as they were, and log the undo as a
         change of its own; its id. Refused when the change was already undone, when
-        a later change touched one of its movements, so newer work is kept, or when
-        it is an undo itself: the owner redoes the change instead."""
+        a later change touched one of its movements, so newer work is kept, when it
+        is an undo itself: the owner redoes the change instead, or when a refund it
+        puts back would point at an expense deleted since or pay back more than the
+        expense cost, as other refunds took its place."""
+        try:
+            return self._undo(change_id, summary, changed_at)
+        # Raised inside the transaction, so nothing restored before it is kept.
+        except (sqlite3.IntegrityError, _RefundGone):
+            return "refund_gone"
+
+    def _undo(
+        self, change_id: int, summary: str, changed_at: datetime
+    ) -> int | Literal["already_undone", "changed_after", "is_an_undo"]:
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -184,6 +201,17 @@ class ChangesStore(StoreBase):
                 ]
                 for row in rows:
                     _restore(connection, table, row)
+            over_refunded = connection.execute(
+                f"""
+                SELECT 1 FROM movement m
+                 WHERE m.id IN (SELECT value ->> '$.refund_of_id'
+                                  FROM json_each(:before, '$.split'))
+                   AND {REFUNDED} > -m.amount_cents
+                """,
+                {"before": before_json},
+            ).fetchone()
+            if over_refunded:
+                raise _RefundGone
             moment = changed_at.strftime("%Y-%m-%d %H:%M")
             connection.execute(
                 "UPDATE change_log SET undone_at = ? WHERE id = ?", (moment, change_id)
@@ -200,18 +228,26 @@ class ChangesStore(StoreBase):
 def _rows_of(
     connection: sqlite3.Connection, movement_id: int
 ) -> dict[str, list[dict[str, Any]]]:
-    """A movement's rows and those pointing at it, in the order undo restores them."""
+    """A movement's rows and those pointing at it, in the order undo restores them.
+    The proposals of refunds proposed for it too: deleting it unlinks them."""
     return {
         table: [
             dict(row)
             for row in connection.execute(
-                f"SELECT * FROM {table} WHERE "  # literals of this module
-                f"{'id' if table == 'movement' else 'movement_id'} = ?",
-                (movement_id,),
+                f"SELECT * FROM {table} WHERE {where}",  # literals of this module
+                {"id": movement_id},
             )
         ]
-        for table in ("movement", "split", "proposal")
+        for table, where in (
+            ("movement", "id = :id"),
+            ("split", "movement_id = :id"),
+            ("proposal", "movement_id = :id OR refund_of_id = :id"),
+        )
     }
+
+
+class _RefundGone(Exception):
+    pass
 
 
 def _log_change(

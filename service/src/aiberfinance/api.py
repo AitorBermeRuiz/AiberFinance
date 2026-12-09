@@ -40,6 +40,7 @@ from aiberfinance.inbox import (
     read_inbox,
 )
 from aiberfinance.movements import (
+    CannotDelete,
     HandEntry,
     InvalidEntry,
     Movement,
@@ -140,6 +141,8 @@ def create_app(
             return delete_movement(store, movement_id, now())
         except NoSuchMovement as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        except CannotDelete as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
 
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: int) -> Change:

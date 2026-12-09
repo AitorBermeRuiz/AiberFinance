@@ -72,6 +72,10 @@ class InvalidEntry(Exception):
     pass
 
 
+class CannotDelete(Exception):
+    pass
+
+
 class HandEntry(BaseModel):
     """What the owner types with "+". A chosen category confirms it; without one it
     waits in the inbox with a proposal."""
@@ -151,6 +155,11 @@ def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
     change_id = store.delete(movement_id, summary=summary, changed_at=now)
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
+    if change_id == "has_refunds":
+        raise CannotDelete(
+            "No se puede borrar un gasto con reembolsos: pasa antes esos reembolsos a "
+            "otro gasto o a ingreso."
+        )
     return Change(change_id=change_id, summary=summary)
 
 

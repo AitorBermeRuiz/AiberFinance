@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import CARD_PURCHASE
+from conftest import BIZUM_RECEIVED, CARD_PURCHASE
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -126,3 +126,59 @@ def test_the_recent_changes_come_newest_first_saying_which_were_undone(
             },
         ]
     }
+
+
+REFUND_GONE = (
+    "No se puede deshacer: el gasto de ese reembolso ya no existe o ya no tiene "
+    "sitio para él."
+)
+
+
+def test_undo_never_points_a_refund_at_an_expense_deleted_afterwards(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    corrected = api.put(
+        f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"}
+    ).json()["change_id"]
+    api.delete(f"/api/movements/{dinner}")  # no refund points at it now
+
+    answer = api.post(f"/api/changes/{corrected}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": REFUND_GONE}
+    movement = api.get(f"/api/movements/{payment}").json()
+    assert movement["splits"][0]["kind"] == "income"  # nothing half restored
+
+
+def test_undoing_the_delete_of_a_refund_whose_expense_is_gone_is_refused(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    deleted = api.delete(f"/api/movements/{payment}").json()["change_id"]
+    api.delete(f"/api/movements/{dinner}")
+
+    answer = api.post(f"/api/changes/{deleted}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": REFUND_GONE}
+    assert api.get(f"/api/movements/{payment}").status_code == 404
+
+
+def test_undo_never_refunds_an_expense_beyond_its_amount(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    first = capture(BIZUM_RECEIVED).json()["movement_id"]
+    corrected = api.put(
+        f"/api/movements/{first}/splits", json={"category": "Otros ingresos"}
+    ).json()["change_id"]
+    capture(BIZUM_RECEIVED)  # now the refund of the dinner: 15 € left
+
+    answer = api.post(f"/api/changes/{corrected}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": REFUND_GONE}
+    assert api.get(f"/api/movements/{dinner}").json()["remaining_cents"] == 1500
