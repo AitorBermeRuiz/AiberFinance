@@ -1,5 +1,5 @@
-import { join } from "node:path";
-import { expect, type TestInfo, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { screenshot } from "./screenshot.ts";
 
 // Today in Madrid as the notice writes it ("08/12"): the budget shows this month only.
 // en-GB, because es-ES drops the day's leading zero ("8/12") whatever 2-digit says.
@@ -27,11 +27,12 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
-  const row = page.getByRole("listitem").filter({ hasText: merchant });
+  const pending = page.getByRole("list", { name: "Por revisar" }).getByRole("listitem");
+  const row = pending.filter({ hasText: merchant });
   await expect(row).toContainText(/-12,40\s€/);
   await expect(row).toContainText("Otros");
   // The demo store's pending purchases wait beside it: more rows than the two sizes can add.
-  expect(await page.getByRole("listitem").count()).toBeGreaterThan(2);
+  expect(await pending.count()).toBeGreaterThan(2);
   await page.screenshot({ path: screenshot(testInfo, "inbox"), fullPage: true });
 
   await row.getByRole("button", { name: "Confirmar" }).click();
@@ -51,13 +52,3 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   await expect(otros).not.toContainText("0,00 €");
   await page.screenshot({ path: screenshot(testInfo, "budget"), fullPage: true });
 });
-
-// From the test directory, not the cwd, so they always land in the git-ignored web/screenshots/.
-function screenshot(testInfo: TestInfo, screen: string): string {
-  return join(
-    testInfo.project.testDir,
-    "..",
-    "screenshots",
-    `${screen}-${testInfo.project.name}.png`,
-  );
-}

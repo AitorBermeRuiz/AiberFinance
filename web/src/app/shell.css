@@ -11,8 +11,21 @@ body {
 }
 
 h1,
+h2,
 p {
   margin: 0;
+}
+
+h2 {
+  font-size: 1rem;
+}
+
+/* The last change's summary with its undo button beside it. */
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
 }
 
 .shell {
