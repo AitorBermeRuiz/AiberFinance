@@ -3,12 +3,19 @@ import "./shell.css";
 import { useState } from "react";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
+import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 
-const screens = { inbox: "Bandeja", budget: "Presupuesto" } as const;
+// Each screen's button: its text, and a name for screen readers when the text is a sign.
+const screens = {
+  inbox: { text: "Bandeja", label: undefined, show: InboxScreen },
+  budget: { text: "Presupuesto", label: undefined, show: BudgetScreen },
+  newMovement: { text: "+", label: "Apuntar un movimiento", show: NewMovementScreen },
+} as const;
 type Screen = keyof typeof screens;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
+  const Shown = screens[screen].show;
   return (
     <div className="shell">
       <header>
@@ -18,15 +25,18 @@ export function App() {
             <button
               key={name}
               type="button"
+              aria-label={screens[name].label}
               aria-current={screen === name ? "page" : undefined}
               onClick={() => setScreen(name)}
             >
-              {screens[name]}
+              {screens[name].text}
             </button>
           ))}
         </nav>
       </header>
-      <main>{screen === "inbox" ? <InboxScreen /> : <BudgetScreen />}</main>
+      <main>
+        <Shown />
+      </main>
     </div>
   );
 }
