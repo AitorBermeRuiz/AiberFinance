@@ -118,6 +118,10 @@ def test_the_log_keeps_what_was_proposed_after_the_owner_corrects(
         ("Bar Ejemplo ES", "BAR EJEMPLO ES", True),
         ("BAR EJEMPLO ES", "BAR OTRO ES", False),
         ("TIENDA EJEMPLO ES", "PANADERIA EJEMPLO ES", False),
+        ("PANADERIA LA ESPIGA CIUDAD ES", "PANADERIA LA ESPIGA OTRA CIUDAD ES", True),
+        ("PANADERIA LA ESPIGA ES", "PANADERIA LA ROSA ES", False),
+        ("BAR DE EJEMPLO ES", "BAR DE OTRO ES", False),
+        ("PASARELA *STREAMING ES", "PASARELA *TIENDA ROPA ES", False),
     ],
 )
 def test_memory_knows_a_merchant_whose_text_varies_between_charges(
@@ -157,3 +161,27 @@ def test_an_expense_without_a_merchant_is_remembered_by_its_memo(
 
     assert proposed == Proposal("Ocio", "memory")
     assert unknown == Proposal("Otros", "fallback")
+
+
+def test_memory_takes_the_expense_entered_last_on_the_same_day(
+    api: TestClient, store_path: Path
+) -> None:
+    store = Store(store_path)
+    for time, category in (("09:00", "Otros"), (None, "Ocio")):
+        store.add_movement(
+            account_id=3,  # Efectivo
+            card_id=None,
+            day=NOW.date(),
+            time=time,
+            amount_cents=-2000,
+            source="manual",
+            memo="Cena",
+            category=category,
+            basis=None,
+            status="confirmed",
+            created_at=NOW,
+        )
+
+    assert propose_expense(store, merchant=None, memo="Cena") == Proposal(
+        "Ocio", "memory"
+    )

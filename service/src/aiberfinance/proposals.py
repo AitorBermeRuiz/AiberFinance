@@ -29,6 +29,8 @@ def reason(basis: str, category: str, merchant: str | None, memo: str | None) ->
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
+    if basis == "fallback" and category == OTROS_INGRESOS.category:
+        return f"Los ingresos aún no se proponen: van a {category}."
     if basis == "fallback":
         return f"No se parece a nada confirmado: va a {category}."
     raise ValueError(f"no reason for the basis {basis!r}")
@@ -56,15 +58,19 @@ def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | 
 
 def _merchant_key(merchant: str) -> tuple[str, ...]:
     """Two charges are at the same merchant when they share the first word and, if it is
-    made of letters only, the second, in any case and without the country code a card
-    notice ends with. What varies between charges comes later: the city, or a reference,
+    made of letters only, the next one that is not an article or a preposition, in any
+    case and without the country code a card notice ends with or the '*' that follows a
+    payment service. What varies between charges comes later: the city, or a reference,
     a phone number or a web address, which also end the name when they come second."""
-    words = merchant.upper().split()
-    if len(words) > 1 and len(words[-1]) == 2 and words[-1].isalpha():
-        words.pop()  # the country code
-    return (
-        tuple(words[:2]) if len(words) > 1 and words[1].isalpha() else tuple(words[:1])
-    )
+    first, *rest = merchant.upper().split()
+    if rest and len(rest[-1]) == 2 and rest[-1].isalpha():
+        rest.pop()  # the country code
+    named = [word.lstrip("*") for word in rest if word not in _LINKING_WORDS]
+    return (first, named[0]) if named and named[0].isalpha() else (first,)
+
+
+# "PANADERIA LA ESPIGA" and "PANADERIA LA ROSA" are two bakeries.
+_LINKING_WORDS = {"DE", "DEL", "EL", "LA", "LAS", "LOS"}
 
 
 def _memo_key(memo: str) -> tuple[str, ...]:

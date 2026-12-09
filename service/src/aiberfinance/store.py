@@ -299,7 +299,8 @@ class Store:
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
                  WHERE m.status = 'confirmed' AND m.{column} IS NOT NULL
-                 ORDER BY m.date DESC, m.time DESC, m.id DESC
+                 -- Within a day, the last entered: not every movement has a time.
+                 ORDER BY m.date DESC, m.id DESC
                 """
             ).fetchall()
 

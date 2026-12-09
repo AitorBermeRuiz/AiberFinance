@@ -26,7 +26,7 @@ PROPOSED_IN_OTROS = {
 }
 PROPOSED_IN_OTROS_INGRESOS = {
     "basis": "fallback",
-    "reason": "No se parece a nada confirmado: va a Otros ingresos.",
+    "reason": "Los ingresos aún no se proponen: van a Otros ingresos.",
 }
 
 
