@@ -112,7 +112,7 @@ def _memo_key(memo: str) -> tuple[str, ...]:
     return tuple(memo.casefold().split())
 
 
-def _expected_refund_owed_just_that(
+def _expected_refund_owed_exactly(
     store: Store, day: date, amount_cents: int
 ) -> Proposal | None:
     """Step 3: an expense marked expected refund that is still owed exactly the
@@ -160,7 +160,7 @@ def _refund_of_the_latest(
 # Steps 1, 2, 4, 5, 7 and 8 of the spec's order come with their tickets, each in its
 # place.
 _INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
-    _expected_refund_owed_just_that,
+    _expected_refund_owed_exactly,
     _expected_refund_it_fits,
     _latest_expense_it_fits,
 )

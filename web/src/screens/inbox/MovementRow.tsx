@@ -47,6 +47,8 @@ export function MovementRow({
   );
   const canChoose = choices.length > 0 && movement.splits.length === 1;
   const isExpense = movement.splits.some((split) => split.kind === "expense");
+  // Nothing once collected: the mark clears by itself.
+  const owed = movement.owed_cents ?? 0;
   return (
     <li>
       <span className="merchant">{who}</span>
@@ -55,9 +57,7 @@ export function MovementRow({
       <span className="muted">{proposed}</span>
       {movement.proposal && <span className="muted wide">{movement.proposal.reason}</span>}
       {movement.memo && <span className="muted">{movement.memo}</span>}
-      {(movement.owed_cents ?? 0) > 0 && (
-        <span className="wide">Por cobrar: {formatCents(movement.owed_cents ?? 0)}</span>
-      )}
+      {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={onConfirm}>
           Confirmar
@@ -116,7 +116,7 @@ export function MovementRow({
           <button type="submit" disabled={busy}>
             Guardar
           </button>
-          {movement.expected_refund_cents !== null && (
+          {owed > 0 && (
             <button type="button" disabled={busy} onClick={() => expect({})}>
               Quitar la marca
             </button>
