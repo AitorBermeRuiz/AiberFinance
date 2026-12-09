@@ -57,13 +57,15 @@ fix: $(WEB_DEPS)
 	$(SERVICE) ruff format . ../scripts
 	$(WEB) fix
 
-# Service and web together on a local made-up store (dev.db, git-ignored); Ctrl+C stops both.
+# Service and web together on the demo store (demo.db, git-ignored), generated anew on every
+# start so its purchases always end yesterday; Ctrl+C stops both.
 # kill 0 ends the whole process group, so no --reload child survives the exit. It signals this
 # shell too, so the traps are cleared first: bash 5 crashes when they re-enter themselves.
 dev: $(WEB_DEPS)
+	rm -f demo.db
+	$(SERVICE) python demo/generate.py $(CURDIR)/demo.db
 	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
-	AIBERFINANCE_STORE=$(CURDIR)/dev.db AIBERFINANCE_STARTUP_DATA=$(CURDIR)/service/demo/startup.sql \
-	AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+	AIBERFINANCE_STORE=$(CURDIR)/demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
 	  $(SERVICE) uvicorn --factory aiberfinance.api:app_from_env --reload & \
 	$(WEB) dev & \
 	wait

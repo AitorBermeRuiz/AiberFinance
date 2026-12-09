@@ -1,5 +1,6 @@
 -- Made-up start-up data: invented accounts, cards and category descriptions in the
--- real shape. API tests, end-to-end tests and local development start from it.
+-- real shape. API tests start from it, and generate.py builds on it the demo store
+-- that local development and the end-to-end tests run on.
 -- The owner's real start-up data is private and never enters the repo.
 -- Loaded once, into a new store, in the same transaction that creates it.
 -- Otros comes with the schema: it is fixed by the spec, not start-up data.

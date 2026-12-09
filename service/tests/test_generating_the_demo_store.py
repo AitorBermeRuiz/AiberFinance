@@ -1,0 +1,140 @@
+"""The demo store, generated the way make dev and the end-to-end suite do it: by the
+script's command line, then read through the API."""
+
+import shutil
+import sqlite3
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+from conftest import CAPTURE_TOKEN, NOW
+from fastapi.testclient import TestClient
+
+from aiberfinance.api import create_app
+
+GENERATE = Path(__file__).parents[1] / "demo" / "generate.py"
+
+
+def generate(path: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """Run the script on the tests' fixed day."""
+    return subprocess.run(
+        [sys.executable, str(GENERATE), "--today", f"{NOW:%Y-%m-%d}", *options, path],
+        capture_output=True,
+        text=True,
+    )
+
+
+# Generated once: the tests that share it only read.
+@pytest.fixture(scope="module")
+def demo_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("demo") / "demo.db"
+    generated = generate(path)
+    assert generated.returncode == 0, generated.stderr
+    return path
+
+
+@pytest.fixture
+def demo(demo_path: Path) -> Iterator[TestClient]:
+    app = create_app(demo_path, capture_token=CAPTURE_TOKEN, now=lambda: NOW)
+    with TestClient(app) as client:
+        yield client
+
+
+def test_the_most_recent_purchases_wait_in_the_inbox(demo: TestClient) -> None:
+    inbox = demo.get("/api/inbox").json()
+
+    assert inbox["count"] == 8
+    for movement in inbox["movements"]:
+        assert movement["date"] < "2026-11-05"  # today is not over yet
+        assert movement["amount_cents"] < 0
+        assert movement["card"] is not None
+        assert "EJEMPLO" in movement["merchant"]
+
+
+def spent(api: TestClient, month: str) -> dict[str, int]:
+    budget = api.get("/api/budget", params={"month": month}).json()
+    return {row["category"]: row["spent_cents"] for row in budget["categories"]}
+
+
+def test_every_month_of_three_years_spends_in_several_categories(
+    demo: TestClient,
+) -> None:
+    # Generated on 5 November 2026: the whole months from December 2023 to last October.
+    whole_months = [
+        f"{year}-{month:02d}"
+        for year in range(2023, 2027)
+        for month in range(1, 13)
+        if "2023-12" <= f"{year}-{month:02d}" <= "2026-10"
+    ]
+
+    for month in whole_months:
+        categories = [name for name, cents in spent(demo, month).items() if cents]
+        assert len(categories) >= 4, month
+        # Otros stays empty: the end-to-end test tells its own purchase by it.
+        assert "Otros" not in categories, month
+    assert not any(spent(demo, "2023-10").values())
+    assert not any(spent(demo, "2026-12").values())
+
+
+# No operation lists confirmed movements yet, so these two tests look in the store.
+def test_every_made_up_card_pays_purchases_from_its_own_account(
+    demo_path: Path,
+) -> None:
+    with closing(sqlite3.connect(demo_path)) as connection:
+        paid = connection.execute(
+            "SELECT DISTINCT card.last4, account.name FROM movement "
+            "JOIN card ON card.id = movement.card_id "
+            "JOIN account ON account.id = movement.account_id"
+        ).fetchall()
+
+    assert set(paid) == {
+        ("0000", "Openbank"),
+        ("0001", "Openbank"),
+        ("0002", "Openbank"),
+        ("0003", "CaixaBank"),
+    }
+
+
+def test_every_purchase_but_the_most_recent_ones_is_confirmed(demo_path: Path) -> None:
+    with closing(sqlite3.connect(demo_path)) as connection:
+        statuses = [
+            status
+            for (status,) in connection.execute(
+                "SELECT status FROM movement ORDER BY date, time, id"
+            )
+        ]
+
+    assert len(statuses) > 1500  # three years at more than one purchase a day
+    assert statuses == ["confirmed"] * (len(statuses) - 8) + ["pending"] * 8
+
+
+def dump(path: Path) -> list[str]:
+    with closing(sqlite3.connect(path)) as connection:
+        return list(connection.iterdump())
+
+
+def test_the_same_seed_gives_the_same_store_and_another_seed_another(
+    demo_path: Path, tmp_path: Path
+) -> None:
+    # Local development, the end-to-end suite and the benchmark share the default seed.
+    assert generate(tmp_path / "again.db").returncode == 0
+    assert generate(tmp_path / "other.db", "--seed", "2").returncode == 0
+
+    assert dump(tmp_path / "again.db") == dump(demo_path)
+    assert dump(tmp_path / "other.db") != dump(demo_path)
+
+
+def test_a_store_that_already_exists_is_left_as_it_is(
+    demo_path: Path, tmp_path: Path
+) -> None:
+    existing = tmp_path / "existing.db"
+    shutil.copy(demo_path, existing)
+
+    refused = generate(existing)
+
+    assert refused.returncode != 0
+    assert "already exists" in refused.stderr
+    assert existing.read_bytes() == demo_path.read_bytes()

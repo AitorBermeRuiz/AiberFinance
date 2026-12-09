@@ -15,13 +15,14 @@ cd service
 uv sync
 ```
 
-To see it all running, `make dev` from the repo root installs what is missing and starts the service and the web on a made-up local store (`dev.db`), then open http://localhost:5173; Ctrl+C stops both. The rest of this section is the same thing by hand.
+To see it all running, `make dev` from the repo root installs what is missing, generates the demo store (`demo.db`) and starts the service and the web on it, then open http://localhost:5173; Ctrl+C stops both. The demo store is generated anew on every start, so what you change in it lasts until the next one. The rest of this section is the same thing by hand.
 
-Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
+Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. `demo/generate.py` builds the demo store on top of it: about three years of made-up card purchases that end yesterday, the most recent ones still pending. The same seed (`--seed`, 1 unless given) on the same day gives the same store, and a path that already exists is refused. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
 
 ```sh
 cd service
-AIBERFINANCE_STORE=dev.db AIBERFINANCE_STARTUP_DATA=demo/startup.sql AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+rm -f demo.db && uv run python demo/generate.py demo.db
+AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
   uv run uvicorn --factory aiberfinance.api:app_from_env --reload
 ```
 
@@ -68,7 +69,7 @@ runs, from the repo root, everything that must pass before a change lands:
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
 - the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
-- the end-to-end suite (Playwright), which starts the service on a fresh store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves a screenshot of each screen at each size in `web/screenshots/`.
+- the end-to-end suite (Playwright), which starts the service on a freshly generated demo store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves a screenshot of each screen at each size in `web/screenshots/`.
 
 It installs the web's dependencies when `web/package-lock.json` changes.
 
