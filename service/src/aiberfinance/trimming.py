@@ -20,9 +20,10 @@ _TAX_ID = re.compile(
 # prefix; a lone digit never joins, so "...9010 2" keeps its "2". A group that is part
 # of an amount, a date or a time ("25,00", "03/11/2026", "13:45"), on either side,
 # never joins either, and groups are taken whole (possessive), so the rule cannot split
-# one to make it fit.
+# one to make it fit. Letters written right against the number do not shield it, and
+# they stay: "REF00001111222" keeps "REF", which a rule on the merchant may look for.
 _GROUP = r"(?<!\d[.,:/-])\d{2,}+(?![.,:/-]\d)"
-_NUMBER = re.compile(rf"\b(?:[A-Z]{{2}}\d{{2}} ?)?{_GROUP}(?: {_GROUP})*\b")
+_NUMBER = re.compile(rf"(?:\b[A-Z]{{2}}\d{{2}} ?|(?<!\d)){_GROUP}(?: {_GROUP})*")
 
 
 def trim(text: str) -> str:

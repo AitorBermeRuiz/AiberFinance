@@ -25,6 +25,9 @@ from aiberfinance.trimming import trim
             "cuenta de cargo: Limite",
         ),
         ("CCC: 0000 1111 22 33 4444555566", "CCC:"),
+        # A long number written right against letters: the letters stay.
+        ("TIENDA EJEMPLO REF00001111222 ES", "TIENDA EJEMPLO REF ES"),
+        ("CARGO 4000123456789010EUR", "CARGO EUR"),
         # An amount, a date or a time next to a long number is not part of it.
         ("25,00 4000 1234 5678 9010", "25,00"),
         ("03/11/2026 4000 1234 5678 9010", "03/11/2026"),
