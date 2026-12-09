@@ -34,3 +34,4 @@ web/playwright-report/
 # Agent tooling
 .codegraph/
 .claude/settings.local.json
+.claude/worktrees/

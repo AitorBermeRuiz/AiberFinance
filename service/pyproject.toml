@@ -15,6 +15,8 @@ build-backend = "uv_build"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# The formatter owns line width; it cannot wrap a comment or a string, and those are not worth a red check.
+ignore = ["E501"]
 
 [tool.mypy]
 strict = true
