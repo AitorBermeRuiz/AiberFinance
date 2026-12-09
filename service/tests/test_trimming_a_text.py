@@ -52,6 +52,17 @@ from aiberfinance.trimming import trim
             "RECIBO EMPRESA EJEMPLO S.A. 25,00 EUR",
         ),
         ("RECIBO REF. MANDATO 00000000T TIENDA24 ES", "RECIBO TIENDA24 ES"),
+        # A reference whose digits are split by letters goes whole: the second word of a
+        # mandate reference, with its label or without it.
+        (
+            "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO 0000 1111 222 ABCDEFG "
+            "REF. MANDATO 00000000T 0000111A222333",
+            "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO ABCDEFG",
+        ),
+        (
+            "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO ABCDEFG 0000111A222333",
+            "RECIBO EMPRESA EJEMPLO S.A. Nº RECIBO ABCDEFG",
+        ),
     ],
 )
 def test_account_card_tax_and_mandate_numbers_are_cut(text: str, trimmed: str) -> None:

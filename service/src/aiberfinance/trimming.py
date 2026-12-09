@@ -23,6 +23,9 @@ _TAX_ID = re.compile(
 # one to make it fit. Letters written right against the number do not shield it, and
 # they stay: "REF00001111222" keeps "REF", which a rule on the merchant may look for.
 _GROUP = r"(?<!\d[.,:/-])\d{2,}+(?![.,:/-]\d)"
+# A word whose digits add up to a long number, letters between them, goes whole: a
+# bank writes a mandate reference in two words, the second like "0000111A222333".
+_WORD_WITH_DIGITS = re.compile(r"\w*\d\w*")
 _NUMBER = re.compile(rf"(?:\b[A-Z]{{2}}\d{{2}} ?|(?<!\d)){_GROUP}(?: {_GROUP})*")
 
 
@@ -38,6 +41,7 @@ def _cut_once(text: str) -> str:
     text = _MANDATE.sub("", text)
     text = _TAX_ID.sub("", text)
     text = _NUMBER.sub(_cut_if_long, text)
+    text = _WORD_WITH_DIGITS.sub(_cut_if_long, text)
     return " ".join(text.split())
 
 
