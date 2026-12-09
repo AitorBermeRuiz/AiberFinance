@@ -48,7 +48,7 @@ def reason(
         if refund_of is None:
             return "Se propuso como reembolso de un gasto que ya no existe."
         who = refund_of["who"] or "un gasto sin comercio"
-        day = f"{refund_of['date'][8:10]}/{refund_of['date'][5:7]}"
+        day = date.fromisoformat(refund_of["date"]).strftime("%d/%m")
         return (
             f"Reembolso de {who} del {day}: el gasto más reciente de los últimos 30 "
             "días donde cabe."

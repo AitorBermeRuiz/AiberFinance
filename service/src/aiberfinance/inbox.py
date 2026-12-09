@@ -73,7 +73,9 @@ def choose_split(
     chosen = read_movement(store, movement_id)
     if choice.refund_of is not None and chosen.amount_cents < 0:
         raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
-    split = chosen.splits[0]  # one until a payment is split in parts by hand
+    # shortcut: takes the one split every movement has today; a payment split in parts
+    # by hand needs its own choice, so change this when splitting arrives.
+    split = chosen.splits[0]
     split.category, split.refund_of = choice.category, choice.refund_of
     summary = f"Confirmado {describe(chosen)}."
     outcome = store.choose_split(
