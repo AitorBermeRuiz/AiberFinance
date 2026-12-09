@@ -162,9 +162,9 @@ def describe(movement: Movement) -> str:
     who = movement.merchant or movement.contact or movement.memo
     if who is None:  # a transfer says neither who nor what
         who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
-    return f"{who} {_euros(abs(movement.amount_cents))} del {day} en {categories}"
+    return f"{who} {euros(abs(movement.amount_cents))} del {day} en {categories}"
 
 
-def _euros(cents: int) -> str:
+def euros(cents: int) -> str:
     """123456 -> '1.234,56 €', without passing through a float."""
     return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"

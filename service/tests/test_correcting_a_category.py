@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import httpx2
 import pytest
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE
+from conftest import CARD_PURCHASE
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -101,19 +101,6 @@ def test_a_category_that_is_not_an_expense_category_is_refused(
     }
     assert api.get("/api/inbox").json()["count"] == 1
     assert api.get("/api/changes").json() == {"changes": []}
-
-
-def test_the_category_of_incoming_money_is_not_changed_here(
-    api: TestClient, capture: Capture
-) -> None:
-    movement_id = capture(BIZUM_RECEIVED).json()["movement_id"]
-
-    answer = api.put(f"/api/movements/{movement_id}/splits", json={"category": "Ocio"})
-
-    assert answer.status_code == 409
-    assert answer.json() == {
-        "detail": "Solo se puede cambiar la categoría de un gasto."
-    }
 
 
 def test_correcting_a_movement_that_does_not_exist_is_refused(

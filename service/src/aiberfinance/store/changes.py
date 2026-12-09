@@ -33,33 +33,63 @@ class ChangesStore(StoreBase):
             before = {"movement": [dict(row)]}
             return _log_change(connection, "confirm", summary, before, changed_at)
 
-    def choose_category(
+    def choose_split(
         self,
         movement_id: int,
         *,
-        category: str,
+        category: str | None,
+        refund_of: int | None,
         note: str | None,
         summary: str,
         changed_at: datetime,
-    ) -> int | None:
-        """Put the expense split of a movement in this expense category and confirm the
-        movement with the owner's note, pending or not, and log the change for undo; the
-        change id, or None when the store has no expense category of that name."""
+    ) -> int | Literal["no_movement", "no_category", "no_expense", "does_not_fit"]:
+        """Make the one split of a movement what the owner chose and confirm the
+        movement with the owner's note, pending or not, logging the change for undo;
+        the change id. The choice is a category of the movement's direction, expense
+        for money out and income for money in, or refund_of: the expense it pays back,
+        which needs the payment's amount left besides what this payment paid of it."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             found = connection.execute(
-                "SELECT id FROM category WHERE name = ? AND kind = 'expense'",
-                (category,),
+                "SELECT amount_cents FROM movement WHERE id = ?", (movement_id,)
             ).fetchone()
             if found is None:
-                return None
+                return "no_movement"
+            amount = found["amount_cents"]
+            if refund_of is None:
+                kind = "expense" if amount < 0 else "income"
+                chosen = connection.execute(
+                    "SELECT id FROM category WHERE name = ? AND kind = ?",
+                    (category, kind),
+                ).fetchone()
+                if chosen is None:
+                    return "no_category"
+                split: tuple[str, int | None, int | None] = (kind, chosen["id"], None)
+            else:
+                expense = connection.execute(
+                    """
+                    SELECT -m.amount_cents - (SELECT ifnull(sum(r.amount_cents), 0)
+                                                FROM split r
+                                               WHERE r.refund_of_id = m.id
+                                                 AND r.movement_id <> :payment) AS left
+                      FROM movement m
+                      JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                     WHERE m.id = :expense
+                    """,
+                    {"payment": movement_id, "expense": refund_of},
+                ).fetchone()
+                if expense is None:
+                    return "no_expense"
+                if expense["left"] < amount:
+                    return "does_not_fit"
+                split = ("refund", None, refund_of)
             before = _rows_of(connection, movement_id)
             # In place: undo puts rows back by id, so a new split would stay beside it.
             connection.execute(
-                "UPDATE split SET category_id = ? WHERE movement_id = ? "
-                "AND kind = 'expense'",
-                (found["id"], movement_id),
+                "UPDATE split SET kind = ?, category_id = ?, refund_of_id = ? "
+                "WHERE movement_id = ?",
+                (*split, movement_id),
             )
             connection.execute(
                 "UPDATE movement SET status = 'confirmed', note = ? WHERE id = ?",

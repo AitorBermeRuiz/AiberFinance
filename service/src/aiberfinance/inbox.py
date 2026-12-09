@@ -1,11 +1,18 @@
 """The inbox: everything that waits for a tap from the owner."""
 
 from datetime import datetime
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.changes import Change
-from aiberfinance.movements import Movement, describe, read_movement
+from aiberfinance.movements import (
+    Movement,
+    NoSuchMovement,
+    describe,
+    euros,
+    read_movement,
+)
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -19,21 +26,30 @@ class NotPending(Exception):
     pass
 
 
-class NotAnExpense(Exception):
+class CannotChoose(Exception):
     pass
 
 
-class NoSuchCategory(Exception):
+class InvalidChoice(Exception):
     pass
 
 
-class CategoryChoice(BaseModel):
-    """What the owner chose for an expense: its category, and why if they wish."""
+class SplitChoice(BaseModel):
+    """What the owner chose for a movement, and why if they wish: a category of its
+    direction (an income category says money in is income), or, for money in, the
+    expense it pays back."""
 
     model_config = ConfigDict(extra="forbid")
 
-    category: str
+    category: str | None = None
+    refund_of: int | None = None  # the id of the expense it pays back
     note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def one_choice(self) -> Self:
+        if (self.category is None) == (self.refund_of is None):
+            raise ValueError("choose a category or the expense it pays back")
+        return self
 
 
 def read_inbox(store: Store) -> Inbox:
@@ -49,22 +65,37 @@ def confirm_movement(store: Store, movement_id: int, now: datetime) -> Change:
     return Change(change_id=change_id, summary=summary)
 
 
-def choose_category(
-    store: Store, movement_id: int, choice: CategoryChoice, now: datetime
+def choose_split(
+    store: Store, movement_id: int, choice: SplitChoice, now: datetime
 ) -> Change:
-    """Correcting confirms: the expense goes to the chosen category, pending or not."""
+    """Correcting confirms: the movement becomes what the owner chose, pending or
+    not."""
     chosen = read_movement(store, movement_id)
-    if [split.kind for split in chosen.splits] != ["expense"]:
-        raise NotAnExpense("Solo se puede cambiar la categoría de un gasto.")
-    chosen.splits[0].category = choice.category
+    if choice.refund_of is not None and chosen.amount_cents < 0:
+        raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
+    split = chosen.splits[0]  # one until a payment is split in parts by hand
+    split.category, split.refund_of = choice.category, choice.refund_of
     summary = f"Confirmado {describe(chosen)}."
-    change_id = store.choose_category(
+    outcome = store.choose_split(
         movement_id,
         category=choice.category,
+        refund_of=choice.refund_of,
         note=trimmed(choice.note),
         summary=summary,
         changed_at=now,
     )
-    if change_id is None:
-        raise NoSuchCategory(f"No hay ninguna categoría de gasto «{choice.category}».")
-    return Change(change_id=change_id, summary=summary)
+    if outcome == "no_movement":  # deleted between the read and the choice
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if outcome == "no_category":
+        kind = "gasto" if chosen.amount_cents < 0 else "ingreso"
+        raise InvalidChoice(f"No hay ninguna categoría de {kind} «{choice.category}».")
+    if outcome == "no_expense":
+        raise InvalidChoice("No hay ningún gasto con ese número.")
+    if outcome == "does_not_fit":
+        assert choice.refund_of is not None
+        left = read_movement(store, choice.refund_of).remaining_cents or 0
+        raise CannotChoose(
+            f"A ese gasto le quedan {euros(left)} por devolver: no cabe un reembolso "
+            f"de {euros(chosen.amount_cents)}."
+        )
+    return Change(change_id=outcome, summary=summary)

@@ -30,12 +30,12 @@ from aiberfinance.changes import (
     undo_change,
 )
 from aiberfinance.inbox import (
-    CategoryChoice,
+    CannotChoose,
     Inbox,
-    NoSuchCategory,
-    NotAnExpense,
+    InvalidChoice,
     NotPending,
-    choose_category,
+    SplitChoice,
+    choose_split,
     confirm_movement,
     read_inbox,
 )
@@ -151,14 +151,14 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(error)) from None
 
     @app.put("/api/movements/{movement_id}/splits")
-    def choose(movement_id: int, choice: CategoryChoice) -> Change:
+    def choose(movement_id: int, choice: SplitChoice) -> Change:
         try:
-            return choose_category(store, movement_id, choice, now())
+            return choose_split(store, movement_id, choice, now())
         except NoSuchMovement as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
-        except NotAnExpense as error:
+        except CannotChoose as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
-        except NoSuchCategory as error:
+        except InvalidChoice as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
 
     @app.get("/api/changes")
