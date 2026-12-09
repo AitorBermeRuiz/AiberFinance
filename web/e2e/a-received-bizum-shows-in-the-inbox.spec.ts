@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 
-test("a received Bizum is pending in the inbox with its contact and memo", async ({
+test("a received Bizum is pending in the inbox with its contact, memo and proposal", async ({
   page,
   request,
 }, testInfo) => {
@@ -23,6 +23,7 @@ test("a received Bizum is pending in the inbox with its contact and memo", async
     .filter({ hasText: memo });
   await expect(row).toContainText("Ana López G.");
   await expect(row).toContainText(/(?<!-)25,00\s€/); // money in: no minus sign
-  await expect(row).toContainText("Otros ingresos");
+  // The demo store spends more than 25 € most days: it is the refund of one of those.
+  await expect(row).toContainText("Reembolso");
   await page.screenshot({ path: screenshot(testInfo, "inbox-bizum"), fullPage: true });
 });

@@ -19,16 +19,12 @@ export function InboxScreen() {
   // While a change is on its way: a second tap would be refused and hide the first's summary.
   const [busy, setBusy] = useState(false);
   const lastLoad = useRef(0);
-  const [expenseCategories, setExpenseCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     fetch("/api/categories")
       .then((response) => (response.ok ? (response.json() as Promise<Categories>) : null))
-      .then(
-        (body) =>
-          body &&
-          setExpenseCategories(body.categories.filter((category) => category.kind === "expense")),
-      )
+      .then((body) => body && setCategories(body.categories))
       .catch(() => {}); // without them the owner can still confirm what is proposed
   }, []);
 
@@ -104,7 +100,7 @@ export function InboxScreen() {
               <MovementRow
                 key={movement.id}
                 movement={movement}
-                categories={expenseCategories}
+                categories={categories}
                 busy={busy}
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
