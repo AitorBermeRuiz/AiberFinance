@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aiberfinance.notice_reader import CardPurchase, read_notice
+from aiberfinance.notice_reader import read_notice
 from aiberfinance.store import Store
 from aiberfinance.trimming import trim
 
@@ -30,7 +30,7 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
     if notice.source != "openbank":
         return IGNORED  # CaixaBank emails are read in a later milestone
     parsed = read_notice(notice.raw_text, notice.received_at or now)
-    if not isinstance(parsed, CardPurchase):
+    if parsed is None or parsed.card_last4 is None:
         return IGNORED  # a received Bizum becomes a movement in milestone 2
     card = store.card_by_last4(notice.source, parsed.card_last4)
     if card is None:
@@ -42,9 +42,9 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         card_id=card_id,
         day=parsed.date,
         time=parsed.time,
-        amount_cents=parsed.amount_cents,
+        amount_cents=-parsed.amount_cents,
         source="captured",
-        merchant=trim(parsed.merchant),
+        merchant=trim(parsed.merchant or ""),
         category="Otros",
         status="pending",
         created_at=now,
