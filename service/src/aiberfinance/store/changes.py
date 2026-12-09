@@ -155,7 +155,7 @@ class ChangesStore(StoreBase):
         try:
             return self._undo(change_id, summary, changed_at)
         # Raised inside the transaction, so nothing restored before it is kept.
-        except (sqlite3.IntegrityError, _RefundGone):
+        except _RefundGone:
             return "refund_gone"
 
     def _undo(
@@ -186,6 +186,16 @@ class ChangesStore(StoreBase):
                 return "changed_after"
             if action == "undo":
                 return "is_an_undo"
+            if connection.execute(
+                """
+                SELECT 1 FROM json_each(?, '$.split') logged
+                 WHERE logged.value ->> '$.refund_of_id' IS NOT NULL
+                   AND logged.value ->> '$.refund_of_id'
+                       NOT IN (SELECT id FROM movement)
+                """,
+                (before_json,),
+            ).fetchone():
+                raise _RefundGone
             before: dict[str, list[dict[str, Any]]] = json.loads(before_json)
             rows_before_undo = {}
             for table, rows in before.items():
@@ -199,8 +209,14 @@ class ChangesStore(StoreBase):
                         (json.dumps(rows),),
                     )
                 ]
-                for row in rows:
-                    _restore(connection, table, row)
+                for logged in rows:
+                    row = (
+                        _as_its_foreign_keys_left_it(connection, logged)
+                        if table == "proposal"
+                        else logged
+                    )
+                    if row is not None:
+                        _restore(connection, table, row)
             over_refunded = connection.execute(
                 f"""
                 SELECT 1 FROM movement m
@@ -244,6 +260,26 @@ def _rows_of(
             ("proposal", "movement_id = :id OR refund_of_id = :id"),
         )
     }
+
+
+def _as_its_foreign_keys_left_it(
+    connection: sqlite3.Connection, proposal: dict[str, Any]
+) -> dict[str, Any] | None:
+    """A logged proposal as deleting a movement since would have left it: gone with
+    its own movement, and naming no expense that is gone (that link is a hint)."""
+
+    def exists(movement_id: int | None) -> bool:
+        return movement_id is not None and bool(
+            connection.execute(
+                "SELECT 1 FROM movement WHERE id = ?", (movement_id,)
+            ).fetchone()
+        )
+
+    if not exists(proposal["movement_id"]):
+        return None
+    if not exists(proposal["refund_of_id"]):
+        return {**proposal, "refund_of_id": None}
+    return proposal
 
 
 class _RefundGone(Exception):
