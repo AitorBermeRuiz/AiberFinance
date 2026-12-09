@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from aiberfinance.changes import Change
 from aiberfinance.store import Store
 
 
@@ -27,13 +28,6 @@ class InboxMovement(BaseModel):
 class Inbox(BaseModel):
     count: int
     movements: list[InboxMovement]
-
-
-class Change(BaseModel):
-    """What an operation that changes something answers: what undo will need."""
-
-    change_id: int
-    summary: str  # one Spanish sentence for the owner
 
 
 class NoSuchMovement(Exception):

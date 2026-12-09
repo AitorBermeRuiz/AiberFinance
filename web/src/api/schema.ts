@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Changes */
+        get: operations["get_changes_api_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/changes/{change_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_api_changes__change_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/budget": {
         parameters: {
             query?: never;
@@ -153,6 +187,19 @@ export interface components {
             /** Category */
             category: string | null;
         };
+        /** LoggedChange */
+        LoggedChange: {
+            /** Id */
+            id: number;
+            /** Changed At */
+            changed_at: string;
+            /** Summary */
+            summary: string;
+            /** Undone */
+            undone: boolean;
+            /** Is Undo */
+            is_undo: boolean;
+        };
         /** Notice */
         Notice: {
             /**
@@ -164,6 +211,11 @@ export interface components {
             raw_text: string;
             /** Received At */
             received_at?: string | null;
+        };
+        /** RecentChanges */
+        RecentChanges: {
+            /** Changes */
+            changes: components["schemas"]["LoggedChange"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -248,6 +300,57 @@ export interface operations {
             header?: never;
             path: {
                 movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_changes_api_changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentChanges"];
+                };
+            };
+        };
+    };
+    undo_api_changes__change_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: number;
             };
             cookie?: never;
         };
