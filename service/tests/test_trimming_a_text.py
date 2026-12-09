@@ -25,7 +25,10 @@ from aiberfinance.trimming import trim
             "cuenta de cargo: Limite",
         ),
         ("CCC: 0000 1111 22 33 4444555566", "CCC:"),
-        # An amount, a date or a time right after a long number is not part of it.
+        # An amount, a date or a time next to a long number is not part of it.
+        ("25,00 4000 1234 5678 9010", "25,00"),
+        ("03/11/2026 4000 1234 5678 9010", "03/11/2026"),
+        ("13:45 4000123456789010", "13:45"),
         ("TARJETA 4000 1234 5678 9010 25,00 EUR", "TARJETA 25,00 EUR"),
         ("TARJETA 4000 1234 5678 9010 2026-11-03", "TARJETA 2026-11-03"),
         ("TARJETA 4000123456789010 13:45", "TARJETA 13:45"),
