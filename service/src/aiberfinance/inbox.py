@@ -1,11 +1,11 @@
 """The inbox: everything that waits for a tap from the owner."""
 
-from datetime import date, datetime
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.changes import Change
-from aiberfinance.movements import Movement, read_movement
+from aiberfinance.movements import Movement, describe, read_movement
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -42,7 +42,7 @@ def read_inbox(store: Store) -> Inbox:
 
 
 def confirm_movement(store: Store, movement_id: int, now: datetime) -> Change:
-    summary = f"Confirmado {_describe(read_movement(store, movement_id))}."
+    summary = f"Confirmado {describe(read_movement(store, movement_id))}."
     change_id = store.confirm(movement_id, summary=summary, changed_at=now)
     if change_id is None:
         raise NotPending("Ese movimiento ya está confirmado.")
@@ -57,7 +57,7 @@ def choose_category(
     if [split.kind for split in chosen.splits] != ["expense"]:
         raise NotAnExpense("Solo se puede cambiar la categoría de un gasto.")
     chosen.splits[0].category = choice.category
-    summary = f"Confirmado {_describe(chosen)}."
+    summary = f"Confirmado {describe(chosen)}."
     change_id = store.choose_category(
         movement_id,
         category=choice.category,
@@ -68,18 +68,3 @@ def choose_category(
     if change_id is None:
         raise NoSuchCategory(f"No hay ninguna categoría de gasto «{choice.category}».")
     return Change(change_id=change_id, summary=summary)
-
-
-def _describe(movement: Movement) -> str:
-    """'SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros'"""
-    day = date.fromisoformat(movement.date).strftime("%d/%m")
-    categories = ", ".join(s.category or "Reembolso" for s in movement.splits)
-    who = movement.merchant or movement.contact
-    if who is None:  # a transfer says neither who nor what
-        who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
-    return f"{who} {_euros(abs(movement.amount_cents))} del {day} en {categories}"
-
-
-def _euros(cents: int) -> str:
-    """123456 -> '1.234,56 €', without passing through a float."""
-    return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"

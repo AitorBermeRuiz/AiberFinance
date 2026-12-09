@@ -359,11 +359,12 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
         *transfers,
         capture(CARD_PURCHASE + " " + "x" * 2000),  # too long: refused with a 422
         api.get("/api/inbox"),
+        api.get("/api/accounts"),
         # Its summary and the change log's copy of the movement are scanned too.
         api.post(f"/api/movements/{created.json()['movement_id']}/confirm"),
     ]
 
-    assert [a.status_code for a in answers] == [200, 200, 200, 422, 200, 200]
+    assert [a.status_code for a in answers] == [200, 200, 200, 422, 200, 200, 200]
     assert [t.json()["status"] for t in transfers] == ["created", "created"]
     assert_nowhere("0000", answers, store_path)
 

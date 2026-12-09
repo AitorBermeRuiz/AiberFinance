@@ -52,3 +52,32 @@ Example, made-up:
 ```
 
 Errors are `{"detail": "<one sentence in Spanish>"}`: `401` for the token, `422` for the body.
+
+## Capture a cash expense
+
+`POST /api/capture/cash`
+
+One cash expense from the iOS Shortcut, typed while paying. The service stores it as a pending expense in the cash account, dated now on its own clock, and proposes its category from the memo.
+
+### Header
+
+The same `X-Api-Token` as for a notice. Without the right token the service answers `401` and stores nothing, before reading the body.
+
+### Body (JSON)
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `amount_cents` | integer above 0 | yes | What was paid, in cents: 3,50 € is `350`. The caller turns the typed euros into cents. |
+| `memo` | string, up to 500 characters | no | What it was for. Trimmed before it is stored, like every text. |
+
+A body that does not fit, or carries unknown fields, is refused with `422` and stores nothing.
+
+Example, made-up:
+
+```json
+{ "amount_cents": 350, "memo": "Café" }
+```
+
+### Answers
+
+`200` with `{"status": "created", "movement_id": <id>}`, as for a notice. Errors as for a notice.

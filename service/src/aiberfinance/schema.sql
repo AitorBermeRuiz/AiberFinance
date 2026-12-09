@@ -113,8 +113,10 @@ CREATE TABLE cap (
 -- ───────────────────── Movements and splits ─────────────────────
 
 -- Movement (glossary: movimiento). It has no kind: kind lives in its splits.
+-- AUTOINCREMENT on movement, split and proposal: undoing a delete puts rows back by
+-- id, so a deleted id must never be handed to a newer row.
 CREATE TABLE movement (
-  id            INTEGER PRIMARY KEY,
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
   account_id    INTEGER NOT NULL REFERENCES account(id),
   date          TEXT NOT NULL,  -- glossary: fecha, the real day
   time          TEXT,           -- when the source gives one (a notice, a card line)
@@ -147,7 +149,7 @@ CREATE INDEX movement_date ON movement (date);
 -- (ADR 0002). An expense has exactly one; an incoming payment one or more that
 -- sum its amount; a transfer none.
 CREATE TABLE split (
-  id            INTEGER PRIMARY KEY,
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
   movement_id   INTEGER NOT NULL REFERENCES movement(id) ON DELETE CASCADE,
   amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0), -- always positive
   kind          TEXT NOT NULL CHECK (kind IN ('expense', 'income', 'refund')),
@@ -262,7 +264,7 @@ CREATE TABLE rule (
 -- for a transfer) holds, and the owner's note is on the movement. It also
 -- says which rule classified each expense: expected payments come from there.
 CREATE TABLE proposal (
-  id            INTEGER PRIMARY KEY,
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
   movement_id   INTEGER NOT NULL REFERENCES movement(id) ON DELETE CASCADE,
   author        TEXT NOT NULL CHECK (author IN ('code', 'ai')),
   -- Where it comes from. Today: 'rule', 'built_in', 'memory', 'search',

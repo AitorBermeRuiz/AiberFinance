@@ -1,11 +1,14 @@
 """Movements: each one as a screen reads it."""
 
+from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from aiberfinance.proposals import reason
+from aiberfinance.changes import Change
+from aiberfinance.proposals import OTROS_INGRESOS, propose_expense, reason
 from aiberfinance.store import Store
+from aiberfinance.trimming import trimmed
 
 
 class Split(BaseModel):
@@ -56,8 +59,88 @@ class NoSuchMovement(Exception):
     pass
 
 
+class InvalidEntry(Exception):
+    pass
+
+
+class HandEntry(BaseModel):
+    """What the owner types with "+". A chosen category confirms it; without one it
+    waits in the inbox with a proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    account: str
+    amount_cents: int  # signed: negative = money out
+    date: date
+    memo: str | None = Field(default=None, max_length=500)
+    category: str | None = None
+
+
 def read_movement(store: Store, movement_id: int) -> Movement:
     movement = store.movement(movement_id)
     if movement is None:
         raise NoSuchMovement("Ese movimiento no existe.")
     return Movement.from_store(movement)
+
+
+def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
+    if entry.amount_cents == 0:
+        raise InvalidEntry("El importe no puede ser cero.")
+    account = next((a for a in store.accounts() if a["name"] == entry.account), None)
+    if account is None:
+        raise InvalidEntry(f"No hay ninguna cuenta «{entry.account}».")
+    if account["kind"] == "investments":
+        raise InvalidEntry(
+            "En Inversiones no se apunta a mano: lo que entra y sale son traspasos."
+        )
+    memo = trimmed(entry.memo)
+    proposal = (
+        propose_expense(store, merchant=None, memo=memo)
+        if entry.amount_cents < 0
+        else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
+    )
+    try:
+        movement_id = store.add_movement(
+            account_id=account["id"],
+            card_id=None,
+            day=entry.date,
+            time=None,
+            amount_cents=entry.amount_cents,
+            source="manual",
+            memo=memo,
+            category=entry.category or proposal.category,
+            basis=None if entry.category else proposal.basis,
+            status="confirmed" if entry.category else "pending",
+            created_at=now,
+        )
+    except LookupError:
+        kind = "gasto" if entry.amount_cents < 0 else "ingreso"
+        raise InvalidEntry(
+            f"No hay ninguna categoría de {kind} «{entry.category}»."
+        ) from None
+    return read_movement(store, movement_id)
+
+
+def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
+    """For a movement that never existed: it stops counting, and undo puts it back."""
+    summary = f"Borrado {describe(read_movement(store, movement_id))}."
+    change_id = store.delete(movement_id, summary=summary, changed_at=now)
+    if change_id is None:  # deleted between the read and the delete
+        raise NoSuchMovement("Ese movimiento no existe.")
+    return Change(change_id=change_id, summary=summary)
+
+
+def describe(movement: Movement) -> str:
+    """'SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros'"""
+    day = date.fromisoformat(movement.date).strftime("%d/%m")
+    categories = ", ".join(s.category or "Reembolso" for s in movement.splits)
+    # A hand entry has only its memo to say what it was.
+    who = movement.merchant or movement.contact or movement.memo
+    if who is None:  # a transfer says neither who nor what
+        who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
+    return f"{who} {_euros(abs(movement.amount_cents))} del {day} en {categories}"
+
+
+def _euros(cents: int) -> str:
+    """123456 -> '1.234,56 €', without passing through a float."""
+    return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"
