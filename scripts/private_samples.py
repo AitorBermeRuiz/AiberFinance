@@ -8,10 +8,25 @@ import email
 import email.policy
 import html
 import re
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
-FOLDER = Path(".scratch")  # from the top of the working tree
+
+def _folder() -> Path:
+    """.scratch/ at the top of the main checkout: it is git-ignored, so a worktree has
+    none of its own. Outside a repo, the one of the working directory."""
+    git = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    top = Path(git.stdout.strip()).parent if git.returncode == 0 else Path.cwd()
+    return top / ".scratch"
+
+
+FOLDER = _folder()
 
 _TAG = re.compile(r"<[^>]+>")
 # The time a chat export writes before each notice: "03/11/26, 13:46: ".

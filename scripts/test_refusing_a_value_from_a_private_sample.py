@@ -178,3 +178,33 @@ def test_without_a_sample_folder_everything_passes_silently(repo: Path) -> None:
 
     assert result.returncode == 0
     assert result.stdout + result.stderr == ""
+
+
+@pytest.mark.usefixtures("samples")
+def test_a_worktree_is_checked_against_the_samples_of_the_main_checkout(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The samples are git-ignored, so a worktree has none of its own."""
+    stage(repo, "notes.md", "nothing yet\n")
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-qm",
+            "x",
+        ],
+        cwd=repo,
+        check=True,
+    )
+    worktree = repo.parent / (repo.name + "-worktree")
+    subprocess.run(
+        ["git", "worktree", "add", "-q", str(worktree)], cwd=repo, check=True
+    )
+    monkeypatch.chdir(worktree)
+    stage(worktree, "notes.md", "pago por 31,07 EUR\n")
+
+    assert run_check().returncode == 1

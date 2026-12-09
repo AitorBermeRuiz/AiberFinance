@@ -31,7 +31,7 @@ def kind(movement: NoticeMovement) -> str:
 
 def main() -> int:
     if not FOLDER.is_dir():
-        print(f"No {FOLDER}/ here: the private samples live on the owner's machine.")
+        print("No .scratch/ here: the private samples live on the owner's machine.")
         return 0
     now = datetime.now()  # only dates a notice that writes no year; nothing is kept
     kinds: Counter[str] = Counter()
@@ -51,11 +51,11 @@ def main() -> int:
         f"  read as nothing: {unread}, {unread_with_amount} of them holding an amount"
     )
 
-    texts = [trim(text) for _, text in sample_texts()]
-    print(f"Texts: {len(texts)}")
-    survive = sum(bool(_LONG_NUMBER.search(text)) for text in texts)
+    trimmed = [trim(text) for _, text in sample_texts()]
+    print(f"Texts: {len(trimmed)}")
+    survive = sum(bool(_LONG_NUMBER.search(text)) for text in trimmed)
     print(f"  keep a run of 10 or more digits after trim: {survive}")
-    print(f"  change when trimmed twice: {sum(trim(text) != text for text in texts)}")
+    print(f"  change when trimmed twice: {sum(trim(text) != text for text in trimmed)}")
     return 0
 
 

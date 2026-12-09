@@ -1,5 +1,6 @@
 """The private check, run the way `make private-check` runs it, on made-up samples."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,8 @@ def run_check(folder: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(CHECK)],
         cwd=folder,
+        # Without git's hook variables, which would point it at the real repo.
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
         capture_output=True,
         encoding="utf-8",
         check=True,
