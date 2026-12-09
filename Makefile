@@ -6,7 +6,9 @@ SHELL := /bin/bash
 SERVICE = uv run --locked --directory service
 WEB = npm --prefix web run
 # Reading or writing text with the platform's default encoding fails the test that does it (PEP 597).
-PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning
+# Schemathesis reads its own settings schema that way as pytest loads it: the one exception.
+PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning \
+  -W ignore::EncodingWarning:schemathesis.config._validator
 WEB_DEPS = web/node_modules/.package-lock.json
 
 # The web's API types are generated from the service's OpenAPI document. The store path is

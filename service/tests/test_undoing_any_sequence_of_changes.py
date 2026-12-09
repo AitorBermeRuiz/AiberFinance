@@ -53,14 +53,17 @@ def operation(
     the machine sends it and holds the answer to what every answer must keep."""
     OPERATIONS.add((method, path))
 
+    strategies: dict[str, st.SearchStrategy[Any]] = {"then_undo": then_undo, **drawn}
+
     def decorate(request: Callable[..., Request]) -> Callable[..., None]:
-        @rule(then_undo=then_undo, **drawn)
-        @wraps(request)
+        @wraps(request)  # the rule keeps the name a failing sequence is printed with
         def send(self: "Changes", then_undo: bool, **values: Any) -> None:
             path_values, body = request(self, **values)
             self.send(method, path, path_values, body, then_undo)
 
-        return send
+        # mypy cannot tell a dict of strategies from rule's own keywords.
+        made: Callable[..., None] = rule(**strategies)(send)  # type: ignore[call-overload]
+        return made
 
     return decorate
 

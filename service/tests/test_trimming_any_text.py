@@ -65,12 +65,12 @@ private = st.one_of(
 
 # The tokens on one side of the private number: none, or some ending in one that may
 # touch it.
-before = st.just([]) | st.tuples(st.lists(anywhere, max_size=3), beside).map(
-    lambda side: [*side[0], side[1]]
-)
-after = st.just([]) | st.tuples(beside, st.lists(anywhere, max_size=3)).map(
-    lambda side: [side[0], *side[1]]
-)
+before: st.SearchStrategy[list[str]] = st.just([]) | st.tuples(
+    st.lists(anywhere, max_size=3), beside
+).map(lambda side: [*side[0], side[1]])
+after: st.SearchStrategy[list[str]] = st.just([]) | st.tuples(
+    beside, st.lists(anywhere, max_size=3)
+).map(lambda side: [side[0], *side[1]])
 # The tokens to keep, the private number, and the text that holds them all.
 texts = st.tuples(before, private, after).map(
     lambda t: (t[0] + t[2], t[1], " ".join([*t[0], t[1], *t[2]]))
