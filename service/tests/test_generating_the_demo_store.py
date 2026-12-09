@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import sys
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,7 @@ def test_every_month_of_three_years_spends_in_several_categories(
 def test_every_made_up_card_pays_purchases_from_its_own_account(
     demo_path: Path,
 ) -> None:
-    with sqlite3.connect(demo_path) as connection:
+    with closing(sqlite3.connect(demo_path)) as connection:
         paid = connection.execute(
             "SELECT DISTINCT card.last4, account.name FROM movement "
             "JOIN card ON card.id = movement.card_id "
@@ -98,7 +99,7 @@ def test_every_made_up_card_pays_purchases_from_its_own_account(
 
 
 def test_every_purchase_but_the_most_recent_ones_is_confirmed(demo_path: Path) -> None:
-    with sqlite3.connect(demo_path) as connection:
+    with closing(sqlite3.connect(demo_path)) as connection:
         statuses = [
             status
             for (status,) in connection.execute(
@@ -111,7 +112,7 @@ def test_every_purchase_but_the_most_recent_ones_is_confirmed(demo_path: Path) -
 
 
 def dump(path: Path) -> list[str]:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection:
         return list(connection.iterdump())
 
 
