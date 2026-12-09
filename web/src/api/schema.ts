@@ -278,16 +278,6 @@ export interface components {
             /** Description */
             description: string;
         };
-        /**
-         * CategoryChoice
-         * @description What the owner chose for an expense: its category, and why if they wish.
-         */
-        CategoryChoice: {
-            /** Category */
-            category: string;
-            /** Note */
-            note?: string | null;
-        };
         /** CategorySpent */
         CategorySpent: {
             /** Category */
@@ -377,6 +367,10 @@ export interface components {
             /** Splits */
             splits: components["schemas"]["Split"][];
             proposal: components["schemas"]["MovementProposal"] | null;
+            /** Refunded Cents */
+            refunded_cents: number | null;
+            /** Remaining Cents */
+            remaining_cents: number | null;
         };
         /**
          * MovementProposal
@@ -413,6 +407,22 @@ export interface components {
             kind: string;
             /** Category */
             category: string | null;
+            /** Refund Of */
+            refund_of: number | null;
+        };
+        /**
+         * SplitChoice
+         * @description What the owner chose for a movement, and why if they wish: a category of its
+         *     direction (an income category says money in is income), or, for money in, the
+         *     expense it pays back.
+         */
+        SplitChoice: {
+            /** Category */
+            category?: string | null;
+            /** Refund Of */
+            refund_of?: number | null;
+            /** Note */
+            note?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -663,7 +673,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CategoryChoice"];
+                "application/json": components["schemas"]["SplitChoice"];
             };
         };
         responses: {

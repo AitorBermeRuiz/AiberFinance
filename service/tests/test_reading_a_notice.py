@@ -51,6 +51,22 @@ def test_a_card_purchase_reads_its_day_time_amount_merchant_and_card(
     )
 
 
+def test_a_refund_to_a_card_reads_like_a_purchase_with_money_in() -> None:
+    # Invented: no real notice of a refund to a card has been seen yet.
+    text = (
+        "Openbank info: devolución en tu tarjeta **0000 el 23/10 10:15 por 59,90 EUR "
+        "de ZAPATERIA EJEMPLO ES."
+    )
+
+    assert read_notice(text, RECEIVED) == NoticeMovement(
+        date=date(2026, 10, 23),
+        time="10:15",
+        amount_cents=5990,
+        merchant="ZAPATERIA EJEMPLO ES",
+        card_last4="0000",
+    )
+
+
 @pytest.mark.parametrize(
     ("text", "memo"),
     [

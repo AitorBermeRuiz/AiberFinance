@@ -1,7 +1,8 @@
 """Reads the raw text of a bank notice, moved from the previous bot. Patterns, no AI.
 
-Today it reads the five kinds of Openbank notice that are a movement; every other text,
-the notices that are not a movement included, reads to nothing.
+Today it reads the five kinds of Openbank notice that are a movement, and a refund to a
+card in an invented shape; every other text, the notices that are not a movement
+included, reads to nothing.
 """
 
 import re
@@ -25,6 +26,15 @@ _MOVEMENTS = (
             rf"{_WHEN} por {_AMOUNT} EUR en (?P<merchant>.+)$"
         ),
         -1,
+    ),
+    (  # refund to a card
+        # shortcut: invented, no real notice of one has been seen yet; it takes the
+        # shape of a card purchase. Replace it with the bank's wording once one arrives.
+        re.compile(
+            r"^Openbank info: devolución en tu tarjeta \*\*(?P<card>\d{4}) "
+            rf"{_WHEN} por {_AMOUNT} EUR de (?P<merchant>.+)$"
+        ),
+        +1,
     ),
     (  # Bizum purchase
         re.compile(

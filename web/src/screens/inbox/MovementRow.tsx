@@ -13,7 +13,7 @@ export function MovementRow({
   onChoose,
 }: {
   movement: Movement;
-  /** The expense categories to choose from. */
+  /** Every category: the row offers those of the movement's direction. */
   categories: Category[];
   busy: boolean;
   onConfirm: () => void;
@@ -26,10 +26,13 @@ export function MovementRow({
     movement.merchant ??
     movement.contact ??
     (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
-  // Only an expense's category is chosen here; incoming money is split in a later ticket.
+  // Money out takes an expense category; money in, an income one: it is income, not a refund.
   // Not before the categories arrive: an empty picker would send no category.
-  const canChoose =
-    categories.length > 0 && movement.splits.length === 1 && movement.splits[0]?.kind === "expense";
+  const moneyIn = movement.amount_cents > 0;
+  const choices = categories.filter(
+    (category) => category.kind === (moneyIn ? "income" : "expense"),
+  );
+  const canChoose = choices.length > 0 && movement.splits.length === 1;
   return (
     <li>
       <span className="merchant">{who}</span>
@@ -44,7 +47,7 @@ export function MovementRow({
         </button>
         {canChoose && (
           <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-            Cambiar categoría
+            {moneyIn ? "Es un ingreso" : "Cambiar categoría"}
           </button>
         )}
       </div>
@@ -59,8 +62,12 @@ export function MovementRow({
         >
           <label>
             Categoría
-            <select name="category" defaultValue={movement.splits[0]?.category ?? undefined}>
-              {categories.map((category) => (
+            {/* A refund has no category: the permanent one, listed last, is offered first. */}
+            <select
+              name="category"
+              defaultValue={movement.splits[0]?.category ?? choices.at(-1)?.name}
+            >
+              {choices.map((category) => (
                 <option key={category.name} title={category.description}>
                   {category.name}
                 </option>

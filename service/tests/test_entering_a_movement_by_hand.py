@@ -30,8 +30,17 @@ def test_a_hand_entry_with_its_category_is_born_confirmed_and_counts_in_the_budg
         "memo": "Cena con amigos",
         "status": "confirmed",
         "note": None,
-        "splits": [{"amount_cents": 1240, "kind": "expense", "category": "Ocio"}],
+        "splits": [
+            {
+                "amount_cents": 1240,
+                "kind": "expense",
+                "category": "Ocio",
+                "refund_of": None,
+            }
+        ],
         "proposal": None,
+        "refunded_cents": 0,
+        "remaining_cents": 1240,
     }
     assert api.get(f"/api/movements/{movement['id']}").json() == movement
     assert api.get("/api/inbox").json()["count"] == 0
@@ -49,7 +58,12 @@ def test_a_hand_expense_without_a_category_waits_in_the_inbox_in_otros(
     assert [m["id"] for m in inbox["movements"]] == [answer.json()["id"]]
     assert inbox["movements"][0]["status"] == "pending"
     assert inbox["movements"][0]["splits"] == [
-        {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
+        {
+            "amount_cents": 1240,
+            "kind": "expense",
+            "category": "Otros",
+            "refund_of": None,
+        }
     ]
     assert inbox["movements"][0]["proposal"] == {
         "basis": "fallback",
@@ -77,7 +91,12 @@ def test_a_hand_income_without_a_category_waits_in_otros_ingresos(
     assert answer.json()["status"] == "pending"
     assert answer.json()["account"] == "CaixaBank"
     assert answer.json()["splits"] == [
-        {"amount_cents": 5000, "kind": "income", "category": "Otros ingresos"}
+        {
+            "amount_cents": 5000,
+            "kind": "income",
+            "category": "Otros ingresos",
+            "refund_of": None,
+        }
     ]
 
 

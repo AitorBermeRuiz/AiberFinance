@@ -32,7 +32,7 @@ def test_a_cash_expense_from_the_shortcut_waits_in_the_inbox_in_efectivo(
         "pending",
     )
     assert movement["splits"] == [
-        {"amount_cents": 350, "kind": "expense", "category": "Otros"}
+        {"amount_cents": 350, "kind": "expense", "category": "Otros", "refund_of": None}
     ]
 
 

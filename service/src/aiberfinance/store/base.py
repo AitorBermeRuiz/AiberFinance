@@ -1,0 +1,50 @@
+"""The store's file: its schema, and the connection every query opens."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from importlib.resources import files
+from pathlib import Path
+
+SCHEMA_VERSION = 2
+
+
+class StoreBase:
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def open(self, startup_data: Path | None = None) -> None:
+        """Create the schema in a new store, with its start-up data if given; leave an
+        existing one as it is."""
+        with self._connect() as connection:
+            (version,) = connection.execute("PRAGMA user_version").fetchone()
+            if version == SCHEMA_VERSION:
+                return
+            if version != 0:
+                raise RuntimeError(
+                    f"{self._path} has schema version {version}; "
+                    f"this service knows version {SCHEMA_VERSION}"
+                )
+            if connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                raise RuntimeError(
+                    f"{self._path} holds tables but no schema version: "
+                    "it is not an AiberFinance store"
+                )
+            schema = files("aiberfinance").joinpath("schema.sql").read_text("utf-8")
+            startup = startup_data.read_text("utf-8") if startup_data else ""
+            # One transaction, so a crash never leaves a half-built store at version 0.
+            # Newlines, so a file ending in a "--" comment cannot swallow the COMMIT.
+            connection.executescript(
+                f"BEGIN;\n{schema}\n{startup}\n"
+                f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
+            )
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        connection = sqlite3.connect(self._path)
+        try:
+            # SQLite forgets this setting with every new connection.
+            connection.execute("PRAGMA foreign_keys = ON")
+            yield connection
+        finally:
+            connection.close()

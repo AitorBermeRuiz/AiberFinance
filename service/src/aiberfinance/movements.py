@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.changes import Change
-from aiberfinance.proposals import OTROS_INGRESOS, propose_expense, reason
+from aiberfinance.proposals import propose_expense, propose_incoming_payment, reason
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -14,7 +14,8 @@ from aiberfinance.trimming import trimmed
 class Split(BaseModel):
     amount_cents: int
     kind: str
-    category: str | None
+    category: str | None  # none for a refund: it counts in its expense's
+    refund_of: int | None  # a refund's expense
 
 
 class MovementProposal(BaseModel):
@@ -38,6 +39,9 @@ class Movement(BaseModel):
     note: str | None  # the owner's, when choosing
     splits: list[Split]
     proposal: MovementProposal | None  # none for history entered without one
+    # An expense's: what its refunds pay back, pending ones too, and what is left.
+    refunded_cents: int | None
+    remaining_cents: int | None
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":
@@ -50,9 +54,14 @@ class Movement(BaseModel):
                     proposed["category"],
                     row["merchant"],
                     row["memo"],
+                    proposed["refund_of"],
                 ),
             )
-        return cls.model_validate(row | {"proposal": proposed})
+        refunded = row["refunded_cents"]
+        remaining = None if refunded is None else -row["amount_cents"] - refunded
+        return cls.model_validate(
+            row | {"proposal": proposed, "remaining_cents": remaining}
+        )
 
 
 class NoSuchMovement(Exception):
@@ -60,6 +69,10 @@ class NoSuchMovement(Exception):
 
 
 class InvalidEntry(Exception):
+    pass
+
+
+class CannotDelete(Exception):
     pass
 
 
@@ -94,16 +107,25 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
             "En Inversiones no se apunta a mano: lo que entra y sale son traspasos."
         )
     memo = trimmed(entry.memo)
+    category: str | None
     basis: str | None = None
+    refund_of: int | None = None
     if entry.category:  # chosen: no proposal to work out
         category, status = entry.category, "confirmed"
     else:
         proposal = (
             propose_expense(store, merchant=None, memo=memo)
             if entry.amount_cents < 0
-            else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
+            else propose_incoming_payment(
+                store, day=entry.date, amount_cents=entry.amount_cents
+            )
         )
-        category, basis, status = proposal.category, proposal.basis, "pending"
+        category, refund_of, basis = (
+            proposal.category,
+            proposal.refund_of,
+            proposal.basis,
+        )
+        status = "pending"
     try:
         movement_id = store.add_movement(
             account_id=account["id"],
@@ -114,6 +136,7 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
             source="manual",
             memo=memo,
             category=category,
+            refund_of=refund_of,
             basis=basis,
             status=status,
             created_at=now,
@@ -132,6 +155,11 @@ def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
     change_id = store.delete(movement_id, summary=summary, changed_at=now)
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
+    if change_id == "has_refunds":
+        raise CannotDelete(
+            "No se puede borrar un gasto con reembolsos: pasa antes esos reembolsos a "
+            "otro gasto o a ingreso."
+        )
     return Change(change_id=change_id, summary=summary)
 
 
@@ -143,9 +171,9 @@ def describe(movement: Movement) -> str:
     who = movement.merchant or movement.contact or movement.memo
     if who is None:  # a transfer says neither who nor what
         who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
-    return f"{who} {_euros(abs(movement.amount_cents))} del {day} en {categories}"
+    return f"{who} {euros(abs(movement.amount_cents))} del {day} en {categories}"
 
 
-def _euros(cents: int) -> str:
+def euros(cents: int) -> str:
     """123456 -> '1.234,56 €', without passing through a float."""
     return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"

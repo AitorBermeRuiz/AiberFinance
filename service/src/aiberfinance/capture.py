@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.notice_reader import read_notice
-from aiberfinance.proposals import OTROS_INGRESOS, propose_expense
+from aiberfinance.proposals import propose_expense, propose_incoming_payment
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -53,7 +53,9 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
     proposal = (
         propose_expense(store, merchant=merchant, memo=memo)
         if parsed.amount_cents < 0
-        else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
+        else propose_incoming_payment(
+            store, day=parsed.date, amount_cents=parsed.amount_cents
+        )
     )
     movement_id = store.add_movement(
         account_id=account_id,
@@ -66,6 +68,7 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         contact=trimmed(parsed.contact),
         memo=memo,
         category=proposal.category,
+        refund_of=proposal.refund_of,
         basis=proposal.basis,
         status="pending",
         created_at=now,
