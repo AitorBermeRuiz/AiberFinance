@@ -14,8 +14,15 @@ from fastapi.responses import JSONResponse, Response
 
 from aiberfinance.budget import Budget, read_budget
 from aiberfinance.capture import CaptureAnswer, Notice, capture_notice
-from aiberfinance.inbox import (
+from aiberfinance.changes import (
+    CannotUndo,
     Change,
+    NoSuchChange,
+    RecentChanges,
+    read_recent_changes,
+    undo_change,
+)
+from aiberfinance.inbox import (
     Inbox,
     NoSuchMovement,
     NotPending,
@@ -95,6 +102,19 @@ def create_app(
         except NoSuchMovement as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         except NotPending as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @app.get("/api/changes")
+    def get_changes() -> RecentChanges:
+        return read_recent_changes(store)
+
+    @app.post("/api/changes/{change_id}/undo")
+    def undo(change_id: int) -> Change:
+        try:
+            return undo_change(store, change_id, now())
+        except NoSuchChange as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        except CannotUndo as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
 
     @app.get("/api/budget")

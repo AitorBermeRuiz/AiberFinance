@@ -1,7 +1,4 @@
-import json
-import sqlite3
 from collections.abc import Callable
-from pathlib import Path
 
 import httpx2
 from conftest import CARD_PURCHASE
@@ -39,7 +36,7 @@ def test_the_summary_writes_thousands_with_a_dot(
 
 
 def test_confirming_a_movement_twice_is_refused_with_a_spanish_sentence(
-    api: TestClient, capture: Capture, store_path: Path
+    api: TestClient, capture: Capture
 ) -> None:
     movement_id = capture(CARD_PURCHASE).json()["movement_id"]
     api.post(f"/api/movements/{movement_id}/confirm")
@@ -48,8 +45,7 @@ def test_confirming_a_movement_twice_is_refused_with_a_spanish_sentence(
 
     assert answer.status_code == 409
     assert answer.json() == {"detail": "Ese movimiento ya está confirmado."}
-    with sqlite3.connect(store_path) as connection:
-        assert connection.execute("SELECT count(*) FROM change_log").fetchone() == (1,)
+    assert len(api.get("/api/changes").json()["changes"]) == 1
 
 
 def test_confirming_a_movement_that_does_not_exist_is_refused(
@@ -59,24 +55,3 @@ def test_confirming_a_movement_that_does_not_exist_is_refused(
 
     assert answer.status_code == 404
     assert answer.json() == {"detail": "Ese movimiento no existe."}
-
-
-# No operation reads the change log until undo arrives, so this test looks in the store.
-def test_the_change_log_keeps_the_movement_as_it_was_for_undo(
-    api: TestClient, capture: Capture, store_path: Path
-) -> None:
-    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
-
-    change_id = api.post(f"/api/movements/{movement_id}/confirm").json()["change_id"]
-
-    with sqlite3.connect(store_path) as connection:
-        action, changed_at, before_json, undone_at = connection.execute(
-            "SELECT action, changed_at, before_json, undone_at FROM change_log "
-            "WHERE id = ?",
-            (change_id,),
-        ).fetchone()
-    assert (action, changed_at, undone_at) == ("confirm", "2026-11-05 13:00", None)
-    (before,) = json.loads(before_json)["movement"]
-    assert before["id"] == movement_id
-    assert before["status"] == "pending"
-    assert before["amount_cents"] == -1240

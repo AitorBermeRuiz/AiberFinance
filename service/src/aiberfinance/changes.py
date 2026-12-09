@@ -1,0 +1,57 @@
+"""Changes: what the owner did recently, and undoing any of it."""
+
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from aiberfinance.store import Store
+
+
+class Change(BaseModel):
+    """What an operation that changes something answers: what undo will need."""
+
+    change_id: int
+    summary: str  # one Spanish sentence for the owner
+
+
+class LoggedChange(BaseModel):
+    id: int
+    changed_at: str
+    summary: str
+    undone: bool
+
+
+class RecentChanges(BaseModel):
+    changes: list[LoggedChange]
+
+
+class NoSuchChange(Exception):
+    pass
+
+
+class CannotUndo(Exception):
+    pass
+
+
+RECENT = 50  # enough to find a wrong tap; older changes stay in the log
+
+
+def read_recent_changes(store: Store) -> RecentChanges:
+    return RecentChanges(
+        changes=[LoggedChange.model_validate(c) for c in store.recent_changes(RECENT)]
+    )
+
+
+def undo_change(store: Store, change_id: int, now: datetime) -> Change:
+    change = store.change(change_id)
+    if change is None:
+        raise NoSuchChange("Ese cambio no existe.")
+    summary = f"Deshecho: {change['summary']}"
+    outcome = store.undo(change_id, summary=summary, changed_at=now)
+    if outcome == "already_undone":
+        raise CannotUndo("Ese cambio ya está deshecho.")
+    if outcome == "changed_after":
+        raise CannotUndo(
+            "No se puede deshacer: el movimiento ha cambiado después de ese cambio."
+        )
+    return Change(change_id=outcome, summary=summary)
