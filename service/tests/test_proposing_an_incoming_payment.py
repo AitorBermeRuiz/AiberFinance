@@ -37,8 +37,8 @@ def expect_back(api: TestClient, expense: int, cents: int) -> None:
 def test_a_received_bizum_is_proposed_as_the_refund_of_the_latest_expense_it_fits(
     api: TestClient, capture: Capture
 ) -> None:
-    purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")  # fits, but older
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")  # fits, but older
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     purchase(capture, "04/11", "10,00", "BAR EJEMPLO ES")  # the latest: 25 € do not fit
 
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
@@ -67,7 +67,7 @@ def test_with_no_expense_where_it_fits_it_is_proposed_as_income_saying_why(
 ) -> None:
     purchase(capture, "05/10", "90,00", "MUEBLES EJEMPLO ES")  # 31 days before
     purchase(capture, "04/11", "24,99", "BAR EJEMPLO ES")  # one cent short
-    purchase(capture, "06/11", "30,00", "CINES EJEMPLO ES")  # after the payment
+    purchase(capture, "06/11", "35,00", "CINES EJEMPLO ES")  # after the payment
 
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
 
@@ -102,7 +102,7 @@ def test_an_expense_30_days_before_and_one_of_exactly_the_amount_are_candidates(
 def test_a_pending_refund_already_counts_against_what_its_expense_has_left(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
     first = capture(BIZUM_RECEIVED).json()["movement_id"]
     second = capture(BIZUM_RECEIVED).json()["movement_id"]
@@ -112,13 +112,13 @@ def test_a_pending_refund_already_counts_against_what_its_expense_has_left(
         INCOME_IN_OTROS_INGRESOS
     )
     expense = api.get(f"/api/movements/{dinner}").json()
-    assert (expense["refunded_cents"], expense["remaining_cents"]) == (2500, 1500)
+    assert (expense["refunded_cents"], expense["remaining_cents"]) == (2500, 1510)
 
 
 def test_cash_received_with_plus_goes_through_the_same_search(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
     movement = api.post(
         "/api/movements",
@@ -158,8 +158,8 @@ def test_a_refund_from_a_merchant_is_proposed_like_one_from_a_contact(
 def test_a_payment_equal_to_what_an_expected_refund_is_owed_goes_there_first(
     api: TestClient, capture: Capture
 ) -> None:
-    cinema = purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 2500)
     expect_back(api, dinner, 3000)  # later, and 25 € fit in what it is owed
 
@@ -180,8 +180,8 @@ def test_a_payment_equal_to_what_an_expected_refund_is_owed_goes_there_first(
 def test_what_an_expected_refund_is_owed_counts_the_refunds_it_already_has(
     api: TestClient, capture: Capture
 ) -> None:
-    cinema = purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")
-    purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
+    purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 3300)
     api.post(
         "/api/movements",
@@ -198,8 +198,8 @@ def test_what_an_expected_refund_is_owed_counts_the_refunds_it_already_has(
 def test_a_payment_that_fits_in_what_an_expected_refund_is_owed_goes_there_next(
     api: TestClient, capture: Capture
 ) -> None:
-    cinema = purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")
-    purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")  # the latest it fits
+    cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
+    purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")  # the latest it fits
     expect_back(api, cinema, 3000)
 
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
@@ -217,8 +217,8 @@ def test_a_payment_that_fits_in_what_an_expected_refund_is_owed_goes_there_next(
 def test_a_payment_bigger_than_what_is_owed_goes_to_the_latest_expense_it_fits(
     api: TestClient, capture: Capture
 ) -> None:
-    cinema = purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 2499)
 
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
@@ -231,8 +231,8 @@ def test_a_payment_bigger_than_what_is_owed_goes_to_the_latest_expense_it_fits(
 def test_an_expected_refund_already_collected_is_no_longer_preferred(
     api: TestClient, capture: Capture
 ) -> None:
-    cinema = purchase(capture, "31/10", "60,00", "CINES EJEMPLO ES")
-    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
+    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 2500)
 
     first = capture(BIZUM_RECEIVED).json()["movement_id"]
@@ -272,7 +272,7 @@ def test_a_payment_that_fits_never_goes_to_the_expected_refund_of_an_asset(
             )
 
         power = purchase(capture, "02/11", "62,00", "LUZ EJEMPLO ES")  # the latest
-        dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+        dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
         api.put(f"/api/movements/{power}/splits", json={"category": "Piso"})
         expect_back(api, power, 6200)
         expect_back(api, dinner, 3000)

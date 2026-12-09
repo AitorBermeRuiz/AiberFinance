@@ -39,7 +39,7 @@ CARD_REFUND = (
     "ZAPATERIA EJEMPLO ES."
 )
 TRANSFER_RECEIVED = (
-    "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
+    "Transferencia de 260,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
     'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
     "+info: 900000000"
 )

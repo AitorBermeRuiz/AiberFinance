@@ -79,7 +79,7 @@ def test_deleting_a_movement_that_does_not_exist_is_refused(api: TestClient) -> 
 def test_an_expense_with_a_refund_cannot_be_deleted(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     capture(BIZUM_RECEIVED)  # proposed as its refund
 
     answer = api.delete(f"/api/movements/{dinner}")
@@ -95,7 +95,7 @@ def test_an_expense_with_a_refund_cannot_be_deleted(
 def test_undoing_a_delete_gives_back_the_expense_a_refund_was_proposed_for(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     api.put(f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"})
     proposed = api.get(f"/api/movements/{payment}").json()["proposal"]

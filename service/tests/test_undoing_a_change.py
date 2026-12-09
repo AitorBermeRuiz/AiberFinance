@@ -137,7 +137,7 @@ REFUND_GONE = (
 def test_undo_never_points_a_refund_at_an_expense_deleted_afterwards(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     corrected = api.put(
         f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"}
@@ -155,7 +155,7 @@ def test_undo_never_points_a_refund_at_an_expense_deleted_afterwards(
 def test_undoing_the_delete_of_a_refund_whose_expense_is_gone_is_refused(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     deleted = api.delete(f"/api/movements/{payment}").json()["change_id"]
     api.delete(f"/api/movements/{dinner}")
@@ -170,7 +170,7 @@ def test_undoing_the_delete_of_a_refund_whose_expense_is_gone_is_refused(
 def test_undo_never_refunds_an_expense_beyond_its_amount(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     first = capture(BIZUM_RECEIVED).json()["movement_id"]
     corrected = api.put(
         f"/api/movements/{first}/splits", json={"category": "Otros ingresos"}
@@ -181,13 +181,13 @@ def test_undo_never_refunds_an_expense_beyond_its_amount(
 
     assert answer.status_code == 409
     assert answer.json() == {"detail": REFUND_GONE}
-    assert api.get(f"/api/movements/{dinner}").json()["remaining_cents"] == 1500
+    assert api.get(f"/api/movements/{dinner}").json()["remaining_cents"] == 1510
 
 
 def test_a_deleted_payment_once_proposed_for_an_expense_does_not_block_its_undo(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     api.put(f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"})
     corrected = api.put(
@@ -206,7 +206,7 @@ def test_a_deleted_payment_once_proposed_for_an_expense_does_not_block_its_undo(
 def test_undoing_the_delete_of_an_income_once_proposed_as_a_refund_of_a_deleted_expense(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,00")).json()["movement_id"]
+    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     api.put(f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"})
     deleted = api.delete(f"/api/movements/{payment}").json()["change_id"]

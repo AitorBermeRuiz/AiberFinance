@@ -52,14 +52,14 @@ def test_the_next_expense_at_a_merchant_is_proposed_as_last_corrected(
     first = capture(CARD_PURCHASE).json()["movement_id"]
     api.put(f"/api/movements/{first}/splits", json={"category": "Alimentación"})
 
-    second = capture(at(MERCHANT, "30,00")).json()["movement_id"]
+    second = capture(at(MERCHANT, "35,00")).json()["movement_id"]
 
     movement = inbox_movement(api, second)
     # Pending: memory only proposes. A rule would have confirmed it.
     assert movement["status"] == "pending"
     assert movement["splits"] == [
         {
-            "amount_cents": 3000,
+            "amount_cents": 3500,
             "kind": "expense",
             "category": "Alimentación",
             "refund_of": None,
@@ -74,7 +74,7 @@ def test_the_next_expense_at_a_merchant_is_proposed_as_last_corrected(
 def test_a_correction_changes_the_memory(api: TestClient, capture: Capture) -> None:
     first = capture(CARD_PURCHASE).json()["movement_id"]
     api.put(f"/api/movements/{first}/splits", json={"category": "Alimentación"})
-    second = capture(at(MERCHANT, "30,00")).json()["movement_id"]
+    second = capture(at(MERCHANT, "35,00")).json()["movement_id"]
     api.put(f"/api/movements/{second}/splits", json={"category": "Hogar"})
 
     third = capture(at(MERCHANT, "5,00")).json()["movement_id"]
@@ -89,8 +89,8 @@ def test_a_plain_confirm_is_remembered_and_a_pending_expense_is_not(
     api.post(f"/api/movements/{confirmed}/confirm")
     capture(at("MODA EJEMPLO ES"))  # left pending
 
-    bar = capture(at("BAR EJEMPLO ES", "3,00")).json()["movement_id"]
-    moda = capture(at("MODA EJEMPLO ES", "3,00")).json()["movement_id"]
+    bar = capture(at("BAR EJEMPLO ES", "5,00")).json()["movement_id"]
+    moda = capture(at("MODA EJEMPLO ES", "5,00")).json()["movement_id"]
 
     assert inbox_movement(api, bar)["proposal"]["basis"] == "memory"
     assert inbox_movement(api, moda)["proposal"] == FIRST_TIME
@@ -140,7 +140,7 @@ def test_memory_knows_a_merchant_whose_text_varies_between_charges(
     earlier = capture(at(before)).json()["movement_id"]
     api.put(f"/api/movements/{earlier}/splits", json={"category": "Ocio"})
 
-    later = capture(at(now, "3,00")).json()["movement_id"]
+    later = capture(at(now, "5,00")).json()["movement_id"]
 
     category = inbox_movement(api, later)["splits"][0]["category"]
     assert category == ("Ocio" if same else "Otros")

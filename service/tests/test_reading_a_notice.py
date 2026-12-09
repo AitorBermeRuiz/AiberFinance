@@ -17,10 +17,10 @@ RECEIVED = datetime(2026, 10, 24, 18, 20)
     ("text", "time", "amount_cents", "merchant"),
     [
         (
-            "Openbank info: pago con tu tarjeta **0000 el 24/10 18:18 por 14,99 EUR en "
+            "Openbank info: pago con tu tarjeta **0000 el 24/10 18:18 por 16,99 EUR en "
             "WWW.TIENDA-EJEMPLO.COM  LU.",
             "18:18",
-            1499,
+            1699,
             "WWW.TIENDA-EJEMPLO.COM LU",
         ),
         (
@@ -31,10 +31,10 @@ RECEIVED = datetime(2026, 10, 24, 18, 20)
             "SUPERMERCADO EJEMPLO CIUDAD EJEMP ES",
         ),
         (
-            "Openbank info: pago con tu tarjeta **0000 el 24/10 12:36 por 2,99 EUR en "
+            "Openbank info: pago con tu tarjeta **0000 el 24/10 12:36 por 4,99 EUR en "
             "SERVICIO.EJEMPLO/BILL CORK IE.",
             "12:36",
-            299,
+            499,
             "SERVICIO.EJEMPLO/BILL CORK IE",
         ),
     ],
@@ -70,15 +70,15 @@ def test_a_refund_to_a_card_reads_like_a_purchase_with_money_in() -> None:
 @pytest.mark.parametrize(
     ("text", "memo"),
     [
-        ("Has recibido un Bizum de 1,00  EUR de Ana López G. por Cena", "Cena"),
+        ("Has recibido un Bizum de 7,00  EUR de Ana López G. por Cena", "Cena"),
         # An empty memo: the bank writes a dash, or "Bizum de" and the contact's name.
-        ("Has recibido un Bizum de 1,00  EUR de Ana López G. por -", None),
+        ("Has recibido un Bizum de 7,00  EUR de Ana López G. por -", None),
         (
-            "Has recibido un Bizum de 1,00  EUR de Ana López G. por Bizum de Ana lopez",
+            "Has recibido un Bizum de 7,00  EUR de Ana López G. por Bizum de Ana lopez",
             None,
         ),
         (
-            "Has recibido un Bizum de 1,00  EUR de Ana López G. por Bizum de la cena",
+            "Has recibido un Bizum de 7,00  EUR de Ana López G. por Bizum de la cena",
             "Bizum de la cena",
         ),
     ],
@@ -87,7 +87,7 @@ def test_a_received_bizum_is_dated_when_it_arrived(text: str, memo: str | None) 
     assert read_notice(text, datetime(2026, 10, 24, 18, 12, 37)) == NoticeMovement(
         date=date(2026, 10, 24),
         time="18:12",
-        amount_cents=100,
+        amount_cents=700,
         contact="Ana López G.",
         memo=memo,
     )
@@ -148,12 +148,12 @@ def test_a_received_transfer_is_an_income_dated_when_it_arrived() -> None:
     # It says neither who sent it nor what for.
     # Its quotes are mismatched, as the bank writes them.
     text = (
-        "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
+        "Transferencia de 260,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
         'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
         "+info: 900000000"
     )
     assert read_notice(text, datetime(2026, 11, 4, 19, 5)) == NoticeMovement(
-        date=date(2026, 11, 4), time="19:05", amount_cents=25000
+        date=date(2026, 11, 4), time="19:05", amount_cents=26000
     )
 
 
@@ -186,7 +186,7 @@ def test_a_purchase_dated_just_after_its_arrival_is_this_year() -> None:
 
 
 def test_an_arrival_time_with_a_zone_is_read_in_madrid_time() -> None:
-    text = "Has recibido un Bizum de 1,00  EUR de Ana López G. por Cena"
+    text = "Has recibido un Bizum de 7,00  EUR de Ana López G. por Cena"
     parsed = read_notice(text, datetime(2026, 10, 24, 22, 12, tzinfo=UTC))
     assert parsed is not None
     assert (parsed.date, parsed.time) == (date(2026, 10, 25), "00:12")

@@ -161,12 +161,12 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             {
                 "date": "2026-11-05",
                 "time": "13:00",
-                "amount_cents": 25000,
+                "amount_cents": 26000,
                 "merchant": None,
                 "contact": None,
                 "splits": [
                     {
-                        "amount_cents": 25000,
+                        "amount_cents": 26000,
                         "kind": "income",
                         "category": "Otros ingresos",
                         "refund_of": None,
@@ -363,7 +363,7 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
             "openbank",
         ),
         (
-            "Info: Se cargarán 250,00EUR por liquidación tarjeta crédito. Ten el "
+            "Info: Se cargarán 260,00EUR por liquidación tarjeta crédito. Ten el "
             "importe disponible en cuenta *0000 el ultimo día hábil de mes y evita "
             "impagos.",
             "openbank",
