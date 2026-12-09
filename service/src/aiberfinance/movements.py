@@ -94,11 +94,16 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
             "En Inversiones no se apunta a mano: lo que entra y sale son traspasos."
         )
     memo = trimmed(entry.memo)
-    proposal = (
-        propose_expense(store, merchant=None, memo=memo)
-        if entry.amount_cents < 0
-        else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
-    )
+    basis: str | None = None
+    if entry.category:  # chosen: no proposal to work out
+        category, status = entry.category, "confirmed"
+    else:
+        proposal = (
+            propose_expense(store, merchant=None, memo=memo)
+            if entry.amount_cents < 0
+            else OTROS_INGRESOS  # incoming payments are proposed in a later ticket
+        )
+        category, basis, status = proposal.category, proposal.basis, "pending"
     try:
         movement_id = store.add_movement(
             account_id=account["id"],
@@ -108,9 +113,9 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
             amount_cents=entry.amount_cents,
             source="manual",
             memo=memo,
-            category=entry.category or proposal.category,
-            basis=None if entry.category else proposal.basis,
-            status="confirmed" if entry.category else "pending",
+            category=category,
+            basis=basis,
+            status=status,
             created_at=now,
         )
     except LookupError:
