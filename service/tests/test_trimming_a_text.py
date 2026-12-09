@@ -57,10 +57,20 @@ def test_the_rest_of_the_text_is_kept(text: str) -> None:
     assert trim(text) == text
 
 
-def test_trimming_a_trimmed_text_changes_nothing() -> None:
-    text = (
-        "TRANSFERENCIA DE ES00 0000 1111 2222 3333 4444, NIF 00000000T, CONCEPTO Cena"
-    )
-
-    assert trim(text) == "TRANSFERENCIA DE , NIF , CONCEPTO Cena"
-    assert trim(trim(text)) == trim(text)
+@pytest.mark.parametrize(
+    ("text", "trimmed"),
+    [
+        (
+            "TRANSFERENCIA DE ES00 0000 1111 2222 3333 4444, NIF 00000000T, "
+            "CONCEPTO Cena",
+            "TRANSFERENCIA DE , NIF , CONCEPTO Cena",
+        ),
+        # The word after a cut mandate reference is not a reference.
+        ("REF. MANDATO 0000ABCD1111 TIENDA EJEMPLO", "REF. MANDATO TIENDA EJEMPLO"),
+        # Two short numbers a cut brings together make a long one, cut too.
+        ("PEDIDO 12345 00000000T 67890", "PEDIDO"),
+    ],
+)
+def test_trimming_a_trimmed_text_changes_nothing(text: str, trimmed: str) -> None:
+    assert trim(text) == trimmed
+    assert trim(trimmed) == trimmed

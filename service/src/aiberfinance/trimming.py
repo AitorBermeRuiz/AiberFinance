@@ -7,8 +7,9 @@ so a different cut would re-import old lines as new.
 
 import re
 
-LONG_NUMBER_DIGITS = 10  # cards 16, IBANs and CCCs 20+, contracts and loans 11+
-_MANDATE = re.compile(r"\b(REF\.?\s*MANDATO:?)\s*\S+", re.IGNORECASE)
+_LONG_NUMBER_DIGITS = 10  # cards 16, IBANs and CCCs 20+, contracts and loans 11+
+# A reference always holds a digit: the word after it is not cut.
+_MANDATE = re.compile(r"\b(REF\.?\s*MANDATO:?)\s*\S*\d\S*", re.IGNORECASE)
 _TAX_ID = re.compile(
     r"\b(?:\d{8}-?[A-Z]"  # NIF
     r"|[XYZ]-?\d{7}-?[A-Z]"  # NIE
@@ -20,6 +21,14 @@ _NUMBER = re.compile(r"\b(?:[A-Z]{2}\d{2} ?)?\d{2,}(?: \d{2,})*\b")
 
 
 def trim(text: str) -> str:
+    # Until nothing changes: a cut can bring two short numbers together into a long one,
+    # and trimming a trimmed text must give it back as it is.
+    while (trimmed := _cut_once(text)) != text:
+        text = trimmed
+    return text
+
+
+def _cut_once(text: str) -> str:
     text = _MANDATE.sub(r"\1", text)
     text = _TAX_ID.sub("", text)
     text = _NUMBER.sub(_cut_if_long, text)
@@ -28,4 +37,4 @@ def trim(text: str) -> str:
 
 def _cut_if_long(match: re.Match[str]) -> str:
     number = match.group()
-    return "" if sum(c.isdigit() for c in number) >= LONG_NUMBER_DIGITS else number
+    return "" if sum(c.isdigit() for c in number) >= _LONG_NUMBER_DIGITS else number
