@@ -12,9 +12,10 @@ _LONG_NUMBER_DIGITS = 10  # cards 16, IBANs and CCCs 20+, contracts and loans 11
 # a digit for another reference on the next pass. A reference always holds a digit.
 _MANDATE = re.compile(r"\bREF\.?\s*MANDATO:?\s*\S*\d\S*", re.IGNORECASE)
 _TAX_ID = re.compile(
-    r"\b(?:\d{8}-?[A-Z]"  # NIF
+    r"\b(?:\d{2}\.?\d{3}\.?\d{3}[- ]?[A-Z]"  # NIF, also 00.000.000-T and 00000000 T
     r"|[XYZ]-?\d{7}-?[A-Z]"  # NIE
-    r"|[ABCDEFGHJNPQRSUVW]-?\d{7}[0-9A-J])\b"  # CIF
+    r"|[ABCDEFGHJNPQRSUVW]-?\d{7}[0-9A-J])\b",  # CIF
+    re.IGNORECASE,  # a contact or a memo is typed by a person
 )
 # Digit groups of two or more joined by single spaces, after an optional IBAN country
 # prefix; a lone digit never joins, so "...9010 2" keeps its "2". A group that is part

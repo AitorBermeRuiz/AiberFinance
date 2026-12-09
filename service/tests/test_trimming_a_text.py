@@ -42,6 +42,10 @@ from aiberfinance.trimming import trim
         ("TITULAR 00000000T Y OTRO", "TITULAR Y OTRO"),
         ("NIE X0000000T", "NIE"),
         ("EMPRESA EJEMPLO S.L. B00000000", "EMPRESA EJEMPLO S.L."),
+        # A tax id in lowercase, with dots or with a space before its letter.
+        ("nif 00000000t", "nif"),
+        ("NIF 00.000.000-T", "NIF"),
+        ("NIF 00000000 T", "NIF"),
         # A mandate reference goes with its label; what follows it stays.
         (
             "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO 0000ABCD1111",
