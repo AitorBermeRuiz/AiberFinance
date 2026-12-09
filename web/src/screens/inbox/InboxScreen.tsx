@@ -5,6 +5,7 @@ import { MovementRow } from "./MovementRow.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
 
 type Inbox = components["schemas"]["Inbox"];
+type Categories = components["schemas"]["Categories"];
 type Category = components["schemas"]["Category"];
 type LoggedChange = components["schemas"]["LoggedChange"];
 
@@ -22,13 +23,11 @@ export function InboxScreen() {
 
   useEffect(() => {
     fetch("/api/categories")
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => (response.ok ? (response.json() as Promise<Categories>) : null))
       .then(
         (body) =>
           body &&
-          setExpenseCategories(
-            body.categories.filter((category: Category) => category.kind === "expense"),
-          ),
+          setExpenseCategories(body.categories.filter((category) => category.kind === "expense")),
       )
       .catch(() => {}); // without them the owner can still confirm what is proposed
   }, []);
