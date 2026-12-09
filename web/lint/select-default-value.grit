@@ -1,0 +1,8 @@
+language js
+
+// A <select> that names its first choice with defaultValue.
+JsxOpeningElement(name=$name, attributes=$attributes) where {
+  $name <: `select`,
+  $attributes <: contains JsxAttribute(name=$attribute) where { $attribute <: `defaultValue` },
+  register_diagnostic(span=$attribute, message="When the option that defaultValue names is missing, the browser shows the first one in silence and the owner confirms a choice never made. Keep the choice in state (value and onChange), so the select sends what it shows.", severity="error")
+}

@@ -12,5 +12,27 @@
   "formatter": {
     "indentStyle": "space",
     "lineWidth": 100
-  }
+  },
+  "plugins": ["./lint/select-default-value.grit"],
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "fetch": "Only src/api/ asks the service. Read with useRead and change with write, both from src/api/service.ts: they drop a late answer, send one change at a time and turn a failure into a Spanish sentence.",
+              "FormData": "A field missing from form data becomes the text \"null\". Keep each field in state (value and onChange) and send the state."
+            }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/api/**"],
+      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
+    }
+  ]
 }
