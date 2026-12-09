@@ -53,6 +53,12 @@ hooks-check:
 	$(SERVICE) mypy ../scripts
 	$(PYTEST) ../scripts
 
+# Not part of `check` nor of CI: it needs the private samples in .scratch/. Run it after
+# changing the notice reader or the text trimming; it prints counts, never a sample's text.
+.PHONY: private-check
+private-check:
+	uv run --locked --project service python scripts/private_check.py
+
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
 fix: $(WEB_DEPS)
