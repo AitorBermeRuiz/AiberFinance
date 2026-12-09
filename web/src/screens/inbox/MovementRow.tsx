@@ -27,7 +27,9 @@ export function MovementRow({
     movement.contact ??
     (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
   // Only an expense's category is chosen here; incoming money is split in a later ticket.
-  const isExpense = movement.splits.length === 1 && movement.splits[0]?.kind === "expense";
+  // Not before the categories arrive: an empty picker would send no category.
+  const canChoose =
+    categories.length > 0 && movement.splits.length === 1 && movement.splits[0]?.kind === "expense";
   return (
     <li>
       <span className="merchant">{who}</span>
@@ -40,7 +42,7 @@ export function MovementRow({
         <button type="button" disabled={busy} onClick={onConfirm}>
           Confirmar
         </button>
-        {isExpense && (
+        {canChoose && (
           <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
             Cambiar categoría
           </button>
