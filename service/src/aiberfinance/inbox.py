@@ -132,6 +132,9 @@ def expect_refund(
         numerator, denominator = map(int, expected.fraction.split("/"))
         # In integers, half a cent up: 1/2 of 12,35 € is 6,18 €.
         cents = (2 * cost * numerator + denominator) // (2 * denominator)
+    if cents is None and expense.expected_refund_cents is None:
+        # Logged, it would change nothing and still block undoing what came before it.
+        raise CannotChoose("Ese gasto no está por cobrar.")
     if cents is None:
         summary = f"Ya no está por cobrar {describe(expense)}."
     elif cents > cost:

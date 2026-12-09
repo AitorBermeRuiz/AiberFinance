@@ -97,6 +97,21 @@ def test_the_owner_removes_a_mark_that_will_never_be_collected(
     assert (movement["expected_refund_cents"], movement["owed_cents"]) == (None, None)
 
 
+def test_removing_a_mark_from_an_expense_that_has_none_is_refused(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+    changes = api.get("/api/changes").json()
+
+    answer = api.put(f"/api/movements/{dinner}/expected-refund", json={})
+
+    assert (answer.status_code, answer.json()) == (
+        409,
+        {"detail": "Ese gasto no está por cobrar."},
+    )
+    assert api.get("/api/changes").json() == changes
+
+
 def test_undoing_a_mark_leaves_the_expense_as_it_was_before_it(
     api: TestClient, capture: Capture
 ) -> None:
