@@ -1,0 +1,38 @@
+"""Accounts and cards: where a movement is booked."""
+
+import sqlite3
+from typing import Any
+
+from aiberfinance.store.base import StoreBase
+
+
+class AccountsStore(StoreBase):
+    def accounts(self) -> list[dict[str, Any]]:
+        """Every account: id, name and kind."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute("SELECT id, name, kind FROM account ORDER BY id")
+            return [dict(row) for row in rows]
+
+    def card_by_last4(self, bank: str, last4: str) -> tuple[int, int] | None:
+        """The (card id, account id) of the one card of this bank ending in these
+        digits; None when no card or several do, as guessing could book it to the
+        wrong account."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT card.id, card.account_id FROM card "
+                "JOIN account ON account.id = card.account_id "
+                "WHERE account.bank = ? AND card.last4 = ? LIMIT 2",
+                (bank, last4),
+            ).fetchall()
+            return (rows[0][0], rows[0][1]) if len(rows) == 1 else None
+
+    def bank_account(self, bank: str) -> int | None:
+        """The id of the one bank account of this bank; None when none or several are,
+        as guessing could book a movement to the wrong account."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id FROM account WHERE kind = 'bank' AND bank = ? LIMIT 2",
+                (bank,),
+            ).fetchall()
+            return rows[0][0] if len(rows) == 1 else None
