@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses the push when `make check` fails. It checks the working tree as it is, so commit or
+# stash what is not part of the push first.
+exec make check

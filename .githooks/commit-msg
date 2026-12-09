@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refuses a message carrying AI attribution: a Co-Authored-By trailer or a "Generated with"
+# line, emoji included. Comment lines and the diff under `git commit -v`'s scissors line are
+# left out first, as git leaves them out of the commit.
+if sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" |
+  grep -qiE '^[[:space:]]*co-authored-by:|^[^[:alnum:]]*generated with'; then
+  echo 'commit-msg: remove the AI attribution (a Co-Authored-By trailer or a "Generated with" line).' >&2
+  exit 1
+fi
