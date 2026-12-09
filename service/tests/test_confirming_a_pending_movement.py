@@ -37,7 +37,7 @@ def test_confirming_a_pending_expense_takes_it_out_of_the_inbox(
         ),
         (
             TRANSFER_MADE,
-            "Confirmado Sin comercio 1.250,00 € del 03/11 en Otros.",
+            "Confirmado Sin comercio 1.250,00 € del 02/11 en Otros.",
         ),
     ],
 )

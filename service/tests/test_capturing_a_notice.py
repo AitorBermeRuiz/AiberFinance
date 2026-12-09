@@ -82,19 +82,19 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             {
                 "date": "2026-11-05",
                 "time": "13:00",
-                "amount_cents": -6196,
+                "amount_cents": -4735,
                 "merchant": "TIENDA EJEMPLO S.L",
                 "contact": None,
                 "splits": [
-                    {"amount_cents": 6196, "kind": "expense", "category": "Otros"}
+                    {"amount_cents": 4735, "kind": "expense", "category": "Otros"}
                 ],
             },
         ),
         (
             TRANSFER_MADE,
             {
-                "date": "2026-11-03",
-                "time": "07:25",
+                "date": "2026-11-02",
+                "time": "16:40",
                 "amount_cents": -125000,
                 "merchant": None,
                 "contact": None,
@@ -267,11 +267,11 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         # Notices that are not movements, in the shapes Openbank writes them.
         (
             "Aviso Openbank: no ha sido posible realizar la operación con tu tarjeta "
-            "**0000 por 3,25 EUR por exceder el saldo disponible. +info: 91 0000000.",
+            "**0000 por 4,10 EUR por exceder el saldo disponible. +info: 91 0000000.",
             "openbank",
         ),
         (
-            "Aviso Openbank: no se ha realizado la operación de 30,00 EUR con tu "
+            "Aviso Openbank: no se ha realizado la operación de 45,00 EUR con tu "
             "tarjeta **0000 por saldo insuficiente en tu cuenta asociada. .",
             "openbank",
         ),
@@ -294,7 +294,7 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         # Advance notices of a direct debit and of a card settlement: later tickets.
         (
             "Te informamos de que recibirás un cargo por importe de 120,00 EUR de "
-            "RENTING EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-16. "
+            "RENTING EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-20. "
             "+info: 91 000 00 00 o 900 00 00 00",
             "openbank",
         ),

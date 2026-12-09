@@ -101,13 +101,13 @@ def test_a_card_purchase_reads_every_date_form_openbank_writes(
 
 def test_a_bizum_purchase_is_an_expense_at_a_merchant_dated_when_it_arrived() -> None:
     text = (
-        "Te informamos de que acabas de realizar una compra con BIZUM de 61,96  EUR en "
+        "Te informamos de que acabas de realizar una compra con BIZUM de 47,35  EUR en "
         "TIENDA EJEMPLO S.L."
     )
-    assert read_notice(text, datetime(2026, 11, 6, 6, 57, 12)) == NoticeMovement(
+    assert read_notice(text, datetime(2026, 11, 6, 9, 14, 12)) == NoticeMovement(
         date=date(2026, 11, 6),
-        time="06:57",
-        amount_cents=-6196,
+        time="09:14",
+        amount_cents=-4735,
         merchant="TIENDA EJEMPLO S.L",
     )
 
@@ -115,16 +115,16 @@ def test_a_bizum_purchase_is_an_expense_at_a_merchant_dated_when_it_arrived() ->
 @pytest.mark.parametrize(
     "text",
     [
-        "Has realizado una transferencia inmediata por importe de 1000,00 EUR desde tu "
-        "cuenta **0000 el 03-11-2026 07:25. +info: 91 0000000",
-        "Has realizado una transferencia inmediata por importe de 1000,00 EUR desde tu "
-        "cuenta **0000 el 03-11-2026 07:25. ",
+        "Has realizado una transferencia inmediata por importe de 1250,00 EUR desde tu "
+        "cuenta **0000 el 02-11-2026 16:40. +info: 91 0000000",
+        "Has realizado una transferencia inmediata por importe de 1250,00 EUR desde tu "
+        "cuenta **0000 el 02-11-2026 16:40. ",
     ],
 )
 def test_a_transfer_made_is_an_expense_on_the_day_it_writes(text: str) -> None:
     # It says neither where the money went nor what for.
     assert read_notice(text, datetime(2026, 11, 3, 9, 0)) == NoticeMovement(
-        date=date(2026, 11, 3), time="07:25", amount_cents=-100000
+        date=date(2026, 11, 2), time="16:40", amount_cents=-125000
     )
 
 
@@ -132,20 +132,20 @@ def test_a_received_transfer_is_an_income_dated_when_it_arrived() -> None:
     # It says neither who sent it nor what for.
     # Its quotes are mismatched, as the bank writes them.
     text = (
-        "Transferencia de 2000,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
+        "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
         'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
         "+info: 900000000"
     )
-    assert read_notice(text, datetime(2026, 11, 3, 11, 37)) == NoticeMovement(
-        date=date(2026, 11, 3), time="11:37", amount_cents=200000
+    assert read_notice(text, datetime(2026, 11, 4, 19, 5)) == NoticeMovement(
+        date=date(2026, 11, 4), time="19:05", amount_cents=25000
     )
 
 
 def test_a_contact_with_one_initial_loses_the_dot_of_the_missing_one() -> None:
-    text = "Has recibido un Bizum de 30,00  EUR de LUIS PEREZ M. . por luz"
+    text = "Has recibido un Bizum de 18,00  EUR de LUIS PEREZ M. . por agua"
     parsed = read_notice(text, RECEIVED)
     assert parsed is not None
-    assert (parsed.contact, parsed.memo) == ("LUIS PEREZ M.", "luz")
+    assert (parsed.contact, parsed.memo) == ("LUIS PEREZ M.", "agua")
 
 
 def test_a_purchase_written_in_december_and_received_in_january_is_last_year() -> None:
