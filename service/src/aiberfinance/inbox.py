@@ -1,7 +1,7 @@
 """The inbox: everything that waits for a tap from the owner."""
 
 from datetime import datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -49,6 +49,22 @@ class SplitChoice(BaseModel):
     def one_choice(self) -> Self:
         if (self.category is None) == (self.refund_of is None):
             raise ValueError("choose a category or the expense it pays back")
+        return self
+
+
+class ExpectedRefund(BaseModel):
+    """How much of an expense the owner expects back: a fraction of what it cost, or an
+    amount. Neither clears the mark."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fraction: Literal["1/2", "2/3", "3/4"] | None = None
+    amount_cents: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def at_most_one(self) -> Self:
+        if self.fraction is not None and self.amount_cents is not None:
+            raise ValueError("give a fraction or an amount, not both")
         return self
 
 
@@ -101,3 +117,30 @@ def choose_split(
             f"de {euros(chosen.amount_cents)}."
         )
     return Change(change_id=outcome, summary=summary)
+
+
+def expect_refund(
+    store: Store, movement_id: int, expected: ExpectedRefund, now: datetime
+) -> Change:
+    """Marking does not confirm: the expense waits in the inbox as it did."""
+    expense = read_movement(store, movement_id)
+    if not any(split.kind == "expense" for split in expense.splits):
+        raise CannotChoose("Solo un gasto puede estar por cobrar.")
+    cost = -expense.amount_cents
+    cents = expected.amount_cents
+    if expected.fraction is not None:
+        numerator, denominator = map(int, expected.fraction.split("/"))
+        # In integers, half a cent up: 1/2 of 12,35 € is 6,18 €.
+        cents = (2 * cost * numerator + denominator) // (2 * denominator)
+    if cents is None:
+        summary = f"Ya no está por cobrar {describe(expense)}."
+    elif cents > cost:
+        raise InvalidChoice(f"No puedes esperar más de lo que costó: {euros(cost)}.")
+    else:
+        summary = f"Por cobrar {euros(cents)} de {describe(expense)}."
+    change_id = store.expect_refund(
+        movement_id, expected_cents=cents, summary=summary, changed_at=now
+    )
+    if change_id is None:  # deleted between the read and the mark
+        raise NoSuchMovement("Ese movimiento no existe.")
+    return Change(change_id=change_id, summary=summary)

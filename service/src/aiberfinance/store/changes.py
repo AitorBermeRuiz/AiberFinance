@@ -34,6 +34,32 @@ class ChangesStore(StoreBase):
             before = {"movement": [dict(row)]}
             return _log_change(connection, "confirm", summary, before, changed_at)
 
+    def expect_refund(
+        self,
+        movement_id: int,
+        *,
+        expected_cents: int | None,
+        summary: str,
+        changed_at: datetime,
+    ) -> int | None:
+        """Mark a movement expected refund with that amount, or clear the mark with
+        None, and log the change for undo; the change id, or None when there is no
+        such movement. Pending or confirmed, it stays as it was."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (movement_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            connection.execute(
+                "UPDATE movement SET expected_refund_cents = ? WHERE id = ?",
+                (expected_cents, movement_id),
+            )
+            before = {"movement": [dict(row)]}
+            return _log_change(connection, "expect_refund", summary, before, changed_at)
+
     def choose_split(
         self,
         movement_id: int,

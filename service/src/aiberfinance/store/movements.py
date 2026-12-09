@@ -10,6 +10,9 @@ from aiberfinance.store.base import StoreBase
 # What the refunds pointing at expense m pay back, pending ones too. A fragment of SQL.
 REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
                  FROM split r WHERE r.refund_of_id = m.id)"""
+# What expense m is still owed of its expected refund, never stored: nothing once its
+# refunds reach the amount. NULL when it is not marked.
+OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
 
 
 class MovementsStore(StoreBase):
@@ -155,7 +158,8 @@ class MovementsStore(StoreBase):
                        CASE WHEN EXISTS (SELECT 1 FROM split x
                                           WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
-                            THEN {REFUNDED} END AS refunded_cents
+                            THEN {REFUNDED} END AS refunded_cents,
+                       m.expected_refund_cents, {OWED} AS owed_cents
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id

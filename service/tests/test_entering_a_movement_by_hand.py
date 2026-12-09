@@ -41,6 +41,8 @@ def test_a_hand_entry_with_its_category_is_born_confirmed_and_counts_in_the_budg
         "proposal": None,
         "refunded_cents": 0,
         "remaining_cents": 1240,
+        "expected_refund_cents": None,
+        "owed_cents": None,
     }
     assert api.get(f"/api/movements/{movement['id']}").json() == movement
     assert api.get("/api/inbox").json()["count"] == 0

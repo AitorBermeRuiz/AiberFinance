@@ -42,6 +42,10 @@ class Movement(BaseModel):
     # An expense's: what its refunds pay back, pending ones too, and what is left.
     refunded_cents: int | None
     remaining_cents: int | None
+    # An expense marked expected refund: the amount expected back, kept once collected,
+    # and what of it is still owed.
+    expected_refund_cents: int | None
+    owed_cents: int | None
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":
