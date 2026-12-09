@@ -40,6 +40,11 @@ def trim(text: str) -> str:
     return text
 
 
+def trimmed(text: str | None) -> str | None:
+    """The text trimmed, or None when nothing is left of it."""
+    return trim(text or "") or None
+
+
 def _cut_once(text: str) -> str:
     text = _MANDATE.sub("", text)
     text = _TAX_ID.sub("", text)

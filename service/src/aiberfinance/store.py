@@ -12,7 +12,7 @@ from typing import Any, Literal
 SCHEMA_VERSION = 1
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
-UNDOABLE_TABLES = frozenset({"movement"})
+UNDOABLE_TABLES = frozenset({"movement", "split"})
 
 
 class Store:
@@ -81,12 +81,14 @@ class Store:
         contact: str | None = None,
         memo: str | None = None,
         category: str,
+        basis: str | None,
         status: str,
         created_at: datetime,
     ) -> int:
         """Store a movement with its one split: an expense in an expense category when
         money goes out (amount_cents < 0), an income in an income category when it
-        comes in."""
+        comes in. basis says why the code proposed that category, and the split is
+        logged as its proposal; None for history entered without one."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
@@ -116,6 +118,14 @@ class Store:
             )
             if split.rowcount != 1:  # raising rolls the movement back too
                 raise LookupError(f"the store has no {kind} category {category!r}")
+            if basis is not None:
+                connection.execute(
+                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+                    "kind, category_id, created_at) "
+                    "SELECT movement_id, 'code', ?, amount_cents, kind, category_id, ? "
+                    "FROM split WHERE id = ?",
+                    (basis, created_at.strftime("%Y-%m-%d %H:%M"), split.lastrowid),
+                )
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:
@@ -147,12 +157,49 @@ class Store:
                 "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
             )
             before = {"movement": [dict(row)]}
-            cursor = connection.execute(
-                "INSERT INTO change_log (changed_at, action, summary, before_json) "
-                "VALUES (?, 'confirm', ?, ?)",
-                (changed_at.strftime("%Y-%m-%d %H:%M"), summary, json.dumps(before)),
+            return _log_change(connection, "confirm", summary, before, changed_at)
+
+    def choose_category(
+        self,
+        movement_id: int,
+        *,
+        category: str,
+        note: str | None,
+        summary: str,
+        changed_at: datetime,
+    ) -> int | None:
+        """Put the expense split of a movement in this expense category and confirm the
+        movement with the owner's note, pending or not, and log the change for undo; the
+        change id, or None when the store has no expense category of that name."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            found = connection.execute(
+                "SELECT id FROM category WHERE name = ? AND kind = 'expense'",
+                (category,),
+            ).fetchone()
+            if found is None:
+                return None
+            before = {
+                table: [
+                    dict(row)
+                    for row in connection.execute(
+                        f"SELECT * FROM {table} WHERE {column} = ?", (movement_id,)
+                    )
+                ]
+                for table, column in (("movement", "id"), ("split", "movement_id"))
+            }
+            # In place: undo puts rows back by id, so a new split would stay beside it.
+            connection.execute(
+                "UPDATE split SET category_id = ? WHERE movement_id = ? "
+                "AND kind = 'expense'",
+                (found["id"], movement_id),
             )
-            return cursor.lastrowid
+            connection.execute(
+                "UPDATE movement SET status = 'confirmed', note = ? WHERE id = ?",
+                (note, movement_id),
+            )
+            return _log_change(connection, "correct", summary, before, changed_at)
 
     def change(self, change_id: int) -> dict[str, Any] | None:
         """One change log entry without its rows; None when there is no such change."""
@@ -237,6 +284,36 @@ class Store:
             assert cursor.lastrowid is not None
             return cursor.lastrowid
 
+    def confirmed_expense_texts(
+        self, column: Literal["merchant", "memo"]
+    ) -> list[tuple[str, str]]:
+        """(text, category) of every confirmed expense with a text in that column, the
+        latest first."""
+        if column not in ("merchant", "memo"):  # spliced into SQL
+            raise ValueError(f"no movement text {column!r}")
+        with self._connect() as connection:
+            return connection.execute(
+                f"""
+                SELECT m.{column}, k.name
+                  FROM movement m
+                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                  JOIN category k ON k.id = s.category_id
+                 WHERE m.status = 'confirmed' AND m.{column} IS NOT NULL
+                 ORDER BY m.date DESC, m.time DESC, m.id DESC
+                """
+            ).fetchall()
+
+    def categories(self) -> list[dict[str, Any]]:
+        """The categories not retired, expense ones first, each kind in name order with
+        the permanent one (Otros, Otros ingresos) last."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT name, kind, description FROM category "
+                "WHERE retired_from_month IS NULL ORDER BY kind, permanent, name"
+            )
+            return [dict(row) for row in rows]
+
     def spent_by_category(self, month: str) -> list[dict[str, Any]]:
         """Every expense category with the sum of its expense splits dated in this
         month ('YYYY-MM'), pending or confirmed; Otros last."""
@@ -264,12 +341,16 @@ class Store:
             rows = connection.execute(
                 f"""
                 SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.merchant, m.contact, m.memo, m.status,
+                       m.amount_cents, m.merchant, m.contact, m.memo, m.status, m.note,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
                                  'category', k.name))
                           FROM split s LEFT JOIN category k ON k.id = s.category_id
-                         WHERE s.movement_id = m.id) AS splits
+                         WHERE s.movement_id = m.id) AS splits,
+                       (SELECT json_object('basis', p.basis, 'category', k.name)
+                          FROM proposal p LEFT JOIN category k ON k.id = p.category_id
+                         WHERE p.movement_id = m.id AND p.author = 'code'
+                         ORDER BY p.id DESC LIMIT 1) AS proposal
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id
@@ -278,7 +359,14 @@ class Store:
                 """,  # where is always a literal from this class, never input
                 params,
             )
-            return [dict(row) | {"splits": json.loads(row["splits"])} for row in rows]
+            return [
+                dict(row)
+                | {
+                    "splits": json.loads(row["splits"]),
+                    "proposal": row["proposal"] and json.loads(row["proposal"]),
+                }
+                for row in rows
+            ]
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -289,6 +377,23 @@ class Store:
             yield connection
         finally:
             connection.close()
+
+
+def _log_change(
+    connection: sqlite3.Connection,
+    action: str,
+    summary: str,
+    before: dict[str, list[dict[str, Any]]],
+    changed_at: datetime,
+) -> int:
+    """Log a change with the rows it touched as they were; its id."""
+    cursor = connection.execute(
+        "INSERT INTO change_log (changed_at, action, summary, before_json) "
+        "VALUES (?, ?, ?, ?)",
+        (changed_at.strftime("%Y-%m-%d %H:%M"), action, summary, json.dumps(before)),
+    )
+    assert cursor.lastrowid is not None
+    return cursor.lastrowid
 
 
 def _restore(connection: sqlite3.Connection, table: str, row: dict[str, Any]) -> None:

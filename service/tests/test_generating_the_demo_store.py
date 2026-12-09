@@ -52,6 +52,8 @@ def test_the_most_recent_purchases_wait_in_the_inbox(demo: TestClient) -> None:
         assert movement["amount_cents"] < 0
         assert movement["card"] is not None
         assert "EJEMPLO" in movement["merchant"]
+        # Proposed as a captured notice is: every merchant has history by then.
+        assert movement["proposal"]["basis"] == "memory"
 
 
 def spent(api: TestClient, month: str) -> dict[str, int]:
