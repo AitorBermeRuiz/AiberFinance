@@ -44,6 +44,10 @@ test("a confirmed purchase goes back to the inbox when its confirm is undone", a
   await expect(row).toContainText("Otros");
   await expect(changes.filter({ hasText: `Deshecho: ${confirmed}` })).toHaveCount(1);
   await expect(
+    // an undo cannot be undone: the owner confirms again instead
+    changes.filter({ hasText: `Deshecho: ${confirmed}` }).getByRole("button"),
+  ).toHaveCount(0);
+  await expect(
     changes.filter({ hasText: confirmed }).filter({ hasNotText: "Deshecho:" }),
   ).toContainText("Ya deshecho");
   await page.screenshot({ path: screenshot(testInfo, "inbox-undone"), fullPage: true });

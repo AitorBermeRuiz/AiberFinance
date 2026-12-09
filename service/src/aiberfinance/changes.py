@@ -19,6 +19,7 @@ class LoggedChange(BaseModel):
     changed_at: str
     summary: str
     undone: bool
+    is_undo: bool  # an undo cannot be undone: the owner redoes the change instead
 
 
 class RecentChanges(BaseModel):
@@ -55,5 +56,9 @@ def undo_change(store: Store, change_id: int, now: datetime) -> Change:
     if outcome == "changed_after":
         raise CannotUndo(
             "No se puede deshacer: el movimiento ha cambiado después de ese cambio."
+        )
+    if outcome == "is_an_undo":
+        raise CannotUndo(
+            "Un «Deshecho» no se puede deshacer: vuelve a hacer el cambio."
         )
     return Change(change_id=outcome, summary=summary)

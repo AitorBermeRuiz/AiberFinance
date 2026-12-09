@@ -197,6 +197,8 @@ export interface components {
             summary: string;
             /** Undone */
             undone: boolean;
+            /** Is Undo */
+            is_undo: boolean;
         };
         /** Notice */
         Notice: {

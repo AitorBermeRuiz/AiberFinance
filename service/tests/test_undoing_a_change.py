@@ -58,6 +58,20 @@ def test_undo_is_refused_when_the_movement_was_changed_afterwards(
     assert api.get("/api/inbox").json()["count"] == 0  # the newer confirm is kept
 
 
+def test_an_undo_cannot_be_undone(api: TestClient, capture: Capture) -> None:
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+    confirm = api.post(f"/api/movements/{movement_id}/confirm").json()["change_id"]
+    undo = api.post(f"/api/changes/{confirm}/undo").json()["change_id"]
+
+    answer = api.post(f"/api/changes/{undo}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json() == {
+        "detail": "Un «Deshecho» no se puede deshacer: vuelve a hacer el cambio."
+    }
+    assert api.get("/api/inbox").json()["count"] == 1  # still pending
+
+
 def test_a_later_change_to_another_movement_does_not_block_undo(
     api: TestClient, capture: Capture
 ) -> None:
@@ -96,12 +110,14 @@ def test_the_recent_changes_come_newest_first_saying_which_were_undone(
                 "changed_at": "2026-11-05 13:00",
                 "summary": f"Deshecho: {SUMMARY}",
                 "undone": False,
+                "is_undo": True,
             },
             {
                 "id": confirm,
                 "changed_at": "2026-11-05 13:00",
                 "summary": SUMMARY,
                 "undone": True,
+                "is_undo": False,
             },
         ]
     }

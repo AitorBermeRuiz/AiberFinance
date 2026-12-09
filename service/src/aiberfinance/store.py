@@ -154,7 +154,8 @@ class Store:
             connection.row_factory = sqlite3.Row
             # By id: changed_at has minutes only, so changes in one minute would tie.
             rows = connection.execute(
-                "SELECT id, changed_at, summary, undone_at IS NOT NULL AS undone "
+                "SELECT id, changed_at, summary, undone_at IS NOT NULL AS undone, "
+                "action = 'undo' AS is_undo "
                 "FROM change_log ORDER BY id DESC LIMIT ?",
                 (limit,),
             )
@@ -162,15 +163,16 @@ class Store:
 
     def undo(
         self, change_id: int, *, summary: str, changed_at: datetime
-    ) -> int | Literal["already_undone", "changed_after"]:
+    ) -> int | Literal["already_undone", "changed_after", "is_an_undo"]:
         """Put back the rows a change touched, as they were, and log the undo as a
-        change of its own; its id. Refused when the change was already undone, or
-        when a later change touched one of its movements, so newer work is kept."""
+        change of its own; its id. Refused when the change was already undone, when
+        a later change touched one of its movements, so newer work is kept, or when
+        it is an undo itself: the owner redoes the change instead."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
-            undone_at, before_json = connection.execute(
-                "SELECT undone_at, before_json FROM change_log WHERE id = ?",
+            action, undone_at, before_json = connection.execute(
+                "SELECT action, undone_at, before_json FROM change_log WHERE id = ?",
                 (change_id,),
             ).fetchone()
             if undone_at is not None:
@@ -189,6 +191,8 @@ class Store:
             ).fetchone()
             if touched_later:
                 return "changed_after"
+            if action == "undo":
+                return "is_an_undo"
             before: dict[str, list[dict[str, Any]]] = json.loads(before_json)
             rows_before_undo = {}
             for table, rows in before.items():
