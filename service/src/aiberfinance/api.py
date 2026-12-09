@@ -31,12 +31,14 @@ from aiberfinance.changes import (
 )
 from aiberfinance.inbox import (
     CannotChoose,
+    ExpectedRefund,
     Inbox,
     InvalidChoice,
     NotPending,
     SplitChoice,
     choose_split,
     confirm_movement,
+    expect_refund,
     read_inbox,
 )
 from aiberfinance.movements import (
@@ -157,6 +159,17 @@ def create_app(
     def choose(movement_id: int, choice: SplitChoice) -> Change:
         try:
             return choose_split(store, movement_id, choice, now())
+        except NoSuchMovement as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        except CannotChoose as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+        except InvalidChoice as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @app.put("/api/movements/{movement_id}/expected-refund")
+    def expect(movement_id: int, expected: ExpectedRefund) -> Change:
+        try:
+            return expect_refund(store, movement_id, expected, now())
         except NoSuchMovement as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         except CannotChoose as error:

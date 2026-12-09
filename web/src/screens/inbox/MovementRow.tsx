@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { formatCents } from "../../format/cents.ts";
+import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Movement = components["schemas"]["Movement"];
 type Category = components["schemas"]["Category"];
+type ExpectedRefund = components["schemas"]["ExpectedRefund"];
+
+const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
 export function MovementRow({
   movement,
@@ -11,6 +14,7 @@ export function MovementRow({
   busy,
   onConfirm,
   onChoose,
+  onExpect,
 }: {
   movement: Movement;
   /** Every category: the row offers those of the movement's direction. */
@@ -18,8 +22,17 @@ export function MovementRow({
   busy: boolean;
   onConfirm: () => void;
   onChoose: (category: string, note: string) => void;
+  /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
+  onExpect: (expected: ExpectedRefund) => Promise<boolean>;
 }) {
-  const [choosing, setChoosing] = useState(false);
+  // The form open under the row, if any.
+  const [open, setOpen] = useState<"category" | "expected" | null>(null);
+  const toggle = (form: "category" | "expected") => setOpen(open === form ? null : form);
+  // Marking does not confirm, so the row stays: its form closes instead. Refused, it stays
+  // open with what was typed, to correct it.
+  const expect = async (expected: ExpectedRefund) => {
+    if (await onExpect(expected)) setOpen(null);
+  };
   const proposed = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
   // Money in names its contact. A transfer says neither who nor what.
   const who =
@@ -33,6 +46,9 @@ export function MovementRow({
     (category) => category.kind === (moneyIn ? "income" : "expense"),
   );
   const canChoose = choices.length > 0 && movement.splits.length === 1;
+  const isExpense = movement.splits.some((split) => split.kind === "expense");
+  // Nothing once collected: the mark clears by itself.
+  const owed = movement.owed_cents ?? 0;
   return (
     <li>
       <span className="merchant">{who}</span>
@@ -41,17 +57,81 @@ export function MovementRow({
       <span className="muted">{proposed}</span>
       {movement.proposal && <span className="muted wide">{movement.proposal.reason}</span>}
       {movement.memo && <span className="muted">{movement.memo}</span>}
+      {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={onConfirm}>
           Confirmar
         </button>
         {canChoose && (
-          <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          <button
+            type="button"
+            aria-expanded={open === "category"}
+            onClick={() => toggle("category")}
+          >
             {moneyIn ? "Es un ingreso" : "Cambiar categoría"}
           </button>
         )}
+        {isExpense && (
+          <button
+            type="button"
+            aria-expanded={open === "expected"}
+            onClick={() => toggle("expected")}
+          >
+            Por cobrar
+          </button>
+        )}
       </div>
-      {choosing && (
+      {open === "expected" && (
+        <form
+          className="actions"
+          aria-label="Por cobrar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const cents = parseCents(String(new FormData(event.currentTarget).get("amount")));
+            if (cents !== null) expect({ amount_cents: cents });
+          }}
+        >
+          {/* The service works out the fraction of what the expense cost. */}
+          {FRACTIONS.map((fraction) => (
+            <button
+              key={fraction}
+              type="button"
+              disabled={busy}
+              onClick={() => expect({ fraction })}
+            >
+              {fraction}
+            </button>
+          ))}
+          <label>
+            Otro importe
+            <input
+              name="amount"
+              inputMode="decimal"
+              placeholder="12,40"
+              pattern="\d+([.,]\d{1,2})?"
+              title="En euros, como 12,40"
+              required
+              // Nothing expected back is no mark: the service would refuse it.
+              onChange={(event) =>
+                event.currentTarget.setCustomValidity(
+                  parseCents(event.currentTarget.value) === 0
+                    ? "Escribe un importe mayor que cero."
+                    : "",
+                )
+              }
+            />
+          </label>
+          <button type="submit" disabled={busy}>
+            Guardar
+          </button>
+          {owed > 0 && (
+            <button type="button" disabled={busy} onClick={() => expect({})}>
+              Quitar la marca
+            </button>
+          )}
+        </form>
+      )}
+      {open === "category" && (
         <form
           className="actions"
           onSubmit={(event) => {

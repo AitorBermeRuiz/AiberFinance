@@ -10,6 +10,9 @@ from aiberfinance.store.base import StoreBase
 # What the refunds pointing at expense m pay back, pending ones too. A fragment of SQL.
 REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
                  FROM split r WHERE r.refund_of_id = m.id)"""
+# What expense m is still owed of its expected refund, never stored: nothing once its
+# refunds reach the amount. NULL when it is not marked.
+OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
 
 
 class MovementsStore(StoreBase):
@@ -92,23 +95,27 @@ class MovementsStore(StoreBase):
         found = self._movements("m.id = ?", (movement_id,))
         return found[0] if found else None
 
-    def refund_candidates(self, day: date, amount_cents: int) -> list[int]:
+    def refund_candidates(self, day: date, amount_cents: int) -> list[dict[str, Any]]:
         """The expenses an incoming payment of this day and amount can pay back, the
         latest first: dated in the 30 days before it, with at least that much left once
-        the refunds already pointing at them, pending ones too, are taken off."""
+        the refunds already pointing at them, pending ones too, are taken off. Each
+        with its id, owed_cents (what it is still owed of its expected refund, None
+        when it is not marked) and of_asset (its category belongs to an asset)."""
         with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
-                SELECT m.id
+                SELECT m.id, {OWED} AS owed_cents, k.asset_id IS NOT NULL AS of_asset
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                  JOIN category k ON k.id = s.category_id
                  WHERE m.date BETWEEN date(:day, '-30 days') AND :day
                    AND -m.amount_cents - {REFUNDED} >= :amount
                  ORDER BY m.date DESC, m.time DESC, m.id DESC
                 """,
                 {"day": day.isoformat(), "amount": amount_cents},
             )
-            return [movement_id for (movement_id,) in rows]
+            return [dict(row) for row in rows]
 
     def confirmed_expense_texts(
         self, column: Literal["merchant", "memo"]
@@ -155,7 +162,8 @@ class MovementsStore(StoreBase):
                        CASE WHEN EXISTS (SELECT 1 FROM split x
                                           WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
-                            THEN {REFUNDED} END AS refunded_cents
+                            THEN {REFUNDED} END AS refunded_cents,
+                       m.expected_refund_cents, {OWED} AS owed_cents
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id

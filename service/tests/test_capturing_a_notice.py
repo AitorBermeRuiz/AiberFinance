@@ -64,6 +64,8 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "proposal": PROPOSED_IN_OTROS,
                 "refunded_cents": 0,
                 "remaining_cents": 1240,
+                "expected_refund_cents": None,
+                "owed_cents": None,
             }
         ],
     }
@@ -99,6 +101,8 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             "proposal": PROPOSED_IN_OTROS_INGRESOS,
             "refunded_cents": None,
             "remaining_cents": None,
+            "expected_refund_cents": None,
+            "owed_cents": None,
         }
     ]
 
@@ -125,6 +129,8 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "proposal": PROPOSED_IN_OTROS,
                 "refunded_cents": 0,
                 "remaining_cents": 4735,
+                "expected_refund_cents": None,
+                "owed_cents": None,
             },
         ),
         (
@@ -146,6 +152,8 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "proposal": PROPOSED_IN_OTROS,
                 "refunded_cents": 0,
                 "remaining_cents": 123456,
+                "expected_refund_cents": None,
+                "owed_cents": None,
             },
         ),
         (
@@ -167,6 +175,8 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "proposal": PROPOSED_IN_OTROS_INGRESOS,
                 "refunded_cents": None,
                 "remaining_cents": None,
+                "expected_refund_cents": None,
+                "owed_cents": None,
             },
         ),
     ],

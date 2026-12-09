@@ -8,6 +8,7 @@ type Inbox = components["schemas"]["Inbox"];
 type Categories = components["schemas"]["Categories"];
 type Category = components["schemas"]["Category"];
 type LoggedChange = components["schemas"]["LoggedChange"];
+type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 
 type InboxRead = { state: "reading" } | { state: "failed" } | { state: "read"; inbox: Inbox };
 
@@ -51,7 +52,7 @@ export function InboxScreen() {
   useEffect(load, [load]);
 
   // undoable: whether the change made can itself be undone (an undo cannot). put: the body of
-  // a PUT; without one, a POST.
+  // a PUT; without one, a POST. Whether the service made the change.
   async function change(path: string, fallback: string, undoable: boolean, put?: object) {
     setBusy(true);
     const answer = await sendChange(path, fallback, put);
@@ -62,6 +63,7 @@ export function InboxScreen() {
     );
     setBusy(false);
     load();
+    return "change" in answer;
   }
   const confirm = (id: number) =>
     change(`/api/movements/${id}/confirm`, "No se ha podido confirmar.", true);
@@ -70,6 +72,13 @@ export function InboxScreen() {
       category,
       note,
     });
+  const expect = (id: number, expected: ExpectedRefund) =>
+    change(
+      `/api/movements/${id}/expected-refund`,
+      "No se ha podido marcar por cobrar.",
+      true,
+      expected,
+    );
   const undo = (changeId: number) =>
     change(`/api/changes/${changeId}/undo`, "No se ha podido deshacer.", false);
 
@@ -104,6 +113,7 @@ export function InboxScreen() {
                 busy={busy}
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
+                onExpect={(expected) => expect(movement.id, expected)}
               />
             ))}
           </ul>
