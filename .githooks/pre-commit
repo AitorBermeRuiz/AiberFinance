@@ -1,8 +1,10 @@
 #!/bin/sh
-# Refuses a commit that stages an oversized source file or a secret. `make hooks` enables it.
+# Refuses a commit that stages an oversized source file, a real value from the private
+# samples or a secret. `make hooks` enables it.
 # Git runs hooks from the top of the working tree.
 set -e
 uv run --quiet --locked --project service python scripts/check_file_size.py
+uv run --quiet --locked --project service python scripts/check_private_values.py
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is missing, so no secret scan can run; install it (brew install gitleaks)." >&2
   exit 1
