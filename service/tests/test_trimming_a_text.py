@@ -1,0 +1,66 @@
+"""Trimming is below the API on purpose: statement lines will be recognised by their
+trimmed text, so its exact output is pinned here (ADR 0009)."""
+
+import pytest
+
+from aiberfinance.trimming import trim
+
+
+@pytest.mark.parametrize(
+    ("text", "trimmed"),
+    [
+        # Card numbers: grouped as a card statement writes them, or in one run.
+        (
+            "No de Tarjeta: 4000 1234 5678 9010 Tipo de tarjeta",
+            "No de Tarjeta: Tipo de tarjeta",
+        ),
+        (
+            "COMPRA EN TIENDA EJEMPLO, CON LA TARJETA : 4000123456789010 EL 2026-11-03",
+            "COMPRA EN TIENDA EJEMPLO, CON LA TARJETA : EL 2026-11-03",
+        ),
+        # IBANs, in the groupings the banks use, and an account in the old CCC form.
+        ("cuenta ES00 0000 1111 2222 3333 4444 (CCC)", "cuenta (CCC)"),
+        (
+            "cuenta de cargo: ES00 00001111222233334444 Limite",
+            "cuenta de cargo: Limite",
+        ),
+        ("CCC: 0000 1111 22 33 4444555566", "CCC:"),
+        # A credit card's contract and a loan's number.
+        ("TARJETA DE CREDITO 0000 1111 222 3333444", "TARJETA DE CREDITO"),
+        ("PRES.00001111222", "PRES."),
+        # Spanish tax ids: NIF, NIE and CIF.
+        ("TITULAR 00000000T Y OTRO", "TITULAR Y OTRO"),
+        ("NIE X0000000T", "NIE"),
+        ("EMPRESA EJEMPLO S.L. B00000000", "EMPRESA EJEMPLO S.L."),
+        # A mandate reference: the label stays, the reference goes.
+        (
+            "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO 0000ABCD1111",
+            "RECIBO EMPRESA EJEMPLO S.A. REF. MANDATO",
+        ),
+    ],
+)
+def test_account_card_tax_and_mandate_numbers_are_cut(text: str, trimmed: str) -> None:
+    assert trim(text) == trimmed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "SUPERMERCADO EJEMPLO ES",
+        "BIZUM DE Ana López G. CONCEPTO Cena 25,00",
+        "PAGO 1.234,56 EUR EL 2026-11-03 13:45 03/11/2026",
+        "CALLE EJEMPLO 12 2 PEDIDO 123456789",  # short numbers and nine digits
+        "Openbank info: pago con tu tarjeta **0000",
+    ],
+)
+def test_the_rest_of_the_text_is_kept(text: str) -> None:
+    assert trim(text) == text
+
+
+def test_trimming_a_trimmed_text_changes_nothing() -> None:
+    text = (
+        "TRANSFERENCIA DE ES00 0000 1111 2222 3333 4444, NIF 00000000T, CONCEPTO Cena"
+    )
+
+    assert trim(text) == "TRANSFERENCIA DE , NIF , CONCEPTO Cena"
+    assert trim(trim(text)) == trim(text)

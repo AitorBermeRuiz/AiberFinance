@@ -1,0 +1,31 @@
+"""Text trimming: cuts account, card, tax id and mandate numbers from a text before it
+is stored (ADR 0009). Every place that stores a bank's text goes through trim().
+
+Its output must never change: statement lines are recognised by their trimmed text,
+so a different cut would re-import old lines as new.
+"""
+
+import re
+
+LONG_NUMBER_DIGITS = 10  # cards 16, IBANs and CCCs 20+, contracts and loans 11+
+_MANDATE = re.compile(r"\b(REF\.?\s*MANDATO:?)\s*\S+", re.IGNORECASE)
+_TAX_ID = re.compile(
+    r"\b(?:\d{8}-?[A-Z]"  # NIF
+    r"|[XYZ]-?\d{7}-?[A-Z]"  # NIE
+    r"|[ABCDEFGHJNPQRSUVW]-?\d{7}[0-9A-J])\b"  # CIF
+)
+# Digit groups of two or more joined by single spaces, after an optional IBAN country
+# prefix; a lone digit never joins, so "...9010 2" keeps its "2".
+_NUMBER = re.compile(r"\b(?:[A-Z]{2}\d{2} ?)?\d{2,}(?: \d{2,})*\b")
+
+
+def trim(text: str) -> str:
+    text = _MANDATE.sub(r"\1", text)
+    text = _TAX_ID.sub("", text)
+    text = _NUMBER.sub(_cut_if_long, text)
+    return " ".join(text.split())
+
+
+def _cut_if_long(match: re.Match[str]) -> str:
+    number = match.group()
+    return "" if sum(c.isdigit() for c in number) >= LONG_NUMBER_DIGITS else number
