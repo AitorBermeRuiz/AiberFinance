@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.notice_reader import CardPurchase, read_notice
 from aiberfinance.store import Store
+from aiberfinance.trimming import trim
 
 
 class Notice(BaseModel):
@@ -43,7 +44,7 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         time=parsed.time,
         amount_cents=parsed.amount_cents,
         source="captured",
-        merchant=parsed.merchant,
+        merchant=trim(parsed.merchant),
         category="Otros",
         status="pending",
         created_at=now,
