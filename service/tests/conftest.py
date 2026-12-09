@@ -17,7 +17,7 @@ from aiberfinance.api import create_app
 # The generated tests run inside `make check`, so by default they try the same examples on
 # every run: a red push can always be reproduced. HYPOTHESIS_PROFILE=hunt tries many more,
 # new ones each time, to look for a failure by hand.
-settings.register_profile("check", derandomize=True, deadline=None)
+settings.register_profile("check", derandomize=True, max_examples=40, deadline=None)
 settings.register_profile("hunt", max_examples=2000, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "check"))
 

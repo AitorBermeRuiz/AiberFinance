@@ -1,0 +1,253 @@
+"""Any sequence of the operations that change something, undo included, driven through
+the HTTP API. Three things hold all along:
+
+1. No answer is a failure of the service's own (a 5xx).
+2. Undoing the change just made leaves every table as it was before that change.
+3. A refused operation (a 4xx) leaves every table untouched and logs no change.
+
+And every operation of the API that changes something has a rule here, so a new one
+cannot land without meeting them.
+"""
+
+import sqlite3
+import tempfile
+from collections.abc import Callable
+from functools import wraps
+from pathlib import Path
+from typing import Any
+
+import httpx2
+from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, CARD_REFUND, demo_app
+from fastapi.testclient import TestClient
+from hypothesis import settings
+from hypothesis import strategies as st
+from hypothesis.stateful import RuleBasedStateMachine, rule
+
+type Tables = dict[str, list[tuple[Any, ...]]]
+type Request = tuple[dict[str, int], dict[str, Any] | None]  # path values, JSON body
+
+UNDO = ("POST", "/api/changes/{change_id}/undo")
+# The operations the rules below exercise, as the OpenAPI document names them.
+OPERATIONS: set[tuple[str, str]] = set()
+
+# Small numbers, so a drawn one often names a movement or a change that exists, and
+# one payment often fits what another expense has left.
+nth = st.integers(min_value=0, max_value=12)
+cents = st.integers(min_value=1, max_value=3000)
+then_undo = st.booleans()
+ACCOUNTS = ["Efectivo", "Openbank", "No such account"]
+EXPENSE_CATEGORIES = ["Alimentación", "Otros", "No such category"]
+CATEGORIES = [*EXPENSE_CATEGORIES, "Otros ingresos"]
+NOTICES = [CARD_PURCHASE, BIZUM_RECEIVED, CARD_REFUND]
+
+
+def written(amount_cents: int) -> str:
+    """1240 -> '12,40', as a notice writes it."""
+    return f"{amount_cents // 100},{amount_cents % 100:02}"
+
+
+def operation(
+    method: str, path: str, **drawn: st.SearchStrategy[Any]
+) -> Callable[[Callable[..., Request]], Callable[..., None]]:
+    """A rule that sends one operation: the function it wraps gives the request, and
+    the machine sends it and holds the answer to what every answer must keep."""
+    OPERATIONS.add((method, path))
+
+    def decorate(request: Callable[..., Request]) -> Callable[..., None]:
+        @rule(then_undo=then_undo, **drawn)
+        @wraps(request)
+        def send(self: "Changes", then_undo: bool, **values: Any) -> None:
+            path_values, body = request(self, **values)
+            self.send(method, path, path_values, body, then_undo)
+
+        return send
+
+    return decorate
+
+
+class Changes(RuleBasedStateMachine):
+    def __init__(self) -> None:
+        super().__init__()
+        self.folder = tempfile.TemporaryDirectory()
+        self.store_path = Path(self.folder.name) / "store.db"
+        self.client = TestClient(demo_app(self.store_path))
+        self.api = self.client.__enter__()
+        self.movements: list[int] = []  # every one created, the deleted too
+        self.changes: list[int] = []
+        self.undos: set[int] = set()  # the changes that are an undo
+        self.undone: set[int] = set()
+
+    def teardown(self) -> None:
+        self.client.__exit__(None, None, None)
+        self.folder.cleanup()
+
+    def movement(self, nth: int) -> int:
+        """A movement's id; one that does not exist while there are none."""
+        return self.movements[nth % len(self.movements)] if self.movements else 1
+
+    def tables(self) -> tuple[Tables, Tables]:
+        """Every row of every table, and apart those of the change log. SQLite's own
+        bookkeeping tables are left out."""
+        with sqlite3.connect(self.store_path) as connection:
+            names = connection.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            rows = {
+                name: connection.execute(f"SELECT * FROM {name} ORDER BY 1").fetchall()
+                for (name,) in names
+            }
+        return rows, {"change_log": rows.pop("change_log")}
+
+    def request(self, method: str, path: str, body: Any = None) -> httpx2.Response:
+        answer = self.api.request(
+            method, path, json=body, headers={"X-Api-Token": CAPTURE_TOKEN}
+        )
+        assert answer.status_code < 500, answer.text
+        return answer
+
+    def send(
+        self,
+        method: str,
+        path: str,
+        path_values: dict[str, int],
+        body: dict[str, Any] | None,
+        then_undo: bool,
+    ) -> None:
+        before, log_before = self.tables()
+        answer = self.request(method, path.format(**path_values), body)
+        if answer.status_code >= 400:
+            assert self.tables() == (before, log_before), "a refusal changed the store"
+            if (method, path) == UNDO:
+                known = path_values["change_id"] in self.changes
+                assert answer.status_code == (409 if known else 404)
+            return
+        told = answer.json()
+        if (method, path) == UNDO:
+            change = path_values["change_id"]
+            # An undo, or a change already undone, is never undone (PR #44).
+            assert self.may_be_undone(path_values), "undid what cannot be undone"
+            self.undone.add(change)
+            self.undos.add(told["change_id"])
+            self.changes.append(told["change_id"])
+        elif "change_id" in told:
+            self.changes.append(told["change_id"])
+            if then_undo:
+                undo = self.request("POST", f"/api/changes/{told['change_id']}/undo")
+                assert undo.status_code == 200, undo.text
+                assert self.tables()[0] == before, "undo left the store changed"
+                self.undone.add(told["change_id"])
+                self.undos.add(undo.json()["change_id"])
+                self.changes.append(undo.json()["change_id"])
+        elif (created := told.get("id", told.get("movement_id"))) is not None:
+            self.movements.append(created)
+            # A new movement answers no change to undo: deleting it is its undo (PR #49).
+            if then_undo:
+                delete = self.request("DELETE", f"/api/movements/{created}")
+                assert delete.status_code == 200, delete.text
+                assert self.tables()[0] == before, "deleting it left the store changed"
+                self.changes.append(delete.json()["change_id"])
+
+    def may_be_undone(self, path_values: dict[str, int]) -> bool:
+        change = path_values["change_id"]
+        return (
+            change in self.changes
+            and change not in self.undos
+            and change not in self.undone
+        )
+
+    @operation(
+        "POST",
+        "/api/capture/notices",
+        notice=st.sampled_from(NOTICES),
+        amount=cents,
+        merchant=st.sampled_from(["SUPERMERCADO", "RESTAURANTE"]),
+    )
+    def capture_a_notice(self, notice: str, amount: int, merchant: str) -> Request:
+        for made_up in ("12,40", "25,00", "59,90"):
+            notice = notice.replace(made_up, written(amount))
+        text = notice.replace("SUPERMERCADO", merchant).replace("ZAPATERIA", merchant)
+        return {}, {"source": "openbank", "raw_text": text}
+
+    @operation("POST", "/api/capture/cash", amount=cents)
+    def capture_cash(self, amount: int) -> Request:
+        return {}, {"amount_cents": amount, "memo": "Mercado"}
+
+    @operation(
+        "POST",
+        "/api/movements",
+        account=st.sampled_from(ACCOUNTS),
+        amount=cents,
+        money_in=st.booleans(),
+        category=st.none() | st.sampled_from(CATEGORIES),
+    )
+    def enter_by_hand(
+        self, account: str, amount: int, money_in: bool, category: str | None
+    ) -> Request:
+        return {}, {
+            "account": account,
+            "amount_cents": amount if money_in else -amount,
+            "date": "2026-11-04",
+            "category": category,
+        }
+
+    @operation("DELETE", "/api/movements/{movement_id}", movement=nth)
+    def delete(self, movement: int) -> Request:
+        return {"movement_id": self.movement(movement)}, None
+
+    @operation("POST", "/api/movements/{movement_id}/confirm", movement=nth)
+    def confirm(self, movement: int) -> Request:
+        return {"movement_id": self.movement(movement)}, None
+
+    @operation(
+        "PUT",
+        "/api/movements/{movement_id}/splits",
+        movement=nth,
+        choice=st.sampled_from(CATEGORIES) | nth,
+        note=st.none() | st.just("Con Ana"),
+    )
+    def choose(self, movement: int, choice: str | int, note: str | None) -> Request:
+        chosen = (
+            {"category": choice}
+            if isinstance(choice, str)
+            else {"refund_of": self.movement(choice)}
+        )
+        return {"movement_id": self.movement(movement)}, {**chosen, "note": note}
+
+    @operation(
+        "PUT",
+        "/api/movements/{movement_id}/expected-refund",
+        movement=nth,
+        expected=st.fixed_dictionaries({})
+        | st.fixed_dictionaries({"fraction": st.sampled_from(["1/2", "2/3", "3/4"])})
+        | st.fixed_dictionaries({"amount_cents": cents}),
+    )
+    def expect_a_refund(self, movement: int, expected: dict[str, Any]) -> Request:
+        return {"movement_id": self.movement(movement)}, expected
+
+    @operation(*UNDO, change=nth)
+    def undo(self, change: int) -> Request:
+        # One past the last made too: a change that does not exist.
+        return {
+            "change_id": (self.changes + [len(self.changes) + 1000])[
+                change % (len(self.changes) + 1)
+            ]
+        }, None
+
+
+TestAnySequenceOfChanges = Changes.TestCase
+TestAnySequenceOfChanges.settings = settings(stateful_step_count=30)
+
+
+def test_every_operation_that_changes_something_has_a_rule(api: TestClient) -> None:
+    changing = {
+        (method.upper(), path)
+        for path, operations in api.get("/openapi.json").json()["paths"].items()
+        for method in operations
+        if method in ("post", "put", "patch", "delete")
+    }
+
+    assert changing == OPERATIONS, (
+        "give each operation that changes something a rule in the machine above, so "
+        "undo is tried against it"
+    )
