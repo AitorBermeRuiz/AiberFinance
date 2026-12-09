@@ -86,25 +86,25 @@ def read_notice(raw_text: str, received_at: datetime) -> NoticeMovement | None:
 
 
 def _movement(
-    found: dict[str, str], sign: int, received: datetime
+    groups: dict[str, str], sign: int, received: datetime
 ) -> NoticeMovement | None:
-    """The movement from what a pattern found; None for a day that does not exist or
-    for nothing paid, as no movement can be zero."""
-    if "day" in found:
-        day, time = _day(found["day"], received), found["time"]
+    """The movement from a pattern's named groups; None for a day that does not exist
+    or for nothing paid, as no movement can be zero."""
+    if "day" in groups:
+        day, time = _day(groups["day"], received), groups["time"]
     else:  # no date in the text: it happened when it arrived
         day, time = received.date(), received.strftime("%H:%M")
-    cents = _cents(found["amount"])
+    cents = _cents(groups["amount"])
     if day is None or not cents:
         return None
     return NoticeMovement(
         day,
         time,
         sign * cents,
-        merchant=found.get("merchant"),
-        contact=found.get("contact"),
-        memo=_memo(found.get("memo"), found.get("contact")),
-        card_last4=found.get("card"),
+        merchant=groups.get("merchant"),
+        contact=groups.get("contact"),
+        memo=_memo(groups.get("memo"), groups.get("contact")),
+        card_last4=groups.get("card"),
     )
 
 
