@@ -217,6 +217,10 @@ def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
         # Nothing paid: no movement can be zero.
         "Openbank info: pago con tu tarjeta **0000 el 03/11 10:00 por 0,00 EUR en "
         "BAR EJEMPLO ES.",
+        # More money than the store keeps in one amount.
+        "Openbank info: pago con tu tarjeta **0000 el 03/11 10:00 por "
+        "10000000000,01 EUR en BAR EJEMPLO ES.",
+        "Has recibido un Bizum de 99999999999999999999,00  EUR de Ana López G. por Cena",
     ],
 )
 def test_any_other_text_reads_to_nothing(text: str) -> None:

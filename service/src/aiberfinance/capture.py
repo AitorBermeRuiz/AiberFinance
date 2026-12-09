@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiberfinance.bounds import PositiveCents
 from aiberfinance.notice_reader import read_notice
 from aiberfinance.proposals import propose_expense, propose_incoming_payment
 from aiberfinance.store import Store
@@ -24,7 +25,7 @@ class Cash(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    amount_cents: int = Field(gt=0)
+    amount_cents: PositiveCents
     memo: str | None = Field(default=None, max_length=500)
 
 
