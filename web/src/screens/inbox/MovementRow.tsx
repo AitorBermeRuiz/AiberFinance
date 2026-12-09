@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Movement = components["schemas"]["Movement"];
@@ -11,7 +12,6 @@ const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 export function MovementRow({
   movement,
   categories,
-  busy,
   onConfirm,
   onChoose,
   onExpect,
@@ -20,12 +20,12 @@ export function MovementRow({
   /** Every category, of which the row offers those of the movement's direction; null until
    * they arrive, and the row then offers no change of category. */
   categories: Category[] | null;
-  busy: boolean;
   onConfirm: () => void;
   onChoose: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
 }) {
+  const busy = useWriting();
   // The form open under the row, if any.
   const [open, setOpen] = useState<"category" | "expected" | null>(null);
   const toggle = (form: "category" | "expected") => setOpen(open === form ? null : form);
@@ -81,13 +81,12 @@ export function MovementRow({
           </button>
         )}
       </div>
-      {open === "expected" && <ExpectedRefundForm owed={owed} busy={busy} onExpect={expect} />}
+      {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
       {open === "category" && (
         <CategoryForm
           // A refund has no category.
           proposed={movement.splits[0]?.category ?? null}
           choices={choices}
-          busy={busy}
           onChoose={onChoose}
         />
       )}
@@ -99,13 +98,12 @@ export function MovementRow({
  * open, and its row closes it only once the service has marked the expense. */
 function ExpectedRefundForm({
   owed,
-  busy,
   onExpect,
 }: {
   owed: number;
-  busy: boolean;
   onExpect: (expected: ExpectedRefund) => void;
 }) {
+  const busy = useWriting();
   const [amount, setAmount] = useState("");
   return (
     <form
@@ -161,14 +159,13 @@ function ExpectedRefundForm({
 function CategoryForm({
   proposed,
   choices,
-  busy,
   onChoose,
 }: {
   proposed: string | null;
   choices: Category[];
-  busy: boolean;
   onChoose: (category: string, note: string) => void;
 }) {
+  const busy = useWriting();
   // null until the owner picks one.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");

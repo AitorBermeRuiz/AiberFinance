@@ -86,7 +86,6 @@ export function InboxScreen() {
                 key={movement.id}
                 movement={movement}
                 categories={categories.state === "read" ? categories.data.categories : null}
-                busy={busy}
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
                 onExpect={(expected) => expect(movement.id, expected)}
@@ -95,7 +94,7 @@ export function InboxScreen() {
           </ul>
         )}
       </section>
-      <RecentChanges changes={changes} busy={busy} onUndo={undo} />
+      <RecentChanges changes={changes} onUndo={undo} />
     </>
   );
 }

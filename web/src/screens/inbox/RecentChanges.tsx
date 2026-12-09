@@ -1,17 +1,16 @@
 import type { components } from "../../api/schema.ts";
-import type { Read } from "../../api/service.ts";
+import { type Read, useWriting } from "../../api/service.ts";
 
 type Changes = components["schemas"]["RecentChanges"];
 
 export function RecentChanges({
   changes,
-  busy,
   onUndo,
 }: {
   changes: Read<Changes>;
-  busy: boolean;
   onUndo: (id: number) => void;
 }) {
+  const busy = useWriting();
   return (
     <section className="card">
       <h2>Cambios recientes</h2>

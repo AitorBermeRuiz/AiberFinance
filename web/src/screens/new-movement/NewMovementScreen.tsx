@@ -76,7 +76,8 @@ function EntryForm({
     });
     if (answer === null) return;
     if ("made" in answer) {
-      setFields(blank);
+      // As a form's own reset: the direction is not a field of this entry but of the next too.
+      setFields({ ...blank, moneyOut: fields.moneyOut });
       onOutcome(describe(answer.made));
     } else {
       // Refused, the form keeps what was typed, to correct it.

@@ -50,6 +50,8 @@ export function reader<A extends AddressOf<"get">>(
 
 /** What an address answers, read when the screen appears, and the function that reads it
  * again. While it is read again the screen keeps what it had. */
+// shortcut: no screen changes its address; one that did could be shown the old address's late
+// answer, and the newest-call count would then have to live in the hook.
 export function useRead<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -83,7 +85,6 @@ export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowerc
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
   if (writing) return null;
-  setWriting(true);
   const request =
     body.length === 0
       ? { method }
@@ -92,12 +93,16 @@ export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowerc
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body[0]),
         };
-  const response = await fetch(address, request).catch(() => null);
-  const answer = await response?.json().catch(() => null);
-  setWriting(false);
-  if (response?.ok && answer != null) return { made: answer };
-  // The service refuses in a sentence; its framework's own validation, in a technical list.
-  return { refused: typeof answer?.detail === "string" ? answer.detail : fallback };
+  setWriting(true);
+  try {
+    const response = await fetch(address, request).catch(() => null);
+    const answer = await response?.json().catch(() => null);
+    if (response?.ok && answer != null) return { made: answer };
+    // The service refuses in a sentence; its framework's own validation, in a technical list.
+    return { refused: typeof answer?.detail === "string" ? answer.detail : fallback };
+  } finally {
+    setWriting(false);
+  }
 }
 
 /** Whether a change is on its way, for a screen to say so by disabling its buttons. */
