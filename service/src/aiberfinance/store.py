@@ -9,7 +9,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any, Literal
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset({"movement", "split", "proposal"})
