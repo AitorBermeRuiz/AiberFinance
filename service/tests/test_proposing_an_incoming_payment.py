@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED
+from conftest import BIZUM_RECEIVED, CARD_REFUND
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -96,3 +96,43 @@ def test_a_pending_refund_already_counts_against_what_its_expense_has_left(
     )
     expense = api.get(f"/api/movements/{dinner}").json()
     assert (expense["refunded_cents"], expense["remaining_cents"]) == (2500, 1500)
+
+
+def test_cash_received_with_plus_goes_through_the_same_search(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = purchase(capture, "01/11", "40,00", "RESTAURANTE EJEMPLO ES")
+
+    movement = api.post(
+        "/api/movements",
+        json={
+            "account": "Efectivo",
+            "amount_cents": 2000,
+            "date": "2026-11-04",
+            "memo": "Me devuelve Ana",
+        },
+    ).json()
+
+    assert movement["status"] == "pending"
+    assert movement["splits"] == [
+        {"amount_cents": 2000, "kind": "refund", "category": None, "refund_of": dinner}
+    ]
+    assert movement["proposal"]["basis"] == "search"
+
+
+def test_a_refund_from_a_merchant_is_proposed_like_one_from_a_contact(
+    api: TestClient, capture: Capture
+) -> None:
+    shoes = purchase(capture, "02/11", "59,90", "ZAPATERIA EJEMPLO ES")
+
+    answer = capture(CARD_REFUND)
+
+    movement = api.get(f"/api/movements/{answer.json()['movement_id']}").json()
+    assert (movement["card"], movement["merchant"], movement["amount_cents"]) == (
+        "Tarjeta de débito",
+        "ZAPATERIA EJEMPLO ES",
+        5990,
+    )
+    assert movement["splits"] == [
+        {"amount_cents": 5990, "kind": "refund", "category": None, "refund_of": shoes}
+    ]

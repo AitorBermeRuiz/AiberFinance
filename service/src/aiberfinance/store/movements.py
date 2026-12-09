@@ -152,7 +152,8 @@ class MovementsStore(StoreBase):
                           FROM proposal p LEFT JOIN category k ON k.id = p.category_id
                          WHERE p.movement_id = m.id AND p.author = 'code'
                          ORDER BY p.id DESC LIMIT 1) AS proposal,
-                       CASE WHEN EXISTS (SELECT 1 FROM split x WHERE x.movement_id = m.id
+                       CASE WHEN EXISTS (SELECT 1 FROM split x
+                                          WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
                             THEN {REFUNDED} END AS refunded_cents
                   FROM movement m

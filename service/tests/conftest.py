@@ -32,6 +32,12 @@ TRANSFER_MADE = (
     "Has realizado una transferencia inmediata por importe de 1234,56 EUR desde tu "
     "cuenta **0000 el 02-11-2026 16:40. +info: 91 0000000"
 )
+# Invented: no real notice of a refund to a card has been seen yet. It takes the shape
+# of a card purchase; replace it with the bank's wording once one arrives.
+CARD_REFUND = (
+    "Openbank info: devolución en tu tarjeta **0000 el 04/11 10:15 por 59,90 EUR de "
+    "ZAPATERIA EJEMPLO ES."
+)
 TRANSFER_RECEIVED = (
     "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
     'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
