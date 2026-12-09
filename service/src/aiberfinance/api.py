@@ -51,9 +51,9 @@ from aiberfinance.movements import (
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.store import Store
 
-# The public door: only these take a body from outside, with the token header.
-NOTICES_PATH = "/api/capture/notices"
-CASH_PATH = "/api/capture/cash"
+# The public door: everything under it requires the token header, so a new capture
+# operation is closed until it is given the token too.
+CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 NO_TOKEN = "Falta el token de captura o no es el correcto."
 
@@ -97,7 +97,7 @@ def create_app(
     async def refuse_capture_without_token(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.url.path in (NOTICES_PATH, CASH_PATH) and not has_capture_token(
+        if request.url.path.startswith(CAPTURE_DOOR) and not has_capture_token(
             request.headers.get("x-api-token", "")
         ):
             return JSONResponse(status_code=401, content={"detail": NO_TOKEN})
@@ -108,11 +108,11 @@ def create_app(
         if not has_capture_token(x_api_token):
             raise HTTPException(status_code=401, detail=NO_TOKEN)
 
-    @app.post(NOTICES_PATH, dependencies=[Depends(require_capture_token)])
+    @app.post(f"{CAPTURE_DOOR}notices", dependencies=[Depends(require_capture_token)])
     def capture_notices(notice: Notice) -> CaptureAnswer:
         return capture_notice(store, notice, now())
 
-    @app.post(CASH_PATH, dependencies=[Depends(require_capture_token)])
+    @app.post(f"{CAPTURE_DOOR}cash", dependencies=[Depends(require_capture_token)])
     def capture_cash_expense(cash: Cash) -> CaptureAnswer:
         return capture_cash(store, cash, now())
 
