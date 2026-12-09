@@ -175,6 +175,10 @@ export interface components {
             amount_cents: number;
             /** Merchant */
             merchant: string | null;
+            /** Contact */
+            contact: string | null;
+            /** Memo */
+            memo: string | null;
             /** Splits */
             splits: components["schemas"]["InboxSplit"][];
         };

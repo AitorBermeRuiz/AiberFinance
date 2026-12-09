@@ -3,7 +3,8 @@
 -- that local development and the end-to-end tests run on.
 -- The owner's real start-up data is private and never enters the repo.
 -- Loaded once, into a new store, in the same transaction that creates it.
--- Otros comes with the schema: it is fixed by the spec, not start-up data.
+-- Otros and Otros ingresos come with the schema: they are fixed by the spec, not start-up
+-- data.
 
 INSERT INTO account (name, kind, bank, start_date, opening_balance_cents) VALUES
   ('Openbank', 'bank', 'openbank', '2026-11-01', 150000),
@@ -27,5 +28,4 @@ INSERT INTO category (name, kind, description) VALUES
   ('Suscripciones', 'expense', 'Servicios que se pagan cada mes o cada año.'),
   ('Cuidado personal', 'expense', 'Peluquería, farmacia y cuidado personal.'),
   ('Nómina', 'income', 'El sueldo.'),
-  ('Rentas', 'income', 'El alquiler que se cobra.'),
-  ('Otros ingresos', 'income', 'Cualquier otro ingreso.');
+  ('Rentas', 'income', 'El alquiler que se cobra.');

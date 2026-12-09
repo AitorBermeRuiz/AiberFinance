@@ -4,7 +4,16 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from conftest import CAPTURE_TOKEN, CARD_PURCHASE, DEMO_STARTUP_DATA, NOW
+from conftest import (
+    BIZUM_PURCHASE,
+    BIZUM_RECEIVED,
+    CAPTURE_TOKEN,
+    CARD_PURCHASE,
+    DEMO_STARTUP_DATA,
+    NOW,
+    TRANSFER_MADE,
+    TRANSFER_RECEIVED,
+)
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
@@ -31,12 +40,103 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "time": "13:45",
                 "amount_cents": -1240,
                 "merchant": "SUPERMERCADO EJEMPLO ES",
+                "contact": None,
+                "memo": None,
                 "splits": [
                     {"amount_cents": 1240, "kind": "expense", "category": "Otros"}
                 ],
             }
         ],
     }
+
+
+def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
+    api: TestClient, capture: Capture
+) -> None:
+    answer = capture(BIZUM_RECEIVED)
+
+    assert answer.json()["status"] == "created"
+    assert api.get("/api/inbox").json()["movements"] == [
+        {
+            "id": answer.json()["movement_id"],
+            "account": "Openbank",
+            "card": None,
+            "date": "2026-11-05",  # no date in the text: the day it arrived
+            "time": "13:00",
+            "amount_cents": 2500,
+            "merchant": None,
+            "contact": "Ana López G.",
+            "memo": "Cena",
+            "splits": [
+                {"amount_cents": 2500, "kind": "income", "category": "Otros ingresos"}
+            ],
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("raw_text", "movement"),
+    [
+        (
+            BIZUM_PURCHASE,
+            {
+                "date": "2026-11-05",
+                "time": "13:00",
+                "amount_cents": -6196,
+                "merchant": "TIENDA EJEMPLO S.L",
+                "contact": None,
+                "splits": [
+                    {"amount_cents": 6196, "kind": "expense", "category": "Otros"}
+                ],
+            },
+        ),
+        (
+            TRANSFER_MADE,
+            {
+                "date": "2026-11-03",
+                "time": "07:25",
+                "amount_cents": -125000,
+                "merchant": None,
+                "contact": None,
+                "splits": [
+                    {"amount_cents": 125000, "kind": "expense", "category": "Otros"}
+                ],
+            },
+        ),
+        (
+            TRANSFER_RECEIVED,
+            {
+                "date": "2026-11-05",
+                "time": "13:00",
+                "amount_cents": 25000,
+                "merchant": None,
+                "contact": None,
+                "splits": [
+                    {
+                        "amount_cents": 25000,
+                        "kind": "income",
+                        "category": "Otros ingresos",
+                    }
+                ],
+            },
+        ),
+    ],
+)
+def test_every_other_openbank_movement_is_pending_in_the_openbank_account(
+    api: TestClient, capture: Capture, raw_text: str, movement: dict[str, object]
+) -> None:
+    answer = capture(raw_text)
+
+    assert answer.json()["status"] == "created"
+    assert api.get("/api/inbox").json()["movements"] == [
+        {
+            "id": answer.json()["movement_id"],
+            "account": "Openbank",
+            "card": None,
+            "memo": None,
+            **movement,
+        }
+    ]
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-Api-Token": "wrong-token"}])
@@ -74,6 +174,32 @@ def test_a_caller_without_the_token_learns_nothing_from_a_body_that_is_not_json(
     assert answer.status_code == 401
 
 
+def test_a_bizum_when_the_bank_has_two_accounts_is_ignored(
+    store_path: Path, tmp_path: Path
+) -> None:
+    startup = tmp_path / "startup.sql"
+    startup.write_text(
+        DEMO_STARTUP_DATA.read_text()
+        + "INSERT INTO account (name, kind, bank, start_date) VALUES "
+        "('Otra cuenta Openbank', 'bank', 'openbank', '2026-11-01');"
+    )
+    app = create_app(
+        store_path, capture_token=CAPTURE_TOKEN, startup_data=startup, now=lambda: NOW
+    )
+    with TestClient(app) as api:
+        answer = api.post(
+            "/api/capture/notices",
+            json={
+                "source": "openbank",
+                "raw_text": BIZUM_RECEIVED,
+            },
+            headers={"X-Api-Token": CAPTURE_TOKEN},
+        )
+
+        assert answer.json() == {"status": "ignored", "movement_id": None}
+        assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+
+
 def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
     store_path: Path, tmp_path: Path
 ) -> None:
@@ -98,19 +224,27 @@ def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
         assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
 
 
-def test_an_expense_in_a_category_the_store_lacks_is_refused_and_stores_nothing(
-    api: TestClient, store_path: Path
+@pytest.mark.parametrize(
+    ("amount_cents", "category"),
+    [
+        (-500, "No existe"),
+        (500, "Otros"),  # an income in an expense category
+        (-500, "Otros ingresos"),  # and the other way round
+    ],
+)
+def test_a_movement_in_a_category_the_store_lacks_is_refused_and_stores_nothing(
+    api: TestClient, store_path: Path, amount_cents: int, category: str
 ) -> None:
     with pytest.raises(LookupError):
-        Store(store_path).add_expense(
+        Store(store_path).add_movement(
             account_id=1,
             card_id=None,
             day=NOW.date(),
             time=None,
-            amount_cents=500,
+            amount_cents=amount_cents,
             source="manual",
             merchant="BAR EJEMPLO ES",
-            category="No existe",
+            category=category,
             status="pending",
             created_at=NOW,
         )
@@ -130,10 +264,49 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
 @pytest.mark.parametrize(
     ("raw_text", "source"),
     [
-        # Readable, but a received Bizum becomes a movement only in milestone 2.
-        ("Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena", "openbank"),
-        ("Has consultado el CVV de tu tarjeta acabada en 0000", "openbank"),
+        # Notices that are not movements, in the shapes Openbank writes them.
+        (
+            "Aviso Openbank: no ha sido posible realizar la operación con tu tarjeta "
+            "**0000 por 3,25 EUR por exceder el saldo disponible. +info: 91 0000000.",
+            "openbank",
+        ),
+        (
+            "Aviso Openbank: no se ha realizado la operación de 30,00 EUR con tu "
+            "tarjeta **0000 por saldo insuficiente en tu cuenta asociada. .",
+            "openbank",
+        ),
+        (
+            "Aviso: Tienes un pago pendiente de tu tarjeta **0000.Haz un ingreso en la "
+            "cuenta acabada en *0000 lo antes posible para evitar 33EUR en gastos. "
+            "+info 900000000",
+            "openbank",
+        ),
+        (
+            "Has consultado el CVV de tu tarjeta acabada en **0000. Si no has sido tú, "
+            "llámanos al 91 000 00 00",
+            "openbank",
+        ),
+        (
+            "Info: Accede a la app para confirmar el pago de tu compra con Bizum. "
+            "+info: 900 000000",
+            "openbank",
+        ),
+        # Advance notices of a direct debit and of a card settlement: later tickets.
+        (
+            "Te informamos de que recibirás un cargo por importe de 120,00 EUR de "
+            "RENTING EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-16. "
+            "+info: 91 000 00 00 o 900 00 00 00",
+            "openbank",
+        ),
+        (
+            "Info: Se cargarán 250,00EUR por liquidación tarjeta crédito. Ten el "
+            "importe disponible en cuenta *0000 el ultimo día hábil de mes y evita "
+            "impagos.",
+            "openbank",
+        ),
         ("Texto que no es ningún aviso", "openbank"),
+        # Nothing received: no movement can be zero.
+        ("Has recibido un Bizum de 0,00  EUR de Ana López G. por Cena", "openbank"),
         (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
         (CARD_PURCHASE.replace("13:45", "25:99"), "openbank"),  # no such time
         (CARD_PURCHASE.replace("12,40", "0,00"), "openbank"),  # nothing paid
@@ -159,15 +332,19 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
     api: TestClient, capture: Capture, store_path: Path
 ) -> None:
     created = capture(CARD_PURCHASE)
+    # The transfers carry the account's last four digits.
+    transfers = [capture(TRANSFER_MADE), capture(TRANSFER_RECEIVED)]
     answers = [
         created,
+        *transfers,
         capture(CARD_PURCHASE + " " + "x" * 2000),  # too long: refused with a 422
         api.get("/api/inbox"),
         # Its summary and the change log's copy of the movement are scanned too.
         api.post(f"/api/movements/{created.json()['movement_id']}/confirm"),
     ]
 
-    assert [a.status_code for a in answers] == [200, 422, 200, 200]
+    assert [a.status_code for a in answers] == [200, 200, 200, 422, 200, 200]
+    assert [t.json()["status"] for t in transfers] == ["created", "created"]
     assert_nowhere("0000", answers, store_path)
 
 
@@ -189,6 +366,21 @@ def test_a_long_number_in_a_notice_is_cut_before_the_movement_is_stored(
     # Fragments, so that a number cut only in part is caught too.
     for fragment in ("4000 1234", "5678 9010", "9010"):
         assert_nowhere(fragment, answers, store_path)
+
+
+def test_a_long_number_in_a_contact_or_memo_is_cut_before_it_is_stored(
+    api: TestClient, capture: Capture, store_path: Path
+) -> None:
+    created = capture(
+        "Has recibido un Bizum de 25,00  EUR de Ana López G. 4000 1234 5678 9010 por "
+        "Factura 4000 1234 5678 9011"
+    )
+    inbox = api.get("/api/inbox")
+
+    movement = inbox.json()["movements"][0]
+    assert (movement["contact"], movement["memo"]) == ("Ana López G.", "Factura")
+    for fragment in ("4000 1234", "5678 9010", "9010", "9011"):
+        assert_nowhere(fragment, [created, inbox], store_path)
 
 
 def assert_nowhere(text: str, answers: list[httpx2.Response], store_path: Path) -> None:

@@ -58,7 +58,17 @@ class Store:
             ).fetchall()
             return (rows[0][0], rows[0][1]) if len(rows) == 1 else None
 
-    def add_expense(
+    def bank_account(self, bank: str) -> int | None:
+        """The id of the one bank account of this bank; None when none or several are,
+        as guessing could book a movement to the wrong account."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id FROM account WHERE kind = 'bank' AND bank = ? LIMIT 2",
+                (bank,),
+            ).fetchall()
+            return rows[0][0] if len(rows) == 1 else None
+
+    def add_movement(
         self,
         *,
         account_id: int,
@@ -67,25 +77,32 @@ class Store:
         time: str | None,
         amount_cents: int,
         source: str,
-        merchant: str,
+        merchant: str | None = None,
+        contact: str | None = None,
+        memo: str | None = None,
         category: str,
         status: str,
         created_at: datetime,
     ) -> int:
-        """Store an expense: money out (amount_cents > 0) with its one split."""
+        """Store a movement with its one split: an expense in an expense category when
+        money goes out (amount_cents < 0), an income in an income category when it
+        comes in."""
+        kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
                 "INSERT INTO movement (account_id, date, time, amount_cents, card_id, "
-                "source, merchant, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "source, merchant, contact, memo, status, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     account_id,
                     day.isoformat(),
                     time,
-                    -amount_cents,
+                    amount_cents,
                     card_id,
                     source,
                     merchant,
+                    contact,
+                    memo,
                     status,
                     created_at.strftime("%Y-%m-%d %H:%M"),
                 ),
@@ -94,11 +111,11 @@ class Store:
             assert movement_id is not None
             split = connection.execute(
                 "INSERT INTO split (movement_id, amount_cents, kind, category_id) "
-                "SELECT ?, ?, 'expense', id FROM category WHERE name = ?",
-                (movement_id, amount_cents, category),
+                "SELECT ?, ?, ?, id FROM category WHERE name = ? AND kind = ?",
+                (movement_id, abs(amount_cents), kind, category, kind),
             )
             if split.rowcount != 1:  # raising rolls the movement back too
-                raise LookupError(f"the store has no category {category!r}")
+                raise LookupError(f"the store has no {kind} category {category!r}")
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:
@@ -247,7 +264,7 @@ class Store:
             rows = connection.execute(
                 f"""
                 SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.merchant, m.status,
+                       m.amount_cents, m.merchant, m.contact, m.memo, m.status,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
                                  'category', k.name))

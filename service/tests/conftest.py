@@ -20,6 +20,22 @@ CARD_PURCHASE = (
     "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en "
     "SUPERMERCADO EJEMPLO ES."
 )
+# One of each other kind. No amount holds "0000" in cents, so the privacy test can look
+# for the card's and the account's digits in every answer.
+BIZUM_RECEIVED = "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
+BIZUM_PURCHASE = (
+    "Te informamos de que acabas de realizar una compra con BIZUM de 61,96  EUR en "
+    "TIENDA EJEMPLO S.L."
+)
+TRANSFER_MADE = (
+    "Has realizado una transferencia inmediata por importe de 1250,00 EUR desde tu "
+    "cuenta **0000 el 03-11-2026 07:25. +info: 91 0000000"
+)
+TRANSFER_RECEIVED = (
+    "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
+    'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
+    "+info: 900000000"
+)
 
 
 @pytest.fixture
