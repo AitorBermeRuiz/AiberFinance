@@ -24,12 +24,12 @@ CARD_PURCHASE = (
 # for the card's and the account's digits in every answer.
 BIZUM_RECEIVED = "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
 BIZUM_PURCHASE = (
-    "Te informamos de que acabas de realizar una compra con BIZUM de 61,96  EUR en "
+    "Te informamos de que acabas de realizar una compra con BIZUM de 47,35  EUR en "
     "TIENDA EJEMPLO S.L."
 )
 TRANSFER_MADE = (
     "Has realizado una transferencia inmediata por importe de 1250,00 EUR desde tu "
-    "cuenta **0000 el 03-11-2026 07:25. +info: 91 0000000"
+    "cuenta **0000 el 02-11-2026 16:40. +info: 91 0000000"
 )
 TRANSFER_RECEIVED = (
     "Transferencia de 250,00 EUR recibida en tu cuenta ***0000. Puedes configurar "
