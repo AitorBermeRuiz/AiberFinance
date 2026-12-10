@@ -57,7 +57,7 @@ function EntryForm({
     category: "",
   };
   const [fields, setFields] = useState(blank);
-  const set = (changed: Partial<typeof blank>) => setFields({ ...fields, ...changed });
+  const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
   const busy = useWriting();
 
   async function enter(event: FormEvent<HTMLFormElement>) {
@@ -76,8 +76,9 @@ function EntryForm({
     });
     if (answer === null) return;
     if ("made" in answer) {
-      // As a form's own reset: the direction is not a field of this entry but of the next too.
-      setFields({ ...blank, moneyOut: fields.moneyOut });
+      // As a form's own reset: the direction is not a field of this entry but of the next too,
+      // so it is the one chosen now, which may not be the one this entry was sent with.
+      setFields((now) => ({ ...blank, moneyOut: now.moneyOut }));
       onOutcome(describe(answer.made));
     } else {
       // Refused, the form keeps what was typed, to correct it.
