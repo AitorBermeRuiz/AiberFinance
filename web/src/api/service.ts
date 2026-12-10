@@ -62,7 +62,7 @@ export function reader<A extends AddressOf<"get">>(
 export function useRead<A extends AddressOf<"get">>(
   address: A,
   failed: string,
-): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => void] {
+): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
   const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
   const readAgain = useMemo(() => reader(address, failed, setRead), [address, failed]);
   useEffect(() => {
@@ -107,6 +107,17 @@ export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowerc
     if (response?.ok && answer != null) return { made: answer };
     // The service refuses in a sentence; its framework's own validation, in a technical list.
     return { refused: typeof answer?.detail === "string" ? answer.detail : fallback };
+  } finally {
+    setWriting(false);
+  }
+}
+
+/** Holds every change until the reads a change asked for have been shown: until then the
+ * screen still offers what was there before it. To call as soon as `write` has answered. */
+export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
+  setWriting(true);
+  try {
+    await Promise.all(reads);
   } finally {
     setWriting(false);
   }

@@ -1,6 +1,13 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, useRead, useWriting, type Written, write } from "../../api/service.ts";
+import {
+  type Read,
+  useRead,
+  useWriting,
+  type Written,
+  whileReadAgain,
+  write,
+} from "../../api/service.ts";
 import { MovementRow } from "./MovementRow.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
 
@@ -30,9 +37,9 @@ export function InboxScreen() {
         ? { text: answer.made.summary, ...(undoable && { undo: answer.made.change_id }) }
         : { text: answer.refused },
     );
-    // After every change, refused ones too: only the service knows what is pending now.
-    readInbox();
-    readChanges();
+    // After every change, refused ones too: only the service knows what is pending now. Until
+    // it has said, a row already confirmed would still offer its Confirmar.
+    await whileReadAgain(readInbox(), readChanges());
     return "made" in answer;
   }
   const confirm = (id: number) =>
