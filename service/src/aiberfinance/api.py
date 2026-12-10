@@ -61,6 +61,17 @@ from aiberfinance.store import Store
 CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 NO_TOKEN = "Falta el token de captura o no es el correcto."
+# Each area's refusals, by the status that answers them; the sentence is the refusal's own.
+REFUSALS: dict[type[Exception], int] = {
+    NoSuchMovement: 404,
+    NoSuchChange: 404,
+    NotPending: 409,
+    CannotChoose: 409,
+    CannotDelete: 409,
+    CannotUndo: 409,
+    InvalidChoice: 422,
+    InvalidEntry: 422,
+}
 
 
 class Refusal(BaseModel):
@@ -96,6 +107,14 @@ def create_app(
         return JSONResponse(
             status_code=422, content={"detail": f"Petición no válida en: {fields}."}
         )
+
+    async def refuse(_: Request, error: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=REFUSALS[type(error)], content={"detail": str(error)}
+        )
+
+    for refusal in REFUSALS:
+        app.add_exception_handler(refusal, refuse)
 
     def has_capture_token(x_api_token: str) -> bool:
         # Bytes: compare_digest refuses non-ASCII text. An empty token never matches.
@@ -134,57 +153,27 @@ def create_app(
 
     @app.get("/api/movements/{movement_id}")
     def get_movement(movement_id: Id) -> Movement:
-        try:
-            return read_movement(store, movement_id)
-        except NoSuchMovement as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
+        return read_movement(store, movement_id)
 
     @app.post("/api/movements")
     def enter(entry: HandEntry) -> Movement:
-        try:
-            return enter_movement(store, entry, now())
-        except InvalidEntry as error:
-            raise HTTPException(status_code=422, detail=str(error)) from None
+        return enter_movement(store, entry, now())
 
     @app.delete("/api/movements/{movement_id}")
     def delete(movement_id: Id) -> Change:
-        try:
-            return delete_movement(store, movement_id, now())
-        except NoSuchMovement as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
-        except CannotDelete as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
+        return delete_movement(store, movement_id, now())
 
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: Id) -> Change:
-        try:
-            return confirm_movement(store, movement_id, now())
-        except NoSuchMovement as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
-        except NotPending as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
+        return confirm_movement(store, movement_id, now())
 
     @app.put("/api/movements/{movement_id}/splits")
     def choose(movement_id: Id, choice: SplitChoice) -> Change:
-        try:
-            return choose_split(store, movement_id, choice, now())
-        except NoSuchMovement as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
-        except CannotChoose as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
-        except InvalidChoice as error:
-            raise HTTPException(status_code=422, detail=str(error)) from None
+        return choose_split(store, movement_id, choice, now())
 
     @app.put("/api/movements/{movement_id}/expected-refund")
     def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
-        try:
-            return expect_refund(store, movement_id, expected, now())
-        except NoSuchMovement as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
-        except CannotChoose as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
-        except InvalidChoice as error:
-            raise HTTPException(status_code=422, detail=str(error)) from None
+        return expect_refund(store, movement_id, expected, now())
 
     @app.get("/api/changes")
     def get_changes() -> RecentChanges:
@@ -192,12 +181,7 @@ def create_app(
 
     @app.post("/api/changes/{change_id}/undo")
     def undo(change_id: Id) -> Change:
-        try:
-            return undo_change(store, change_id, now())
-        except NoSuchChange as error:
-            raise HTTPException(status_code=404, detail=str(error)) from None
-        except CannotUndo as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
+        return undo_change(store, change_id, now())
 
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:
