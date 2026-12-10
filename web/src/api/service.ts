@@ -23,6 +23,10 @@ type Json<Content> = Content extends { content: { "application/json": infer T } 
 type Answer<O> = O extends { responses: { 200: infer Content } } ? Json<Content> : never;
 type Body<O> = O extends { requestBody: infer Content } ? [body: Json<Content>] : [];
 
+// How long an answer is waited for. An answer that never came would otherwise leave a read
+// reading and every change held, with nothing said.
+const PATIENCE_MS = 15_000;
+
 /** What a screen has of something it reads. The data exists only once it has arrived, and a
  * failed read carries the Spanish sentence to show. */
 export type Read<T> =
@@ -32,7 +36,8 @@ export type Read<T> =
 
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
- * sentence to show when the service cannot be reached, refuses, or does not answer JSON. */
+ * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
+ * takes too long. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -41,7 +46,9 @@ export function reader<A extends AddressOf<"get">>(
   let newest = 0;
   return async () => {
     const mine = ++newest;
-    const response = await fetch(address).catch(() => null);
+    const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) }).catch(
+      () => null,
+    );
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (mine !== newest) return;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
@@ -77,7 +84,7 @@ function setWriting(now: boolean) {
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
  * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
- * does not answer JSON, or refuses without a sentence of its own. */
+ * does not answer JSON, takes too long, or refuses without a sentence of its own. */
 export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowercase<M>>>(
   method: M,
   address: A,
@@ -85,14 +92,14 @@ export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowerc
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
   if (writing) return null;
-  const request =
-    body.length === 0
-      ? { method }
-      : {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body[0]),
-        };
+  const request = {
+    method,
+    signal: AbortSignal.timeout(PATIENCE_MS),
+    ...(body.length > 0 && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body[0]),
+    }),
+  };
   setWriting(true);
   try {
     const response = await fetch(address, request).catch(() => null);
