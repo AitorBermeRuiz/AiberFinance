@@ -1,138 +1,170 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { useRead, useWriting, write } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Account = components["schemas"]["Account"];
 type Category = components["schemas"]["Category"];
 type Movement = components["schemas"]["Movement"];
 
-type Choices =
-  | { state: "reading" }
-  | { state: "failed" }
-  | { state: "read"; accounts: Account[]; categories: Category[] };
-
 /** The "+" screen: the owner enters a movement by hand. With a category it is confirmed;
  * without one it waits in the inbox with what the service proposes. */
 export function NewMovementScreen() {
-  const [choices, setChoices] = useState<Choices>({ state: "reading" });
-  const [moneyOut, setMoneyOut] = useState(true);
+  const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
+  const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
   const [outcome, setOutcome] = useState("");
-  const [busy, setBusy] = useState(false);
+  const failed =
+    accounts.state === "failed"
+      ? accounts.why
+      : categories.state === "failed"
+        ? categories.why
+        : null;
+  const reading = accounts.state === "reading" || categories.state === "reading";
 
-  useEffect(() => {
-    const read = <T,>(path: string) =>
-      fetch(path).then((response) => {
-        if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
-        return response.json() as Promise<T>;
-      });
-    Promise.all([
-      read<{ accounts: Account[] }>("/api/accounts"),
-      read<{ categories: Category[] }>("/api/categories"),
-    ]).then(
-      ([{ accounts }, { categories }]) =>
-        setChoices({
-          state: "read",
+  return (
+    <section className="card" aria-busy={failed === null && reading}>
+      <h1>Apuntar un movimiento</h1>
+      <p role="status">{failed ?? outcome}</p>
+      {accounts.state === "read" && categories.state === "read" && (
+        <EntryForm
           // Inversiones only moves by transfers: nothing is typed into it.
-          accounts: accounts.filter((account) => account.kind !== "investments"),
-          categories,
-        }),
-      () => setChoices({ state: "failed" }),
-    );
-  }, []);
+          accounts={accounts.data.accounts.filter((account) => account.kind !== "investments")}
+          categories={categories.data.categories}
+          onOutcome={setOutcome}
+        />
+      )}
+    </section>
+  );
+}
+
+/** The form itself, which exists only once its choices have arrived. onOutcome: what to tell
+ * the owner about what was entered, or why it was not. */
+function EntryForm({
+  accounts,
+  categories,
+  onOutcome,
+}: {
+  accounts: Account[];
+  categories: Category[];
+  onOutcome: (text: string) => void;
+}) {
+  const blank = {
+    account: (accounts.find((account) => account.kind === "cash") ?? accounts[0])?.name ?? "",
+    moneyOut: true,
+    amount: "",
+    date: today(),
+    memo: "",
+    category: "",
+  };
+  const [fields, setFields] = useState(blank);
+  const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
+  const busy = useWriting();
 
   async function enter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const cents = parseCents(String(data.get("amount")));
+    const cents = parseCents(fields.amount);
     if (cents === null || cents === 0) {
-      setOutcome("Escribe el importe en euros, como 12,40.");
+      onOutcome("Escribe el importe en euros, como 12,40.");
       return;
     }
-    setBusy(true);
-    const response = await fetch("/api/movements", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        account: data.get("account"),
-        amount_cents: moneyOut ? -cents : cents,
-        date: data.get("date"),
-        memo: data.get("memo") || null,
-        category: data.get("category") || null,
-      }),
-    }).catch(() => null);
-    const body = await response?.json().catch(() => null);
-    if (response?.ok) {
-      form.reset();
-      setOutcome(describe(body as Movement));
+    const answer = await write("POST", "/api/movements", "No se ha podido apuntar.", {
+      account: fields.account,
+      amount_cents: fields.moneyOut ? -cents : cents,
+      date: fields.date,
+      memo: fields.memo || null,
+      category: fields.category || null,
+    });
+    if (answer === null) return;
+    if ("made" in answer) {
+      // As a form's own reset: the direction is not a field of this entry but of the next too,
+      // so it is the one chosen now, which may not be the one this entry was sent with.
+      setFields((now) => ({ ...blank, moneyOut: now.moneyOut }));
+      onOutcome(describe(answer.made));
     } else {
-      setOutcome(body?.detail ?? "No se ha podido apuntar.");
+      // Refused, the form keeps what was typed, to correct it.
+      onOutcome(answer.refused);
     }
-    setBusy(false);
   }
 
-  const kind = moneyOut ? "expense" : "income";
+  const kind = fields.moneyOut ? "expense" : "income";
   return (
-    <section className="card" aria-busy={choices.state === "reading"}>
-      <h1>Apuntar un movimiento</h1>
-      <p role="status">
-        {choices.state === "failed" ? "No se han podido leer las cuentas." : outcome}
-      </p>
-      {choices.state === "read" && (
-        <form className="entry" onSubmit={enter}>
-          <label>
-            Cuenta
-            <select
-              name="account"
-              defaultValue={choices.accounts.find((account) => account.kind === "cash")?.name}
-            >
-              {choices.accounts.map((account) => (
-                <option key={account.name}>{account.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sentido
-            <select
-              name="direction"
-              value={moneyOut ? "out" : "in"}
-              onChange={(event) => setMoneyOut(event.target.value === "out")}
-            >
-              <option value="out">Salida</option>
-              <option value="in">Entrada</option>
-            </select>
-          </label>
-          <label>
-            Importe
-            <input name="amount" inputMode="decimal" placeholder="12,40" required />
-          </label>
-          <label>
-            Fecha
-            <input name="date" type="date" defaultValue={today()} required />
-          </label>
-          <label>
-            Concepto
-            <input name="memo" maxLength={500} placeholder="Opcional" />
-          </label>
-          <label>
-            Categoría
-            <select name="category" key={kind}>
-              <option value="">Sin elegir: queda pendiente en la Bandeja</option>
-              {choices.categories
-                .filter((category) => category.kind === kind)
-                .map((category) => (
-                  <option key={category.name} title={category.description}>
-                    {category.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <button type="submit" disabled={busy}>
-            Apuntar
-          </button>
-        </form>
-      )}
-    </section>
+    <form className="entry" onSubmit={enter}>
+      <label>
+        Cuenta
+        <select
+          name="account"
+          value={fields.account}
+          onChange={(event) => set({ account: event.currentTarget.value })}
+        >
+          {accounts.map((account) => (
+            <option key={account.name}>{account.name}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sentido
+        <select
+          name="direction"
+          value={fields.moneyOut ? "out" : "in"}
+          // The other direction has other categories: the one chosen no longer applies.
+          onChange={(event) => set({ moneyOut: event.currentTarget.value === "out", category: "" })}
+        >
+          <option value="out">Salida</option>
+          <option value="in">Entrada</option>
+        </select>
+      </label>
+      <label>
+        Importe
+        <input
+          name="amount"
+          inputMode="decimal"
+          placeholder="12,40"
+          required
+          value={fields.amount}
+          onChange={(event) => set({ amount: event.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Fecha
+        <input
+          name="date"
+          type="date"
+          required
+          value={fields.date}
+          onChange={(event) => set({ date: event.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Concepto
+        <input
+          name="memo"
+          maxLength={500}
+          placeholder="Opcional"
+          value={fields.memo}
+          onChange={(event) => set({ memo: event.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Categoría
+        <select
+          name="category"
+          value={fields.category}
+          onChange={(event) => set({ category: event.currentTarget.value })}
+        >
+          <option value="">Sin elegir: queda pendiente en la Bandeja</option>
+          {categories
+            .filter((category) => category.kind === kind)
+            .map((category) => (
+              <option key={category.name} title={category.description}>
+                {category.name}
+              </option>
+            ))}
+        </select>
+      </label>
+      <button type="submit" disabled={busy}>
+        Apuntar
+      </button>
+    </form>
   );
 }
 

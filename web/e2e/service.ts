@@ -1,0 +1,35 @@
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+
+// Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
+export const today = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "Europe/Madrid",
+}).format(new Date());
+
+/** Captures a card purchase of today from a made-up notice in the exact shape Openbank sends;
+ * card **0000 is the demo debit card. */
+export async function capturePurchase(request: APIRequestContext, merchant: string, paid: string) {
+  const notice = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${paid} EUR en ${merchant}.`;
+  const answer = await request.post("/api/capture/notices", {
+    data: { source: "openbank", raw_text: notice },
+    headers: { "X-Api-Token": process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN ?? "" },
+  });
+  expect(await answer.json()).toMatchObject({ status: "created" });
+}
+
+/** Holds what the page asks at `url` until the test calls release(), so the test decides what
+ * happens while the service has not answered; nothing waits on a timer. asked: how many
+ * requests the page has sent there. */
+export async function hold(page: Page, url: string) {
+  const held = { asked: 0, release: () => {} };
+  const released = new Promise<void>((resolve) => {
+    held.release = resolve;
+  });
+  await page.route(url, async (route) => {
+    held.asked += 1;
+    await released;
+    await route.continue();
+  });
+  return held;
+}

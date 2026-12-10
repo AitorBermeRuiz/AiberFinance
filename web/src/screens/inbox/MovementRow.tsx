@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Movement = components["schemas"]["Movement"];
@@ -11,20 +12,20 @@ const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 export function MovementRow({
   movement,
   categories,
-  busy,
   onConfirm,
   onChoose,
   onExpect,
 }: {
   movement: Movement;
-  /** Every category: the row offers those of the movement's direction. */
-  categories: Category[];
-  busy: boolean;
+  /** Every category, of which the row offers those of the movement's direction; null until
+   * they arrive, and the row then offers no change of category. */
+  categories: Category[] | null;
   onConfirm: () => void;
   onChoose: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
 }) {
+  const busy = useWriting();
   // The form open under the row, if any.
   const [open, setOpen] = useState<"category" | "expected" | null>(null);
   const toggle = (form: "category" | "expected") => setOpen(open === form ? null : form);
@@ -40,11 +41,10 @@ export function MovementRow({
     movement.contact ??
     (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
   // Money out takes an expense category; money in, an income one: it is income, not a refund.
-  // Not before the categories arrive: an empty picker would send no category.
   const moneyIn = movement.amount_cents > 0;
-  const choices = categories.filter(
-    (category) => category.kind === (moneyIn ? "income" : "expense"),
-  );
+  const choices =
+    categories?.filter((category) => category.kind === (moneyIn ? "income" : "expense")) ?? [];
+  // Not before the categories arrive: an empty picker would send no category.
   const canChoose = choices.length > 0 && movement.splits.length === 1;
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // Nothing once collected: the mark clears by itself.
@@ -81,88 +81,131 @@ export function MovementRow({
           </button>
         )}
       </div>
-      {open === "expected" && (
-        <form
-          className="actions"
-          aria-label="Por cobrar"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const cents = parseCents(String(new FormData(event.currentTarget).get("amount")));
-            if (cents !== null) expect({ amount_cents: cents });
-          }}
-        >
-          {/* The service works out the fraction of what the expense cost. */}
-          {FRACTIONS.map((fraction) => (
-            <button
-              key={fraction}
-              type="button"
-              disabled={busy}
-              onClick={() => expect({ fraction })}
-            >
-              {fraction}
-            </button>
-          ))}
-          <label>
-            Otro importe
-            <input
-              name="amount"
-              inputMode="decimal"
-              placeholder="12,40"
-              pattern="\d+([.,]\d{1,2})?"
-              title="En euros, como 12,40"
-              required
-              // Nothing expected back is no mark: the service would refuse it.
-              onChange={(event) =>
-                event.currentTarget.setCustomValidity(
-                  parseCents(event.currentTarget.value) === 0
-                    ? "Escribe un importe mayor que cero."
-                    : "",
-                )
-              }
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            Guardar
-          </button>
-          {owed > 0 && (
-            <button type="button" disabled={busy} onClick={() => expect({})}>
-              Quitar la marca
-            </button>
-          )}
-        </form>
-      )}
+      {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
       {open === "category" && (
-        <form
-          className="actions"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            onChoose(String(data.get("category")), String(data.get("note")));
-          }}
-        >
-          <label>
-            Categoría
-            {/* A refund has no category: the permanent one, listed last, is offered first. */}
-            <select
-              name="category"
-              defaultValue={movement.splits[0]?.category ?? choices.at(-1)?.name}
-            >
-              {choices.map((category) => (
-                <option key={category.name} title={category.description}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Nota
-            <input name="note" maxLength={500} placeholder="Opcional" />
-          </label>
-          <button type="submit" disabled={busy}>
-            Guardar y confirmar
-          </button>
-        </form>
+        <CategoryForm
+          // A refund has no category.
+          proposed={movement.splits[0]?.category ?? null}
+          choices={choices}
+          onChoose={onChoose}
+        />
       )}
     </li>
+  );
+}
+
+/** What the owner expects back of an expense. It holds what is typed for as long as it is
+ * open, and its row closes it only once the service has marked the expense. */
+function ExpectedRefundForm({
+  owed,
+  onExpect,
+}: {
+  owed: number;
+  onExpect: (expected: ExpectedRefund) => void;
+}) {
+  const busy = useWriting();
+  const [amount, setAmount] = useState("");
+  return (
+    <form
+      className="actions"
+      aria-label="Por cobrar"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const cents = parseCents(amount);
+        if (cents !== null) onExpect({ amount_cents: cents });
+      }}
+    >
+      {/* The service works out the fraction of what the expense cost. */}
+      {FRACTIONS.map((fraction) => (
+        <button key={fraction} type="button" disabled={busy} onClick={() => onExpect({ fraction })}>
+          {fraction}
+        </button>
+      ))}
+      <label>
+        Otro importe
+        <input
+          name="amount"
+          inputMode="decimal"
+          placeholder="12,40"
+          pattern="\d+([.,]\d{1,2})?"
+          title="En euros, como 12,40"
+          required
+          value={amount}
+          onChange={(event) => {
+            setAmount(event.currentTarget.value);
+            // Nothing expected back is no mark: the service would refuse it.
+            event.currentTarget.setCustomValidity(
+              parseCents(event.currentTarget.value) === 0
+                ? "Escribe un importe mayor que cero."
+                : "",
+            );
+          }}
+        />
+      </label>
+      <button type="submit" disabled={busy}>
+        Guardar
+      </button>
+      {owed > 0 && (
+        <button type="button" disabled={busy} onClick={() => onExpect({})}>
+          Quitar la marca
+        </button>
+      )}
+    </form>
+  );
+}
+
+/** Another category for a movement, and why. What it shows chosen is what it sends: the
+ * proposed category or, when that is not one of the choices, the permanent one, listed last. */
+function CategoryForm({
+  proposed,
+  choices,
+  onChoose,
+}: {
+  proposed: string | null;
+  choices: Category[];
+  onChoose: (category: string, note: string) => void;
+}) {
+  const busy = useWriting();
+  // null until the owner picks one.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const offered = choices.some((choice) => choice.name === proposed) ? proposed : null;
+  const category = picked ?? offered ?? choices.at(-1)?.name;
+  return (
+    <form
+      className="actions"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (category !== undefined) onChoose(category, note);
+      }}
+    >
+      <label>
+        Categoría
+        <select
+          name="category"
+          value={category}
+          onChange={(event) => setPicked(event.currentTarget.value)}
+        >
+          {choices.map((choice) => (
+            <option key={choice.name} title={choice.description}>
+              {choice.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Nota
+        <input
+          name="note"
+          maxLength={500}
+          placeholder="Opcional"
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      </label>
+      <button type="submit" disabled={busy}>
+        Guardar y confirmar
+      </button>
+    </form>
   );
 }
