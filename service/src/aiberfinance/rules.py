@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import Movement, euros, read_movement
+from aiberfinance.proposals import merchant_name
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -28,6 +29,15 @@ class Rules(BaseModel):
 class RuleChange(Change):
     rule: Rule
     confirmed: list[Movement]  # the pending expenses it confirmed
+
+
+class RuleSuggestion(BaseModel):
+    """The rule an expense suggests, to show the owner before creating it with POST
+    rules."""
+
+    match_text: str  # the merchant's name, without what varies between charges
+    category: str
+    sentence: str
 
 
 class NewRule(BaseModel):
@@ -72,8 +82,30 @@ class RuleCollides(Exception):
     pass
 
 
+class NoRuleFor(Exception):
+    """The movement cannot suggest a rule."""
+
+
 def read_rules(store: Store) -> Rules:
     return Rules(rules=[_rule(row) for row in store.rules()])
+
+
+def suggest_rule(
+    store: Store, movement_id: int, category: str | None
+) -> RuleSuggestion:
+    """category defaults to the expense's own."""
+    movement = read_movement(store, movement_id)
+    expense = movement.splits[0] if movement.splits else None  # a transfer has none
+    if movement.merchant is None or expense is None or expense.kind != "expense":
+        raise NoRuleFor("Solo un gasto con el texto del banco admite una regla.")
+    match_text = merchant_name(movement.merchant)
+    category = category or expense.category
+    assert category is not None  # an expense always has one
+    return RuleSuggestion(
+        match_text=match_text,
+        category=category,
+        sentence=_sentence(match_text, None, None, category),
+    )
 
 
 def create_rule(store: Store, new: NewRule, now: datetime) -> RuleChange:

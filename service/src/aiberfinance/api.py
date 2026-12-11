@@ -57,15 +57,18 @@ from aiberfinance.notice_reader import MADRID
 from aiberfinance.rules import (
     InvalidRule,
     NewRule,
+    NoRuleFor,
     NoSuchRule,
     RuleChange,
     RuleCollides,
     RulePatch,
     Rules,
+    RuleSuggestion,
     change_rule,
     create_rule,
     delete_rule,
     read_rules,
+    suggest_rule,
 )
 from aiberfinance.store import Store
 
@@ -84,6 +87,7 @@ REFUSALS: dict[type[Exception], int] = {
     CannotDelete: 409,
     CannotUndo: 409,
     RuleCollides: 409,
+    NoRuleFor: 409,
     InvalidChoice: 422,
     InvalidEntry: 422,
     InvalidRule: 422,
@@ -178,6 +182,14 @@ def create_app(
     @app.delete("/api/movements/{movement_id}")
     def delete(movement_id: Id) -> Change:
         return delete_movement(store, movement_id, now())
+
+    @app.get("/api/movements/{movement_id}/rule-suggestion")
+    def get_rule_suggestion(
+        movement_id: Id,
+        category: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    ) -> RuleSuggestion:
+        """category defaults to the expense's own."""
+        return suggest_rule(store, movement_id, category)
 
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: Id) -> Change:

@@ -112,17 +112,29 @@ def _memory(
     return None
 
 
-def _merchant_key(merchant: str) -> tuple[str, ...]:
-    """Two charges are at the same merchant when they share the first word and, if it is
-    made of letters only, the next one that is not an article or a preposition, in any
-    case and without the country code a card notice ends with or the '*' that follows a
-    payment service. What varies between charges comes later: the city, or a reference,
-    a phone number or a web address, which also end the name when they come second."""
-    first, *rest = merchant.upper().split()
+def merchant_name(merchant: str) -> str:
+    """The words of a bank's merchant text that name the merchant, as written: the first
+    word and, if it is made of letters only after the '*' that follows a payment
+    service, the next one that is not an article or a preposition, without the country
+    code a card notice ends with. What varies between charges comes later: the city, or
+    a reference, a phone number or a web address, which also end the name when they
+    come second. The name is contained in every charge's text, so a rule can look for
+    it."""
+    first, *rest = merchant.split()
     if rest and len(rest[-1]) == 2 and rest[-1].isalpha():
         rest.pop()  # the country code
-    named = [word.lstrip("*") for word in rest if word not in _LINKING_WORDS]
-    return (first, named[0]) if named and named[0].isalpha() else (first,)
+    for index, word in enumerate(rest):
+        if word.upper() not in _LINKING_WORDS:
+            named = word.lstrip("*").isalpha()
+            return " ".join([first, *rest[: index + 1]]) if named else first
+    return first
+
+
+def _merchant_key(merchant: str) -> tuple[str, ...]:
+    """Two charges are at the same merchant when their names share the words that are
+    not an article or a preposition, in any case and without the '*'."""
+    first, *rest = merchant_name(merchant).upper().split()
+    return (first, *(w.lstrip("*") for w in rest if w not in _LINKING_WORDS))
 
 
 # "PANADERIA LA ESPIGA" and "PANADERIA LA ROSA" are two bakeries.
