@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import settings
 
+from aiberfinance.ai import AI, ExpenseQuestion
 from aiberfinance.api import create_app
 
 # The generated tests run inside `make check`, so by default they try the same examples on
@@ -60,19 +61,40 @@ def store_path(tmp_path: Path) -> Path:
     return tmp_path / "store.db"
 
 
-def demo_app(store_path: Path) -> FastAPI:
+class FakeAI:
+    """The external AI behind its port: records every question and answers `answer`;
+    with none it does not answer, as a timed-out call would."""
+
+    def __init__(self) -> None:
+        self.answer: str | None = None
+        self.questions: list[ExpenseQuestion] = []
+
+    def classify_expense(self, question: ExpenseQuestion) -> str | None:
+        self.questions.append(question)
+        if self.answer is None:
+            raise TimeoutError("the fake AI does not answer")
+        return self.answer
+
+
+@pytest.fixture
+def ai() -> FakeAI:
+    return FakeAI()
+
+
+def demo_app(store_path: Path, ai: AI | None = None) -> FastAPI:
     """The service every test drives: the demo's start-up data and a fixed clock."""
     return create_app(
         store_path,
         capture_token=CAPTURE_TOKEN,
         startup_data=DEMO_STARTUP_DATA,
         now=lambda: NOW,
+        ai=ai,
     )
 
 
 @pytest.fixture
-def api(store_path: Path) -> Iterator[TestClient]:
-    with TestClient(demo_app(store_path)) as client:
+def api(store_path: Path, ai: FakeAI) -> Iterator[TestClient]:
+    with TestClient(demo_app(store_path, ai)) as client:
         yield client
 
 

@@ -11,11 +11,16 @@ MERCHANT = "SUPERMERCADO EJEMPLO ES"
 FIRST_TIME = {
     "basis": "fallback",
     "reason": "No se parece a nada confirmado: va a Otros.",
+    "alternative": None,
 }
 
 
-def ruled(category: str) -> dict[str, str]:
-    return {"basis": "rule", "reason": f"Una regla tuya lo pone en {category}."}
+def ruled(category: str) -> dict[str, Any]:
+    return {
+        "basis": "rule",
+        "reason": f"Una regla tuya lo pone en {category}.",
+        "alternative": None,
+    }
 
 
 def at(merchant: str, amount: str = "12,40") -> str:
@@ -30,7 +35,7 @@ def add_rule(api: TestClient, match_text: str, category: str, **fields: Any) -> 
     assert answer.status_code == 200, answer.text
 
 
-def classified(api: TestClient, movement_id: int) -> tuple[str, str, dict[str, str]]:
+def classified(api: TestClient, movement_id: int) -> tuple[str, str, dict[str, Any]]:
     """A movement's status, category and proposal."""
     movement = api.get(f"/api/movements/{movement_id}").json()
     return movement["status"], movement["splits"][0]["category"], movement["proposal"]

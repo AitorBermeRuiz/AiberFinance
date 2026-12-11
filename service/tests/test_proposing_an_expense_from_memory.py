@@ -15,6 +15,7 @@ MERCHANT = "SUPERMERCADO EJEMPLO ES"
 FIRST_TIME = {
     "basis": "fallback",
     "reason": "No se parece a nada confirmado: va a Otros.",
+    "alternative": None,
 }
 
 
@@ -68,6 +69,7 @@ def test_the_next_expense_at_a_merchant_is_proposed_as_last_corrected(
     assert movement["proposal"] == {
         "basis": "memory",
         "reason": f"La última vez en {MERCHANT} fue Alimentación.",
+        "alternative": None,
     }
 
 
@@ -167,9 +169,11 @@ def test_an_expense_without_a_merchant_is_remembered_by_its_memo(
     )
 
     proposed = propose_expense(
-        store, merchant=None, memo="cena  con AMIGOS", cost_cents=2000
+        store, merchant=None, memo="cena  con AMIGOS", cost_cents=2000, day=NOW.date()
     )
-    unknown = propose_expense(store, merchant=None, memo="Taxi", cost_cents=2000)
+    unknown = propose_expense(
+        store, merchant=None, memo="Taxi", cost_cents=2000, day=NOW.date()
+    )
 
     assert proposed == Proposal("Ocio", "memory")
     assert unknown == Proposal("Otros", "fallback")
@@ -195,5 +199,5 @@ def test_memory_takes_the_expense_entered_last_on_the_same_day(
         )
 
     assert propose_expense(
-        store, merchant=None, memo="Cena", cost_cents=2000
+        store, merchant=None, memo="Cena", cost_cents=2000, day=NOW.date()
     ) == Proposal("Ocio", "memory")
