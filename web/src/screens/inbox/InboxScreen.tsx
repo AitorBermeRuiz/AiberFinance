@@ -62,6 +62,12 @@ export function InboxScreen() {
         expected,
       ),
     );
+  // The rule confirms this expense and every other pending one it matches: they leave the list.
+  const addRule = (match_text: string, category: string) =>
+    change(
+      true,
+      write("POST", "/api/rules", "No se ha podido crear la regla.", { match_text, category }),
+    );
   const undo = (changeId: number) =>
     change(false, write("POST", `/api/changes/${changeId}/undo`, "No se ha podido deshacer."));
 
@@ -96,6 +102,7 @@ export function InboxScreen() {
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
                 onExpect={(expected) => expect(movement.id, expected)}
+                onAddRule={addRule}
               />
             ))}
           </ul>
