@@ -5,7 +5,8 @@ from aiberfinance.store.accounts import AccountsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.movements import MovementsStore
+from aiberfinance.store.rules import RulesStore
 
 
-class Store(AccountsStore, BudgetStore, ChangesStore, MovementsStore):
+class Store(AccountsStore, BudgetStore, ChangesStore, MovementsStore, RulesStore):
     pass

@@ -9,10 +9,11 @@ from aiberfinance.store import Store
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
-    # Where it comes from: 'memory', 'expected_exact', 'expected', 'search', or
-    # 'fallback' when no step applies.
+    # Where it comes from: 'rule', 'memory', 'expected_exact', 'expected', 'search',
+    # or 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
+    rule_id: int | None = None  # the rule that classified it: it is born confirmed
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -20,11 +21,17 @@ OTROS_INGRESOS = Proposal("Otros ingresos", "fallback")
 
 
 def propose_expense(
-    store: Store, *, merchant: str | None, memo: str | None
+    store: Store, *, merchant: str | None, memo: str | None, cost_cents: int
 ) -> Proposal:
-    """The first step that applies, in order; Otros when none does."""
+    """The first step that applies, in order; Otros when none does. cost_cents is
+    what the expense cost, positive."""
     return next(
-        (p for step in _EXPENSE_STEPS if (p := step(store, merchant, memo))), OTROS
+        (
+            p
+            for step in _EXPENSE_STEPS
+            if (p := step(store, merchant, memo, cost_cents))
+        ),
+        OTROS,
     )
 
 
@@ -51,6 +58,8 @@ def reason(
         who = refund_of["who"] or "un gasto sin comercio"
         day = date.fromisoformat(refund_of["date"]).strftime("%d/%m")
         return f"Reembolso de {who} del {day}: {_WHY_THAT_EXPENSE[basis]}."
+    if basis == "rule":  # rebuilt on every read: the rule may be gone by then
+        return f"Una regla tuya lo pone en {category}."
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
@@ -72,7 +81,18 @@ _WHY_THAT_EXPENSE = {
 }
 
 
-def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | None:
+def _rule(
+    store: Store, merchant: str | None, memo: str | None, cost_cents: int
+) -> Proposal | None:
+    """The owner's most specific expense rule for the merchant; never for a memo, as
+    rules compare against bank text."""
+    found = store.expense_rule(merchant, cost_cents) if merchant else None
+    return Proposal(found[1], "rule", rule_id=found[0]) if found else None
+
+
+def _memory(
+    store: Store, merchant: str | None, memo: str | None, cost_cents: int
+) -> Proposal | None:
     """What the owner confirmed last time at the same merchant; with no merchant (a
     hand-entered expense), for the same memo."""
     column: Literal["merchant", "memo"]
@@ -167,5 +187,5 @@ _INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
 )
 
 _EXPENSE_STEPS: tuple[
-    Callable[[Store, str | None, str | None], Proposal | None], ...
-] = (_memory,)
+    Callable[[Store, str | None, str | None, int], Proposal | None], ...
+] = (_rule, _memory)

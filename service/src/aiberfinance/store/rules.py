@@ -1,0 +1,192 @@
+"""The owner's expense rules: which one classifies an expense, and writing them."""
+
+import sqlite3
+from datetime import datetime
+from typing import Any, Literal
+
+from aiberfinance.store.base import StoreBase
+from aiberfinance.store.changes import _log_change, _rules_collide, _RulesCollide
+
+# The expense rule for an expense at :merchant that cost :cost: the most specific of
+# those it matches, one with that amount before one without, then the longer text.
+# Bank text only: a NULL merchant (typed by the owner) matches none.
+_MOST_SPECIFIC = """
+    SELECT r.id, r.category_id, k.name AS category
+      FROM rule r JOIN category k ON k.id = r.category_id
+     WHERE r.kind = 'expense'
+       AND instr(casefold(:merchant), casefold(r.match_text)) > 0
+       AND (r.amount_cents IS NULL OR r.amount_cents = :cost)
+     ORDER BY r.amount_cents IS NOT NULL DESC, length(r.match_text) DESC, r.id
+     LIMIT 1
+"""
+
+
+class RulesStore(StoreBase):
+    def rules(self) -> list[dict[str, Any]]:
+        """The expense rules, by the name the owner reads."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                """
+                SELECT r.id, r.match_text, r.amount_cents, r.display_name,
+                       k.name AS category
+                  FROM rule r JOIN category k ON k.id = r.category_id
+                 WHERE r.kind = 'expense'
+                 ORDER BY casefold(coalesce(r.display_name, r.match_text)), r.id
+                """
+            )
+            return [dict(row) for row in rows]
+
+    def expense_rule(self, merchant: str, cost_cents: int) -> tuple[int, str] | None:
+        """(id, category) of the rule that classifies such an expense; None when no
+        rule does."""
+        with self._connect() as connection:
+            found = connection.execute(
+                _MOST_SPECIFIC, {"merchant": merchant, "cost": cost_cents}
+            ).fetchone()
+            return (found[0], found[2]) if found else None
+
+    def save_rule(
+        self,
+        rule_id: int | None,
+        *,
+        match_text: str,
+        amount_cents: int | None,
+        display_name: str | None,
+        category: str,
+        summary: str,
+        changed_at: datetime,
+    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "collides"]:
+        """Create an expense rule, or change rule_id, and confirm the pending expenses
+        it matches, each in the category of the most specific rule that matches it;
+        confirmed ones are never touched. Logs the change for undo; (change id, rule
+        id, the movements it confirmed). Refused when another rule has the same text,
+        in any case, and amount."""
+        try:
+            return self._save_rule(
+                rule_id,
+                (match_text, amount_cents, display_name, category),
+                summary,
+                changed_at,
+            )
+        except _RulesCollide:  # raised inside the transaction: nothing is kept
+            return "collides"
+
+    def _save_rule(
+        self,
+        rule_id: int | None,
+        fields: tuple[str, int | None, str | None, str],
+        summary: str,
+        changed_at: datetime,
+    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category"]:
+        moment = changed_at.strftime("%Y-%m-%d %H:%M")
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            match_text, amount_cents, display_name, category = fields
+            chosen = connection.execute(
+                "SELECT id FROM category WHERE name = ? AND kind = 'expense'",
+                (category,),
+            ).fetchone()
+            if chosen is None:
+                return "no_category"
+            values = (match_text, amount_cents, display_name, chosen["id"])
+            if rule_id is None:
+                cursor = connection.execute(
+                    "INSERT INTO rule (kind, match_text, amount_cents, display_name, "
+                    "category_id, created_at) VALUES ('expense', ?, ?, ?, ?, ?)",
+                    (*values, moment),
+                )
+                assert cursor.lastrowid is not None
+                rule_id = cursor.lastrowid
+                rule = {"id": rule_id}  # undo deletes a row logged by its id alone
+            else:
+                found = connection.execute(
+                    "SELECT * FROM rule WHERE id = ? AND kind = 'expense'", (rule_id,)
+                ).fetchone()
+                if found is None:
+                    return "no_rule"
+                rule = dict(found)
+                connection.execute(
+                    "UPDATE rule SET match_text = ?, amount_cents = ?, "
+                    "display_name = ?, category_id = ? WHERE id = ?",
+                    (*values, rule_id),
+                )
+            if _rules_collide(connection):
+                raise _RulesCollide
+            before: dict[str, list[dict[str, Any]]] = {
+                "rule": [rule],
+                "movement": [],
+                "split": [],
+                "proposal": [],
+            }
+            matched = connection.execute(
+                """
+                SELECT m.*, s.id AS split_id
+                  FROM movement m
+                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                 WHERE m.status = 'pending'
+                   AND instr(casefold(m.merchant), casefold(:text)) > 0
+                   AND (:amount IS NULL OR :amount = -m.amount_cents)
+                 ORDER BY m.id
+                """,
+                {"text": match_text, "amount": amount_cents},
+            ).fetchall()
+            for row in matched:
+                movement = dict(row)
+                split_id = movement.pop("split_id")
+                best = connection.execute(
+                    _MOST_SPECIFIC,
+                    {
+                        "merchant": movement["merchant"],
+                        "cost": -movement["amount_cents"],
+                    },
+                ).fetchone()
+                before["movement"].append(movement)
+                before["split"].append(
+                    dict(
+                        connection.execute(
+                            "SELECT * FROM split WHERE id = ?", (split_id,)
+                        ).fetchone()
+                    )
+                )
+                connection.execute(
+                    "UPDATE split SET category_id = ? WHERE id = ?",
+                    (best["category_id"], split_id),
+                )
+                connection.execute(
+                    "UPDATE movement SET status = 'confirmed' WHERE id = ?",
+                    (movement["id"],),
+                )
+                proposal = connection.execute(
+                    "INSERT INTO proposal (movement_id, author, basis, rule_id, "
+                    "amount_cents, kind, category_id, created_at) "
+                    "SELECT movement_id, 'code', 'rule', ?, amount_cents, kind, "
+                    "category_id, ? FROM split WHERE id = ?",
+                    (best["id"], moment, split_id),
+                )
+                before["proposal"].append({"id": proposal.lastrowid})
+            action = "create_rule" if rule.keys() == {"id"} else "change_rule"
+            change_id = _log_change(connection, action, summary, before, changed_at)
+            return change_id, rule_id, [m["id"] for m in before["movement"]]
+
+    def delete_rule(
+        self, rule_id: int, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Delete an expense rule and log it, with the proposals that name it (they
+        stop naming it), for undo; the change id, or None when there is no such rule.
+        Its movements stay as they are."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            rule = connection.execute(
+                "SELECT * FROM rule WHERE id = ? AND kind = 'expense'", (rule_id,)
+            ).fetchone()
+            if rule is None:
+                return None
+            proposals = connection.execute(
+                "SELECT * FROM proposal WHERE rule_id = ?", (rule_id,)
+            ).fetchall()
+            connection.execute("DELETE FROM rule WHERE id = ?", (rule_id,))
+            before = {"rule": [dict(rule)], "proposal": [dict(p) for p in proposals]}
+            return _log_change(connection, "delete_rule", summary, before, changed_at)

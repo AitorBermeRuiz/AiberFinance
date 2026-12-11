@@ -52,7 +52,9 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         return IGNORED  # not one account or card of ours: the statement brings it later
     merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
     proposal = (
-        propose_expense(store, merchant=merchant, memo=memo)
+        propose_expense(
+            store, merchant=merchant, memo=memo, cost_cents=-parsed.amount_cents
+        )
         if parsed.amount_cents < 0
         else propose_incoming_payment(
             store, day=parsed.date, amount_cents=parsed.amount_cents
@@ -71,7 +73,8 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         category=proposal.category,
         refund_of=proposal.refund_of,
         basis=proposal.basis,
-        status="pending",
+        rule_id=proposal.rule_id,
+        status="pending" if proposal.rule_id is None else "confirmed",
         created_at=now,
     )
     return CaptureAnswer(status="created", movement_id=movement_id)
@@ -83,7 +86,9 @@ def capture_cash(store: Store, cash: Cash, now: datetime) -> CaptureAnswer:
     # lost cash expense back.
     (account_id,) = [a["id"] for a in store.accounts() if a["kind"] == "cash"]
     memo = trimmed(cash.memo)
-    proposal = propose_expense(store, merchant=None, memo=memo)
+    proposal = propose_expense(
+        store, merchant=None, memo=memo, cost_cents=cash.amount_cents
+    )
     movement_id = store.add_movement(
         account_id=account_id,
         card_id=None,

@@ -166,8 +166,10 @@ def test_an_expense_without_a_merchant_is_remembered_by_its_memo(
         created_at=NOW,
     )
 
-    proposed = propose_expense(store, merchant=None, memo="cena  con AMIGOS")
-    unknown = propose_expense(store, merchant=None, memo="Taxi")
+    proposed = propose_expense(
+        store, merchant=None, memo="cena  con AMIGOS", cost_cents=2000
+    )
+    unknown = propose_expense(store, merchant=None, memo="Taxi", cost_cents=2000)
 
     assert proposed == Proposal("Ocio", "memory")
     assert unknown == Proposal("Otros", "fallback")
@@ -192,6 +194,6 @@ def test_memory_takes_the_expense_entered_last_on_the_same_day(
             created_at=NOW,
         )
 
-    assert propose_expense(store, merchant=None, memo="Cena") == Proposal(
-        "Ocio", "memory"
-    )
+    assert propose_expense(
+        store, merchant=None, memo="Cena", cost_cents=2000
+    ) == Proposal("Ocio", "memory")
