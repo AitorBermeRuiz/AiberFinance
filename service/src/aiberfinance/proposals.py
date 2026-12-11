@@ -119,7 +119,7 @@ def merchant_name(merchant: str) -> str:
     code a card notice ends with. What varies between charges comes later: the city, or
     a reference, a phone number or a web address, which also end the name when they
     come second. The name is contained in every charge's text, so a rule can look for
-    it."""
+    it: stored texts are trimmed, which leaves their words one space apart."""
     first, *rest = merchant.split()
     if rest and len(rest[-1]) == 2 and rest[-1].isalpha():
         rest.pop()  # the country code

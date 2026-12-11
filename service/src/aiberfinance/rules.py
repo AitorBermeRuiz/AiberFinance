@@ -96,16 +96,23 @@ def suggest_rule(
     """category defaults to the expense's own."""
     movement = read_movement(store, movement_id)
     expense = movement.splits[0] if movement.splits else None  # a transfer has none
-    if movement.merchant is None or expense is None or expense.kind != "expense":
+    if (
+        movement.merchant is None
+        or expense is None
+        or expense.kind != "expense"
+        or expense.category is None
+    ):
         raise NoRuleFor("Solo un gasto con el texto del banco admite una regla.")
-    match_text = merchant_name(movement.merchant)
     category = category or expense.category
-    assert category is not None  # an expense always has one
-    return RuleSuggestion(
-        match_text=match_text,
-        category=category,
-        sentence=_sentence(match_text, None, None, category),
+    if not any(
+        c["name"] == category and c["kind"] == "expense" for c in store.categories()
+    ):
+        raise InvalidRule(f"No hay ninguna categoría de gasto «{category}».")
+    match_text = merchant_name(movement.merchant)
+    sentence = _sentence(
+        match_text, amount_cents=None, display_name=None, category=category
     )
+    return RuleSuggestion(match_text=match_text, category=category, sentence=sentence)
 
 
 def create_rule(store: Store, new: NewRule, now: datetime) -> RuleChange:

@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from conftest import CAPTURE_TOKEN, CARD_PURCHASE
+from conftest import CAPTURE_TOKEN, CARD_PURCHASE, CARD_REFUND
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -134,12 +134,14 @@ def test_creating_a_rule_from_an_expense_can_be_undone(
     api: TestClient, capture: Capture
 ) -> None:
     movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+    same_merchant = capture(at(MERCHANT, "35,00")).json()["movement_id"]
     created = create_suggested(api, movement_id, "Alimentación")
 
     answer = api.post(f"/api/changes/{created['change_id']}/undo")
 
     assert answer.status_code == 200, answer.text
     assert classified(api, movement_id) == ("pending", "Otros")
+    assert classified(api, same_merchant) == ("pending", "Otros")
     assert api.get("/api/rules").json() == {"rules": []}
 
 
@@ -160,6 +162,35 @@ def test_an_expense_without_the_banks_text_suggests_no_rule(
     }
 
 
+def test_money_in_with_the_banks_text_suggests_no_rule(
+    api: TestClient, capture: Capture
+) -> None:
+    refund = capture(CARD_REFUND).json()["movement_id"]
+
+    answer = api.get(f"/api/movements/{refund}/rule-suggestion")
+
+    assert answer.status_code == 409
+    assert answer.json() == {
+        "detail": "Solo un gasto con el texto del banco admite una regla."
+    }
+
+
+@pytest.mark.parametrize("category", ["Inventada", "Nómina"])
+def test_a_suggestion_for_a_category_that_is_not_an_expense_one_is_refused(
+    api: TestClient, capture: Capture, category: str
+) -> None:
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+
+    answer = api.get(
+        f"/api/movements/{movement_id}/rule-suggestion", params={"category": category}
+    )
+
+    assert answer.status_code == 422
+    assert answer.json() == {
+        "detail": f"No hay ninguna categoría de gasto «{category}»."
+    }
+
+
 def test_a_missing_movement_suggests_no_rule(api: TestClient) -> None:
     answer = api.get("/api/movements/999/rule-suggestion")
 
@@ -170,21 +201,20 @@ def test_a_missing_movement_suggests_no_rule(api: TestClient) -> None:
 def test_correcting_an_expense_a_rule_confirmed_changes_only_that_expense(
     api: TestClient, capture: Capture
 ) -> None:
-    exception = capture(CARD_PURCHASE).json()["movement_id"]
-    created = create_suggested(api, exception, "Alimentación")
+    corrected = capture(CARD_PURCHASE).json()["movement_id"]
+    create_suggested(api, corrected, "Alimentación")  # confirms it by the rule
     rules = api.get("/api/rules").json()
     other = capture(at(MERCHANT, "35,00")).json()["movement_id"]
 
-    answer = api.put(f"/api/movements/{exception}/splits", json={"category": "Hogar"})
+    answer = api.put(f"/api/movements/{corrected}/splits", json={"category": "Hogar"})
 
     assert answer.status_code == 200, answer.text
-    assert classified(api, exception) == ("confirmed", "Hogar")
+    assert classified(api, corrected) == ("confirmed", "Hogar")
     assert classified(api, other) == ("confirmed", "Alimentación")
     assert api.get("/api/rules").json() == rules
     # The rule still classifies the next charge.
     later = capture(at(MERCHANT, "5,00")).json()["movement_id"]
     assert classified(api, later) == ("confirmed", "Alimentación")
-    assert created["confirmed"][0]["id"] == exception
 
 
 def test_an_exception_can_be_undone(api: TestClient, capture: Capture) -> None:
