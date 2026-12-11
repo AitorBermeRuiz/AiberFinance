@@ -8,7 +8,7 @@ import type { paths } from "./schema.ts";
 type Address<Path> = Path extends `${infer Before}{${string}}${infer After}`
   ? `${Before}${number}${Address<After>}`
   : Path;
-type Method = "get" | "post" | "put";
+type Method = "get" | "post" | "put" | "patch" | "delete";
 type AddressOf<M extends Method> = {
   [Path in keyof paths]: paths[Path] extends Record<M, object> ? Address<Path> : never;
 }[keyof paths];
@@ -85,7 +85,10 @@ function setWriting(now: boolean) {
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
  * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
  * does not answer JSON, takes too long, or refuses without a sentence of its own. */
-export async function write<M extends "POST" | "PUT", A extends AddressOf<Lowercase<M>>>(
+export async function write<
+  M extends "POST" | "PUT" | "PATCH" | "DELETE",
+  A extends AddressOf<Lowercase<M>>,
+>(
   method: M,
   address: A,
   fallback: string,
