@@ -9,7 +9,7 @@ from aiberfinance.store.base import StoreBase
 from aiberfinance.store.movements import REFUNDED
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
-UNDOABLE_TABLES = frozenset({"movement", "split", "proposal"})
+UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
 
 
 class ChangesStore(StoreBase):
@@ -171,22 +171,38 @@ class ChangesStore(StoreBase):
 
     def undo(
         self, change_id: int, *, summary: str, changed_at: datetime
-    ) -> int | Literal["already_undone", "changed_after", "is_an_undo", "refund_gone"]:
+    ) -> (
+        int
+        | Literal[
+            "already_undone",
+            "changed_after",
+            "rule_changed_after",
+            "is_an_undo",
+            "refund_gone",
+            "rules_collide",
+        ]
+    ):
         """Put back the rows a change touched, as they were, and log the undo as a
         change of its own; its id. Refused when the change was already undone, when
-        a later change touched one of its movements, so newer work is kept, when it
-        is an undo itself: the owner redoes the change instead, or when a refund it
-        puts back would point at an expense deleted since or pay back more than the
-        expense cost, as other refunds took its place."""
+        a later change touched one of its movements or rules, so newer work is kept,
+        when it is an undo itself: the owner redoes the change instead, when a refund
+        it puts back would point at an expense deleted since or pay back more than
+        the expense cost, as other refunds took its place, or when a rule it puts
+        back would equal one made since."""
         try:
             return self._undo(change_id, summary, changed_at)
         # Raised inside the transaction, so nothing restored before it is kept.
         except _RefundGone:
             return "refund_gone"
+        except _RulesCollide:
+            return "rules_collide"
 
     def _undo(
         self, change_id: int, summary: str, changed_at: datetime
-    ) -> int | Literal["already_undone", "changed_after", "is_an_undo"]:
+    ) -> (
+        int
+        | Literal["already_undone", "changed_after", "rule_changed_after", "is_an_undo"]
+    ):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -198,18 +214,23 @@ class ChangesStore(StoreBase):
                 return "already_undone"
             touched_later = connection.execute(
                 """
-                SELECT 1
+                SELECT logged.path
                   FROM change_log later,
-                       json_each(later.before_json, '$.movement') moved,
-                       json_each(:before, '$.movement') mine
+                       (SELECT '$.movement' AS path UNION ALL SELECT '$.rule') logged,
+                       json_each(later.before_json, logged.path) theirs,
+                       json_each(:before, logged.path) mine
                  WHERE later.id > :id
-                   AND moved.value -> '$.id' = mine.value -> '$.id'
+                   AND theirs.value -> '$.id' = mine.value -> '$.id'
                  LIMIT 1
                 """,
                 {"id": change_id, "before": before_json},
             ).fetchone()
             if touched_later:
-                return "changed_after"
+                return (
+                    "changed_after"
+                    if touched_later["path"] == "$.movement"
+                    else "rule_changed_after"
+                )
             if action == "undo":
                 return "is_an_undo"
             if connection.execute(
@@ -236,6 +257,11 @@ class ChangesStore(StoreBase):
                     )
                 ]
                 for logged in rows:
+                    if logged.keys() == {"id"}:  # a row the change created
+                        connection.execute(
+                            f"DELETE FROM {table} WHERE id = ?", (logged["id"],)
+                        )
+                        continue
                     row = (
                         _as_its_foreign_keys_left_it(connection, logged)
                         if table == "proposal"
@@ -243,6 +269,8 @@ class ChangesStore(StoreBase):
                     )
                     if row is not None:
                         _restore(connection, table, row)
+            if _rules_collide(connection):
+                raise _RulesCollide
             over_refunded = connection.execute(
                 f"""
                 SELECT 1 FROM movement m
@@ -291,8 +319,9 @@ def _rows_of(
 def _as_its_foreign_keys_left_it(
     connection: sqlite3.Connection, proposal: dict[str, Any]
 ) -> dict[str, Any] | None:
-    """A logged proposal as deleting a movement since would have left it: gone with
-    its own movement, and naming no expense that is gone (that link is a hint)."""
+    """A logged proposal as deleting a movement or a rule since would have left it:
+    gone with its own movement, and naming no expense or rule that is gone (those
+    links are hints)."""
 
     def exists(movement_id: int | None) -> bool:
         return movement_id is not None and bool(
@@ -304,11 +333,35 @@ def _as_its_foreign_keys_left_it(
     if not exists(proposal["movement_id"]):
         return None
     if not exists(proposal["refund_of_id"]):
-        return {**proposal, "refund_of_id": None}
+        proposal = {**proposal, "refund_of_id": None}
+    if not connection.execute(
+        "SELECT 1 FROM rule WHERE id = ?", (proposal["rule_id"],)
+    ).fetchone():
+        proposal = {**proposal, "rule_id": None}
     return proposal
 
 
+def _rules_collide(connection: sqlite3.Connection) -> bool:
+    """Two expense rules with the same text, in any case, and the same amount or
+    none: either would do what the other does."""
+    return bool(
+        connection.execute(
+            """
+            SELECT 1 FROM rule a JOIN rule b ON a.id < b.id
+             WHERE a.kind = 'expense' AND b.kind = 'expense'
+               AND casefold(a.match_text) = casefold(b.match_text)
+               AND a.amount_cents IS b.amount_cents
+             LIMIT 1
+            """
+        ).fetchone()
+    )
+
+
 class _RefundGone(Exception):
+    pass
+
+
+class _RulesCollide(Exception):
     pass
 
 

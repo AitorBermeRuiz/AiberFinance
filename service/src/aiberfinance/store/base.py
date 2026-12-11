@@ -48,6 +48,10 @@ class StoreBase:
         try:
             # SQLite forgets this setting with every new connection.
             connection.execute("PRAGMA foreign_keys = ON")
+            # SQLite's lower() knows ASCII only: rules compare texts in any case.
+            connection.create_function(
+                "casefold", 1, lambda text: text and text.casefold(), deterministic=True
+            )
             yield connection
         finally:
             connection.close()

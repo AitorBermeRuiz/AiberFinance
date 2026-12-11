@@ -54,6 +54,19 @@ from aiberfinance.movements import (
     read_movement,
 )
 from aiberfinance.notice_reader import MADRID
+from aiberfinance.rules import (
+    InvalidRule,
+    NewRule,
+    NoSuchRule,
+    RuleChange,
+    RuleCollides,
+    RulePatch,
+    Rules,
+    change_rule,
+    create_rule,
+    delete_rule,
+    read_rules,
+)
 from aiberfinance.store import Store
 
 # The public door: everything under it requires the token header, so a new capture
@@ -65,12 +78,15 @@ NO_TOKEN = "Falta el token de captura o no es el correcto."
 REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
     NoSuchChange: 404,
+    NoSuchRule: 404,
     NotPending: 409,
     CannotChoose: 409,
     CannotDelete: 409,
     CannotUndo: 409,
+    RuleCollides: 409,
     InvalidChoice: 422,
     InvalidEntry: 422,
+    InvalidRule: 422,
 }
 
 
@@ -182,6 +198,22 @@ def create_app(
     @app.post("/api/changes/{change_id}/undo")
     def undo(change_id: Id) -> Change:
         return undo_change(store, change_id, now())
+
+    @app.get("/api/rules")
+    def get_rules() -> Rules:
+        return read_rules(store)
+
+    @app.post("/api/rules")
+    def add_rule(new: NewRule) -> RuleChange:
+        return create_rule(store, new, now())
+
+    @app.patch("/api/rules/{rule_id}")
+    def edit_rule(rule_id: Id, patch: RulePatch) -> RuleChange:
+        return change_rule(store, rule_id, patch, now())
+
+    @app.delete("/api/rules/{rule_id}")
+    def remove_rule(rule_id: Id) -> Change:
+        return delete_rule(store, rule_id, now())
 
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:

@@ -39,6 +39,11 @@ ACCOUNTS = ["Efectivo", "Openbank", "No such account"]
 EXPENSE_CATEGORIES = ["Alimentación", "Otros", "No such category"]
 CATEGORIES = [*EXPENSE_CATEGORIES, "Otros ingresos"]
 NOTICES = [CARD_PURCHASE, BIZUM_RECEIVED, CARD_REFUND]
+# Two that differ only in case collide; a blank one is refused.
+RULE_TEXTS = ["SUPERMERCADO", "RESTAURANTE", "supermercado", " "]
+# Rules are numbered from 1 and few are made, so a drawn one often exists.
+rule_id = st.integers(min_value=1, max_value=5)
+rule_amount = st.none() | cents
 
 
 def written(amount_cents: int) -> str:
@@ -227,6 +232,37 @@ class Changes(RuleBasedStateMachine):
     )
     def expect_a_refund(self, movement: int, expected: dict[str, Any]) -> Request:
         return {"movement_id": self.movement(movement)}, expected
+
+    @operation(
+        "POST",
+        "/api/rules",
+        text=st.sampled_from(RULE_TEXTS),
+        amount=rule_amount,
+        category=st.sampled_from(EXPENSE_CATEGORIES),
+    )
+    def create_a_rule(self, text: str, amount: int | None, category: str) -> Request:
+        return {}, {"match_text": text, "amount_cents": amount, "category": category}
+
+    @operation(
+        "PATCH",
+        "/api/rules/{rule_id}",
+        rule=rule_id,
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "match_text": st.sampled_from(RULE_TEXTS),
+                "amount_cents": rule_amount,
+                "category": st.sampled_from(EXPENSE_CATEGORIES),
+                "display_name": st.none() | st.just("Supermercado Ejemplo"),
+            },
+        ),
+    )
+    def change_a_rule(self, rule: int, changes: dict[str, Any]) -> Request:
+        return {"rule_id": rule}, changes
+
+    @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
+    def delete_a_rule(self, rule: int) -> Request:
+        return {"rule_id": rule}, None
 
     @operation(*UNDO, change=nth)
     def undo(self, change: int) -> Request:

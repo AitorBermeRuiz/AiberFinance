@@ -175,6 +175,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rules */
+        get: operations["get_rules_api_rules_get"];
+        put?: never;
+        /** Add Rule */
+        post: operations["add_rule_api_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Rule */
+        delete: operations["remove_rule_api_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Rule */
+        patch: operations["edit_rule_api_rules__rule_id__patch"];
+        trace?: never;
+    };
     "/api/accounts": {
         parameters: {
             query?: never;
@@ -409,6 +445,17 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** NewRule */
+        NewRule: {
+            /** Match Text */
+            match_text: string;
+            /** Category */
+            category: string;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /** Display Name */
+            display_name?: string | null;
+        };
         /** Notice */
         Notice: {
             /**
@@ -430,6 +477,51 @@ export interface components {
         Refusal: {
             /** Detail */
             detail: string;
+        };
+        /** Rule */
+        Rule: {
+            /** Id */
+            id: number;
+            /** Match Text */
+            match_text: string;
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Display Name */
+            display_name: string | null;
+            /** Category */
+            category: string;
+            /** Sentence */
+            sentence: string;
+        };
+        /** RuleChange */
+        RuleChange: {
+            /** Change Id */
+            change_id: number;
+            /** Summary */
+            summary: string;
+            rule: components["schemas"]["Rule"];
+            /** Confirmed */
+            confirmed: components["schemas"]["Movement"][];
+        };
+        /**
+         * RulePatch
+         * @description What changes; what it leaves out stays. A null amount or display name clears
+         *     it.
+         */
+        RulePatch: {
+            /** Match Text */
+            match_text?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /** Display Name */
+            display_name?: string | null;
+        };
+        /** Rules */
+        Rules: {
+            /** Rules */
+            rules: components["schemas"]["Rule"][];
         };
         /** Split */
         Split: {
@@ -807,6 +899,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_rules_api_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rules"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    add_rule_api_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    remove_rule_api_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    edit_rule_api_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
                 };
             };
             /** @description Unprocessable Content */

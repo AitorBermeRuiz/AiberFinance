@@ -119,7 +119,9 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
         category, status = entry.category, "confirmed"
     else:
         proposal = (
-            propose_expense(store, merchant=None, memo=memo)
+            propose_expense(
+                store, merchant=None, memo=memo, cost_cents=-entry.amount_cents
+            )
             if entry.amount_cents < 0
             else propose_incoming_payment(
                 store, day=entry.date, amount_cents=entry.amount_cents

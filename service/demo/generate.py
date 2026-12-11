@@ -83,15 +83,18 @@ def generate(path: Path, seed: int, today: date) -> None:
         # The pending ones are proposed as a captured notice is; the history before
         # them came without a proposal.
         pending = position >= first_pending
+        cost = rng.randint(cheapest, dearest)
         proposal = (
-            propose_expense(store, merchant=merchant, memo=None) if pending else None
+            propose_expense(store, merchant=merchant, memo=None, cost_cents=cost)
+            if pending
+            else None
         )
         store.add_movement(
             account_id=account_id,
             card_id=card_id,
             day=moment.date(),
             time=f"{moment:%H:%M}",
-            amount_cents=-rng.randint(cheapest, dearest),
+            amount_cents=-cost,
             source="captured",
             merchant=merchant,
             category=proposal.category if proposal else category,

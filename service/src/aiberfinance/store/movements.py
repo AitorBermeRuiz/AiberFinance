@@ -31,6 +31,7 @@ class MovementsStore(StoreBase):
         category: str | None,
         refund_of: int | None = None,
         basis: str | None,
+        rule_id: int | None = None,
         status: str,
         created_at: datetime,
     ) -> int:
@@ -38,7 +39,8 @@ class MovementsStore(StoreBase):
         money goes out (amount_cents < 0), an income in an income category when it
         comes in, or, given refund_of instead of a category, the refund of that
         expense. basis says why the code proposed it, and the split is logged as its
-        proposal; None for history entered without one."""
+        proposal, with the rule that classified it if any; None for history entered
+        without one."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
@@ -77,11 +79,16 @@ class MovementsStore(StoreBase):
                 raise LookupError(f"the store has no {kind} category {category!r}")
             if basis is not None:
                 connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
-                    "kind, category_id, refund_of_id, created_at) "
-                    "SELECT movement_id, 'code', ?, amount_cents, kind, category_id, "
-                    "refund_of_id, ? FROM split WHERE id = ?",
-                    (basis, created_at.strftime("%Y-%m-%d %H:%M"), split.lastrowid),
+                    "INSERT INTO proposal (movement_id, author, basis, rule_id, "
+                    "amount_cents, kind, category_id, refund_of_id, created_at) "
+                    "SELECT movement_id, 'code', ?, ?, amount_cents, kind, "
+                    "category_id, refund_of_id, ? FROM split WHERE id = ?",
+                    (
+                        basis,
+                        rule_id,
+                        created_at.strftime("%Y-%m-%d %H:%M"),
+                        split.lastrowid,
+                    ),
                 )
             return movement_id
 
