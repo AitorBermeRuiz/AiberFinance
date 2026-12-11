@@ -90,6 +90,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/rule-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rule Suggestion
+         * @description category defaults to the expense's own.
+         */
+        get: operations["get_rule_suggestion_api_movements__movement_id__rule_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/confirm": {
         parameters: {
             query?: never;
@@ -518,6 +538,19 @@ export interface components {
             /** Display Name */
             display_name?: string | null;
         };
+        /**
+         * RuleSuggestion
+         * @description The rule an expense suggests, to show the owner before creating it with POST
+         *     rules.
+         */
+        RuleSuggestion: {
+            /** Match Text */
+            match_text: string;
+            /** Category */
+            category: string;
+            /** Sentence */
+            sentence: string;
+        };
         /** Rules */
         Rules: {
             /** Rules */
@@ -738,6 +771,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Movement"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_rule_suggestion_api_movements__movement_id__rule_suggestion_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+            };
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSuggestion"];
                 };
             };
             /** @description Unprocessable Content */

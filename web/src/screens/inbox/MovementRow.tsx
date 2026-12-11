@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { type Read, reader, useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Movement = components["schemas"]["Movement"];
 type Category = components["schemas"]["Category"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
+type RuleSuggestion = components["schemas"]["RuleSuggestion"];
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
@@ -15,6 +16,7 @@ export function MovementRow({
   onConfirm,
   onChoose,
   onExpect,
+  onAddRule,
 }: {
   movement: Movement;
   /** Every category, of which the row offers those of the movement's direction; null until
@@ -24,11 +26,12 @@ export function MovementRow({
   onChoose: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
+  onAddRule: (match_text: string, category: string) => void;
 }) {
   const busy = useWriting();
   // The form open under the row, if any.
-  const [open, setOpen] = useState<"category" | "expected" | null>(null);
-  const toggle = (form: "category" | "expected") => setOpen(open === form ? null : form);
+  const [open, setOpen] = useState<"category" | "expected" | "rule" | null>(null);
+  const toggle = (form: "category" | "expected" | "rule") => setOpen(open === form ? null : form);
   // Marking does not confirm, so the row stays: its form closes instead. Refused, it stays
   // open with what was typed, to correct it.
   const expect = async (expected: ExpectedRefund) => {
@@ -47,6 +50,8 @@ export function MovementRow({
   // Not before the categories arrive: an empty picker would send no category.
   const canChoose = choices.length > 0 && movement.splits.length === 1;
   const isExpense = movement.splits.some((split) => split.kind === "expense");
+  // A rule looks for the bank's text, which only a captured expense has.
+  const canAddRule = canChoose && isExpense && movement.merchant !== null;
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
   return (
@@ -80,6 +85,11 @@ export function MovementRow({
             Por cobrar
           </button>
         )}
+        {canAddRule && (
+          <button type="button" aria-expanded={open === "rule"} onClick={() => toggle("rule")}>
+            Añadir regla
+          </button>
+        )}
       </div>
       {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
       {open === "category" && (
@@ -88,6 +98,14 @@ export function MovementRow({
           proposed={movement.splits[0]?.category ?? null}
           choices={choices}
           onChoose={onChoose}
+        />
+      )}
+      {open === "rule" && (
+        <RuleForm
+          id={movement.id}
+          proposed={movement.splits[0]?.category ?? null}
+          choices={choices}
+          onAddRule={onAddRule}
         />
       )}
     </li>
@@ -169,8 +187,7 @@ function CategoryForm({
   // null until the owner picks one.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const offered = choices.some((choice) => choice.name === proposed) ? proposed : null;
-  const category = picked ?? offered ?? choices.at(-1)?.name;
+  const category = picked ?? preselected(proposed, choices);
   return (
     <form
       className="actions"
@@ -205,6 +222,81 @@ function CategoryForm({
       </label>
       <button type="submit" disabled={busy}>
         Guardar y confirmar
+      </button>
+    </form>
+  );
+}
+
+/** The proposed category when it is one of the choices; otherwise the permanent one, listed last. */
+function preselected(proposed: string | null, choices: Category[]): string | undefined {
+  const offered = choices.find((choice) => choice.name === proposed) ?? choices.at(-1);
+  return offered?.name;
+}
+
+/** A rule from an expense, shown as the service words it before it is created: the text it
+ * looks for, cleaned from the bank's, and its sentence, asked again for each category picked. */
+function RuleForm({
+  id,
+  proposed,
+  choices,
+  onAddRule,
+}: {
+  id: number;
+  proposed: string | null;
+  choices: Category[];
+  onAddRule: (match_text: string, category: string) => void;
+}) {
+  const busy = useWriting();
+  const [picked, setPicked] = useState<string | null>(null);
+  const category = picked ?? preselected(proposed, choices);
+  const [suggestion, setSuggestion] = useState<Read<RuleSuggestion>>({ state: "reading" });
+  useEffect(() => {
+    if (category === undefined) return;
+    // An answer for a category no longer picked is never shown.
+    let current = true;
+    setSuggestion({ state: "reading" });
+    reader(
+      `/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}`,
+      "No se ha podido leer la regla.",
+      (read) => current && setSuggestion(read),
+    )();
+    return () => {
+      current = false;
+    };
+  }, [id, category]);
+  return (
+    <form
+      className="actions"
+      aria-label="Añadir regla"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (suggestion.state === "read")
+          onAddRule(suggestion.data.match_text, suggestion.data.category);
+      }}
+    >
+      <label>
+        Categoría
+        <select
+          name="category"
+          value={category}
+          onChange={(event) => setPicked(event.currentTarget.value)}
+        >
+          {choices.map((choice) => (
+            <option key={choice.name} title={choice.description}>
+              {choice.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted wide">
+        {suggestion.state === "reading"
+          ? "Leyendo la regla…"
+          : suggestion.state === "failed"
+            ? suggestion.why
+            : `Busca «${suggestion.data.match_text}» en el comercio: ${suggestion.data.sentence}`}
+      </p>
+      <button type="submit" disabled={busy || suggestion.state !== "read"}>
+        Crear regla
       </button>
     </form>
   );

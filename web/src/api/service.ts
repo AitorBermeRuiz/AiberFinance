@@ -8,12 +8,19 @@ import type { paths } from "./schema.ts";
 type Address<Path> = Path extends `${infer Before}{${string}}${infer After}`
   ? `${Before}${number}${Address<After>}`
   : Path;
+/** An address to read may carry a query, like ?category=Ocio. The query is not checked against
+ * the parameters the service declares: a misspelt name compiles and is ignored. */
+type Asked<Path extends string> = Address<Path> | `${Address<Path>}?${string}`;
 type Method = "get" | "post" | "put" | "patch" | "delete";
 type AddressOf<M extends Method> = {
-  [Path in keyof paths]: paths[Path] extends Record<M, object> ? Address<Path> : never;
+  [Path in keyof paths]: paths[Path] extends Record<M, object>
+    ? M extends "get"
+      ? Asked<Path>
+      : Address<Path>
+    : never;
 }[keyof paths];
 type Operation<M extends Method, A> = {
-  [Path in keyof paths]: A extends Address<Path>
+  [Path in keyof paths]: A extends Asked<Path>
     ? paths[Path] extends Record<M, infer O>
       ? O
       : never
