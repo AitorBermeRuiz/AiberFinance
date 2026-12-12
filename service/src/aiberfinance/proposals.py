@@ -4,16 +4,18 @@ from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Any, Literal, NamedTuple
 
+from aiberfinance.ai import AI, ExpenseQuestion, ask_expense_category
 from aiberfinance.store import Store
 
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
-    # Where it comes from: 'rule', 'memory', 'expected_exact', 'expected', 'search',
-    # or 'fallback' when no step applies.
+    # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'expected',
+    # 'search', or 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
     rule_id: int | None = None  # the rule that classified it: it is born confirmed
+    ai: str | None = None  # the AI's category, logged beside the code's proposal
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -21,18 +23,40 @@ OTROS_INGRESOS = Proposal("Otros ingresos", "fallback")
 
 
 def propose_expense(
-    store: Store, *, merchant: str | None, memo: str | None, cost_cents: int
+    store: Store,
+    *,
+    merchant: str | None,
+    memo: str | None,
+    cost_cents: int,
+    day: date,
+    time: str | None = None,
+    contact: str | None = None,
+    ai: AI | None = None,
 ) -> Proposal:
-    """The first step that applies, in order; Otros when none does. cost_cents is
-    what the expense cost, positive."""
-    return next(
-        (
-            p
-            for step in _EXPENSE_STEPS
-            if (p := step(store, merchant, memo, cost_cents))
+    """A rule, else memory, else the AI's answer, else Otros. The AI is asked whenever
+    no rule applies: beside memory, its answer is logged as the alternative. cost_cents
+    is what the expense cost, positive."""
+    if ruled := _rule(store, merchant, cost_cents):
+        return ruled
+    answer = ask_expense_category(
+        ai,
+        ExpenseQuestion(
+            merchant=merchant,
+            memo=memo,
+            contact=contact,
+            cost_cents=cost_cents,
+            date=day,
+            time=time,
+            categories=tuple(
+                (c["name"], c["description"])
+                for c in store.categories()
+                if c["kind"] == "expense"
+            ),
         ),
-        OTROS,
     )
+    if remembered := _memory(store, merchant, memo):
+        return remembered._replace(ai=answer)
+    return Proposal(answer, "ai") if answer else OTROS
 
 
 def propose_incoming_payment(store: Store, *, day: date, amount_cents: int) -> Proposal:
@@ -60,6 +84,8 @@ def reason(
         return f"Reembolso de {who} del {day}: {_WHY_THAT_EXPENSE[basis]}."
     if basis == "rule":  # rebuilt on every read: the rule may be gone by then
         return f"Una regla tuya lo pone en {category}."
+    if basis == "ai":
+        return f"La IA lo pone en {category}."
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
@@ -81,18 +107,14 @@ _WHY_THAT_EXPENSE = {
 }
 
 
-def _rule(
-    store: Store, merchant: str | None, memo: str | None, cost_cents: int
-) -> Proposal | None:
+def _rule(store: Store, merchant: str | None, cost_cents: int) -> Proposal | None:
     """The owner's most specific expense rule for the merchant; never for a memo, as
     rules compare against bank text."""
     found = store.expense_rule(merchant, cost_cents) if merchant else None
     return Proposal(found[1], "rule", rule_id=found[0]) if found else None
 
 
-def _memory(
-    store: Store, merchant: str | None, memo: str | None, cost_cents: int
-) -> Proposal | None:
+def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | None:
     """What the owner confirmed last time at the same merchant; with no merchant (a
     hand-entered expense), for the same memo."""
     column: Literal["merchant", "memo"]
@@ -197,7 +219,3 @@ _INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
     _expected_refund_it_fits,
     _latest_expense_it_fits,
 )
-
-_EXPENSE_STEPS: tuple[
-    Callable[[Store, str | None, str | None, int], Proposal | None], ...
-] = (_rule, _memory)

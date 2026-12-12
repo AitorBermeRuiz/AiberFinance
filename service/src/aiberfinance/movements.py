@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiberfinance.ai import AI
 from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.proposals import propose_expense, propose_incoming_payment, reason
@@ -19,11 +20,17 @@ class Split(BaseModel):
     refund_of: int | None  # a refund's expense
 
 
+class Alternative(BaseModel):
+    category: str
+
+
 class MovementProposal(BaseModel):
-    """What the code proposed, as proposed: the owner's choice is in the splits."""
+    """What the code, or else the AI, proposed, as proposed: the owner's choice is in
+    the splits."""
 
     basis: str
     reason: str  # one Spanish sentence
+    alternative: Alternative | None  # the AI's category, when it differs
 
 
 class Movement(BaseModel):
@@ -61,6 +68,9 @@ class Movement(BaseModel):
                     row["memo"],
                     proposed["refund_of"],
                 ),
+                alternative=Alternative(category=proposed["alternative"])
+                if proposed["alternative"]
+                else None,
             )
         refunded = row["refunded_cents"]
         remaining = None if refunded is None else -row["amount_cents"] - refunded
@@ -101,7 +111,9 @@ def read_movement(store: Store, movement_id: int) -> Movement:
     return Movement.from_store(movement)
 
 
-def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
+def enter_movement(
+    store: Store, entry: HandEntry, now: datetime, ai: AI | None = None
+) -> Movement:
     if entry.amount_cents == 0:
         raise InvalidEntry("El importe no puede ser cero.")
     account = next((a for a in store.accounts() if a["name"] == entry.account), None)
@@ -115,22 +127,29 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
     category: str | None
     basis: str | None = None
     refund_of: int | None = None
+    alternative: str | None = None
     if entry.category:  # chosen: no proposal to work out
         category, status = entry.category, "confirmed"
     else:
         proposal = (
             propose_expense(
-                store, merchant=None, memo=memo, cost_cents=-entry.amount_cents
+                store,
+                merchant=None,
+                memo=memo,
+                cost_cents=-entry.amount_cents,
+                day=entry.date,
+                ai=ai,
             )
             if entry.amount_cents < 0
             else propose_incoming_payment(
                 store, day=entry.date, amount_cents=entry.amount_cents
             )
         )
-        category, refund_of, basis = (
+        category, refund_of, basis, alternative = (
             proposal.category,
             proposal.refund_of,
             proposal.basis,
+            proposal.ai,
         )
         status = "pending"
     try:
@@ -145,6 +164,7 @@ def enter_movement(store: Store, entry: HandEntry, now: datetime) -> Movement:
             category=category,
             refund_of=refund_of,
             basis=basis,
+            ai=alternative,
             status=status,
             created_at=now,
         )

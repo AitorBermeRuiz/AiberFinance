@@ -30,8 +30,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The demo store is generated first: the service then starts on three years of purchases.
-      command: `${uv} python demo/generate.py "$AIBERFINANCE_STORE" && ${uv} uvicorn --factory aiberfinance.api:app_from_env --port 8010`,
+      // The demo store is generated first: the service then starts on three years of purchases,
+      // with the demo's made-up AI, which answers the same every run and needs no key.
+      command: `${uv} python demo/generate.py "$AIBERFINANCE_STORE" && ${uv} uvicorn --factory --app-dir demo serve:app --port 8010`,
       env: {
         AIBERFINANCE_STORE: process.env.AIBERFINANCE_E2E_STORE,
         AIBERFINANCE_CAPTURE_TOKEN: process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN,

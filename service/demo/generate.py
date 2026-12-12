@@ -85,7 +85,13 @@ def generate(path: Path, seed: int, today: date) -> None:
         pending = position >= first_pending
         cost = rng.randint(cheapest, dearest)
         proposal = (
-            propose_expense(store, merchant=merchant, memo=None, cost_cents=cost)
+            propose_expense(
+                store,
+                merchant=merchant,
+                memo=None,
+                cost_cents=cost,
+                day=moment.date(),
+            )
             if pending
             else None
         )

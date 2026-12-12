@@ -52,6 +52,7 @@ def test_a_received_bizum_is_proposed_as_the_refund_of_the_latest_expense_it_fit
         "basis": "search",
         "reason": "Reembolso de RESTAURANTE EJEMPLO ES del 01/11: el gasto más "
         "reciente de los últimos 30 días donde cabe.",
+        "alternative": None,
     }
 
 
@@ -59,6 +60,7 @@ INCOME_IN_OTROS_INGRESOS = {
     "basis": "fallback",
     "reason": "Ningún gasto de los últimos 30 días tiene sitio para él: va a Otros "
     "ingresos.",
+    "alternative": None,
 }
 
 
@@ -174,6 +176,7 @@ def test_a_payment_equal_to_what_an_expected_refund_is_owed_goes_there_first(
         "basis": "expected_exact",
         "reason": "Reembolso de CINES EJEMPLO ES del 31/10: estaba por cobrar y le "
         "faltaba justo este importe.",
+        "alternative": None,
     }
 
 
@@ -211,6 +214,7 @@ def test_a_payment_that_fits_in_what_an_expected_refund_is_owed_goes_there_next(
         "basis": "expected",
         "reason": "Reembolso de CINES EJEMPLO ES del 31/10: estaba por cobrar y "
         "este pago cabía en lo que le faltaba.",
+        "alternative": None,
     }
 
 

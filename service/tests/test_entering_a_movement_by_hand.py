@@ -70,6 +70,7 @@ def test_a_hand_expense_without_a_category_waits_in_the_inbox_in_otros(
     assert inbox["movements"][0]["proposal"] == {
         "basis": "fallback",
         "reason": "No se parece a nada confirmado: va a Otros.",
+        "alternative": None,
     }
 
 
