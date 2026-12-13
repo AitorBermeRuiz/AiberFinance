@@ -1,11 +1,11 @@
 """The external AI, behind one port: each use asks it one question, and every use has a
 fallback when it does not answer."""
 
+import logging
 from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as NoAnswerInTime
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
+from typing import NoReturn, Protocol
 
 # How long capture waits for an answer before it falls back.
 DEADLINE_SECONDS = 2.0
@@ -32,22 +32,36 @@ class AI(Protocol):
         ...
 
 
+class AIUnavailable(Exception):
+    """The AI failed: it raised, did not answer in time or answered nonsense."""
+
+
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
+_log = logging.getLogger(__name__)
 
 
 def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None:
-    """The AI's category for the expense; None when there is no AI, or it fails, does
-    not answer in time or answers a name that is not one of the categories."""
+    """The AI's category for the expense; None when there is no AI or it does not know.
+    Raises AIUnavailable, after a warning in the log, when it fails, does not answer in
+    time or answers a name that is not one of the categories."""
     if ai is None:
         return None
     future = _calls.submit(ai.classify_expense, question)
     try:
         answer = future.result(timeout=DEADLINE_SECONDS)
-    except NoAnswerInTime:
-        # A thread cannot be killed: a hung call is left to finish on its own.
-        future.cancel()
-        return None
-    except Exception:
-        return None  # any failure of the adapter falls back, never fails the capture
-    names = {name for name, _ in question.categories}
-    return answer if answer in names else None
+    except Exception as error:  # any failure of the adapter, never the capture's
+        # Not done: the deadline passed. A thread cannot be killed: a hung call is left
+        # to finish on its own. Done: the adapter raised, maybe a TimeoutError too.
+        if not future.done():
+            future.cancel()
+            _failed(f"no answer within {DEADLINE_SECONDS} s")
+        _failed(type(error).__name__)
+    if answer is None or answer in {name for name, _ in question.categories}:
+        return answer
+    _failed("an answer that is not an expense category")
+
+
+def _failed(kind: str) -> NoReturn:
+    # Never the question's texts nor the answer: the log is not the store.
+    _log.warning("The AI failed to classify an expense: %s; it falls back.", kind)
+    raise AIUnavailable(kind)

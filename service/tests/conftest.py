@@ -62,16 +62,17 @@ def store_path(tmp_path: Path) -> Path:
 
 
 class FakeAI:
-    """The external AI behind its port: records every question and answers `answer`;
-    with none it does not answer, as a timed-out call would."""
+    """The external AI behind its port: records every question and answers `answer`,
+    None when it does not know; with `fails` it raises, as a timed-out call would."""
 
     def __init__(self) -> None:
         self.answer: str | None = None
+        self.fails = False
         self.questions: list[ExpenseQuestion] = []
 
     def classify_expense(self, question: ExpenseQuestion) -> str | None:
         self.questions.append(question)
-        if self.answer is None:
+        if self.fails:
             raise TimeoutError("the fake AI does not answer")
         return self.answer
 

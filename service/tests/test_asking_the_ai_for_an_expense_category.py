@@ -1,3 +1,4 @@
+import logging
 import re
 import threading
 from collections.abc import Callable, Iterator
@@ -24,6 +25,11 @@ MERCHANT = "SUPERMERCADO EJEMPLO ES"
 FIRST_TIME = {
     "basis": "fallback",
     "reason": "No se parece a nada confirmado: va a Otros.",
+    "alternative": None,
+}
+AI_UNAVAILABLE = {
+    "basis": "ai_unavailable",
+    "reason": "La IA no ha respondido: va a Otros.",
     "alternative": None,
 }
 REMEMBERED = f"La última vez en {MERCHANT} fue Alimentación."
@@ -94,19 +100,40 @@ def test_when_the_ai_disagrees_with_memory_its_answer_is_the_alternative(
     assert [m["proposal"]["alternative"] for m in inbox] == [{"category": "Ocio"}]
 
 
-# None: it does not answer. Then a name that is no expense category: nonsense.
-@pytest.mark.parametrize("answer", [None, "Restaurantes", "Nómina"])
-def test_with_no_sensible_answer_the_proposal_is_memory_or_otros(
-    api: TestClient, capture: Capture, ai: FakeAI, answer: str | None
+def ai_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "aiberfinance.ai" and r.levelno == logging.WARNING
+    ]
+
+
+# None: it fails. Then a name that is no expense category: nonsense.
+@pytest.mark.parametrize(
+    ("answer", "kind"),
+    [
+        (None, "TimeoutError"),
+        ("Restaurantes", "not an expense category"),
+        ("Nómina", "not an expense category"),
+    ],
+)
+def test_when_the_ai_fails_the_proposal_is_memory_or_otros_and_it_is_logged(
+    api: TestClient,
+    capture: Capture,
+    ai: FakeAI,
+    caplog: pytest.LogCaptureFixture,
+    answer: str | None,
+    kind: str,
 ) -> None:
     ai.answer = answer
+    ai.fails = answer is None
 
     first = capture(CARD_PURCHASE)
     assert first.json()["status"] == "created"
     assert proposed(api, first.json()["movement_id"]) == (
         "pending",
         "Otros",
-        FIRST_TIME,
+        AI_UNAVAILABLE,
     )
 
     api.put(
@@ -121,6 +148,23 @@ def test_with_no_sensible_answer_the_proposal_is_memory_or_otros(
         {"basis": "memory", "reason": REMEMBERED, "alternative": None},
     )
     assert len(ai.questions) == 2
+    # One warning per failure, naming its kind and none of the expense's texts.
+    warnings = ai_warnings(caplog)
+    assert len(warnings) == 2
+    for warning in warnings:
+        assert kind in warning
+        assert "SUPERMERCADO" not in warning
+        assert answer is None or answer not in warning
+
+
+def test_an_ai_that_does_not_know_falls_back_to_otros_without_a_warning(
+    api: TestClient, capture: Capture, ai: FakeAI, caplog: pytest.LogCaptureFixture
+) -> None:
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+
+    assert proposed(api, movement_id) == ("pending", "Otros", FIRST_TIME)
+    assert len(ai.questions) == 1
+    assert ai_warnings(caplog) == []
 
 
 def test_a_rule_confirms_without_asking_the_ai(
@@ -227,7 +271,7 @@ def silent_ai() -> Iterator[SilentAI]:
 
 
 def test_capture_does_not_wait_for_an_ai_that_hangs(
-    store_path: Path, silent_ai: SilentAI
+    store_path: Path, silent_ai: SilentAI, caplog: pytest.LogCaptureFixture
 ) -> None:
     with TestClient(demo_app(store_path, silent_ai)) as api:
         answer = api.post(
@@ -240,5 +284,8 @@ def test_capture_does_not_wait_for_an_ai_that_hangs(
         assert proposed(api, answer.json()["movement_id"]) == (
             "pending",
             "Otros",
-            FIRST_TIME,
+            AI_UNAVAILABLE,
         )
+        [warning] = ai_warnings(caplog)
+        assert "no answer within" in warning
+        assert "SUPERMERCADO" not in warning

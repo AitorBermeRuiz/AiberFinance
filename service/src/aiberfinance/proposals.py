@@ -4,14 +4,15 @@ from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Any, Literal, NamedTuple
 
-from aiberfinance.ai import AI, ExpenseQuestion, ask_expense_category
+from aiberfinance.ai import AI, AIUnavailable, ExpenseQuestion, ask_expense_category
 from aiberfinance.store import Store
 
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
     # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'expected',
-    # 'search', or 'fallback' when no step applies.
+    # 'search', 'ai_unavailable' when the AI failed and nothing else applies, or
+    # 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
     rule_id: int | None = None  # the rule that classified it: it is born confirmed
@@ -20,6 +21,7 @@ class Proposal(NamedTuple):
 
 OTROS = Proposal("Otros", "fallback")
 OTROS_INGRESOS = Proposal("Otros ingresos", "fallback")
+AI_UNAVAILABLE = Proposal("Otros", "ai_unavailable")
 
 
 def propose_expense(
@@ -33,30 +35,32 @@ def propose_expense(
     contact: str | None = None,
     ai: AI | None = None,
 ) -> Proposal:
-    """A rule, else memory, else the AI's answer, else Otros. The AI is asked whenever
-    no rule applies: beside memory, its answer is logged as the alternative. cost_cents
-    is what the expense cost, positive."""
+    """A rule, else memory, else the AI's answer, else Otros, saying so when the AI
+    failed. The AI is asked whenever no rule applies: beside memory, its answer is
+    logged as the alternative. cost_cents is what the expense cost, positive."""
     if ruled := _rule(store, merchant, cost_cents):
         return ruled
-    answer = ask_expense_category(
-        ai,
-        ExpenseQuestion(
-            merchant=merchant,
-            memo=memo,
-            contact=contact,
-            cost_cents=cost_cents,
-            date=day,
-            time=time,
-            categories=tuple(
-                (c["name"], c["description"])
-                for c in store.categories()
-                if c["kind"] == "expense"
-            ),
+    question = ExpenseQuestion(
+        merchant=merchant,
+        memo=memo,
+        contact=contact,
+        cost_cents=cost_cents,
+        date=day,
+        time=time,
+        categories=tuple(
+            (c["name"], c["description"])
+            for c in store.categories()
+            if c["kind"] == "expense"
         ),
     )
+    fallback = OTROS
+    try:
+        answer = ask_expense_category(ai, question)
+    except AIUnavailable:
+        answer, fallback = None, AI_UNAVAILABLE
     if remembered := _memory(store, merchant, memo):
         return remembered._replace(ai=answer)
-    return Proposal(answer, "ai") if answer else OTROS
+    return Proposal(answer, "ai") if answer else fallback
 
 
 def propose_incoming_payment(store: Store, *, day: date, amount_cents: int) -> Proposal:
@@ -95,6 +99,8 @@ def reason(
         )
     if basis == "fallback":
         return f"No se parece a nada confirmado: va a {category}."
+    if basis == "ai_unavailable":
+        return f"La IA no ha respondido: va a {category}."
     raise ValueError(f"no reason for the basis {basis!r}")
 
 
