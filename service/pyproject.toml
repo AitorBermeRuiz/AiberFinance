@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Self-hosted personal finance service: the API and the owner of the store."
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.20.0",
     "fastapi>=0.165.2",
     "pydantic>=2.14.4",
     "uvicorn>=0.56.0",

@@ -15,7 +15,7 @@ cd service
 uv sync
 ```
 
-To see it all running, `make dev` from the repo root installs what is missing, generates the demo store (`demo.db`) and starts the service and the web on it, then open http://localhost:5173; Ctrl+C stops both. The demo store is generated anew on every start, so what you change in it lasts until the next one. The rest of this section is the same thing by hand.
+To see it all running, `make dev` from the repo root installs what is missing, generates the demo store (`demo.db`) and starts the service and the web on it, then open http://localhost:5173; Ctrl+C stops both. The demo store is generated anew on every start, so what you change in it lasts until the next one. It runs with the made-up AI, or with the real one when the `.env` at the repo root configures it (below). The rest of this section is the same thing by hand.
 
 Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. `demo/generate.py` builds the demo store on top of it: about three years of made-up card purchases that end yesterday, the most recent ones still pending. The same seed (`--seed`, 1 unless given) on the same day gives the same store, and a path that already exists is refused. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
 
@@ -26,7 +26,22 @@ AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
   uv run uvicorn --factory --app-dir demo serve:app --reload
 ```
 
-`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it without one.
+`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it with the real AI that `AIBERFINANCE_AI_PROVIDER` names (`anthropic` today), on the model in `AIBERFINANCE_AI_MODEL` (for example `claude-opus-5-5`; no model is fixed in code), and without an AI when no provider is set (memory or Otros then propose). With a provider set, the service refuses to start without a model or with a provider it does not know; without the provider's key (`AIBERFINANCE_ANTHROPIC_API_KEY` for Anthropic) it logs a warning and runs without the AI. Keep them in `.env` at the repo root, which git ignores, and never commit the key:
+
+```sh
+# .env
+AIBERFINANCE_AI_PROVIDER=anthropic
+AIBERFINANCE_AI_MODEL=claude-opus-5-5
+AIBERFINANCE_ANTHROPIC_API_KEY=<your key>
+```
+
+```sh
+cd service
+AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+  uv run --env-file ../.env uvicorn --factory aiberfinance.api:app_from_env
+```
+
+The AI receives the expense's trimmed merchant text, memo and contact, its amount, day and time, and the expense categories with their descriptions; never a card, its last four digits or an account. A capture waits up to 5 s for its answer; a failure, a refusal or no answer in time is logged as a warning and the proposal falls back to memory or Otros. Tests and the end-to-end suite never call the real API. Adding a provider is one module in `service/src/aiberfinance/ai_providers/` with its `answer`, one line in its `PROVIDERS` registry and its SDK in `service/pyproject.toml`.
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
 

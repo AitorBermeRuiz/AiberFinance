@@ -1,14 +1,16 @@
 """The external AI, behind one port: each use asks it one question, and every use has a
 fallback when it does not answer."""
 
+import dataclasses
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from typing import NoReturn, Protocol
 
 # How long capture waits for an answer before it falls back.
-DEADLINE_SECONDS = 2.0
+DEADLINE_SECONDS = 5.0
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,13 @@ class AIUnavailable(Exception):
     """The AI failed: it raised, did not answer in time or answered nonsense."""
 
 
+# Groups of four digits in a row (a card number, an IBAN) and any other run of four or
+# more digits, but a lone year, 1900 to 2099.
+# shortcut: a lone four-digit group that looks like a year leaves (a card's last four
+# digits written alone); mask the owner's own cards' digits if that ever matters.
+_LONG_NUMBER = re.compile(
+    r"(?<!\d)\d{4}(?:[ ./-]\d{4})+(?!\d)|(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}"
+)
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
 _log = logging.getLogger(__name__)
 
@@ -46,7 +55,9 @@ def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None
     time or answers a name that is not one of the categories."""
     if ai is None:
         return None
-    future = _calls.submit(ai.classify_expense, question)
+    # Texts are trimmed as stored, but a hand-written memo can still carry a card's or an
+    # account's digits: none leave the service.
+    future = _calls.submit(ai.classify_expense, _without_long_numbers(question))
     try:
         answer = future.result(timeout=DEADLINE_SECONDS)
     except Exception as error:  # any failure of the adapter, never the capture's
@@ -55,10 +66,28 @@ def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None
         if not future.done():
             future.cancel()
             _failed(f"no answer within {DEADLINE_SECONDS} s")
-        _failed(type(error).__name__)
+        # An AIUnavailable's text is the adapter's own; any other error's could hold
+        # what was sent.
+        if isinstance(error, AIUnavailable):
+            _failed(str(error))
+        # An API error's HTTP status tells a bad key (401) from a bad model (404).
+        status = getattr(error, "status_code", None)
+        _failed(f"{type(error).__name__} {status}" if status else type(error).__name__)
     if answer is None or answer in {name for name, _ in question.categories}:
         return answer
     _failed("an answer that is not an expense category")
+
+
+def _without_long_numbers(question: ExpenseQuestion) -> ExpenseQuestion:
+    def masked(text: str | None) -> str | None:
+        return text and _LONG_NUMBER.sub("####", text)
+
+    return dataclasses.replace(
+        question,
+        merchant=masked(question.merchant),
+        memo=masked(question.memo),
+        contact=masked(question.contact),
+    )
 
 
 def _failed(kind: str) -> NoReturn:

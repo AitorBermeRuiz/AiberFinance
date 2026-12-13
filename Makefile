@@ -77,7 +77,8 @@ dev: $(WEB_DEPS)
 	$(SERVICE) python demo/generate.py $(CURDIR)/demo.db
 	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
 	AIBERFINANCE_STORE=$(CURDIR)/demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
-	  $(SERVICE) uvicorn --factory --app-dir demo serve:app --reload & \
+	  $(SERVICE) $(if $(wildcard .env),--env-file $(CURDIR)/.env) \
+	  uvicorn --factory --app-dir demo serve:app --reload & \
 	$(WEB) dev & \
 	wait
 

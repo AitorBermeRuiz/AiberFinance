@@ -56,6 +56,17 @@ TRANSFER_RECEIVED = (
 )
 
 
+@pytest.fixture(autouse=True)
+def no_real_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reaches a real AI, even when run with the owner's .env loaded."""
+    for name in (
+        "AIBERFINANCE_AI_PROVIDER",
+        "AIBERFINANCE_AI_MODEL",
+        "AIBERFINANCE_ANTHROPIC_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def store_path(tmp_path: Path) -> Path:
     return tmp_path / "store.db"
