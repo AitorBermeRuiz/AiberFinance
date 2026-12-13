@@ -312,6 +312,8 @@ def test_without_the_providers_key_the_service_runs_without_the_ai(
         "cuenta **1234",
         "4000-1234-5678-9010",
         "4000-1234-2026-1994",
+        "4000.1234.5678.2026",
+        "4000/1234/5678/2026",
     ],
 )
 def test_no_card_or_account_digits_leave_for_the_provider(

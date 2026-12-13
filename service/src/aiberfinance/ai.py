@@ -43,7 +43,7 @@ class AIUnavailable(Exception):
 # shortcut: a lone four-digit group that looks like a year leaves (a card's last four
 # digits written alone); mask the owner's own cards' digits if that ever matters.
 _LONG_NUMBER = re.compile(
-    r"(?<!\d)\d{4}(?:[ -]\d{4})+(?!\d)|(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}"
+    r"(?<!\d)\d{4}(?:[ ./-]\d{4})+(?!\d)|(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}"
 )
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
 _log = logging.getLogger(__name__)
