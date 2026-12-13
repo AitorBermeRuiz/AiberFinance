@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { formatCents } from "../src/format/cents.ts";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, capturePurchase } from "./service.ts";
+import { captureNotice, capturePurchase, hold } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once, and a payment is proposed as
 // the refund of the latest expense of the 30 days it fits in. Each size's Bizum is bigger than
@@ -91,9 +91,19 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   await drinksPart.blur();
   await expect(drinksPart).toHaveValue(formatCents(size.capped.drinks));
 
-  // An amount typed by hand for the drinks leaves the dinner the rest.
+  // An amount typed by hand for the drinks leaves the dinner the rest. What is being typed in the
+  // dinner while that is on its way stays there, and is taken when the dinner's field is left.
+  const splits = await hold(page, "**/api/movements/*/refund-candidates*");
   await drinksPart.fill(size.typed);
   await drinksPart.blur();
+  await expect.poll(() => splits.asked).toBe(1);
+  await dinnerPart.fill("1");
+  splits.release();
+  await expect(drinksPart).toHaveValue(formatCents(size.parts.drinks));
+  await expect(dinnerPart).toHaveValue("1");
+  await expect(dinnerPart).toBeFocused();
+  await dinnerPart.fill(formatCents(size.parts.dinner));
+  await dinnerPart.blur();
   await expect(dinnerPart).toHaveValue(formatCents(size.parts.dinner));
   await expect(drinksPart).toHaveValue(formatCents(size.parts.drinks));
   await expect(form).toContainText(`Repartido ${paid} de ${paid}`);

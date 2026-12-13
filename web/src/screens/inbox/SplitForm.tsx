@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
@@ -140,6 +140,13 @@ function CandidateRow({
   onType: (cents: number) => void;
 }) {
   const name = candidate.merchant ?? "Sin comercio";
+  const shows = part ? formatCents(part.amount_cents) : "";
+  const field = useRef<HTMLInputElement>(null);
+  // A new part from the service replaces what is in the field, unless the owner is typing in it:
+  // that is taken when they leave it.
+  useEffect(() => {
+    if (field.current && field.current !== document.activeElement) field.current.value = shows;
+  }, [shows]);
   const [, month, day] = candidate.date.split("-");
   const when = `${day}/${month}${candidate.time ? ` ${candidate.time}` : ""}`;
   return (
@@ -158,13 +165,12 @@ function CandidateRow({
       {/* Wrapped, the field keeps its height while the row grows. */}
       <span className="amount">
         <input
-          // A new part from the service replaces what is in the field.
-          key={part?.amount_cents}
+          ref={field}
           size={10}
           aria-label={`Parte de ${name}`}
           inputMode="decimal"
           placeholder="—"
-          defaultValue={part ? formatCents(part.amount_cents) : ""}
+          defaultValue={shows}
           onBlur={(event) => {
             const field = event.currentTarget;
             if (field.value === field.defaultValue) return;
