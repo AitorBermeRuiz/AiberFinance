@@ -28,8 +28,15 @@ describe("parseCents", () => {
     expect(parseCents("0,05")).toBe(5);
   });
 
+  it("reads back what formatCents shows, so a field it fills can be edited in place", () => {
+    for (const cents of [5, 1240, 123456, 182400, 123456789]) {
+      expect(parseCents(formatCents(cents))).toBe(cents);
+    }
+    expect(parseCents(`12,30${nbsp}€`)).toBe(1230);
+  });
+
   it("refuses what is not an amount of euros", () => {
-    for (const typed of ["", "abc", "12,345", "-3", "1.234,56", "1e3"]) {
+    for (const typed of ["", "abc", "12,345", "-3", "1.234", "1.23,45", "12.345,6", "€", "1e3"]) {
       expect(parseCents(typed)).toBeNull();
     }
   });
