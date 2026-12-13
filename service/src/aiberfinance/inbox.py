@@ -126,6 +126,8 @@ def propose_split(
     if payment.amount_cents < 0:
         raise CannotChoose("Solo una entrada de dinero se divide en partes.")
     amounts = {int(e): int(c) for e, c in (entry.split(":") for entry in typed)}
+    if len(amounts) < len(typed):  # one would be dropped without a word
+        raise InvalidChoice("Un gasto no puede tener dos importes.")
     ticked = sorted(set(ticked) | amounts.keys())
     candidates = [
         Candidate(**expense, ticked=expense["id"] in ticked)

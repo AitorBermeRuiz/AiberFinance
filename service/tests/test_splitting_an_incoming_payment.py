@@ -383,6 +383,21 @@ def test_ticking_what_is_not_an_expense_is_refused(
     assert answers[0].json() == {"detail": "No hay ningún gasto con ese número."}
 
 
+def test_two_amounts_typed_for_one_expense_are_refused(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = purchase(capture, "01/11", "90,00", "RESTAURANTE EJEMPLO ES")
+    payment = bizum(capture, "75,00")
+
+    answer = api.get(
+        f"/api/movements/{payment}/refund-candidates",
+        params={"typed": [f"{dinner}:2500", f"{dinner}:3500"]},
+    )
+
+    assert answer.status_code == 422
+    assert answer.json() == {"detail": "Un gasto no puede tener dos importes."}
+
+
 def test_undoing_saved_parts_puts_the_proposed_refund_back(
     api: TestClient, capture: Capture
 ) -> None:
