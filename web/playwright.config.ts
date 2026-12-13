@@ -36,6 +36,8 @@ export default defineConfig({
       env: {
         AIBERFINANCE_STORE: process.env.AIBERFINANCE_E2E_STORE,
         AIBERFINANCE_CAPTURE_TOKEN: process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN,
+        // The shell's own AI settings must not reach a real, paid AI from the suite.
+        AIBERFINANCE_AI_PROVIDER: "",
       },
       url: `${service}/api/inbox`,
       reuseExistingServer: false,
