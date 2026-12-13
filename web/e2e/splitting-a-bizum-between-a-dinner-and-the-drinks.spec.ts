@@ -17,6 +17,9 @@ const SIZES = {
     paidCents: 228000,
     // What the service splits in proportion to what each has left, then once the drinks are typed.
     proposed: { dinner: 182400, drinks: 45600 },
+    // Typed over what the drinks have left: their part stays at it and the excess is income.
+    over: "700,00",
+    capped: { drinks: 68400, income: 1600 },
     typed: "510,00",
     parts: { dinner: 177000, drinks: 51000 },
   },
@@ -27,6 +30,8 @@ const SIZES = {
     paid: "2850,00",
     paidCents: 285000,
     proposed: { dinner: 228000, drinks: 57000 },
+    over: "900,00",
+    capped: { drinks: 85500, income: 4500 },
     typed: "610,00",
     parts: { dinner: 224000, drinks: 61000 },
   },
@@ -71,6 +76,16 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   await expect(drinksPart).toHaveValue(formatCents(size.proposed.drinks));
   await expect(form).toContainText(`Repartido ${paid} de ${paid}`);
   await page.screenshot({ path: screenshot(testInfo, "inbox-split-opened"), fullPage: true });
+
+  // Typed up to what the drinks have left, then over it: the field shows the part the service
+  // keeps, and the excess shows as income.
+  await drinksPart.fill(size.drinks);
+  await drinksPart.blur();
+  await expect(drinksPart).toHaveValue(formatCents(size.capped.drinks));
+  await drinksPart.fill(size.over);
+  await drinksPart.blur();
+  await expect(form).toContainText(`Otros ingresos${formatCents(size.capped.income)}`);
+  await expect(drinksPart).toHaveValue(formatCents(size.capped.drinks));
 
   // An amount typed by hand for the drinks leaves the dinner the rest.
   await drinksPart.fill(size.typed);
