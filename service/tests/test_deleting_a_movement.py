@@ -103,6 +103,7 @@ def test_undoing_a_delete_gives_back_the_expense_a_refund_was_proposed_for(
     assert api.get(f"/api/movements/{payment}").json()["proposal"] == {
         "basis": "search",
         "reason": "Se propuso como reembolso de un gasto que ya no existe.",
+        "alternative": None,
     }
 
     api.post(f"/api/changes/{change_id}/undo")

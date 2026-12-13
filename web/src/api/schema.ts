@@ -307,6 +307,11 @@ export interface components {
             /** Accounts */
             accounts: components["schemas"]["Account"][];
         };
+        /** Alternative */
+        Alternative: {
+            /** Category */
+            category: string;
+        };
         /** Budget */
         Budget: {
             /** Month */
@@ -457,13 +462,15 @@ export interface components {
         };
         /**
          * MovementProposal
-         * @description What the code proposed, as proposed: the owner's choice is in the splits.
+         * @description What the code, or else the AI, proposed, as proposed: the owner's choice is in
+         *     the splits.
          */
         MovementProposal: {
             /** Basis */
             basis: string;
             /** Reason */
             reason: string;
+            alternative: components["schemas"]["Alternative"] | null;
         };
         /** NewRule */
         NewRule: {

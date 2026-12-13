@@ -23,11 +23,13 @@ Capture = Callable[..., httpx2.Response]
 PROPOSED_IN_OTROS = {
     "basis": "fallback",
     "reason": "No se parece a nada confirmado: va a Otros.",
+    "alternative": None,
 }
 PROPOSED_IN_OTROS_INGRESOS = {
     "basis": "fallback",
     "reason": "Ningún gasto de los últimos 30 días tiene sitio para él: va a Otros "
     "ingresos.",
+    "alternative": None,
 }
 
 

@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.notice_reader import read_notice
 from aiberfinance.proposals import propose_expense, propose_incoming_payment
@@ -37,7 +38,9 @@ class CaptureAnswer(BaseModel):
 IGNORED = CaptureAnswer(status="ignored")
 
 
-def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer:
+def capture_notice(
+    store: Store, notice: Notice, now: datetime, ai: AI | None = None
+) -> CaptureAnswer:
     if notice.source != "openbank":
         return IGNORED  # CaixaBank emails are read in a later ticket
     parsed = read_notice(notice.raw_text, notice.received_at or now)
@@ -51,9 +54,17 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
     if account_id is None:
         return IGNORED  # not one account or card of ours: the statement brings it later
     merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
+    contact = trimmed(parsed.contact)
     proposal = (
         propose_expense(
-            store, merchant=merchant, memo=memo, cost_cents=-parsed.amount_cents
+            store,
+            merchant=merchant,
+            memo=memo,
+            cost_cents=-parsed.amount_cents,
+            day=parsed.date,
+            time=parsed.time,
+            contact=contact,
+            ai=ai,
         )
         if parsed.amount_cents < 0
         else propose_incoming_payment(
@@ -68,26 +79,35 @@ def capture_notice(store: Store, notice: Notice, now: datetime) -> CaptureAnswer
         amount_cents=parsed.amount_cents,
         source="captured",
         merchant=merchant,
-        contact=trimmed(parsed.contact),
+        contact=contact,
         memo=memo,
         category=proposal.category,
         refund_of=proposal.refund_of,
         basis=proposal.basis,
         rule_id=proposal.rule_id,
+        ai=proposal.ai,
         status="pending" if proposal.rule_id is None else "confirmed",
         created_at=now,
     )
     return CaptureAnswer(status="created", movement_id=movement_id)
 
 
-def capture_cash(store: Store, cash: Cash, now: datetime) -> CaptureAnswer:
+def capture_cash(
+    store: Store, cash: Cash, now: datetime, ai: AI | None = None
+) -> CaptureAnswer:
     """A pending expense in the cash account, dated now: typed while paying."""
     # Unpacking fails loudly unless there is exactly one: no statement would bring a
     # lost cash expense back.
     (account_id,) = [a["id"] for a in store.accounts() if a["kind"] == "cash"]
     memo = trimmed(cash.memo)
     proposal = propose_expense(
-        store, merchant=None, memo=memo, cost_cents=cash.amount_cents
+        store,
+        merchant=None,
+        memo=memo,
+        cost_cents=cash.amount_cents,
+        day=now.date(),
+        time=now.strftime("%H:%M"),
+        ai=ai,
     )
     movement_id = store.add_movement(
         account_id=account_id,
@@ -99,6 +119,7 @@ def capture_cash(store: Store, cash: Cash, now: datetime) -> CaptureAnswer:
         memo=memo,
         category=proposal.category,
         basis=proposal.basis,
+        ai=proposal.ai,
         status="pending",
         created_at=now,
     )

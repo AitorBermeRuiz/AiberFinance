@@ -23,8 +23,10 @@ Run it locally. The store is created on first start at the path in `AIBERFINANCE
 cd service
 rm -f demo.db && uv run python demo/generate.py demo.db
 AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
-  uv run uvicorn --factory aiberfinance.api:app_from_env --reload
+  uv run uvicorn --factory --app-dir demo serve:app --reload
 ```
+
+`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it without one.
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
 

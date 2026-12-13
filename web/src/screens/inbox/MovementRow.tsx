@@ -52,6 +52,8 @@ export function MovementRow({
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule = canChoose && isExpense && movement.merchant !== null;
+  // The AI's category, when it differs from the proposal's.
+  const alternative = canChoose ? movement.proposal?.alternative : null;
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
   return (
@@ -67,6 +69,11 @@ export function MovementRow({
         <button type="button" disabled={busy} onClick={onConfirm}>
           Confirmar
         </button>
+        {alternative && (
+          <button type="button" disabled={busy} onClick={() => onChoose(alternative.category, "")}>
+            {alternative.category}, según la IA
+          </button>
+        )}
         {canChoose && (
           <button
             type="button"

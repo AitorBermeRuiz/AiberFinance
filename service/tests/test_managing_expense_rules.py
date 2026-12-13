@@ -11,6 +11,7 @@ MERCHANT = "SUPERMERCADO EJEMPLO ES"
 FIRST_TIME = {
     "basis": "fallback",
     "reason": "No se parece a nada confirmado: va a Otros.",
+    "alternative": None,
 }
 SENTENCE = "Todo gasto en Supermercado Ejemplo es Alimentación"
 
@@ -118,7 +119,11 @@ def test_creating_a_rule_confirms_the_pending_expenses_it_matches_and_answers_th
     assert classified(api, matching) == (
         "confirmed",
         "Alimentación",
-        {"basis": "rule", "reason": "Una regla tuya lo pone en Alimentación."},
+        {
+            "basis": "rule",
+            "reason": "Una regla tuya lo pone en Alimentación.",
+            "alternative": None,
+        },
     )
     assert movement(api, corrected) == corrected_before  # confirmed: never touched
     assert inbox_ids(api) == [other]

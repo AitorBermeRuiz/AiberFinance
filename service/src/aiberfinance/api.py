@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from aiberfinance.accounts import Accounts, read_accounts
+from aiberfinance.ai import AI
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
@@ -104,8 +105,10 @@ def create_app(
     capture_token: str,
     startup_data: Path | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(MADRID),
+    ai: AI | None = None,
 ) -> FastAPI:
-    """startup_data fills a new store; now is the clock, replaced by tests."""
+    """startup_data fills a new store; now is the clock, replaced by tests; ai is the
+    external AI, none to propose without it."""
     store = Store(store_path)
 
     @asynccontextmanager
@@ -161,11 +164,11 @@ def create_app(
 
     @app.post(f"{CAPTURE_DOOR}notices", dependencies=[Depends(require_capture_token)])
     def capture_notices(notice: Notice) -> CaptureAnswer:
-        return capture_notice(store, notice, now())
+        return capture_notice(store, notice, now(), ai)
 
     @app.post(f"{CAPTURE_DOOR}cash", dependencies=[Depends(require_capture_token)])
     def capture_cash_expense(cash: Cash) -> CaptureAnswer:
-        return capture_cash(store, cash, now())
+        return capture_cash(store, cash, now(), ai)
 
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
@@ -177,7 +180,7 @@ def create_app(
 
     @app.post("/api/movements")
     def enter(entry: HandEntry) -> Movement:
-        return enter_movement(store, entry, now())
+        return enter_movement(store, entry, now(), ai)
 
     @app.delete("/api/movements/{movement_id}")
     def delete(movement_id: Id) -> Change:
@@ -245,10 +248,11 @@ def create_app(
     return app
 
 
-def app_from_env() -> FastAPI:
+def app_from_env(*, ai: AI | None = None) -> FastAPI:
     """Entry point for `uvicorn --factory`. AIBERFINANCE_STORE is the store path,
     AIBERFINANCE_CAPTURE_TOKEN the capture token (required) and
-    AIBERFINANCE_STARTUP_DATA the start-up data for a new store (optional)."""
+    AIBERFINANCE_STARTUP_DATA the start-up data for a new store (optional). ai is the
+    external AI, for a factory that has one."""
     token = os.environ.get("AIBERFINANCE_CAPTURE_TOKEN", "")
     if not token:
         raise RuntimeError("AIBERFINANCE_CAPTURE_TOKEN is not set")
@@ -257,4 +261,5 @@ def app_from_env() -> FastAPI:
         Path(os.environ.get("AIBERFINANCE_STORE", "aiberfinance.db")),
         capture_token=token,
         startup_data=Path(startup) if startup else None,
+        ai=ai,
     )

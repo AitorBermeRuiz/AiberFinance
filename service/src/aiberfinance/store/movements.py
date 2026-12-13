@@ -32,6 +32,7 @@ class MovementsStore(StoreBase):
         refund_of: int | None = None,
         basis: str | None,
         rule_id: int | None = None,
+        ai: str | None = None,
         status: str,
         created_at: datetime,
     ) -> int:
@@ -40,7 +41,8 @@ class MovementsStore(StoreBase):
         comes in, or, given refund_of instead of a category, the refund of that
         expense. basis says why the code proposed it, and the split is logged as its
         proposal, with the rule that classified it if any; None for history entered
-        without one."""
+        without one. The proposal is the AI's when basis is 'ai'; ai is the AI's
+        expense category beside the code's proposal, logged as a proposal of its own."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
@@ -77,18 +79,29 @@ class MovementsStore(StoreBase):
                 )
             if split.rowcount != 1:  # raising rolls the movement back too
                 raise LookupError(f"the store has no {kind} category {category!r}")
+            created = created_at.strftime("%Y-%m-%d %H:%M")
             if basis is not None:
                 connection.execute(
                     "INSERT INTO proposal (movement_id, author, basis, rule_id, "
                     "amount_cents, kind, category_id, refund_of_id, created_at) "
-                    "SELECT movement_id, 'code', ?, ?, amount_cents, kind, "
+                    "SELECT movement_id, ?, ?, ?, amount_cents, kind, "
                     "category_id, refund_of_id, ? FROM split WHERE id = ?",
                     (
+                        "ai" if basis == "ai" else "code",
                         basis,
                         rule_id,
-                        created_at.strftime("%Y-%m-%d %H:%M"),
+                        created,
                         split.lastrowid,
                     ),
+                )
+            if ai is not None:
+                connection.execute(
+                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+                    "kind, category_id, created_at) "
+                    "SELECT s.movement_id, 'ai', 'ai', s.amount_cents, s.kind, k.id, ? "
+                    "FROM split s JOIN category k ON k.name = ? AND k.kind = s.kind "
+                    "WHERE s.id = ?",
+                    (created, ai, split.lastrowid),
                 )
             return movement_id
 
@@ -158,14 +171,24 @@ class MovementsStore(StoreBase):
                          WHERE s.movement_id = m.id) AS splits,
                        (SELECT json_object(
                                  'basis', p.basis, 'category', k.name,
+                                 -- the AI's category when it is not the code's
+                                 'alternative', CASE WHEN p.author = 'code' THEN
+                                   (SELECT nullif(ka.name, k.name)
+                                      FROM proposal a
+                                      JOIN category ka ON ka.id = a.category_id
+                                     WHERE a.movement_id = m.id
+                                       AND a.author = 'ai'
+                                     ORDER BY a.id DESC LIMIT 1) END,
                                  -- a refund's expense, as its reason names it
                                  'refund_of', (SELECT json_object(
                                      'who', coalesce(e.merchant, e.contact, e.memo),
                                      'date', e.date)
                                    FROM movement e WHERE e.id = p.refund_of_id))
                           FROM proposal p LEFT JOIN category k ON k.id = p.category_id
-                         WHERE p.movement_id = m.id AND p.author = 'code'
-                         ORDER BY p.id DESC LIMIT 1) AS proposal,
+                         -- the code's latest, else the AI's
+                         WHERE p.movement_id = m.id
+                         ORDER BY p.author = 'code' DESC, p.id DESC
+                         LIMIT 1) AS proposal,
                        CASE WHEN EXISTS (SELECT 1 FROM split x
                                           WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
