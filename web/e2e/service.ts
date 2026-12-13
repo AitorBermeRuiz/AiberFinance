@@ -9,8 +9,20 @@ export const today = new Intl.DateTimeFormat("en-GB", {
 
 /** Captures a card purchase of today from a made-up notice in the exact shape Openbank sends;
  * card **0000 is the demo debit card. Answers the movement's id. */
-export async function capturePurchase(request: APIRequestContext, merchant: string, paid: string) {
-  const notice = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${paid} EUR en ${merchant}.`;
+export async function capturePurchase(
+  request: APIRequestContext,
+  merchant: string,
+  paid: string,
+  time = "00:00",
+) {
+  return captureNotice(
+    request,
+    `Openbank info: pago con tu tarjeta **0000 el ${today} ${time} por ${paid} EUR en ${merchant}.`,
+  );
+}
+
+/** Captures a made-up notice in the exact shape Openbank sends. Answers the movement's id. */
+export async function captureNotice(request: APIRequestContext, notice: string) {
   const answer = await request.post("/api/capture/notices", {
     data: { source: "openbank", raw_text: notice },
     headers: { "X-Api-Token": process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN ?? "" },

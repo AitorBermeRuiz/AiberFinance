@@ -14,6 +14,7 @@ import { RecentChanges } from "./RecentChanges.tsx";
 type Inbox = components["schemas"]["Inbox"];
 type Change = components["schemas"]["Change"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
+type Part = components["schemas"]["Part"];
 
 export function InboxScreen() {
   const [inbox, readInbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
@@ -62,6 +63,11 @@ export function InboxScreen() {
         expected,
       ),
     );
+  const split = (id: number, parts: Part[]) =>
+    change(
+      true,
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", { parts }),
+    );
   // The rule confirms this expense and every other pending one it matches: they leave the list.
   const addRule = (match_text: string, category: string) =>
     change(
@@ -102,6 +108,7 @@ export function InboxScreen() {
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
                 onExpect={(expected) => expect(movement.id, expected)}
+                onSplit={(parts) => split(movement.id, parts)}
                 onAddRule={addRule}
               />
             ))}
