@@ -8,7 +8,7 @@ from datetime import date
 from typing import NoReturn, Protocol
 
 # How long capture waits for an answer before it falls back.
-DEADLINE_SECONDS = 2.0
+DEADLINE_SECONDS = 5.0
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,11 @@ def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None
         if not future.done():
             future.cancel()
             _failed(f"no answer within {DEADLINE_SECONDS} s")
-        _failed(type(error).__name__)
+        # An AIUnavailable's text is the adapter's own; any other error's could hold
+        # what was sent.
+        _failed(
+            str(error) if isinstance(error, AIUnavailable) else type(error).__name__
+        )
     if answer is None or answer in {name for name, _ in question.categories}:
         return answer
     _failed("an answer that is not an expense category")

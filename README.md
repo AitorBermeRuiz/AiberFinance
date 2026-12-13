@@ -26,7 +26,22 @@ AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
   uv run uvicorn --factory --app-dir demo serve:app --reload
 ```
 
-`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it without one.
+`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it with the real AI that `AIBERFINANCE_AI_PROVIDER` names (`anthropic` today), on the model in `AIBERFINANCE_AI_MODEL` (for example `claude-opus-5-5`; no model is fixed in code), and without an AI when no provider is set (memory or Otros then propose). With a provider set, the service refuses to start without a model or with a provider it does not know; without the provider's key (`AIBERFINANCE_ANTHROPIC_API_KEY` for Anthropic) it logs a warning and runs without the AI. Keep them in `.env` at the repo root, which git ignores, and never commit the key:
+
+```sh
+# .env
+AIBERFINANCE_AI_PROVIDER=anthropic
+AIBERFINANCE_AI_MODEL=claude-opus-5-5
+AIBERFINANCE_ANTHROPIC_API_KEY=<your key>
+```
+
+```sh
+cd service
+AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+  uv run --env-file ../.env uvicorn --factory aiberfinance.api:app_from_env
+```
+
+The AI receives the expense's trimmed merchant text, memo and contact, its amount, day and time, and the expense categories with their descriptions; never a card, its last four digits or an account. A capture waits up to 5 s for its answer; a failure, a refusal or no answer in time is logged as a warning and the proposal falls back to memory or Otros. Tests and the end-to-end suite never call the real API. Adding a provider is one module in `service/src/aiberfinance/ai_providers/` with its `answer`, one line in its `PROVIDERS` registry and its SDK in `service/pyproject.toml`.
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
 

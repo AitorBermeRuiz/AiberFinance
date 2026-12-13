@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from aiberfinance.accounts import Accounts, read_accounts
 from aiberfinance.ai import AI
+from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
@@ -252,11 +253,13 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
     """Entry point for `uvicorn --factory`. AIBERFINANCE_STORE is the store path,
     AIBERFINANCE_CAPTURE_TOKEN the capture token (required) and
     AIBERFINANCE_STARTUP_DATA the start-up data for a new store (optional). ai is the
-    external AI, for a factory that has one."""
+    external AI, for a factory that has one; else the configured one (ai_from_env)."""
     token = os.environ.get("AIBERFINANCE_CAPTURE_TOKEN", "")
     if not token:
         raise RuntimeError("AIBERFINANCE_CAPTURE_TOKEN is not set")
     startup = os.environ.get("AIBERFINANCE_STARTUP_DATA")
+    if ai is None:
+        ai = ai_from_env()
     return create_app(
         Path(os.environ.get("AIBERFINANCE_STORE", "aiberfinance.db")),
         capture_token=token,

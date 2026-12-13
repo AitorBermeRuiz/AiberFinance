@@ -271,8 +271,12 @@ def silent_ai() -> Iterator[SilentAI]:
 
 
 def test_capture_does_not_wait_for_an_ai_that_hangs(
-    store_path: Path, silent_ai: SilentAI, caplog: pytest.LogCaptureFixture
+    store_path: Path,
+    silent_ai: SilentAI,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr("aiberfinance.ai.DEADLINE_SECONDS", 0.5)  # the real one is slow
     with TestClient(demo_app(store_path, silent_ai)) as api:
         answer = api.post(
             "/api/capture/notices",
