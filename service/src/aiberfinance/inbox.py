@@ -1,6 +1,6 @@
 """The inbox: everything that waits for a tap from the owner."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -10,10 +10,13 @@ from aiberfinance.changes import Change
 from aiberfinance.movements import (
     Movement,
     NoSuchMovement,
+    Split,
     describe,
     euros,
     read_movement,
 )
+from aiberfinance.proposals import OTROS_INGRESOS
+from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -35,22 +38,62 @@ class InvalidChoice(Exception):
     pass
 
 
+class Part(BaseModel):
+    """A part of an incoming payment: the refund of an expense, or income in an income
+    category."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount_cents: PositiveCents
+    refund_of: Id | None = None
+    category: str | None = None
+
+    @model_validator(mode="after")
+    def one_choice(self) -> Self:
+        if (self.category is None) == (self.refund_of is None):
+            raise ValueError("name a category or the expense it pays back")
+        return self
+
+
 class SplitChoice(BaseModel):
     """What the owner chose for a movement, and why if they wish: a category of its
     direction (an income category says money in is income), or, for money in, the
-    expense it pays back."""
+    expense it pays back or the parts it is split into."""
 
     model_config = ConfigDict(extra="forbid")
 
     category: str | None = None
     refund_of: Id | None = None  # the expense it pays back
+    parts: list[Part] | None = None
     note: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def one_choice(self) -> Self:
-        if (self.category is None) == (self.refund_of is None):
-            raise ValueError("choose a category or the expense it pays back")
+        if [self.category, self.refund_of, self.parts].count(None) != 2:
+            raise ValueError("choose a category, the expense it pays back or parts")
         return self
+
+
+class Candidate(BaseModel):
+    """An expense a payment can be split among, with what it has left and is owed
+    besides the payment's own refunds."""
+
+    id: int
+    date: str
+    time: str | None
+    merchant: str | None  # its memo when it has no merchant
+    remaining_cents: int
+    owed_cents: int | None
+    ticked: bool
+
+
+class PaymentSplit(BaseModel):
+    """A payment split among the ticked expenses, as the service computes it."""
+
+    amount_cents: int
+    candidates: list[Candidate]
+    parts: list[Part]
+    split_cents: int  # what the parts sum
 
 
 class ExpectedRefund(BaseModel):
@@ -67,6 +110,49 @@ class ExpectedRefund(BaseModel):
         if self.fraction is not None and self.amount_cents is not None:
             raise ValueError("give a fraction or an amount, not both")
         return self
+
+
+def propose_split(
+    store: Store,
+    movement_id: int,
+    text: str | None,
+    ticked: list[int],
+    typed: list[str],
+) -> PaymentSplit:
+    """The candidates for splitting a payment and its parts among the ticked ones.
+    Each typed is '<expense id>:<cents>', an amount the owner typed: it ticks its
+    expense."""
+    payment = read_movement(store, movement_id)
+    if payment.amount_cents < 0:
+        raise CannotChoose("Solo una entrada de dinero se divide en partes.")
+    amounts = {int(e): int(c) for e, c in (entry.split(":") for entry in typed)}
+    if len(amounts) < len(typed):  # one would be dropped without a word
+        raise InvalidChoice("Un gasto no puede tener dos importes.")
+    ticked = sorted(set(ticked) | amounts.keys())
+    candidates = [
+        Candidate(**expense, ticked=expense["id"] in ticked)
+        for expense in store.split_candidates(
+            movement_id, date.fromisoformat(payment.date), text, ticked
+        )
+    ]
+    if set(ticked) - {candidate.id for candidate in candidates}:
+        raise InvalidChoice("No hay ningún gasto con ese número.")
+    parts = [
+        Part(amount_cents=cents, refund_of=expense)
+        if expense
+        else Part(amount_cents=cents, category=OTROS_INGRESOS.category)
+        for expense, cents in split_payment(
+            payment.amount_cents,
+            [c.model_dump() for c in candidates if c.ticked],
+            amounts,
+        )
+    ]
+    return PaymentSplit(
+        amount_cents=payment.amount_cents,
+        candidates=candidates,
+        parts=parts,
+        split_cents=sum(part.amount_cents for part in parts),
+    )
 
 
 def read_inbox(store: Store) -> Inbox:
@@ -86,38 +172,81 @@ def choose_split(
     store: Store, movement_id: int, choice: SplitChoice, now: datetime
 ) -> Change:
     """Correcting confirms: the movement becomes what the owner chose, pending or
-    not."""
+    not, all of it or, for money in, in parts that sum it."""
     chosen = read_movement(store, movement_id)
-    if choice.refund_of is not None and chosen.amount_cents < 0:
-        raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
-    # shortcut: takes the one split every movement has today; a payment split in parts
-    # by hand needs its own choice, so change this when splitting arrives.
-    split = chosen.splits[0]
-    split.category, split.refund_of = choice.category, choice.refund_of
+    if choice.parts is None:
+        if choice.refund_of is not None and chosen.amount_cents < 0:
+            raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
+        parts = [
+            Part(
+                amount_cents=abs(chosen.amount_cents),
+                refund_of=choice.refund_of,
+                category=choice.category,
+            )
+        ]
+    else:
+        parts = choice.parts
+        if chosen.amount_cents < 0:
+            raise CannotChoose("Solo una entrada de dinero se divide en partes.")
+        total = sum(part.amount_cents for part in parts)
+        if total != chosen.amount_cents:
+            raise InvalidChoice(
+                f"Las partes suman {euros(total)} y la entrada es de "
+                f"{euros(chosen.amount_cents)}."
+            )
+        expenses = [part.refund_of for part in parts if part.refund_of is not None]
+        if len(set(expenses)) < len(expenses):
+            raise InvalidChoice("Un gasto no puede estar en dos partes.")
+    kind = "expense" if chosen.amount_cents < 0 else "income"
+    chosen.splits = [
+        Split(
+            amount_cents=part.amount_cents,
+            kind="refund" if part.refund_of else kind,
+            category=part.category,
+            refund_of=part.refund_of,
+        )
+        for part in parts
+    ]
     summary = f"Confirmado {describe(chosen)}."
     outcome = store.choose_split(
         movement_id,
-        category=choice.category,
-        refund_of=choice.refund_of,
+        parts=[(part.category, part.refund_of, part.amount_cents) for part in parts],
         note=trimmed(choice.note),
         summary=summary,
         changed_at=now,
     )
     if outcome == "no_movement":  # deleted between the read and the choice
         raise NoSuchMovement("Ese movimiento no existe.")
-    if outcome == "no_category":
-        kind = "gasto" if chosen.amount_cents < 0 else "ingreso"
-        raise InvalidChoice(f"No hay ninguna categoría de {kind} «{choice.category}».")
-    if outcome == "no_expense":
+    if isinstance(outcome, int):
+        return Change(change_id=outcome, summary=summary)
+    problem, index = outcome
+    part = parts[index]
+    if problem == "no_category":
+        direction = "gasto" if chosen.amount_cents < 0 else "ingreso"
+        raise InvalidChoice(
+            f"No hay ninguna categoría de {direction} «{part.category}»."
+        )
+    if problem == "no_expense":
         raise InvalidChoice("No hay ningún gasto con ese número.")
-    if outcome == "does_not_fit":
-        assert choice.refund_of is not None
-        left = read_movement(store, choice.refund_of).remaining_cents or 0
+    assert part.refund_of is not None  # does_not_fit
+    if choice.parts is None:
+        left = read_movement(store, part.refund_of).remaining_cents or 0
         raise CannotChoose(
             f"A ese gasto le quedan {euros(left)} por devolver: no cabe un reembolso "
             f"de {euros(chosen.amount_cents)}."
         )
-    return Change(change_id=outcome, summary=summary)
+    expense = next(
+        e
+        for e in store.split_candidates(
+            movement_id, date.fromisoformat(chosen.date), None, [part.refund_of]
+        )
+        if e["id"] == part.refund_of
+    )
+    raise CannotChoose(
+        f"A {expense['merchant'] or 'ese gasto'} le quedan "
+        f"{euros(expense['remaining_cents'])} por devolver: no cabe un reembolso de "
+        f"{euros(part.amount_cents)}."
+    )
 
 
 def expect_refund(

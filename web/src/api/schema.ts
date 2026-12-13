@@ -110,6 +110,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/refund-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Refund Candidates
+         * @description q searches every expense by merchant or memo; ticked are the expenses to
+         *     split the payment among; typed, '<expense id>:<cents>', what the owner typed
+         *     for one.
+         */
+        get: operations["get_refund_candidates_api_movements__movement_id__refund_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/confirm": {
         parameters: {
             query?: never;
@@ -319,6 +341,27 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategorySpent"][];
         };
+        /**
+         * Candidate
+         * @description An expense a payment can be split among, with what it has left and is owed
+         *     besides the payment's own refunds.
+         */
+        Candidate: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Time */
+            time: string | null;
+            /** Merchant */
+            merchant: string | null;
+            /** Remaining Cents */
+            remaining_cents: number;
+            /** Owed Cents */
+            owed_cents: number | null;
+            /** Ticked */
+            ticked: boolean;
+        };
         /** CaptureAnswer */
         CaptureAnswer: {
             /**
@@ -495,6 +538,33 @@ export interface components {
             /** Received At */
             received_at?: string | null;
         };
+        /**
+         * Part
+         * @description A part of an incoming payment: the refund of an expense, or income in an income
+         *     category.
+         */
+        Part: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Refund Of */
+            refund_of?: number | null;
+            /** Category */
+            category?: string | null;
+        };
+        /**
+         * PaymentSplit
+         * @description A payment split among the ticked expenses, as the service computes it.
+         */
+        PaymentSplit: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
+            /** Parts */
+            parts: components["schemas"]["Part"][];
+            /** Split Cents */
+            split_cents: number;
+        };
         /** RecentChanges */
         RecentChanges: {
             /** Changes */
@@ -578,13 +648,15 @@ export interface components {
          * SplitChoice
          * @description What the owner chose for a movement, and why if they wish: a category of its
          *     direction (an income category says money in is income), or, for money in, the
-         *     expense it pays back.
+         *     expense it pays back or the parts it is split into.
          */
         SplitChoice: {
             /** Category */
             category?: string | null;
             /** Refund Of */
             refund_of?: number | null;
+            /** Parts */
+            parts?: components["schemas"]["Part"][] | null;
             /** Note */
             note?: string | null;
         };
@@ -811,6 +883,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleSuggestion"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_refund_candidates_api_movements__movement_id__refund_candidates_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                ticked?: number[] | null;
+                typed?: string[] | null;
+            };
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSplit"];
                 };
             };
             /** @description Unprocessable Content */

@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
 type Category = components["schemas"]["Category"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type RuleSuggestion = components["schemas"]["RuleSuggestion"];
+type Part = components["schemas"]["Part"];
+// The forms a row opens under it.
+type Form = "category" | "expected" | "rule" | "split";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
@@ -16,6 +20,7 @@ export function MovementRow({
   onConfirm,
   onChoose,
   onExpect,
+  onSplit,
   onAddRule,
 }: {
   movement: Movement;
@@ -26,16 +31,21 @@ export function MovementRow({
   onChoose: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
+  /** Splits money in into parts, which confirms it; whether it did. */
+  onSplit: (parts: Part[]) => Promise<boolean>;
   onAddRule: (match_text: string, category: string) => void;
 }) {
   const busy = useWriting();
   // The form open under the row, if any.
-  const [open, setOpen] = useState<"category" | "expected" | "rule" | null>(null);
-  const toggle = (form: "category" | "expected" | "rule") => setOpen(open === form ? null : form);
+  const [open, setOpen] = useState<Form | null>(null);
+  const toggle = (form: Form) => setOpen(open === form ? null : form);
   // Marking does not confirm, so the row stays: its form closes instead. Refused, it stays
   // open with what was typed, to correct it.
   const expect = async (expected: ExpectedRefund) => {
     if (await onExpect(expected)) setOpen(null);
+  };
+  const split = async (parts: Part[]) => {
+    if (await onSplit(parts)) setOpen(null);
   };
   const proposed = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
   // Money in names its contact. A transfer says neither who nor what.
@@ -83,6 +93,11 @@ export function MovementRow({
             {moneyIn ? "Es un ingreso" : "Cambiar categoría"}
           </button>
         )}
+        {moneyIn && (
+          <button type="button" aria-expanded={open === "split"} onClick={() => toggle("split")}>
+            Repartir en partes
+          </button>
+        )}
         {isExpense && (
           <button
             type="button"
@@ -99,6 +114,7 @@ export function MovementRow({
         )}
       </div>
       {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
+      {open === "split" && <SplitForm movement={movement} who={who} onSplit={split} />}
       {open === "category" && (
         <CategoryForm
           // A refund has no category.

@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.movements import REFUNDED
+from aiberfinance.store.movements import REFUNDED, REFUNDED_BESIDES
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
@@ -64,17 +64,21 @@ class ChangesStore(StoreBase):
         self,
         movement_id: int,
         *,
-        category: str | None,
-        refund_of: int | None,
+        parts: list[tuple[str | None, int | None, int]],
         note: str | None,
         summary: str,
         changed_at: datetime,
-    ) -> int | Literal["no_movement", "no_category", "no_expense", "does_not_fit"]:
-        """Make the one split of a movement what the owner chose and confirm the
+    ) -> (
+        int
+        | Literal["no_movement"]
+        | tuple[Literal["no_category", "no_expense", "does_not_fit"], int]
+    ):
+        """Make the splits of a movement the parts the owner chose and confirm the
         movement with the owner's note, pending or not, logging the change for undo;
-        the change id. The choice is a category of the movement's direction, expense
-        for money out and income for money in, or refund_of: the expense it pays back,
-        which needs the payment's amount left besides what this payment paid of it."""
+        the change id, or what is wrong with a part and its index. Each part is
+        (category, refund_of, amount_cents): a category of the movement's direction,
+        expense for money out and income for money in, or refund_of: the expense it
+        pays back, which needs that much left besides what this payment paid of it."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -83,23 +87,21 @@ class ChangesStore(StoreBase):
             ).fetchone()
             if found is None:
                 return "no_movement"
-            amount = found["amount_cents"]
-            if refund_of is None:
-                kind = "expense" if amount < 0 else "income"
-                chosen = connection.execute(
-                    "SELECT id FROM category WHERE name = ? AND kind = ?",
-                    (category, kind),
-                ).fetchone()
-                if chosen is None:
-                    return "no_category"
-                split: tuple[str, int | None, int | None] = (kind, chosen["id"], None)
-            else:
+            kind = "expense" if found["amount_cents"] < 0 else "income"
+            splits: list[tuple[int, str, int | None, int | None]] = []
+            for index, (category, refund_of, cents) in enumerate(parts):
+                if refund_of is None:
+                    chosen = connection.execute(
+                        "SELECT id FROM category WHERE name = ? AND kind = ?",
+                        (category, kind),
+                    ).fetchone()
+                    if chosen is None:
+                        return "no_category", index
+                    splits.append((cents, kind, chosen["id"], None))
+                    continue
                 expense = connection.execute(
-                    """
-                    SELECT -m.amount_cents - (SELECT ifnull(sum(r.amount_cents), 0)
-                                                FROM split r
-                                               WHERE r.refund_of_id = m.id
-                                                 AND r.movement_id <> :payment) AS left
+                    f"""
+                    SELECT -m.amount_cents - {REFUNDED_BESIDES} AS left
                       FROM movement m
                       JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                      WHERE m.id = :expense
@@ -107,17 +109,22 @@ class ChangesStore(StoreBase):
                     {"payment": movement_id, "expense": refund_of},
                 ).fetchone()
                 if expense is None:
-                    return "no_expense"
-                if expense["left"] < amount:
-                    return "does_not_fit"
-                split = ("refund", None, refund_of)
+                    return "no_expense", index
+                if expense["left"] < cents:
+                    return "does_not_fit", index
+                splits.append((cents, "refund", None, refund_of))
             before = _rows_of(connection, movement_id)
-            # In place: undo puts rows back by id, so a new split would stay beside it.
             connection.execute(
-                "UPDATE split SET kind = ?, category_id = ?, refund_of_id = ? "
-                "WHERE movement_id = ?",
-                (*split, movement_id),
+                "DELETE FROM split WHERE movement_id = ?", (movement_id,)
             )
+            for split in splits:
+                cursor = connection.execute(
+                    "INSERT INTO split (movement_id, amount_cents, kind, category_id, "
+                    "refund_of_id) VALUES (?, ?, ?, ?, ?)",
+                    (movement_id, *split),
+                )
+                # Logged by its id alone, undo deletes it: this change created it.
+                before["split"].append({"id": cursor.lastrowid})
             connection.execute(
                 "UPDATE movement SET status = 'confirmed', note = ? WHERE id = ?",
                 (note, movement_id),
