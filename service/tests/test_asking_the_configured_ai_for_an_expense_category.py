@@ -83,7 +83,7 @@ def anthropic(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeAnthropic]:
         target=fake.server.serve_forever, args=(0.005,), daemon=True
     ).start()  # a short poll, so shutdown does not wait half a second
     monkeypatch.setenv(
-        "ANTHROPIC_BASE_URL", f"http://127.0.0.1:{fake.server.server_port}"
+        "AIBERFINANCE_ANTHROPIC_BASE_URL", f"http://127.0.0.1:{fake.server.server_port}"
     )
     yield fake
     fake.server.shutdown()
@@ -127,6 +127,38 @@ def test_the_model_is_asked_for_one_of_the_expense_categories_and_no_card_digits
     assert schema["properties"]["category"]["enum"] == [*expense_categories, None]
     assert "SUPERMERCADO EJEMPLO ES" in json.dumps(body)
     assert "0000" not in json.dumps(body)
+
+
+def test_the_sdks_own_address_variable_does_not_redirect_the_calls(
+    api: TestClient,
+    capture: Capture,
+    anthropic: FakeAnthropic,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A shell's ANTHROPIC_BASE_URL (a proxy, another tool's gateway) must not receive the
+    # key and the expenses.
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:1")
+
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+
+    assert proposed(api, movement_id)[1] == "Ocio"
+    assert len(anthropic.requests) == 1
+
+
+def test_a_model_that_thinks_before_it_answers_has_room_to_finish(
+    api: TestClient, capture: Capture, anthropic: FakeAnthropic
+) -> None:
+    anthropic.reply = message('{"category": "Ocio"}')
+    anthropic.reply["content"].insert(
+        0, {"type": "thinking", "thinking": "Un restaurante…", "signature": "s"}
+    )
+
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+
+    assert proposed(api, movement_id)[1] == "Ocio"
+    # A thinking model spends its tokens on thinking first: a real one used over 100 on
+    # an unclear expense, and a cut answer is a fallback.
+    assert anthropic.requests[0]["body"]["max_tokens"] >= 1024
 
 
 @pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
