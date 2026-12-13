@@ -3,6 +3,7 @@ here reaches a real one."""
 
 import json
 import logging
+import re
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -201,7 +202,7 @@ def test_an_overloaded_api_is_asked_once_and_capture_falls_back(
     assert proposed(api, answer["movement_id"]) == ("pending", "Otros", AI_UNAVAILABLE)
     assert len(anthropic.requests) == 1  # no retry: the deadline has no room for one
     [warning] = ai_warnings(caplog)
-    assert "OverloadedError" in warning
+    assert "OverloadedError 529" in warning
 
 
 def start_from_env(store_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
@@ -302,3 +303,36 @@ def test_without_the_providers_key_the_service_runs_without_the_ai(
     assert anthropic.requests == []
     [warning] = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert "AIBERFINANCE_ANTHROPIC_API_KEY" in warning
+
+
+@pytest.mark.parametrize(
+    "memo", ["tarjeta **0000", "cuenta **1234", "4000-1234-5678-9010"]
+)
+def test_no_card_or_account_digits_leave_for_the_provider(
+    api: TestClient, anthropic: FakeAnthropic, memo: str
+) -> None:
+    answer = api.post(
+        "/api/capture/cash",
+        json={"amount_cents": 350, "memo": memo},
+        headers={"X-Api-Token": CAPTURE_TOKEN},
+    )
+
+    assert answer.json()["status"] == "created"
+    [request] = anthropic.requests
+    expense = json.loads(request["body"]["messages"][0]["content"])
+    assert re.search(r"\d{4}", expense["memo"]) is None
+
+
+def test_a_stop_reason_the_api_does_not_have_is_not_logged(
+    api: TestClient,
+    capture: Capture,
+    anthropic: FakeAnthropic,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    anthropic.reply = message('{"category": "Ocio"}', "SUPERMERCADO EJEMPLO ES")
+
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+
+    assert proposed(api, movement_id) == ("pending", "Otros", AI_UNAVAILABLE)
+    [warning] = ai_warnings(caplog)
+    assert "SUPERMERCADO" not in warning

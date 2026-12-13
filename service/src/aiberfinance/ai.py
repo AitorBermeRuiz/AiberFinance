@@ -1,7 +1,9 @@
 """The external AI, behind one port: each use asks it one question, and every use has a
 fallback when it does not answer."""
 
+import dataclasses
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
@@ -36,6 +38,9 @@ class AIUnavailable(Exception):
     """The AI failed: it raised, did not answer in time or answered nonsense."""
 
 
+# shortcut: any run of four or more digits, a year in a memo too; refine it if the AI
+# ever needs such a number.
+_LONG_NUMBER = re.compile(r"\d{4,}")
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
 _log = logging.getLogger(__name__)
 
@@ -46,7 +51,9 @@ def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None
     time or answers a name that is not one of the categories."""
     if ai is None:
         return None
-    future = _calls.submit(ai.classify_expense, question)
+    # Texts are trimmed as stored, but a hand-written memo can still carry a card's or an
+    # account's digits: none leave the service.
+    future = _calls.submit(ai.classify_expense, _without_long_numbers(question))
     try:
         answer = future.result(timeout=DEADLINE_SECONDS)
     except Exception as error:  # any failure of the adapter, never the capture's
@@ -57,12 +64,26 @@ def ask_expense_category(ai: AI | None, question: ExpenseQuestion) -> str | None
             _failed(f"no answer within {DEADLINE_SECONDS} s")
         # An AIUnavailable's text is the adapter's own; any other error's could hold
         # what was sent.
-        _failed(
-            str(error) if isinstance(error, AIUnavailable) else type(error).__name__
-        )
+        if isinstance(error, AIUnavailable):
+            _failed(str(error))
+        # An API error's HTTP status tells a bad key (401) from a bad model (404).
+        status = getattr(error, "status_code", None)
+        _failed(f"{type(error).__name__} {status}" if status else type(error).__name__)
     if answer is None or answer in {name for name, _ in question.categories}:
         return answer
     _failed("an answer that is not an expense category")
+
+
+def _without_long_numbers(question: ExpenseQuestion) -> ExpenseQuestion:
+    def masked(text: str | None) -> str | None:
+        return text and _LONG_NUMBER.sub("####", text)
+
+    return dataclasses.replace(
+        question,
+        merchant=masked(question.merchant),
+        memo=masked(question.memo),
+        contact=masked(question.contact),
+    )
 
 
 def _failed(kind: str) -> NoReturn:

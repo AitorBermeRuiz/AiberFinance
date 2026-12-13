@@ -1,9 +1,9 @@
 """The Anthropic API as a model provider: the only code that names it."""
 
-from typing import Any
+from typing import Any, get_args
 
 from anthropic import Anthropic
-from anthropic.types import TextBlock
+from anthropic.types import StopReason, TextBlock
 
 from aiberfinance import ai
 from aiberfinance.ai import AIUnavailable
@@ -27,5 +27,9 @@ class AnthropicProvider:
             output_config={"format": {"type": "json_schema", "schema": schema}},
         )
         if message.stop_reason != "end_turn":  # a refusal or a cut answer
-            raise AIUnavailable(f"stop reason {message.stop_reason}")
+            # Only a reason the API has: the text goes to the log.
+            known = message.stop_reason in get_args(StopReason)
+            raise AIUnavailable(
+                f"stop reason {message.stop_reason if known else 'unknown'}"
+            )
         return next(b.text for b in message.content if isinstance(b, TextBlock))
