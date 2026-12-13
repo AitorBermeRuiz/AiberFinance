@@ -13,6 +13,11 @@ REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
 # What expense m is still owed of its expected refund, never stored: nothing once its
 # refunds reach the amount. NULL when it is not marked.
 OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
+# The same two, leaving out the refunds of payment :payment.
+REFUNDED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
+                 FROM split r
+                WHERE r.refund_of_id = m.id AND r.movement_id <> :payment)"""
+OWED_BESIDES = f"max(m.expected_refund_cents - {REFUNDED_BESIDES}, 0)"
 
 
 class MovementsStore(StoreBase):
@@ -134,6 +139,42 @@ class MovementsStore(StoreBase):
                  ORDER BY m.date DESC, m.time DESC, m.id DESC
                 """,
                 {"day": day.isoformat(), "amount": amount_cents},
+            )
+            return [dict(row) for row in rows]
+
+    def split_candidates(
+        self, payment_id: int, day: date, text: str | None, ticked: list[int]
+    ) -> list[dict[str, Any]]:
+        """The expenses an incoming payment of this day can be split among, the latest
+        first: the ticked ones, and those with something left that, given text, hold it
+        in their merchant or memo in any case, of any date, or else are dated in the 30
+        days up to the day. Each with its id, date, time, merchant (its memo when it has
+        none), remaining_cents and owed_cents, counting every refund but the payment's
+        own: those are what a split replaces."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                f"""
+                SELECT m.id, m.date, m.time, coalesce(m.merchant, m.memo) AS merchant,
+                       -m.amount_cents - {REFUNDED_BESIDES} AS remaining_cents,
+                       {OWED_BESIDES} AS owed_cents
+                  FROM movement m
+                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                 WHERE m.id IN (SELECT value FROM json_each(:ticked))
+                    OR (-m.amount_cents - {REFUNDED_BESIDES} > 0
+                        AND CASE WHEN :text IS NULL
+                                 THEN m.date BETWEEN date(:day, '-30 days') AND :day
+                                 ELSE instr(casefold(m.merchant), casefold(:text)) > 0
+                                   OR instr(casefold(m.memo), casefold(:text)) > 0
+                             END)
+                 ORDER BY m.date DESC, m.time DESC, m.id DESC
+                """,
+                {
+                    "payment": payment_id,
+                    "day": day.isoformat(),
+                    "text": text,
+                    "ticked": json.dumps(ticked),
+                },
             )
             return [dict(row) for row in rows]
 

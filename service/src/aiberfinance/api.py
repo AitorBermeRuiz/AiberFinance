@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from aiberfinance.accounts import Accounts, read_accounts
 from aiberfinance.ai import AI
@@ -39,10 +39,12 @@ from aiberfinance.inbox import (
     Inbox,
     InvalidChoice,
     NotPending,
+    PaymentSplit,
     SplitChoice,
     choose_split,
     confirm_movement,
     expect_refund,
+    propose_split,
     read_inbox,
 )
 from aiberfinance.movements import (
@@ -78,6 +80,8 @@ from aiberfinance.store import Store
 # operation is closed until it is given the token too.
 CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
+# '<expense id>:<cents>', both within the bounds of an Id and of PositiveCents.
+TYPED = r"^\d{1,18}:\d{1,12}$"
 NO_TOKEN = "Falta el token de captura o no es el correcto."
 # Each area's refusals, by the status that answers them; the sentence is the refusal's own.
 REFUSALS: dict[type[Exception], int] = {
@@ -194,6 +198,20 @@ def create_app(
     ) -> RuleSuggestion:
         """category defaults to the expense's own."""
         return suggest_rule(store, movement_id, category)
+
+    @app.get("/api/movements/{movement_id}/refund-candidates")
+    def get_refund_candidates(
+        movement_id: Id,
+        q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+        ticked: Annotated[list[Id] | None, Query()] = None,
+        typed: Annotated[
+            list[Annotated[str, StringConstraints(pattern=TYPED)]] | None, Query()
+        ] = None,
+    ) -> PaymentSplit:
+        """q searches every expense by merchant or memo; ticked are the expenses to
+        split the payment among; typed, '<expense id>:<cents>', what the owner typed
+        for one."""
+        return propose_split(store, movement_id, q, ticked or [], typed or [])
 
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: Id) -> Change:
