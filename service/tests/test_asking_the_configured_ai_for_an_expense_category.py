@@ -336,3 +336,17 @@ def test_a_stop_reason_the_api_does_not_have_is_not_logged(
     assert proposed(api, movement_id) == ("pending", "Otros", AI_UNAVAILABLE)
     [warning] = ai_warnings(caplog)
     assert "SUPERMERCADO" not in warning
+
+
+def test_a_year_in_a_memo_reaches_the_provider(
+    api: TestClient, anthropic: FakeAnthropic
+) -> None:
+    api.post(
+        "/api/capture/cash",
+        json={"amount_cents": 350, "memo": "Cena de fin de 2026 en 1999-style"},
+        headers={"X-Api-Token": CAPTURE_TOKEN},
+    )
+
+    [request] = anthropic.requests
+    expense = json.loads(request["body"]["messages"][0]["content"])
+    assert expense["memo"] == "Cena de fin de 2026 en 1999-style"

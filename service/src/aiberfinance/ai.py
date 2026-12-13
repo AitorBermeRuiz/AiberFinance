@@ -38,9 +38,10 @@ class AIUnavailable(Exception):
     """The AI failed: it raised, did not answer in time or answered nonsense."""
 
 
-# shortcut: any run of four or more digits, a year in a memo too; refine it if the AI
-# ever needs such a number.
-_LONG_NUMBER = re.compile(r"\d{4,}")
+# Any run of four or more digits but a lone year, 1900 to 2099.
+# shortcut: a card's last four digits that look like a year leave too; mask the owner's
+# own cards' digits if that ever matters.
+_LONG_NUMBER = re.compile(r"(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}")
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
 _log = logging.getLogger(__name__)
 
