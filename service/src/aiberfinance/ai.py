@@ -38,10 +38,13 @@ class AIUnavailable(Exception):
     """The AI failed: it raised, did not answer in time or answered nonsense."""
 
 
-# Any run of four or more digits but a lone year, 1900 to 2099.
-# shortcut: a card's last four digits that look like a year leave too; mask the owner's
-# own cards' digits if that ever matters.
-_LONG_NUMBER = re.compile(r"(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}")
+# Groups of four digits in a row (a card number, an IBAN) and any other run of four or
+# more digits, but a lone year, 1900 to 2099.
+# shortcut: a lone four-digit group that looks like a year leaves (a card's last four
+# digits written alone); mask the owner's own cards' digits if that ever matters.
+_LONG_NUMBER = re.compile(
+    r"(?<!\d)\d{4}(?:[ -]\d{4})+(?!\d)|(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{4,}"
+)
 _calls = ThreadPoolExecutor(thread_name_prefix="ai")
 _log = logging.getLogger(__name__)
 

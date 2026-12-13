@@ -306,7 +306,13 @@ def test_without_the_providers_key_the_service_runs_without_the_ai(
 
 
 @pytest.mark.parametrize(
-    "memo", ["tarjeta **0000", "cuenta **1234", "4000-1234-5678-9010"]
+    "memo",
+    [
+        "tarjeta **0000",
+        "cuenta **1234",
+        "4000-1234-5678-9010",
+        "4000-1234-2026-1994",
+    ],
 )
 def test_no_card_or_account_digits_leave_for_the_provider(
     api: TestClient, anthropic: FakeAnthropic, memo: str
@@ -335,6 +341,7 @@ def test_a_stop_reason_the_api_does_not_have_is_not_logged(
 
     assert proposed(api, movement_id) == ("pending", "Otros", AI_UNAVAILABLE)
     [warning] = ai_warnings(caplog)
+    assert "stop reason unknown" in warning
     assert "SUPERMERCADO" not in warning
 
 
