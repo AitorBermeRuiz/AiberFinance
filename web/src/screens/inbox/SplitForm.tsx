@@ -101,7 +101,6 @@ export function SplitForm({
                 candidate={candidate}
                 ticked={ticked.includes(candidate.id)}
                 part={split.parts.find((part) => part.refund_of === candidate.id)}
-                typed={typed.get(candidate.id)}
                 onTick={(on) => tick(candidate.id, on)}
                 onType={(cents) => type(candidate.id, cents)}
               />
@@ -131,14 +130,12 @@ function CandidateRow({
   candidate,
   ticked,
   part,
-  typed,
   onTick,
   onType,
 }: {
   candidate: Candidate;
   ticked: boolean;
   part: Part | undefined;
-  typed: number | undefined;
   onTick: (on: boolean) => void;
   onType: (cents: number) => void;
 }) {
@@ -161,9 +158,8 @@ function CandidateRow({
       {/* Wrapped, the field keeps its height while the row grows. */}
       <span className="amount">
         <input
-          // A new part from the service replaces what is in the field, and so does a new typed
-          // amount: the service may keep the part as it was, capped at what the expense has left.
-          key={`${part?.amount_cents}:${typed}`}
+          // A new part from the service replaces what is in the field.
+          key={part?.amount_cents}
           size={10}
           aria-label={`Parte de ${name}`}
           inputMode="decimal"
@@ -173,8 +169,10 @@ function CandidateRow({
             const field = event.currentTarget;
             if (field.value === field.defaultValue) return;
             const cents = parseCents(field.value);
-            if (cents === null) field.value = field.defaultValue;
-            else onType(cents);
+            // The field shows the service's part, never what was typed: capped at what the expense
+            // has left, the part may not change at all.
+            field.value = field.defaultValue;
+            if (cents !== null) onType(cents);
           }}
           onKeyDown={(event) => {
             // Enter takes the amount; it does not save the parts computed before it.

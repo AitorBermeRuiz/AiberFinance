@@ -86,6 +86,10 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   await drinksPart.blur();
   await expect(form).toContainText(`Otros ingresos${formatCents(size.capped.income)}`);
   await expect(drinksPart).toHaveValue(formatCents(size.capped.drinks));
+  // The same amount again changes nothing the service computes, and the field still says so.
+  await drinksPart.fill(size.over);
+  await drinksPart.blur();
+  await expect(drinksPart).toHaveValue(formatCents(size.capped.drinks));
 
   // An amount typed by hand for the drinks leaves the dinner the rest.
   await drinksPart.fill(size.typed);
