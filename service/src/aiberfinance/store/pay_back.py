@@ -40,6 +40,29 @@ class ExpensesReading:
         )
         return [dict(row) for row in rows]
 
+    def refund_candidates_after(
+        self, day: date, amount_cents: int
+    ) -> list[dict[str, Any]]:
+        """As refund_candidates, but those dated in the 30 days after the payment, the
+        earliest first: the window in which their arrival pays a waiting rule's
+        payment back."""
+        connection = self._connection
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            f"""
+            SELECT m.id, m.merchant, {OWED} AS owed_cents,
+                   k.asset_id IS NOT NULL AS of_asset
+              FROM movement m
+              JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+              JOIN category k ON k.id = s.category_id
+             WHERE m.date > :day AND m.date <= date(:day, '+30 days')
+               AND -m.amount_cents - {REFUNDED} >= :amount
+             ORDER BY m.date, m.time, m.id
+            """,
+            {"day": day.isoformat(), "amount": amount_cents},
+        )
+        return [dict(row) for row in rows]
+
     def owed_refunds_of_asset(self, asset_id: int, day: date) -> list[dict[str, Any]]:
         """The expenses in a category of the asset, dated up to day, still owed some
         of their expected refund, the oldest first; each with its id and owed_cents."""
@@ -66,6 +89,15 @@ class PayBackStore(StoreBase):
         """As ExpensesReading.refund_candidates says."""
         with self._connect() as connection:
             return ExpensesReading(connection).refund_candidates(day, amount_cents)
+
+    def refund_candidates_after(
+        self, day: date, amount_cents: int
+    ) -> list[dict[str, Any]]:
+        """As ExpensesReading.refund_candidates_after says."""
+        with self._connect() as connection:
+            return ExpensesReading(connection).refund_candidates_after(
+                day, amount_cents
+            )
 
     def owed_refunds_of_asset(self, asset_id: int, day: date) -> list[dict[str, Any]]:
         """As ExpensesReading.owed_refunds_of_asset says."""

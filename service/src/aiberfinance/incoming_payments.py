@@ -149,7 +149,8 @@ def rule_proposal(
 ) -> Proposal:
     """What an income or refund rule (its id, kind, category, asset_id and
     refund_merchant) gives a payment. A refund rule pays back the latest expense at
-    its merchant the payment fits in, else waits for it in Otros ingresos. An income
+    its merchant the payment fits in, else the earliest after it, else waits for it in
+    Otros ingresos. An income
     rule settles first what the expenses of its asset are still owed of their
     expected refunds, oldest first, and the rest is its income."""
     if rule["kind"] == "refund":
@@ -157,7 +158,11 @@ def rule_proposal(
         expense = next(
             (
                 e
-                for e in expenses.refund_candidates(day, amount_cents)
+                for read in (
+                    expenses.refund_candidates,
+                    expenses.refund_candidates_after,
+                )
+                for e in read(day, amount_cents)
                 if e["merchant"] and merchant in e["merchant"].casefold()
             ),
             None,

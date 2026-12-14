@@ -16,6 +16,7 @@ from test_proposing_an_incoming_payment_by_a_rule import (
 
 api = by_a_rule.api  # its fixture: the demo with an expense category of its asset
 RENT_OF_650 = {**RENT, "category": "Rentas", "amount_cents": 65000}
+CINEMA = PAYBACK | {"amount_cents": 1370, "refund_merchant": "CINES EJEMPLO"}
 
 
 def create(api: TestClient, match_text: str, **fields: Any) -> Any:
@@ -105,10 +106,54 @@ def test_a_new_refund_rule_leaves_the_payment_pending_until_its_expense_arrives(
     answer = create(api, TENANT, **PAYBACK)
 
     assert answer["confirmed"] == []
-    assert movement(api, pending) == before
+    assert movement(api, pending) == before | {"proposal": by_a_rule.WAITING}
     expense = purchase(capture, "05/11", "9,99", "PLATAFORMA EJEMPLO ES")
     paid = movement(api, pending)
     assert (paid["status"], paid["splits"]) == ("confirmed", [refund(999, expense)])
+
+
+def test_a_new_refund_rule_pays_back_the_earliest_expense_at_its_merchant_after_it(
+    api: TestClient, capture: Capture
+) -> None:
+    pending = bizum(capture, "13,70")
+    earliest = purchase(capture, "06/11", "13,70", "CINES EJEMPLO ES")
+    purchase(capture, "07/11", "13,70", "CINES EJEMPLO ES")
+    before = movement(api, pending)
+
+    answer = create(api, TENANT, **CINEMA)
+
+    payback = movement(api, pending)
+    assert answer["confirmed"] == [payback]
+    assert payback["status"] == "confirmed"
+    assert payback["splits"] == [refund(1370, earliest)]
+    assert payback["proposal"]["basis"] == "rule"
+    undo(api, answer["change_id"])
+    assert movement(api, pending) == before
+
+
+def test_a_new_refund_rule_with_no_expense_takes_the_payment_off_another_expense(
+    api: TestClient, capture: Capture
+) -> None:
+    groceries = purchase(capture, "03/11", "47,60", "SUPERMERCADO EJEMPLO ES")
+    pending = bizum(capture, "13,70")
+    before = (movement(api, pending), movement(api, groceries))
+    assert before[0]["splits"] == [refund(1370, groceries)]  # the search's
+
+    answer = create(api, TENANT, **CINEMA)
+
+    waiting = movement(api, pending)
+    assert answer["confirmed"] == []
+    assert waiting["status"] == "pending"
+    assert waiting["splits"] == [income(1370, "Otros ingresos")]
+    assert waiting["proposal"] == {
+        "basis": "rule_waiting",
+        "reason": "Una regla tuya lo paga al próximo gasto en CINES EJEMPLO, que aún "
+        "no ha llegado.",
+        "alternative": None,
+    }
+    assert movement(api, groceries)["refunded_cents"] == 0
+    undo(api, answer["change_id"])
+    assert (movement(api, pending), movement(api, groceries)) == before
 
 
 def test_a_new_income_rule_settles_its_assets_expected_refund_first_pending(

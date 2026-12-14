@@ -52,7 +52,7 @@ def give_pending_payments(
 ) -> list[int]:
     """Give each pending payment the rule decides what propose says, the oldest first
     so each sees what the earlier took: confirmed when its basis is 'rule', pending
-    when it needs the owner, untouched when it waits for an expense. Adds the rows
+    when it needs the owner or waits for an expense, as capture leaves it. Adds the rows
     it touched to before, for undo; the ids of the payments it confirmed."""
     text, amount = connection.execute(
         "SELECT match_text, amount_cents FROM rule WHERE id = ?", (rule_id,)
@@ -76,16 +76,10 @@ def give_pending_payments(
             continue
         rows = _rows_of(connection, payment_id)
         # Its own splits gone first: they take no room from the expenses it may pay.
-        connection.execute("SAVEPOINT payment")
         connection.execute("DELETE FROM split WHERE movement_id = ?", (payment_id,))
         proposal = propose(
             ExpensesReading(connection), dict(rule), date.fromisoformat(day), cents
         )
-        if proposal.basis == "rule_waiting":  # its expense pays it back on arrival
-            connection.execute("ROLLBACK TO payment")
-            connection.execute("RELEASE payment")
-            continue
-        connection.execute("RELEASE payment")
         write_splits(
             connection,
             payment_id,
