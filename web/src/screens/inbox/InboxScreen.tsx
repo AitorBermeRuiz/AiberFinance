@@ -72,7 +72,11 @@ export function InboxScreen() {
   const addRule = (match_text: string, category: string) =>
     change(
       true,
-      write("POST", "/api/rules", "No se ha podido crear la regla.", { match_text, category }),
+      write("POST", "/api/rules", "No se ha podido crear la regla.", {
+        kind: "expense",
+        match_text,
+        category,
+      }),
     );
   const undo = (changeId: number) =>
     change(false, write("POST", `/api/changes/${changeId}/undo`, "No se ha podido deshacer."));

@@ -1,0 +1,112 @@
+"""Income and refund rules: which one decides a payment, and giving the pending
+payments a new or changed rule decides what it gives them."""
+
+import sqlite3
+from collections.abc import Callable
+from datetime import date
+from typing import Any, Protocol
+
+from aiberfinance.store.changes import _rows_of
+from aiberfinance.store.movements import log_proposal, write_splits
+from aiberfinance.store.pay_back import ExpensesReading
+
+# The income or refund rule for a payment of :amount from :contact: one with that
+# amount before one without. Rules of one contact and amount never collide.
+MOST_SPECIFIC = """
+    SELECT r.id, r.kind, k.name AS category, r.asset_id, r.refund_merchant
+      FROM rule r LEFT JOIN category k ON k.id = r.category_id
+     WHERE r.kind IN ('income', 'refund')
+       AND casefold(r.match_text) = casefold(:contact)
+       AND (r.amount_cents IS NULL OR r.amount_cents = :amount)
+     ORDER BY r.amount_cents IS NOT NULL DESC
+     LIMIT 1
+"""
+
+
+class Proposed(Protocol):
+    """What a rule gives a payment, as the domain's Proposal says it."""
+
+    @property
+    def category(self) -> str | None: ...
+    @property
+    def basis(self) -> str: ...
+    @property
+    def refund_of(self) -> int | None: ...
+    @property
+    def parts(self) -> list[tuple[int | None, int]] | None: ...
+    @property
+    def asset_id(self) -> int | None: ...
+
+
+# What a rule gives a payment: (the expenses as the transaction sees them, the rule
+# as MOST_SPECIFIC reads it, the payment's day, its amount).
+Propose = Callable[[ExpensesReading, dict[str, Any], date, int], Proposed]
+
+
+def give_pending_payments(
+    connection: sqlite3.Connection,
+    rule_id: int,
+    propose: Propose,
+    created: str,
+    before: dict[str, list[dict[str, Any]]],
+) -> list[int]:
+    """Give each pending payment the rule decides what propose says, the oldest first
+    so each sees what the earlier took: confirmed when its basis is 'rule', pending
+    when it needs the owner or waits for an expense, as capture leaves it. Adds the rows
+    it touched to before, for undo; the ids of the payments it confirmed."""
+    text, amount = connection.execute(
+        "SELECT match_text, amount_cents FROM rule WHERE id = ?", (rule_id,)
+    ).fetchone()
+    payments = connection.execute(
+        """
+        SELECT id, date, amount_cents, contact FROM movement
+         WHERE status = 'pending' AND amount_cents > 0
+           AND casefold(contact) = casefold(:text)
+           AND (:amount IS NULL OR amount_cents = :amount)
+         ORDER BY date, time, id
+        """,
+        {"text": text, "amount": amount},
+    ).fetchall()
+    confirmed = []
+    for payment_id, day, cents, contact in payments:
+        rule = connection.execute(
+            MOST_SPECIFIC, {"contact": contact, "amount": cents}
+        ).fetchone()
+        if rule[0] != rule_id:  # a rule with its amount decides it
+            continue
+        rows = _rows_of(connection, payment_id)
+        # Its own splits gone first: they take no room from the expenses it may pay.
+        connection.execute("DELETE FROM split WHERE movement_id = ?", (payment_id,))
+        proposal = propose(
+            ExpensesReading(connection), dict(rule), date.fromisoformat(day), cents
+        )
+        write_splits(
+            connection,
+            payment_id,
+            "income",
+            proposal.category,
+            proposal.refund_of,
+            proposal.parts,
+            cents,
+            proposal.asset_id,
+        )
+        rows["split"] += [
+            {"id": id_}  # undo deletes a row logged by its id alone
+            for (id_,) in connection.execute(
+                "SELECT id FROM split WHERE movement_id = ?", (payment_id,)
+            )
+        ]
+        rows["proposal"] += [
+            {"id": id_}
+            for id_ in log_proposal(
+                connection, payment_id, "code", proposal.basis, rule_id, created
+            )
+        ]
+        if proposal.basis == "rule":
+            connection.execute(
+                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (payment_id,)
+            )
+            confirmed.append(payment_id)
+        for table, logged in rows.items():
+            before[table] += logged
+    return confirmed

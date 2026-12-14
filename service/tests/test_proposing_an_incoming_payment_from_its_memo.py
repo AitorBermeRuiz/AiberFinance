@@ -81,3 +81,27 @@ def test_a_memo_naming_a_merchant_with_no_room_for_it_goes_on_to_the_search(
     movement = api.get(f"/api/movements/{payment}").json()
     assert movement["splits"][0]["refund_of"] == dinner
     assert movement["proposal"]["basis"] == "search"
+
+
+def test_the_display_name_of_an_income_rule_names_no_merchant(
+    api: TestClient, capture: Capture
+) -> None:
+    # An income rule's text is a contact and its display name a person: no merchant's.
+    answer = api.post(
+        "/api/rules",
+        json={
+            "kind": "income",
+            "match_text": "GRUPO HOSTELERO",
+            "display_name": "Asador Ejemplo",
+            "category": "Rentas",
+        },
+    )
+    assert answer.status_code == 200
+    purchase(capture, "01/11", "52,61", "GRUPO HOSTELERO EJEMPLO ES")
+    cinema = purchase(capture, "04/11", "33,79", "CINES EJEMPLO ES")  # the latest
+
+    payment = bizum(capture, "cena asador")
+
+    movement = api.get(f"/api/movements/{payment}").json()
+    assert movement["splits"][0]["refund_of"] == cinema
+    assert movement["proposal"]["basis"] == "search"

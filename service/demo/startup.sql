@@ -29,3 +29,6 @@ INSERT INTO category (name, kind, description) VALUES
   ('Cuidado personal', 'expense', 'Peluquería, farmacia y cuidado personal.'),
   ('Nómina', 'income', 'El sueldo.'),
   ('Rentas', 'income', 'El alquiler que se cobra.');
+
+-- The rented flat: the rent's income rule points to it.
+INSERT INTO asset (name) VALUES ('Piso Ejemplo');

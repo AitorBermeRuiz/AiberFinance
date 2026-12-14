@@ -270,6 +270,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Assets */
+        get: operations["get_assets_api_assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -342,6 +359,18 @@ export interface components {
             refund_of: number | null;
             /** Category */
             category: string | null;
+        };
+        /** Asset */
+        Asset: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** Assets */
+        Assets: {
+            /** Assets */
+            assets: components["schemas"]["Asset"][];
         };
         /** Budget */
         Budget: {
@@ -527,14 +556,24 @@ export interface components {
         };
         /** NewRule */
         NewRule: {
+            /**
+             * Kind
+             * @default expense
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "refund";
             /** Match Text */
             match_text: string;
             /** Category */
-            category: string;
+            category?: string | null;
             /** Amount Cents */
             amount_cents?: number | null;
             /** Display Name */
             display_name?: string | null;
+            /** Asset */
+            asset?: string | null;
+            /** Refund Merchant */
+            refund_merchant?: string | null;
         };
         /** Notice */
         Notice: {
@@ -589,6 +628,11 @@ export interface components {
         Rule: {
             /** Id */
             id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "refund";
             /** Match Text */
             match_text: string;
             /** Amount Cents */
@@ -596,7 +640,11 @@ export interface components {
             /** Display Name */
             display_name: string | null;
             /** Category */
-            category: string;
+            category: string | null;
+            /** Asset */
+            asset: string | null;
+            /** Refund Merchant */
+            refund_merchant: string | null;
             /** Sentence */
             sentence: string;
         };
@@ -624,6 +672,10 @@ export interface components {
             amount_cents?: number | null;
             /** Display Name */
             display_name?: string | null;
+            /** Asset */
+            asset?: string | null;
+            /** Refund Merchant */
+            refund_merchant?: string | null;
         };
         /**
          * RuleSuggestion
@@ -1251,6 +1303,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accounts"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_assets_api_assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assets"];
                 };
             };
             /** @description Unprocessable Content */

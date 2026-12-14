@@ -349,13 +349,14 @@ def _as_its_foreign_keys_left_it(
 
 
 def _rules_collide(connection: sqlite3.Connection) -> bool:
-    """Two expense rules with the same text, in any case, and the same amount or
-    none: either would do what the other does."""
+    """Two rules that read the same text, in any case, and the same amount or none:
+    either would do what the other does. Expense rules read the merchant; income and
+    refund rules the contact, so an income and a refund rule collide too."""
     return bool(
         connection.execute(
             """
             SELECT 1 FROM rule a JOIN rule b ON a.id < b.id
-             WHERE a.kind = 'expense' AND b.kind = 'expense'
+             WHERE (a.kind = 'expense') = (b.kind = 'expense')
                AND casefold(a.match_text) = casefold(b.match_text)
                AND a.amount_cents IS b.amount_cents
              LIMIT 1

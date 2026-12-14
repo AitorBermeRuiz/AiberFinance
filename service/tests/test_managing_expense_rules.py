@@ -65,18 +65,24 @@ def test_the_rules_come_by_name_each_with_its_sentence(api: TestClient) -> None:
         "rules": [
             {
                 "id": bar,
+                "kind": "expense",
                 "match_text": "BAR EJEMPLO",
                 "amount_cents": 250,
                 "display_name": None,
                 "category": "Ocio",
+                "asset": None,
+                "refund_merchant": None,
                 "sentence": "Todo gasto de 2,50 € en BAR EJEMPLO es Ocio",
             },
             {
                 "id": supermercado,
+                "kind": "expense",
                 "match_text": "SUPERMERCADO EJEMPLO",
                 "amount_cents": None,
                 "display_name": "Supermercado Ejemplo",
                 "category": "Alimentación",
+                "asset": None,
+                "refund_merchant": None,
                 "sentence": SENTENCE,
             },
         ]
@@ -108,10 +114,13 @@ def test_creating_a_rule_confirms_the_pending_expenses_it_matches_and_answers_th
         "summary": f"Creada la regla «{SENTENCE}».",
         "rule": {
             "id": told["rule"]["id"],
+            "kind": "expense",
             "match_text": "Supermercado Ejemplo",
             "amount_cents": None,
             "display_name": "Supermercado Ejemplo",
             "category": "Alimentación",
+            "asset": None,
+            "refund_merchant": None,
             "sentence": SENTENCE,
         },
         "confirmed": [movement(api, matching)],
@@ -161,10 +170,13 @@ def test_changing_a_rule_confirms_the_pending_expenses_it_now_matches(
         "summary": "Cambiada la regla «Todo gasto en Bar Ejemplo es Hogar».",
         "rule": {
             "id": rule_id,
+            "kind": "expense",
             "match_text": "BAR EJEMPLO",
             "amount_cents": None,
             "display_name": "Bar Ejemplo",
             "category": "Hogar",
+            "asset": None,
+            "refund_merchant": None,
             "sentence": "Todo gasto en Bar Ejemplo es Hogar",
         },
         "confirmed": [movement(api, pending)],
@@ -189,10 +201,13 @@ def test_changing_a_rule_keeps_what_the_change_does_not_name(
     assert answer.status_code == 200
     assert answer.json()["rule"] == {
         "id": rule_id,
+        "kind": "expense",
         "match_text": "supermercado",
         "amount_cents": 1240,
         "display_name": None,
         "category": "Ocio",
+        "asset": None,
+        "refund_merchant": None,
         "sentence": "Todo gasto de 12,40 € en supermercado es Ocio",
     }
     assert [m["id"] for m in answer.json()["confirmed"]] == [pending]
