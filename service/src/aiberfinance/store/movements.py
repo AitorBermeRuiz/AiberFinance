@@ -130,13 +130,15 @@ class MovementsStore(StoreBase):
         """The expenses an incoming payment of this day and amount can pay back, the
         latest first: dated in the 30 days before it, with at least that much left once
         the refunds already pointing at them, pending ones too, are taken off. Each
-        with its id, owed_cents (what it is still owed of its expected refund, None
-        when it is not marked) and of_asset (its category belongs to an asset)."""
+        with its id, merchant, owed_cents (what it is still owed of its expected
+        refund, None when it is not marked) and of_asset (its category belongs to an
+        asset)."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
-                SELECT m.id, {OWED} AS owed_cents, k.asset_id IS NOT NULL AS of_asset
+                SELECT m.id, m.merchant, {OWED} AS owed_cents,
+                       k.asset_id IS NOT NULL AS of_asset
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
@@ -147,6 +149,28 @@ class MovementsStore(StoreBase):
                 {"day": day.isoformat(), "amount": amount_cents},
             )
             return [dict(row) for row in rows]
+
+    def confirmed_payment_splits(
+        self, contact: str, amount_cents: int
+    ) -> list[tuple[str | None, str | None]]:
+        """(category, merchant of the expense it refunds) of each split of the latest
+        confirmed incoming payment of that amount from contact; empty when none."""
+        with self._connect() as connection:
+            return connection.execute(
+                """
+                SELECT k.name, e.merchant
+                  FROM split s
+                  LEFT JOIN category k ON k.id = s.category_id
+                  LEFT JOIN movement e ON e.id = s.refund_of_id
+                 WHERE s.movement_id = (
+                         SELECT id FROM movement
+                          WHERE status = 'confirmed' AND contact = :contact
+                            AND amount_cents = :amount
+                          ORDER BY date DESC, id DESC LIMIT 1)
+                 ORDER BY s.id
+                """,
+                {"contact": contact, "amount": amount_cents},
+            ).fetchall()
 
     def recent_expenses(self, day: date) -> list[dict[str, Any]]:
         """The expenses dated in the 30 days up to day, the latest first, each with its

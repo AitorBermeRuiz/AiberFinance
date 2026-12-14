@@ -1,5 +1,7 @@
 """Proposals: what the code proposes for a new movement, and why in one sentence."""
 
+import re
+import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -12,9 +14,9 @@ from aiberfinance.store import Store
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
-    # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'expected',
-    # 'search', 'series', 'ai_unavailable' when the AI failed and nothing else
-    # applies, or 'fallback' when no step applies.
+    # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'memo_merchant',
+    # 'contact_memory', 'expected', 'search', 'series', 'ai_unavailable' when the AI
+    # failed and nothing else applies, or 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
     # A payment split among expenses: (expense id, cents), (None, cents) in category.
@@ -68,14 +70,21 @@ def propose_expense(
 
 
 def propose_incoming_payment(
-    store: Store, *, day: date, amount_cents: int, time: str | None = None
+    store: Store,
+    *,
+    day: date,
+    amount_cents: int,
+    time: str | None = None,
+    memo: str | None = None,
+    contact: str | None = None,
 ) -> Proposal:
     """The first step that applies, in order; Otros ingresos when none does. time,
     when known, leaves out of the consecutive expenses those after the payment."""
-    # Steps 1, 2, 4, 5 and 8 of the spec's order come with their tickets, each in its
-    # place.
+    # Steps 1, 2 and 8 of the spec's order come with their tickets, each in its place.
     steps: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
         _expected_refund_owed_exactly,
+        partial(_memo_names_a_merchant, memo=memo),
+        partial(_contact_memory, contact=contact),
         _expected_refund_it_fits,
         partial(_consecutive_expenses, time=time),
         _latest_expense_it_fits,
@@ -95,7 +104,7 @@ def reason(
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund."""
-    if basis in _WHY_THAT_EXPENSE:
+    if basis in _WHY_THAT_EXPENSE and category is None:  # a refund
         if refund_of is None:
             return "Se propuso como reembolso de un gasto que ya no existe."
         who = refund_of["who"] or "un gasto sin comercio"
@@ -107,6 +116,8 @@ def reason(
             "último: repartido entre ellos, primero lo que estuviera por cobrar y el "
             "resto en proporción a lo que le queda a cada uno."
         )
+    if basis == "contact_memory":
+        return f"La última vez que te pagó este importe fue {category}."
     if basis == "rule":  # rebuilt on every read: the rule may be gone by then
         return f"Una regla tuya lo pone en {category}."
     if basis == "ai":
@@ -129,6 +140,9 @@ def reason(
 # the sentence is rebuilt on every read, and the mark may be gone by then.
 _WHY_THAT_EXPENSE = {
     "expected_exact": "estaba por cobrar y le faltaba justo este importe",
+    "memo_merchant": "el concepto nombra su comercio",
+    "contact_memory": "la última vez que te pagó este importe fue un reembolso en "
+    "ese comercio",
     "expected": "estaba por cobrar y este pago cabía en lo que le faltaba",
     "search": "el gasto más reciente de los últimos 30 días donde cabe",
 }
@@ -205,6 +219,75 @@ def _expected_refund_owed_exactly(
             expense
             for expense in store.refund_candidates(day, amount_cents)
             if expense["owed_cents"] == amount_cents
+        ),
+    )
+
+
+def _memo_names_a_merchant(
+    store: Store, day: date, amount_cents: int, memo: str | None
+) -> Proposal | None:
+    """Step 4: the latest expense the payment fits in whose merchant name, or the
+    display name of a rule for its merchant, has a word that starts with a word of the
+    memo ("cine" names "CINES EJEMPLO")."""
+    wanted = {w for w in _words(memo or "") if w.upper() not in _LINKING_WORDS}
+    if not wanted:
+        return None
+    rules = store.rules()
+
+    def named(merchant: str) -> bool:
+        names = [merchant_name(merchant)] + [
+            r["display_name"]
+            for r in rules
+            if r["display_name"] and r["match_text"].casefold() in merchant.casefold()
+        ]
+        return any(
+            word.startswith(w)
+            for name in names
+            for word in _words(name)
+            for w in wanted
+        )
+
+    return _refund_of_the_latest(
+        "memo_merchant",
+        (
+            expense
+            for expense in store.refund_candidates(day, amount_cents)
+            if expense["merchant"] and named(expense["merchant"])
+        ),
+    )
+
+
+def _words(text: str) -> list[str]:
+    """The words of three characters or more that are not a number, in lower case and
+    without accents: bank texts come in capitals without them."""
+    plain = unicodedata.normalize("NFD", text.casefold())
+    plain = plain.encode("ascii", "ignore").decode()
+    return [
+        w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3 and not w.isdigit()
+    ]
+
+
+def _contact_memory(
+    store: Store, day: date, amount_cents: int, contact: str | None
+) -> Proposal | None:
+    """Step 5: where the owner confirmed the last payment of this amount from the
+    contact: the same income category, or the refund of the latest expense the payment
+    fits in at the same merchant."""
+    splits = store.confirmed_payment_splits(contact, amount_cents) if contact else []
+    if len(splits) != 1:  # never paid it, or split: no one place to remember
+        return None
+    category, merchant = splits[0]
+    if category is not None:
+        return Proposal(category, "contact_memory")
+    if merchant is None:  # its expense has no merchant, or is gone
+        return None
+    key = _merchant_key(merchant)
+    return _refund_of_the_latest(
+        "contact_memory",
+        (
+            expense
+            for expense in store.refund_candidates(day, amount_cents)
+            if expense["merchant"] and _merchant_key(expense["merchant"]) == key
         ),
     )
 

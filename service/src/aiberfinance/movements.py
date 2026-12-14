@@ -143,7 +143,7 @@ def enter_movement(
             )
             if entry.amount_cents < 0
             else propose_incoming_payment(
-                store, day=entry.date, amount_cents=entry.amount_cents
+                store, day=entry.date, amount_cents=entry.amount_cents, memo=memo
             )
         )
         category, refund_of, parts, basis, alternative = (
