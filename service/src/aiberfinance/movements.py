@@ -1,6 +1,7 @@
 """Movements: each one as a screen reads it."""
 
 from datetime import date, datetime
+from functools import partial
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,8 +10,9 @@ from aiberfinance.ai import AI
 from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.proposals import propose_expense, reason
+from aiberfinance.proposals import Proposal, propose_expense, reason
 from aiberfinance.store import Store
+from aiberfinance.store.refund_rules import pay_back_waiting, redirect_refunds
 from aiberfinance.trimming import trimmed
 
 
@@ -103,10 +105,6 @@ class InvalidEntry(Exception):
     pass
 
 
-class CannotDelete(Exception):
-    pass
-
-
 class HandEntry(BaseModel):
     """What the owner types with "+". A chosen category confirms it; without one it
     waits in the inbox with a proposal."""
@@ -125,6 +123,37 @@ def read_movement(store: Store, movement_id: int) -> Movement:
     if movement is None:
         raise NoSuchMovement("Ese movimiento no existe.")
     return Movement.from_store(movement)
+
+
+def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Proposal:
+    return propose_incoming_payment(
+        store,
+        day=date.fromisoformat(payment["date"]),
+        time=payment["time"],
+        amount_cents=payment["amount_cents"],
+        memo=payment["memo"],
+        contact=payment["contact"],
+        ai=ai,
+    )
+
+
+def on_new_expense(
+    who: str | None,
+    amount_cents: int,
+    day: date,
+    category: str | None,
+    now: datetime,
+    ai: AI | None,
+) -> partial[int | None] | None:
+    if amount_cents >= 0:
+        return None
+
+    return partial(
+        pay_back_waiting,
+        propose=partial(propose_again, ai=ai),
+        expense=described(who, amount_cents, day, [category]),
+        changed_at=now,
+    )
 
 
 def enter_movement(
@@ -189,6 +218,9 @@ def enter_movement(
             ai_parts=ai_parts,
             status=status,
             created_at=now,
+            then=on_new_expense(
+                memo, entry.amount_cents, entry.date, category, now, ai
+            ),
         )
     except LookupError:
         kind = "gasto" if entry.amount_cents < 0 else "ingreso"
@@ -198,17 +230,19 @@ def enter_movement(
     return read_movement(store, movement_id)
 
 
-def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
+def delete_movement(
+    store: Store, movement_id: int, now: datetime, ai: AI | None = None
+) -> Change:
     """For a movement that never existed: it stops counting, and undo puts it back."""
     summary = f"Borrado {describe(read_movement(store, movement_id))}."
-    change_id = store.delete(movement_id, summary=summary, changed_at=now)
+    change_id = store.delete(
+        movement_id,
+        summary=summary,
+        changed_at=now,
+        redirect=partial(redirect_refunds, propose=partial(propose_again, ai=ai)),
+    )
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
-    if change_id == "has_refunds":
-        raise CannotDelete(
-            "No se puede borrar un gasto con reembolsos: pasa antes esos reembolsos a "
-            "otro gasto o a ingreso."
-        )
     return Change(change_id=change_id, summary=summary)
 
 

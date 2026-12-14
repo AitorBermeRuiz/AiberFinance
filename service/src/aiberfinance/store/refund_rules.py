@@ -1,83 +1,210 @@
-"""Refund rules waiting for their expense: paying the waiting payments back."""
+"""Search pending payments again when an expense arrives."""
 
+import json
 import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 
-from aiberfinance.store.changes import _log_change, _rows_of
-from aiberfinance.store.movements import REFUNDED
+from aiberfinance.store import Store
+from aiberfinance.store.changes import _log_change, _restore, _rows_of
+from aiberfinance.store.incoming_rules import Proposed, apply_payment, release_payment
+
+type Search = Callable[[Store, dict[str, Any]], Proposed]
+type Rows = dict[str, list[dict[str, Any]]]
+
+
+class _Transaction(Store):
+    """Let the capture search read the expense and reservations before commit."""
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self.connection = connection
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        yield self.connection
+
+
+def _decision(rows: Rows) -> list[dict[str, Any]]:
+    """Compare the current splits, latest code proposal and AI parts as read.
+    Applying a rule can leave older code proposals behind."""
+    code = [p for p in rows["proposal"] if p["author"] == "code"]
+    ai = [p for p in rows["proposal"] if p["author"] == "ai"]
+    return [
+        {k: v for k, v in row.items() if k not in ("id", "created_at")}
+        for row in rows["movement"] + rows["split"] + code[-1:] + ai
+    ]
 
 
 def pay_back_waiting(
     connection: sqlite3.Connection,
     expense_id: int,
     *,
-    summary: str,
+    propose: Search,
+    expense: str,
     changed_at: datetime,
 ) -> int | None:
-    """Make the pending payments a refund rule for the expense's merchant matches
-    (its contact in any case, its amount) the expense's refund, confirmed: the
-    oldest first, dated in the 30 days up to it, each that still fits; one that does
-    not keeps waiting. Within the transaction that stores the expense, so both are
-    kept or neither. Logged for undo; the change id, or None when no payment was
-    waiting."""
+    """Revisit the 30-day window, matching rules first, then oldest first. Only a
+    matching refund rule can reach forward from a payment to a later expense."""
     connection.row_factory = sqlite3.Row
-    expense = connection.execute(
-        f"SELECT -m.amount_cents - {REFUNDED} AS room FROM movement m WHERE m.id = ?",
-        (expense_id,),
-    ).fetchone()
     waiting = connection.execute(
         """
-        SELECT p.id, p.amount_cents, r.id AS rule_id
-          FROM movement e
-          JOIN rule r ON r.kind = 'refund'
-           AND instr(casefold(e.merchant), casefold(r.refund_merchant)) > 0
-          JOIN movement p ON p.status = 'pending'
+        SELECT p.id, p.date, p.time, p.amount_cents, p.memo, p.contact
+          FROM movement e JOIN movement p ON p.status = 'pending'
+           AND p.amount_cents > 0
+           AND p.date BETWEEN date(e.date, '-30 days') AND date(e.date, '+30 days')
+          LEFT JOIN rule r ON r.kind = 'refund'
            AND casefold(p.contact) = casefold(r.match_text)
            AND p.amount_cents = r.amount_cents
-           AND p.date BETWEEN date(e.date, '-30 days') AND e.date
-         WHERE e.id = ?
+           AND instr(casefold(e.merchant), casefold(r.refund_merchant)) > 0
+         WHERE e.id = ? AND (p.date >= e.date OR r.id IS NOT NULL)
+         ORDER BY r.id IS NULL, p.date, p.time, p.id
+        """,
+        (expense_id,),
+    ).fetchall()
+    before: Rows = {"movement": [], "split": [], "proposal": []}
+    only_rules = search_again(connection, waiting, propose, changed_at, before)
+    if not before["movement"]:
+        return None
+    if only_rules:
+        summary = f"Reembolso de {expense} por una regla tuya."
+        action = "rule_refund"
+    else:
+        summary = f"Propuestas de reembolso actualizadas al llegar {expense}."
+        action = "refund_search"
+    return _log_change(
+        connection, action, summary, before, changed_at, expense_id=expense_id
+    )
+
+
+def _before_arrival(connection: sqlite3.Connection, expense_id: int) -> dict[int, Rows]:
+    """Deleting the last entry immediately reverses its search too. A later
+    movement (even without a log entry) or change invalidates that snapshot."""
+    last = connection.execute(
+        """
+        SELECT before_json FROM change_log
+         WHERE id = (SELECT max(id) FROM change_log)
+           AND before_json ->> '$.expense_id' = :expense
+           AND :expense = (SELECT max(id) FROM movement)
+        """,
+        {"expense": expense_id},
+    ).fetchone()
+    if not last:
+        return {}
+    logged = json.loads(last[0])
+    payments: dict[int, Rows] = {
+        m["id"]: {"movement": [m], "split": [], "proposal": []}
+        for m in logged["movement"]
+    }
+    for table in ("split", "proposal"):
+        for row in logged[table]:
+            if "movement_id" in row:
+                payments[row["movement_id"]][table].append(row)
+    return payments
+
+
+def _put_back(connection: sqlite3.Connection, original: Rows, before: Rows) -> None:
+    """Reuse the original rows, including proposal dates, when reversing arrival."""
+    payment_id = original["movement"][0]["id"]
+    for table in ("split", "proposal"):
+        connection.execute(f"DELETE FROM {table} WHERE movement_id = ?", (payment_id,))
+        for row in original[table]:
+            _restore(connection, table, row)
+            before[table].append({"id": row["id"]})
+
+
+def redirect_refunds(
+    connection: sqlite3.Connection,
+    expense_id: int,
+    changed_at: datetime,
+    before: Rows,
+    *,
+    propose: Search,
+) -> None:
+    """The expense no longer counts. Its refunds all need the owner again."""
+    payments = connection.execute(
+        """
+        SELECT p.* FROM movement p
+         WHERE p.id IN (SELECT movement_id FROM split WHERE refund_of_id = ?)
          ORDER BY p.date, p.time, p.id
         """,
         (expense_id,),
     ).fetchall()
-    before: dict[str, list[dict[str, Any]]] = {
-        "movement": [],
-        "split": [],
-        "proposal": [],
-    }
-    room = expense["room"]
-    for payment in waiting:
-        if payment["amount_cents"] > room:
-            continue
-        room -= payment["amount_cents"]
-        for table, rows in _rows_of(connection, payment["id"]).items():
+    originals = _before_arrival(connection, expense_id)
+    affected = {p["id"] for p in payments}
+    # Each payment logs its own proposals, including those pointing here.
+    before["proposal"] = [
+        p
+        for p in before["proposal"]
+        if p["movement_id"] not in affected and p["movement_id"] not in originals
+    ]
+    # A new expense can change the reason or alternative of an unrelated payment.
+    for payment_id in originals.keys() - affected:
+        for table, rows in _rows_of(connection, payment_id).items():
             before[table] += rows
-        connection.execute("DELETE FROM split WHERE movement_id = ?", (payment["id"],))
-        split = connection.execute(
-            "INSERT INTO split (movement_id, amount_cents, kind, refund_of_id) "
-            "VALUES (?, ?, 'refund', ?)",
-            (payment["id"], payment["amount_cents"], expense_id),
-        )
-        proposal = connection.execute(
-            "INSERT INTO proposal (movement_id, author, basis, rule_id, "
-            "amount_cents, kind, refund_of_id, created_at) "
-            "VALUES (?, 'code', 'rule', ?, ?, 'refund', ?, ?)",
-            (
-                payment["id"],
-                payment["rule_id"],
+        _restore(connection, "movement", originals[payment_id]["movement"][0])
+        _put_back(connection, originals[payment_id], before)
+    # None of their old decisions should count as confirmed contact memory.
+    connection.executemany(
+        "UPDATE movement SET status = 'pending' WHERE id = ?",
+        [(payment_id,) for payment_id in affected],
+    )
+    search_again(
+        connection,
+        payments,
+        propose,
+        changed_at,
+        before,
+        confirm_rule=False,
+        originals=originals,
+    )
+
+
+def search_again(
+    connection: sqlite3.Connection,
+    payments: list[sqlite3.Row],
+    propose: Search,
+    changed_at: datetime,
+    before: Rows,
+    *,
+    confirm_rule: bool = True,
+    originals: dict[int, Rows] | None = None,
+) -> bool:
+    """Add changed payments to the caller's undo log. True if only rules decided."""
+    store = _Transaction(connection)
+    only_rules = True
+    for payment in payments:
+        payment_id = payment["id"]
+        connection.execute("SAVEPOINT payment")
+        rows = release_payment(connection, payment_id)
+        if not confirm_rule:
+            rows["movement"] = [dict(payment)]
+        previous = _decision(rows)
+        proposal = propose(store, dict(payment))
+        original = originals.get(payment_id) if originals else None
+        if original:
+            # Immediate deletion reverses arrival, even if today's search differs.
+            _put_back(connection, original, rows)
+        else:
+            # The reader shows all AI parts beside the code: replace the whole set.
+            connection.execute(
+                "DELETE FROM proposal WHERE movement_id = ?", (payment_id,)
+            )
+            apply_payment(
+                connection,
+                payment_id,
                 payment["amount_cents"],
-                expense_id,
+                proposal,
                 changed_at.strftime("%Y-%m-%d %H:%M"),
-            ),
-        )
-        # Logged by their ids alone, undo deletes them: this change made them.
-        before["split"].append({"id": split.lastrowid})
-        before["proposal"].append({"id": proposal.lastrowid})
-        connection.execute(
-            "UPDATE movement SET status = 'confirmed' WHERE id = ?",
-            (payment["id"],),
-        )
-    if not before["movement"]:
-        return None
-    return _log_change(connection, "rule_refund", summary, before, changed_at)
+                rows,
+                confirm_rule=confirm_rule,
+            )
+        if previous == _decision(_rows_of(connection, payment_id)):
+            connection.execute("ROLLBACK TO payment")
+        else:
+            only_rules = only_rules and proposal.basis == "rule"
+            for table, logged in rows.items():
+                before[table] += logged
+        connection.execute("RELEASE payment")
+    return only_rules

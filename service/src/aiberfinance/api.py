@@ -49,7 +49,6 @@ from aiberfinance.inbox import (
     read_inbox,
 )
 from aiberfinance.movements import (
-    CannotDelete,
     HandEntry,
     InvalidEntry,
     Movement,
@@ -91,7 +90,6 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchRule: 404,
     NotPending: 409,
     CannotChoose: 409,
-    CannotDelete: 409,
     CannotUndo: 409,
     RuleCollides: 409,
     NoRuleFor: 409,
@@ -190,7 +188,7 @@ def create_app(
 
     @app.delete("/api/movements/{movement_id}")
     def delete(movement_id: Id) -> Change:
-        return delete_movement(store, movement_id, now())
+        return delete_movement(store, movement_id, now(), ai)
 
     @app.get("/api/movements/{movement_id}/rule-suggestion")
     def get_rule_suggestion(

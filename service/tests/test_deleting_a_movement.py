@@ -1,8 +1,19 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE
+from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, FakeAI
 from fastapi.testclient import TestClient
+from test_entering_a_movement_by_hand import enter
+from test_managing_expense_rules import add_rule
+from test_proposing_an_incoming_payment import expect_back, purchase
+from test_proposing_an_incoming_payment_by_a_rule import (
+    PAYBACK,
+    TENANT,
+    bizum,
+    income,
+    movement,
+    refund,
+)
 
 Capture = Callable[..., httpx2.Response]
 SUMMARY = "Borrado SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros."
@@ -76,20 +87,137 @@ def test_deleting_a_movement_that_does_not_exist_is_refused(api: TestClient) -> 
     assert answer.json() == {"detail": "Ese movimiento no existe."}
 
 
-def test_an_expense_with_a_refund_cannot_be_deleted(
+def test_deleting_a_late_expense_returns_the_payment_to_pending_income_and_undo_links_it(
+    api: TestClient, ai: FakeAI
+) -> None:
+    payment = enter(api, account="Openbank", amount_cents=800).json()
+    expense = enter(api, account="Openbank", amount_cents=-1000).json()
+    linked = movement(api, payment["id"])
+    assert linked["splits"] == [refund(800, expense["id"])]
+
+    answer = api.delete(f"/api/movements/{expense['id']}")
+
+    assert answer.status_code == 200
+    assert movement(api, payment["id"]) == payment
+    assert ai.refund_questions[-1].expenses == ()
+    assert len(ai.refund_questions) == 3
+    assert api.get(f"/api/movements/{expense['id']}").status_code == 404
+    change = answer.json()["change_id"]
+    assert api.post(f"/api/changes/{change}/undo").status_code == 200
+    assert movement(api, payment["id"]) == linked
+    assert movement(api, expense["id"]) == expense
+
+
+def test_immediate_deletion_restores_the_original_destination_even_if_the_search_changed(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    bar = purchase(capture, "01/11", "40,13", "BAR EJEMPLO ES")
+    pizza = purchase(capture, "02/11", "30,14", "PIZZA EJEMPLO ES")
+    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    expect_back(api, bar, 3012)
+    assert movement(api, payment)["splits"] == [refund(2500, pizza)]
+    original = api.get("/api/inbox").json()
+
+    dinner = purchase(capture, "03/11", "30,17", "CENA EJEMPLO ES")
+    assert movement(api, payment)["splits"] == [refund(2500, dinner)]
+    linked = api.get("/api/inbox").json()
+    answer = api.delete(f"/api/movements/{dinner}")
+
+    assert answer.status_code == 200
+    assert api.get("/api/inbox").json() == original
+    assert len(ai.refund_questions) == 3
+    change = answer.json()["change_id"]
+    assert api.post(f"/api/changes/{change}/undo").status_code == 200
+    assert api.get("/api/inbox").json() == linked
+
+
+def test_immediate_deletion_reverses_an_indirect_change_to_another_refund(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    capture(BIZUM_RECEIVED)  # proposed as its refund
+    cash = api.post(
+        "/api/capture/cash",
+        headers={"X-Api-Token": CAPTURE_TOKEN},
+        json={"amount_cents": 274},
+    ).json()["movement_id"]
+    payment = bizum(capture, "1,37")
+    original = movement(api, payment)
+    assert original["proposal"]["basis"] == "search"
+    marked = api.put(f"/api/movements/{cash}/expected-refund", json={"fraction": "1/2"})
+    assert marked.status_code == 200
+    card = purchase(capture, "03/11", "1,37", "BAR EJEMPLO ES")
+    changed = movement(api, payment)
+    assert changed["proposal"]["basis"] == "expected_exact"
+
+    answer = api.delete(f"/api/movements/{card}")
+
+    assert answer.status_code == 200
+    assert movement(api, payment) == original
+    change = answer.json()["change_id"]
+    assert api.post(f"/api/changes/{change}/undo").status_code == 200
+    assert movement(api, payment) == changed
+
+
+def test_deleting_rechecks_confirmed_mixed_and_pending_refunds_in_one_change(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    other = purchase(capture, "01/11", "14,05", "BAR EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "25,45", "CENA EJEMPLO ES")
+    first = bizum(capture, "12,45")
+    second = bizum(capture, "9,50")
+    parts = [
+        {"refund_of": dinner, "amount_cents": 700},
+        {"refund_of": other, "amount_cents": 345},
+        {"category": "Otros ingresos", "amount_cents": 200},
+    ]
+    chosen = api.put(
+        f"/api/movements/{first}/splits", json={"parts": parts, "note": "Cena"}
+    )
+    assert chosen.status_code == 200
+    ids = [other, dinner, first, second]
+    before = [movement(api, i) for i in ids]
+    ai.refund_questions.clear()
 
     answer = api.delete(f"/api/movements/{dinner}")
 
-    assert answer.status_code == 409
-    assert answer.json() == {
-        "detail": "No se puede borrar un gasto con reembolsos: pasa antes esos "
-        "reembolsos a otro gasto o a ingreso."
+    assert answer.status_code == 200
+    assert [q.amount_cents for q in ai.refund_questions] == [1245, 950]
+    assert movement(api, first)["status"] == "pending"
+    assert movement(api, first)["splits"] == [refund(1245, other)]
+    assert movement(api, second)["splits"] == [income(950, "Otros ingresos")]
+    assert movement(api, second)["status"] == "pending"
+    assert movement(api, other)["remaining_cents"] == 160
+    change = answer.json()["change_id"]
+    deletion, correction = api.get("/api/changes").json()["changes"]
+    assert deletion["id"] == change
+    assert correction["id"] < change
+    assert api.post(f"/api/changes/{change}/undo").status_code == 200
+    assert [movement(api, i) for i in ids] == before
+
+
+def test_a_replacement_selected_by_rule_still_needs_confirmation_after_deletion(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    add_rule(api, TENANT, **PAYBACK)
+    other = purchase(capture, "01/11", "9,99", "PLATAFORMA EJEMPLO ES")
+    latest = purchase(capture, "02/11", "9,99", "PLATAFORMA EJEMPLO ES")
+    payment = bizum(capture, "9,99")
+    assert movement(api, payment)["status"] == "confirmed"
+
+    answer = api.delete(f"/api/movements/{latest}")
+
+    assert answer.status_code == 200
+    assert movement(api, payment)["splits"] == [refund(999, other)]
+    assert movement(api, payment)["status"] == "pending"
+    assert not ai.refund_questions
+    assert api.post(f"/api/movements/{payment}/confirm").status_code == 200
+    change = answer.json()["change_id"]
+    refused = api.post(f"/api/changes/{change}/undo")
+    assert refused.status_code == 409
+    assert refused.json() == {
+        "detail": "No se puede deshacer: el movimiento ha cambiado después de ese cambio."
     }
-    assert api.get(f"/api/movements/{dinner}").status_code == 200
+    assert api.get(f"/api/movements/{latest}").status_code == 404
+    assert movement(api, payment)["status"] == "confirmed"
 
 
 def test_undoing_a_delete_gives_back_the_expense_a_refund_was_proposed_for(

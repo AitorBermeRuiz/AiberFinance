@@ -81,6 +81,35 @@ def log_proposal(
     ]
 
 
+def log_alternative(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    ai_parts: list[tuple[int | None, int]] | None,
+    created: str,
+) -> list[int]:
+    """Log the AI's alternative parts beside the code's; their ids for undo."""
+    ids = []
+    for expense, cents in ai_parts or []:
+        cursor = connection.execute(
+            "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+            "kind, category_id, refund_of_id, created_at) "
+            "VALUES (?, 'ai', 'ai', ?, ?, (SELECT id FROM category "
+            "WHERE name = 'Otros ingresos' AND kind = 'income' AND ? IS NULL), "
+            "?, ?)",
+            (
+                movement_id,
+                cents,
+                "income" if expense is None else "refund",
+                expense,
+                expense,
+                created,
+            ),
+        )
+        assert cursor.lastrowid is not None
+        ids.append(cursor.lastrowid)
+    return ids
+
+
 class MovementsStore(StoreBase):
     def add_movement(
         self,
@@ -164,22 +193,7 @@ class MovementsStore(StoreBase):
                     "WHERE s.id = ?",
                     (created, ai, split.lastrowid),
                 )
-            for expense, cents in ai_parts or []:
-                connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
-                    "kind, category_id, refund_of_id, created_at) "
-                    "VALUES (?, 'ai', 'ai', ?, ?, (SELECT id FROM category "
-                    "WHERE name = 'Otros ingresos' AND kind = 'income' AND ? IS NULL), "
-                    "?, ?)",
-                    (
-                        movement_id,
-                        cents,
-                        "income" if expense is None else "refund",
-                        expense,
-                        expense,
-                        created,
-                    ),
-                )
+            log_alternative(connection, movement_id, ai_parts, created)
             if then is not None:
                 then(connection, movement_id)
             return movement_id

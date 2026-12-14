@@ -1,8 +1,10 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE
+from conftest import BIZUM_RECEIVED, CARD_PURCHASE, FakeAI
 from fastapi.testclient import TestClient
+from test_proposing_an_incoming_payment import purchase
+from test_proposing_an_incoming_payment_by_a_rule import income, movement
 
 Capture = Callable[..., httpx2.Response]
 SUMMARY = "Confirmado SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros."
@@ -132,6 +134,44 @@ REFUND_GONE = (
     "No se puede deshacer: el gasto de ese reembolso ya no existe o ya no tiene "
     "sitio para él."
 )
+
+
+def test_undoing_a_delete_does_not_append_an_old_ai_alternative_to_a_new_one(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    bar = purchase(capture, "01/11", "40,13", "BAR EJEMPLO ES")
+    purchase(capture, "02/11", "30,14", "CENA EJEMPLO ES")
+    ai.refund = [(bar, 2500)]
+    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    deletion = api.delete(f"/api/movements/{bar}").json()["change_id"]
+    ai.refund = []
+    purchase(capture, "03/11", "40,16", "OTRO EJEMPLO ES")
+    latest = movement(api, payment)
+    assert latest["proposal"]["alternative"]["parts"] == [
+        {"amount_cents": 2500, "refund_of": None, "category": "Otros ingresos"}
+    ]
+
+    assert api.post(f"/api/changes/{deletion}/undo").status_code == 200
+    assert movement(api, payment) == latest
+
+
+def test_undoing_an_expense_correction_does_not_replace_a_new_ai_income_reason(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    bar = purchase(capture, "01/11", "40,13", "BAR EJEMPLO ES")
+    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    assert movement(api, payment)["proposal"]["basis"] == "search"
+    correction = api.put(
+        f"/api/movements/{bar}/splits", json={"category": "Alimentación"}
+    ).json()["change_id"]
+    ai.refund = []
+    purchase(capture, "03/11", "40,16", "OTRO EJEMPLO ES")
+    latest = movement(api, payment)
+    assert latest["splits"] == [income(2500, "Otros ingresos")]
+    assert latest["proposal"]["basis"] == "ai"
+
+    assert api.post(f"/api/changes/{correction}/undo").status_code == 200
+    assert movement(api, payment) == latest
 
 
 def test_undo_never_points_a_refund_at_an_expense_deleted_afterwards(
