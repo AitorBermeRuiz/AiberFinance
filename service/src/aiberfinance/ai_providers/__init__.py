@@ -2,17 +2,25 @@
 schema and the reading of the answer are written here once; each provider only sends a
 question with its JSON schema and returns the JSON text its model wrote."""
 
+import dataclasses
 import json
 import logging
 import os
 from typing import Any, Protocol
 
-from aiberfinance.ai import AI, ExpenseQuestion
+from aiberfinance.ai import AI, ExpenseQuestion, RefundQuestion
 from aiberfinance.ai_providers.anthropic import AnthropicProvider
 
 INSTRUCTIONS = (
     "You classify one expense of a person who lives in Spain. Answer the category "
     "whose description fits it best, or null when the data is not enough to tell."
+)
+REFUND_INSTRUCTIONS = (
+    "A person who lives in Spain received this payment; the expenses are theirs from "
+    "the 30 days before it. Answer which expenses it pays back and how many cents of "
+    "each, following any amounts written in the memo, never more than an expense's "
+    "remaining_cents nor, in all, more than the payment. Answer an empty list when it "
+    "is not a refund, or null when the data is not enough to tell."
 )
 # Each provider's name in AIBERFINANCE_AI_PROVIDER: its key's variable and its adapter.
 PROVIDERS = {"anthropic": ("AIBERFINANCE_ANTHROPIC_API_KEY", AnthropicProvider)}
@@ -60,6 +68,40 @@ class ModelAI:
             return None
         # The schema does not hold an enum's capitals: map them back to the list's name.
         return {name.casefold(): name for name in names}.get(answer.casefold(), answer)
+
+    def propose_refund(self, question: RefundQuestion) -> list[tuple[int, int]] | None:
+        text = self._provider.answer(
+            REFUND_INSTRUCTIONS,
+            json.dumps(dataclasses.asdict(question), ensure_ascii=False, default=str),
+            {
+                "type": "object",
+                "properties": {
+                    "refund": {
+                        "anyOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "expense": {"type": "integer"},
+                                        "amount_cents": {"type": "integer"},
+                                    },
+                                    "required": ["expense", "amount_cents"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            {"type": "null"},
+                        ]
+                    }
+                },
+                "required": ["refund"],
+                "additionalProperties": False,
+            },
+        )
+        parts = json.loads(text)["refund"]
+        if parts is None:
+            return None
+        return [(part["expense"], part["amount_cents"]) for part in parts]
 
 
 def ai_from_env() -> AI | None:

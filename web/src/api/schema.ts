@@ -334,6 +334,15 @@ export interface components {
             /** Category */
             category: string;
         };
+        /** AlternativePart */
+        AlternativePart: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Refund Of */
+            refund_of: number | null;
+            /** Category */
+            category: string | null;
+        };
         /** Budget */
         Budget: {
             /** Month */
@@ -513,7 +522,8 @@ export interface components {
             basis: string;
             /** Reason */
             reason: string;
-            alternative: components["schemas"]["Alternative"] | null;
+            /** Alternative */
+            alternative: components["schemas"]["Alternative"] | components["schemas"]["SplitAlternative"] | null;
         };
         /** NewRule */
         NewRule: {
@@ -643,6 +653,11 @@ export interface components {
             category: string | null;
             /** Refund Of */
             refund_of: number | null;
+        };
+        /** SplitAlternative */
+        SplitAlternative: {
+            /** Parts */
+            parts: components["schemas"]["AlternativePart"][];
         };
         /**
          * SplitChoice

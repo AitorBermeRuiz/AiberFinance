@@ -4,25 +4,40 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from typing import Any, Literal, NamedTuple
 
-from aiberfinance.ai import AI, AIUnavailable, ExpenseQuestion, ask_expense_category
+from aiberfinance.ai import (
+    AI,
+    AIUnavailable,
+    CandidateExpense,
+    ExpenseQuestion,
+    RefundQuestion,
+    ask_expense_category,
+    ask_refund,
+)
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
+from aiberfinance.store.movements import AI_BASES
 
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
-    # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'memo_merchant',
-    # 'contact_memory', 'expected', 'search', 'series', 'ai_unavailable' when the AI
-    # failed and nothing else applies, or 'fallback' when no step applies.
+    # Where it comes from: 'rule', 'memory', 'ai', 'ai_split' (the AI split a payment),
+    # 'memo_amounts' (the AI read the amounts in its memo), 'expected_exact',
+    # 'memo_merchant', 'contact_memory', 'expected', 'search', 'series',
+    # 'ai_unavailable' when the AI failed and nothing else applies, or 'fallback' when
+    # no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
     # A payment split among expenses: (expense id, cents), (None, cents) in category.
     parts: list[tuple[int | None, int]] | None = None
     rule_id: int | None = None  # the rule that classified it: it is born confirmed
     ai: str | None = None  # the AI's category, logged beside the code's proposal
+    # The AI's parts of a payment, as parts are, logged beside the code's proposal
+    # when they differ from it.
+    ai_parts: list[tuple[int | None, int]] | None = None
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -77,22 +92,94 @@ def propose_incoming_payment(
     time: str | None = None,
     memo: str | None = None,
     contact: str | None = None,
+    ai: AI | None = None,
 ) -> Proposal:
     """The first step that applies, in order; Otros ingresos when none does. time,
-    when known, leaves out of the consecutive expenses those after the payment."""
-    # Steps 1, 2 and 8 of the spec's order come with their tickets, each in its place.
-    steps: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
-        _expected_refund_owed_exactly,
-        partial(_memo_names_a_merchant, memo=memo),
-        partial(_contact_memory, contact=contact),
-        _expected_refund_it_fits,
-        partial(_consecutive_expenses, time=time),
-        _latest_expense_it_fits,
+    when known, leaves out the expenses after the payment. The AI is asked every time:
+    when the code proposes, the AI's answer is logged beside it if it differs."""
+    question = RefundQuestion(
+        contact=contact,
+        memo=memo,
+        amount_cents=amount_cents,
+        date=day,
+        time=time,
+        expenses=tuple(
+            CandidateExpense(
+                id=e["id"],
+                merchant=e["merchant"],
+                memo=e["memo"],
+                category=e["category"],
+                date=date.fromisoformat(e["date"]),
+                time=e["time"],
+                remaining_cents=e["remaining_cents"],
+            )
+            for e in _expenses_before(store, day, time)
+            if e["remaining_cents"] > 0
+        ),
     )
-    return next(
+    try:
+        answer = ask_refund(ai, question)
+    except AIUnavailable:
+        answer = None
+    by_ai = None if answer is None else _ais_proposal(answer, amount_cents)
+    # Steps 1 and 2 of the spec's order come with their tickets, each in its place.
+    steps: list[Callable[[Store, date, int], Proposal | None]] = [
+        _expected_refund_owed_exactly
+    ]
+    if _memo_amounts_sum(memo, amount_cents):  # a split written by who pays
+        steps += [
+            lambda *_: by_ai and by_ai._replace(basis="memo_amounts"),
+            partial(_consecutive_expenses, time=time),
+            _latest_expense_it_fits,
+        ]
+    else:
+        steps += [
+            partial(_memo_names_a_merchant, memo=memo),
+            partial(_contact_memory, contact=contact),
+            _expected_refund_it_fits,
+            partial(_consecutive_expenses, time=time),
+            lambda *_: by_ai,
+            _latest_expense_it_fits,
+        ]
+    proposal = next(
         (p for step in steps if (p := step(store, day, amount_cents))),
         OTROS_INGRESOS,
     )
+    if (
+        by_ai is None
+        or proposal.basis in AI_BASES
+        or _as_parts(proposal, amount_cents) == _as_parts(by_ai, amount_cents)
+    ):
+        return proposal
+    return proposal._replace(ai_parts=by_ai.parts or [(by_ai.refund_of, amount_cents)])
+
+
+def _ais_proposal(answer: list[tuple[int, int]], amount_cents: int) -> Proposal:
+    """The AI's parts as a proposal: what they leave of the payment is income."""
+    if not answer:  # not a refund
+        return Proposal(OTROS_INGRESOS.category, "ai")
+    (expense, cents), *more = answer
+    if not more and cents == amount_cents:
+        return Proposal(None, "ai", refund_of=expense)
+    rest = amount_cents - sum(cents for _, cents in answer)
+    parts: list[tuple[int | None, int]] = [*answer, *([(None, rest)] if rest else [])]
+    return Proposal(OTROS_INGRESOS.category, "ai_split", parts=parts)
+
+
+def _as_parts(
+    proposal: Proposal, amount_cents: int
+) -> set[tuple[int | None, str | None, int]]:
+    """(expense id, category, cents) of each split the proposal makes."""
+    parts = proposal.parts or [(proposal.refund_of, amount_cents)]
+    return {(e, None if e else proposal.category, cents) for e, cents in parts}
+
+
+def _memo_amounts_sum(memo: str | None, amount_cents: int) -> bool:
+    """The memo writes two amounts or more that sum the payment ("29,58 cena 11,79
+    copas")."""
+    amounts = re.findall(r"\d+(?:[.,]\d{1,2})?", memo or "")
+    total = sum(Decimal(a.replace(",", ".")) for a in amounts)
+    return len(amounts) > 1 and total * 100 == amount_cents
 
 
 def reason(
@@ -104,6 +191,10 @@ def reason(
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund."""
+    if basis == "memo_amounts":
+        return "El concepto trae importes y la IA lo ha propuesto según ellos."
+    if basis == "ai_split":
+        return "La IA lo reparte entre varios gastos."
     if basis in _WHY_THAT_EXPENSE and category is None:  # a refund
         if refund_of is None:
             return "Se propuso como reembolso de un gasto que ya no existe."
@@ -145,6 +236,7 @@ _WHY_THAT_EXPENSE = {
     "ese comercio",
     "expected": "estaba por cobrar y este pago cabía en lo que le faltaba",
     "search": "el gasto más reciente de los últimos 30 días donde cabe",
+    "ai": "lo propone la IA",
 }
 
 
@@ -314,12 +406,7 @@ def _consecutive_expenses(
     with 3 hours or less between one and the next; a cheaper one neither joins nor
     cuts. When the payment does not fit in the last but fits in what they all have
     left, split among them as the owner's split would."""
-    before = [
-        e
-        for e in store.recent_expenses(day)
-        # the same day, a later time: it came after the payment
-        if not (e["date"] == day.isoformat() and time and (e["time"] or "") > time)
-    ]
+    before = _expenses_before(store, day, time)
     expenses = [e for e in before if e["cost_cents"] >= 500]
     # A cheaper last expense the payment fits in also lets the order go on.
     if not expenses or any(
@@ -352,6 +439,16 @@ def _consecutive_expenses(
         "series",
         parts=split_payment(amount_cents, consecutive, {}),
     )
+
+
+def _expenses_before(store: Store, day: date, time: str | None) -> list[dict[str, Any]]:
+    """The expenses of the 30 days up to the payment, the latest first."""
+    return [
+        e
+        for e in store.recent_expenses(day)
+        # the same day, a later time: it came after the payment
+        if not (e["date"] == day.isoformat() and time and (e["time"] or "") > time)
+    ]
 
 
 def _moment(expense: dict[str, Any]) -> datetime:

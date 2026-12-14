@@ -62,8 +62,11 @@ export function MovementRow({
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule = canChoose && isExpense && movement.merchant !== null;
-  // The AI's category, when it differs from the proposal's.
-  const alternative = canChoose ? movement.proposal?.alternative : null;
+  // The AI's, when it differs from the proposal: an expense's category, or the parts of money
+  // in, offered also when the proposal split it.
+  const alternative = movement.proposal?.alternative;
+  const aiCategory = canChoose && alternative && "category" in alternative ? alternative : null;
+  const aiParts = alternative && "parts" in alternative ? alternative.parts : null;
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
   return (
@@ -79,9 +82,14 @@ export function MovementRow({
         <button type="button" disabled={busy} onClick={onConfirm}>
           Confirmar
         </button>
-        {alternative && (
-          <button type="button" disabled={busy} onClick={() => onChoose(alternative.category, "")}>
-            {alternative.category}, según la IA
+        {aiCategory && (
+          <button type="button" disabled={busy} onClick={() => onChoose(aiCategory.category, "")}>
+            {aiCategory.category}, según la IA
+          </button>
+        )}
+        {aiParts && (
+          <button type="button" disabled={busy} onClick={() => void split(aiParts)}>
+            {aiParts.map((part) => part.category ?? "Reembolso").join(", ")}, según la IA
           </button>
         )}
         {canChoose && (

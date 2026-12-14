@@ -24,13 +24,24 @@ class Alternative(BaseModel):
     category: str
 
 
+class AlternativePart(BaseModel):
+    amount_cents: int
+    refund_of: int | None  # the expense it pays back
+    category: str | None  # else, its income category
+
+
+class SplitAlternative(BaseModel):
+    parts: list[AlternativePart]
+
+
 class MovementProposal(BaseModel):
     """What the code, or else the AI, proposed, as proposed: the owner's choice is in
     the splits."""
 
     basis: str
     reason: str  # one Spanish sentence
-    alternative: Alternative | None  # the AI's category, when it differs
+    # The AI's, when it differs: an expense's category, or the parts of money in.
+    alternative: Alternative | SplitAlternative | None
 
 
 class Movement(BaseModel):
@@ -59,6 +70,11 @@ class Movement(BaseModel):
     def from_store(cls, row: dict[str, Any]) -> "Movement":
         proposed = row["proposal"]
         if proposed is not None:
+            alternative: Alternative | SplitAlternative | None = None
+            if proposed["alternative"]:
+                alternative = Alternative(category=proposed["alternative"])
+            elif proposed["ai_parts"]:
+                alternative = SplitAlternative(parts=proposed["ai_parts"])
             proposed = MovementProposal(
                 basis=proposed["basis"],
                 reason=reason(
@@ -68,9 +84,7 @@ class Movement(BaseModel):
                     row["memo"],
                     proposed["refund_of"],
                 ),
-                alternative=Alternative(category=proposed["alternative"])
-                if proposed["alternative"]
-                else None,
+                alternative=alternative,
             )
         refunded = row["refunded_cents"]
         remaining = None if refunded is None else -row["amount_cents"] - refunded
@@ -129,6 +143,7 @@ def enter_movement(
     refund_of: int | None = None
     parts: list[tuple[int | None, int]] | None = None
     alternative: str | None = None
+    ai_parts: list[tuple[int | None, int]] | None = None
     if entry.category:  # chosen: no proposal to work out
         category, status = entry.category, "confirmed"
     else:
@@ -143,15 +158,16 @@ def enter_movement(
             )
             if entry.amount_cents < 0
             else propose_incoming_payment(
-                store, day=entry.date, amount_cents=entry.amount_cents, memo=memo
+                store, day=entry.date, amount_cents=entry.amount_cents, memo=memo, ai=ai
             )
         )
-        category, refund_of, parts, basis, alternative = (
+        category, refund_of, parts, basis, alternative, ai_parts = (
             proposal.category,
             proposal.refund_of,
             proposal.parts,
             proposal.basis,
             proposal.ai,
+            proposal.ai_parts,
         )
         status = "pending"
     try:
@@ -168,6 +184,7 @@ def enter_movement(
             parts=parts,
             basis=basis,
             ai=alternative,
+            ai_parts=ai_parts,
             status=status,
             created_at=now,
         )

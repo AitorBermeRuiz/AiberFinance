@@ -74,6 +74,7 @@ def capture_notice(
             time=parsed.time,
             memo=memo,
             contact=contact,
+            ai=ai,
         )
     )
     movement_id = store.add_movement(
@@ -92,6 +93,7 @@ def capture_notice(
         basis=proposal.basis,
         rule_id=proposal.rule_id,
         ai=proposal.ai,
+        ai_parts=proposal.ai_parts,
         status="pending" if proposal.rule_id is None else "confirmed",
         created_at=now,
     )

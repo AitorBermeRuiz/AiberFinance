@@ -6,18 +6,35 @@ uv run uvicorn --factory --app-dir demo serve:app
 
 from fastapi import FastAPI
 
-from aiberfinance.ai import ExpenseQuestion
+from aiberfinance.ai import ExpenseQuestion, RefundQuestion
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.api import app_from_env
 
 
 class DemoAI:
     """Puts a restaurant in Alimentación, so that beside the demo's memory (Ocio) it is
-    the alternative; does not answer anything else."""
+    the alternative, and a payment whose memo says «copas» and another word of a bar's
+    text on the latest such bar it fits in; does not answer anything else."""
 
     def classify_expense(self, question: ExpenseQuestion) -> str | None:
         words = (question.merchant or "").split()
         return "Alimentación" if "RESTAURANTE" in words else None
+
+    def propose_refund(self, question: RefundQuestion) -> list[tuple[int, int]] | None:
+        words = set((question.memo or "").upper().split())
+        if "COPAS" not in words:
+            return None
+        bar = next(
+            (
+                e
+                for e in question.expenses
+                if "BAR" in (merchant := set((e.merchant or "").split()))
+                and merchant & (words - {"COPAS"})
+                and e.remaining_cents >= question.amount_cents
+            ),
+            None,
+        )
+        return [(bar.id, question.amount_cents)] if bar else None
 
 
 def app() -> FastAPI:
