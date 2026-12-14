@@ -86,7 +86,7 @@ class ChangesStore(StoreBase):
         changed_at: datetime,
     ) -> (
         int
-        | Literal["no_movement"]
+        | Literal["no_movement", "transfer"]
         | tuple[Literal["no_category", "no_expense", "does_not_fit"], int]
     ):
         """Make the splits of a movement the parts the owner chose and confirm the
@@ -99,10 +99,13 @@ class ChangesStore(StoreBase):
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             found = connection.execute(
-                "SELECT amount_cents FROM movement WHERE id = ?", (movement_id,)
+                "SELECT amount_cents, pair_id FROM movement WHERE id = ?",
+                (movement_id,),
             ).fetchone()
             if found is None:
                 return "no_movement"
+            if found["pair_id"] is not None:  # became one after the caller read it
+                return "transfer"
             kind = "expense" if found["amount_cents"] < 0 else "income"
             splits: list[tuple[int, str, int | None, int | None]] = []
             for index, (category, refund_of, cents) in enumerate(parts):

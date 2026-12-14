@@ -1,5 +1,6 @@
 import hashlib
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,10 @@ from test_proposing_an_incoming_payment_by_a_rule import (
     refund,
 )
 from test_reading_the_budget import spent
+
+from aiberfinance.inbox import TransferChoice, turn_into_transfer
+from aiberfinance.movements import Movement, read_movement
+from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]
 SUMMARY = "Traspaso a Efectivo: TIENDA EJEMPLO ES 37,41 € del 03/11 en Otros."
@@ -122,6 +127,33 @@ def test_a_transfer_is_not_corrected_into_splits(
     assert answer.status_code == 409
     assert answer.json() == {"detail": "Un traspaso no se corrige: deshazlo o bórralo."}
     assert movement(api, expense) == before
+
+
+def test_a_correction_that_read_the_expense_before_it_became_a_transfer_is_refused(
+    api: TestClient, capture: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expense = purchase(capture, "03/11", "37,41", "TIENDA EJEMPLO ES")
+
+    def read_then_transfer(store: Store, movement_id: int) -> Movement:
+        read = read_movement(store, movement_id)
+        monkeypatch.setattr("aiberfinance.inbox.read_movement", read_movement)
+        # The transfer commits between the correction's read and its write.
+        turn_into_transfer(
+            store, movement_id, TransferChoice(account="Efectivo"), datetime.now(), None
+        )
+        return read
+
+    monkeypatch.setattr("aiberfinance.inbox.read_movement", read_then_transfer)
+
+    answer = api.put(f"/api/movements/{expense}/splits", json={"category": "Otros"})
+
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": "Un traspaso no se corrige: deshazlo o bórralo."}
+    captured = movement(api, expense)
+    assert captured["splits"] == []
+    assert captured["status"] == "pending"
+    assert movement(api, captured["transfer"]["pair_id"])["status"] == "pending"
+    assert spent(api, "2026-11")["Otros"] == 0
 
 
 def test_the_refunds_of_an_expense_turned_into_a_transfer_go_back_to_pending_and_undo_restores_all(

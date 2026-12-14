@@ -239,6 +239,8 @@ def choose_split(
     )
     if outcome == "no_movement":  # deleted between the read and the choice
         raise NoSuchMovement("Ese movimiento no existe.")
+    if outcome == "transfer":  # turned into one between the read and the choice
+        raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
     if isinstance(outcome, int):
         return Change(change_id=outcome, summary=summary)
     problem, index = outcome
