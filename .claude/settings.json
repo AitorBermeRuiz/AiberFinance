@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"${f#\"$CLAUDE_PROJECT_DIR\"/}\" in service/*.py|scripts/*.py) out=$(uv run --locked --directory \"$CLAUDE_PROJECT_DIR/service\" mypy \"$f\" 2>&1) || { printf 'mypy found errors after this edit:\\n%s\\n' \"$out\" >&2; exit 2; };; esac"
+          }
+        ]
+      }
+    ]
+  }
+}
