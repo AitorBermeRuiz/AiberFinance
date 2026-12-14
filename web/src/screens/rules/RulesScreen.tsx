@@ -5,22 +5,36 @@ import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Rule = components["schemas"]["Rule"];
 type Category = components["schemas"]["Category"];
+type Asset = components["schemas"]["Asset"];
 type Change = components["schemas"]["Change"];
 type RuleChange = components["schemas"]["RuleChange"];
-// What the form writes; a new rule also says its kind, which a change keeps.
-type NewRule = Omit<components["schemas"]["NewRule"], "kind">;
+type NewRule = components["schemas"]["NewRule"];
+type Kind = NewRule["kind"];
 
-/** The owner's expense rules, each read as its sentence, and the form that creates one or
+const KINDS: [Kind, string][] = [
+  ["expense", "Gasto"],
+  ["income", "Ingreso"],
+  ["refund", "Reembolso"],
+];
+
+/** The owner's expense, income and refund rules, each read as its sentence, and the form that creates one or
  * edits the one chosen. */
 export function RulesScreen() {
   const [rules, readRules] = useRead("/api/rules", "No se han podido leer las reglas.");
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
+  const [assets] = useRead("/api/assets", "No se han podido leer los orígenes.");
   const [outcome, setOutcome] = useState("");
   // The rule the form edits; null while it creates one.
   const [editing, setEditing] = useState<Rule | null>(null);
   const busy = useWriting();
   const failed =
-    rules.state === "failed" ? rules.why : categories.state === "failed" ? categories.why : null;
+    rules.state === "failed"
+      ? rules.why
+      : categories.state === "failed"
+        ? categories.why
+        : assets.state === "failed"
+          ? assets.why
+          : null;
 
   // Whether the service made the change.
   async function change(sent: Promise<Written<Change | RuleChange> | null>) {
@@ -32,13 +46,12 @@ export function RulesScreen() {
     return "made" in answer;
   }
   const save = async (rule: NewRule) => {
+    // A change keeps the rule's kind: the service does not take it.
+    const { kind, ...fields } = rule;
     const made = await change(
       editing === null
-        ? write("POST", "/api/rules", "No se ha podido crear la regla.", {
-            kind: "expense",
-            ...rule,
-          })
-        : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", rule),
+        ? write("POST", "/api/rules", "No se ha podido crear la regla.", rule)
+        : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", fields),
     );
     if (made) setEditing(null);
     return made;
@@ -59,9 +72,13 @@ export function RulesScreen() {
           {rules.data.rules.map((rule) => (
             <li key={rule.id}>
               <span className="merchant wide">{rule.sentence}</span>
-              {/* A display name hides what the rule looks for in the merchant. */}
+              {/* A display name hides what the rule looks for in the merchant, or its contact. */}
               {rule.display_name && (
-                <span className="muted wide">Busca «{rule.match_text}» en el comercio</span>
+                <span className="muted wide">
+                  {rule.kind === "expense"
+                    ? `Busca «${rule.match_text}» en el comercio`
+                    : `Pagos de «${rule.match_text}»`}
+                </span>
               )}
               <div className="actions">
                 <button type="button" disabled={busy} onClick={() => setEditing(rule)}>
@@ -75,12 +92,13 @@ export function RulesScreen() {
           ))}
         </ul>
       )}
-      {categories.state === "read" && (
+      {categories.state === "read" && assets.state === "read" && (
         <RuleForm
           // A new form for each rule chosen, filled with it.
           key={editing?.id ?? "new"}
           rule={editing}
-          categories={categories.data.categories.filter((category) => category.kind === "expense")}
+          categories={categories.data.categories}
+          assets={assets.data.assets}
           onSave={save}
           onCancel={() => setEditing(null)}
           onOutcome={setOutcome}
@@ -94,31 +112,45 @@ export function RulesScreen() {
 function RuleForm({
   rule,
   categories,
+  assets,
   onSave,
   onCancel,
   onOutcome,
 }: {
   rule: Rule | null;
   categories: Category[];
+  assets: Asset[];
   onSave: (rule: NewRule) => Promise<boolean>;
   onCancel: () => void;
   onOutcome: (text: string) => void;
 }) {
-  const blank = { match_text: "", category: "", amount: "", display_name: "" };
+  const blank = {
+    kind: "expense" as Kind,
+    match_text: "",
+    category: "",
+    asset: "",
+    amount: "",
+    display_name: "",
+    refund_merchant: "",
+  };
   const [fields, setFields] = useState(
     rule === null
       ? blank
       : {
+          kind: rule.kind,
           match_text: rule.match_text,
           category: rule.category ?? "",
+          asset: rule.asset ?? "",
           // As typed: "12,40", without the sign or grouping formatCents shows.
           amount:
             rule.amount_cents === null ? "" : formatCents(rule.amount_cents).replace(/[^\d,]/g, ""),
           display_name: rule.display_name ?? "",
+          refund_merchant: rule.refund_merchant ?? "",
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
   const busy = useWriting();
+  const { kind } = fields;
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -127,13 +159,20 @@ function RuleForm({
       onOutcome("Escribe el importe en euros, como 12,40, o déjalo vacío.");
       return;
     }
-    // Every field, so an edit that empties the amount or the name clears it.
-    const made = await onSave({
+    // Every field of its kind, so an edit that empties one clears it.
+    const common = {
+      kind,
       match_text: fields.match_text,
-      category: fields.category,
       amount_cents: cents,
       display_name: fields.display_name || null,
-    });
+    };
+    const made = await onSave(
+      kind === "refund"
+        ? { ...common, refund_merchant: fields.refund_merchant }
+        : kind === "income"
+          ? { ...common, category: fields.category, asset: fields.asset || null }
+          : { ...common, category: fields.category },
+    );
     if (made) setFields(blank);
   }
 
@@ -144,8 +183,26 @@ function RuleForm({
       onSubmit={send}
     >
       <h2>{rule === null ? "Nueva regla" : "Editar regla"}</h2>
+      {/* A rule keeps its kind: only a new one chooses it. */}
+      {rule === null && (
+        <label>
+          Tipo de regla
+          <select
+            name="kind"
+            value={kind}
+            // Each kind has categories of its own.
+            onChange={(event) => set({ kind: event.currentTarget.value as Kind, category: "" })}
+          >
+            {KINDS.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
-        Texto del comercio
+        {kind === "expense" ? "Texto del comercio" : "Contacto"}
         <input
           name="match_text"
           required
@@ -153,32 +210,63 @@ function RuleForm({
           onChange={(event) => set({ match_text: event.currentTarget.value })}
         />
       </label>
-      <label>
-        Categoría
-        <select
-          name="category"
-          required
-          value={fields.category}
-          onChange={(event) => set({ category: event.currentTarget.value })}
-        >
-          <option value="">Elige una categoría</option>
-          {categories.map((category) => (
-            <option key={category.name} title={category.description}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {kind !== "refund" && (
+        <label>
+          Categoría
+          <select
+            name="category"
+            required
+            value={fields.category}
+            onChange={(event) => set({ category: event.currentTarget.value })}
+          >
+            <option value="">Elige una categoría</option>
+            {categories
+              .filter((category) => category.kind === kind)
+              .map((category) => (
+                <option key={category.name} title={category.description}>
+                  {category.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {kind === "income" && (
+        <label>
+          Origen
+          <select
+            name="asset"
+            value={fields.asset}
+            onChange={(event) => set({ asset: event.currentTarget.value })}
+          >
+            <option value="">Sin origen</option>
+            {assets.map((asset) => (
+              <option key={asset.id}>{asset.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Importe exacto
         <input
           name="amount"
           inputMode="decimal"
-          placeholder="Opcional, como 12,40"
+          required={kind === "refund"}
+          placeholder={kind === "refund" ? "Como 12,40" : "Opcional, como 12,40"}
           value={fields.amount}
           onChange={(event) => set({ amount: event.currentTarget.value })}
         />
       </label>
+      {kind === "refund" && (
+        <label>
+          Comercio del gasto que devuelve
+          <input
+            name="refund_merchant"
+            required
+            value={fields.refund_merchant}
+            onChange={(event) => set({ refund_merchant: event.currentTarget.value })}
+          />
+        </label>
+      )}
       <label>
         Nombre a mostrar
         <input
