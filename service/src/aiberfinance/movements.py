@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from aiberfinance.ai import AI
 from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
-from aiberfinance.proposals import propose_expense, propose_incoming_payment, reason
+from aiberfinance.incoming_payments import propose_incoming_payment
+from aiberfinance.proposals import propose_expense, reason
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -83,6 +84,7 @@ class Movement(BaseModel):
                     row["merchant"],
                     row["memo"],
                     proposed["refund_of"],
+                    proposed["refund_merchant"],
                 ),
                 alternative=alternative,
             )

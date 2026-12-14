@@ -7,8 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
+from aiberfinance.incoming_payments import propose_incoming_payment
+from aiberfinance.movements import describe, read_movement
 from aiberfinance.notice_reader import read_notice
-from aiberfinance.proposals import propose_expense, propose_incoming_payment
+from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
@@ -92,11 +94,20 @@ def capture_notice(
         parts=proposal.parts,
         basis=proposal.basis,
         rule_id=proposal.rule_id,
+        asset_id=proposal.asset_id,
         ai=proposal.ai,
         ai_parts=proposal.ai_parts,
-        status="pending" if proposal.rule_id is None else "confirmed",
+        # A rule's proposal that is not 'rule' still needs the owner: it waits.
+        status="confirmed" if proposal.basis == "rule" else "pending",
         created_at=now,
     )
+    if parsed.amount_cents < 0:  # the expense a refund rule's payments may wait for
+        expense = describe(read_movement(store, movement_id))
+        store.pay_back_waiting(
+            movement_id,
+            summary=f"Reembolso de {expense} por una regla tuya.",
+            changed_at=now,
+        )
     return CaptureAnswer(status="created", movement_id=movement_id)
 
 

@@ -48,6 +48,26 @@ class RulesStore(StoreBase):
             ).fetchone()
             return (found[0], found[2]) if found else None
 
+    def incoming_rule(self, contact: str, amount_cents: int) -> dict[str, Any] | None:
+        """The income or refund rule for a payment of that amount from contact, with
+        its id, kind, category, asset_id and refund_merchant: one with that amount
+        before one without; None when no rule does."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            found = connection.execute(
+                """
+                SELECT r.id, r.kind, k.name AS category, r.asset_id, r.refund_merchant
+                  FROM rule r LEFT JOIN category k ON k.id = r.category_id
+                 WHERE r.kind IN ('income', 'refund')
+                   AND casefold(r.match_text) = casefold(:contact)
+                   AND (r.amount_cents IS NULL OR r.amount_cents = :amount)
+                 ORDER BY r.amount_cents IS NOT NULL DESC
+                 LIMIT 1
+                """,
+                {"contact": contact, "amount": amount_cents},
+            ).fetchone()
+            return dict(found) if found else None
+
     def save_rule(
         self,
         rule_id: int | None,

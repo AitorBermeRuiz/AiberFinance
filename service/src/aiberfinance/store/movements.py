@@ -40,6 +40,7 @@ class MovementsStore(StoreBase):
         parts: list[tuple[int | None, int]] | None = None,
         basis: str | None,
         rule_id: int | None = None,
+        asset_id: int | None = None,
         ai: str | None = None,
         ai_parts: list[tuple[int | None, int]] | None = None,
         status: str,
@@ -51,7 +52,8 @@ class MovementsStore(StoreBase):
         expense. parts, for money in, are its splits instead: (expense id, cents)
         each, or (None, cents) of income in category. basis says why the code
         proposed it, and the splits are logged as its proposal, with the rule that
-        classified it if any; None for history entered without one. The proposal is
+        classified it if any; None for history entered without one. asset_id is the
+        asset of its income, rent. The proposal is
         the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
         the code's proposal, and ai_parts the AI's parts of money in beside it, as
         parts are, (None, cents) in Otros ingresos: each logged as proposals of their
@@ -88,9 +90,9 @@ class MovementsStore(StoreBase):
                 else:
                     split = connection.execute(
                         "INSERT INTO split (movement_id, amount_cents, kind, "
-                        "category_id) SELECT ?, ?, ?, id FROM category "
+                        "category_id, asset_id) SELECT ?, ?, ?, id, ? FROM category "
                         "WHERE name = ? AND kind = ?",
-                        (movement_id, cents, kind, category, kind),
+                        (movement_id, cents, kind, asset_id, category, kind),
                     )
                 if split.rowcount != 1:  # raising rolls the movement back too
                     raise LookupError(f"the store has no {kind} category {category!r}")
@@ -98,9 +100,10 @@ class MovementsStore(StoreBase):
             if basis is not None:
                 connection.execute(
                     "INSERT INTO proposal (movement_id, author, basis, rule_id, "
-                    "amount_cents, kind, category_id, refund_of_id, created_at) "
-                    "SELECT movement_id, ?, ?, ?, amount_cents, kind, "
-                    "category_id, refund_of_id, ? FROM split WHERE movement_id = ? "
+                    "amount_cents, kind, category_id, refund_of_id, asset_id, "
+                    "created_at) SELECT movement_id, ?, ?, ?, amount_cents, kind, "
+                    "category_id, refund_of_id, asset_id, ? FROM split "
+                    "WHERE movement_id = ? "
                     "ORDER BY id",
                     (
                         "ai" if basis in AI_BASES else "code",
@@ -168,6 +171,24 @@ class MovementsStore(StoreBase):
                  ORDER BY m.date DESC, m.time DESC, m.id DESC
                 """,
                 {"day": day.isoformat(), "amount": amount_cents},
+            )
+            return [dict(row) for row in rows]
+
+    def owed_refunds_of_asset(self, asset_id: int, day: date) -> list[dict[str, Any]]:
+        """The expenses in a category of the asset, dated up to day, still owed some
+        of their expected refund, the oldest first; each with its id and owed_cents."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                f"""
+                SELECT m.id, {OWED} AS owed_cents
+                  FROM movement m
+                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                  JOIN category k ON k.id = s.category_id
+                 WHERE k.asset_id = :asset AND m.date <= :day AND {OWED} > 0
+                 ORDER BY m.date, m.time, m.id
+                """,
+                {"asset": asset_id, "day": day.isoformat()},
             )
             return [dict(row) for row in rows]
 
@@ -319,7 +340,11 @@ class MovementsStore(StoreBase):
                                  'refund_of', (SELECT json_object(
                                      'who', coalesce(e.merchant, e.contact, e.memo),
                                      'date', e.date)
-                                   FROM movement e WHERE e.id = p.refund_of_id))
+                                   FROM movement e WHERE e.id = p.refund_of_id),
+                                 -- a waiting refund rule's merchant, as its
+                                 -- reason names it
+                                 'refund_merchant', (SELECT r.refund_merchant
+                                   FROM rule r WHERE r.id = p.rule_id))
                           FROM proposal p LEFT JOIN category k ON k.id = p.category_id
                          -- the code's latest, else the AI's
                          WHERE p.movement_id = m.id
