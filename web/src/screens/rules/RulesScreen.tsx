@@ -7,7 +7,8 @@ type Rule = components["schemas"]["Rule"];
 type Category = components["schemas"]["Category"];
 type Change = components["schemas"]["Change"];
 type RuleChange = components["schemas"]["RuleChange"];
-type NewRule = components["schemas"]["NewRule"];
+// What the form writes; a new rule also says its kind, which a change keeps.
+type NewRule = Omit<components["schemas"]["NewRule"], "kind">;
 
 /** The owner's expense rules, each read as its sentence, and the form that creates one or
  * edits the one chosen. */
@@ -33,7 +34,10 @@ export function RulesScreen() {
   const save = async (rule: NewRule) => {
     const made = await change(
       editing === null
-        ? write("POST", "/api/rules", "No se ha podido crear la regla.", rule)
+        ? write("POST", "/api/rules", "No se ha podido crear la regla.", {
+            kind: "expense",
+            ...rule,
+          })
         : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", rule),
     );
     if (made) setEditing(null);
@@ -106,7 +110,7 @@ function RuleForm({
       ? blank
       : {
           match_text: rule.match_text,
-          category: rule.category,
+          category: rule.category ?? "",
           // As typed: "12,40", without the sign or grouping formatCents shows.
           amount:
             rule.amount_cents === null ? "" : formatCents(rule.amount_cents).replace(/[^\d,]/g, ""),

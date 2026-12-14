@@ -527,14 +527,24 @@ export interface components {
         };
         /** NewRule */
         NewRule: {
+            /**
+             * Kind
+             * @default expense
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "refund";
             /** Match Text */
             match_text: string;
             /** Category */
-            category: string;
+            category?: string | null;
             /** Amount Cents */
             amount_cents?: number | null;
             /** Display Name */
             display_name?: string | null;
+            /** Asset */
+            asset?: string | null;
+            /** Refund Merchant */
+            refund_merchant?: string | null;
         };
         /** Notice */
         Notice: {
@@ -589,6 +599,11 @@ export interface components {
         Rule: {
             /** Id */
             id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "refund";
             /** Match Text */
             match_text: string;
             /** Amount Cents */
@@ -596,7 +611,11 @@ export interface components {
             /** Display Name */
             display_name: string | null;
             /** Category */
-            category: string;
+            category: string | null;
+            /** Asset */
+            asset: string | null;
+            /** Refund Merchant */
+            refund_merchant: string | null;
             /** Sentence */
             sentence: string;
         };
@@ -624,6 +643,10 @@ export interface components {
             amount_cents?: number | null;
             /** Display Name */
             display_name?: string | null;
+            /** Asset */
+            asset?: string | null;
+            /** Refund Merchant */
+            refund_merchant?: string | null;
         };
         /**
          * RuleSuggestion

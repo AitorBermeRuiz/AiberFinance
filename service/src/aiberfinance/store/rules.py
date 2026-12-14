@@ -1,4 +1,4 @@
-"""The owner's expense rules: which one classifies an expense, and writing them."""
+"""The owner's rules: which one classifies an expense, and writing them."""
 
 import sqlite3
 from datetime import datetime
@@ -23,15 +23,17 @@ _MOST_SPECIFIC = """
 
 class RulesStore(StoreBase):
     def rules(self) -> list[dict[str, Any]]:
-        """The expense rules, by the name the owner reads."""
+        """The owner's rules, by the name the owner reads."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 """
-                SELECT r.id, r.match_text, r.amount_cents, r.display_name,
-                       k.name AS category
-                  FROM rule r JOIN category k ON k.id = r.category_id
-                 WHERE r.kind = 'expense'
+                SELECT r.id, r.kind, r.match_text, r.amount_cents, r.display_name,
+                       k.name AS category, a.name AS asset, r.refund_merchant
+                  FROM rule r
+                  LEFT JOIN category k ON k.id = r.category_id
+                  LEFT JOIN asset a ON a.id = r.asset_id
+                 WHERE r.kind <> 'built_in'
                  ORDER BY casefold(coalesce(r.display_name, r.match_text)), r.id
                 """
             )
@@ -50,22 +52,30 @@ class RulesStore(StoreBase):
         self,
         rule_id: int | None,
         *,
+        kind: str,
         match_text: str,
         amount_cents: int | None,
         display_name: str | None,
-        category: str,
+        category: str | None,
+        asset: str | None,
+        refund_merchant: str | None,
         summary: str,
         changed_at: datetime,
-    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "collides"]:
-        """Create an expense rule, or change rule_id, and confirm the pending expenses
-        it matches, each in the category of the most specific rule that matches it;
-        confirmed ones are never touched. Logs the change for undo; (change id, rule
-        id, the movements it confirmed). Refused when another rule has the same text,
-        in any case, and amount."""
+    ) -> (
+        tuple[int, int, list[int]]
+        | Literal["no_rule", "no_category", "no_asset", "collides"]
+    ):
+        """Create a rule of that kind, or change rule_id, which keeps its kind. An
+        expense rule confirms the pending expenses it matches, each in the category of
+        the most specific rule that matches it; confirmed ones are never touched. Logs
+        the change for undo; (change id, rule id, the movements it confirmed). Refused
+        when another rule reads the same text, in any case, and amount: an expense
+        rule the merchant, an income or refund rule the contact."""
         try:
             return self._save_rule(
                 rule_id,
-                (match_text, amount_cents, display_name, category),
+                (kind, match_text, amount_cents, display_name, category),
+                (asset, refund_merchant),
                 summary,
                 changed_at,
             )
@@ -75,41 +85,56 @@ class RulesStore(StoreBase):
     def _save_rule(
         self,
         rule_id: int | None,
-        fields: tuple[str, int | None, str | None, str],
+        fields: tuple[str, str, int | None, str | None, str | None],
+        income_or_refund: tuple[str | None, str | None],
         summary: str,
         changed_at: datetime,
-    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category"]:
+    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "no_asset"]:
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
-            match_text, amount_cents, display_name, category = fields
+            kind, match_text, amount_cents, display_name, category = fields
+            asset, refund_merchant = income_or_refund
             chosen = connection.execute(
-                "SELECT id FROM category WHERE name = ? AND kind = 'expense'",
-                (category,),
+                "SELECT id FROM category WHERE name = ? AND kind = ?", (category, kind)
             ).fetchone()
-            if chosen is None:
+            if category is not None and chosen is None:
                 return "no_category"
-            values = (match_text, amount_cents, display_name, chosen["id"])
+            owned = connection.execute(
+                "SELECT id FROM asset WHERE name = ?", (asset,)
+            ).fetchone()
+            if asset is not None and owned is None:
+                return "no_asset"
+            values = (
+                match_text,
+                amount_cents,
+                display_name,
+                chosen and chosen["id"],
+                owned and owned["id"],
+                refund_merchant,
+            )
             if rule_id is None:
                 cursor = connection.execute(
                     "INSERT INTO rule (kind, match_text, amount_cents, display_name, "
-                    "category_id, created_at) VALUES ('expense', ?, ?, ?, ?, ?)",
-                    (*values, moment),
+                    "category_id, asset_id, refund_merchant, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (kind, *values, moment),
                 )
                 assert cursor.lastrowid is not None
                 rule_id = cursor.lastrowid
                 rule = {"id": rule_id}  # undo deletes a row logged by its id alone
             else:
                 found = connection.execute(
-                    "SELECT * FROM rule WHERE id = ? AND kind = 'expense'", (rule_id,)
+                    "SELECT * FROM rule WHERE id = ? AND kind = ?", (rule_id, kind)
                 ).fetchone()
                 if found is None:
                     return "no_rule"
                 rule = dict(found)
                 connection.execute(
                     "UPDATE rule SET match_text = ?, amount_cents = ?, "
-                    "display_name = ?, category_id = ? WHERE id = ?",
+                    "display_name = ?, category_id = ?, asset_id = ?, "
+                    "refund_merchant = ? WHERE id = ?",
                     (*values, rule_id),
                 )
             if _rules_collide(connection):
@@ -125,12 +150,12 @@ class RulesStore(StoreBase):
                 SELECT m.*, s.id AS split_id
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                 WHERE m.status = 'pending'
+                 WHERE :kind = 'expense' AND m.status = 'pending'
                    AND instr(casefold(m.merchant), casefold(:text)) > 0
                    AND (:amount IS NULL OR :amount = -m.amount_cents)
                  ORDER BY m.id
                 """,
-                {"text": match_text, "amount": amount_cents},
+                {"kind": kind, "text": match_text, "amount": amount_cents},
             ).fetchall()
             for row in matched:
                 movement = dict(row)
@@ -173,14 +198,14 @@ class RulesStore(StoreBase):
     def delete_rule(
         self, rule_id: int, *, summary: str, changed_at: datetime
     ) -> int | None:
-        """Delete an expense rule and log it, with the proposals that name it (they
+        """Delete an owner's rule and log it, with the proposals that name it (they
         stop naming it), for undo; the change id, or None when there is no such rule.
         Its movements stay as they are."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             rule = connection.execute(
-                "SELECT * FROM rule WHERE id = ? AND kind = 'expense'", (rule_id,)
+                "SELECT * FROM rule WHERE id = ? AND kind <> 'built_in'", (rule_id,)
             ).fetchone()
             if rule is None:
                 return None
