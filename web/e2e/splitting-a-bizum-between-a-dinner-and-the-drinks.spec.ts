@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { formatCents } from "../src/format/cents.ts";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, capturePurchase, hold } from "./service.ts";
+import { captureNotice, capturePurchase, hold, todayAt } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once, and a payment is proposed as
 // the refund of the latest expense of the 30 days it fits in. Each size's Bizum is bigger than
 // any other spec's purchase, and the Mac's is bigger than the iPhone's whole dinner, bought a
-// minute later: each is proposed as the refund of its own dinner. The latest purchases of the
-// day are another spec's, so no other payment lands on these.
+// minute later: each is proposed as the refund of its own dinner. Each Bizum arrives the minute
+// of its purchases, which no other spec uses: its dinner is the last expense before it, so it is
+// not split among consecutive expenses. The latest purchases of the day are another spec's, so
+// no other payment lands on these.
 const SIZES = {
   iphone: {
-    time: "00:01",
+    time: "00:03",
     dinner: "2736,00",
     drinks: "684,00",
     paid: "2280,00",
@@ -24,7 +26,7 @@ const SIZES = {
     parts: { dinner: 177000, drinks: 51000 },
   },
   mac: {
-    time: "00:00",
+    time: "00:02",
     dinner: "3420,00",
     drinks: "855,00",
     paid: "2850,00",
@@ -51,6 +53,7 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   const bizumId = await captureNotice(
     request,
     `Has recibido un Bizum de ${size.paid}  EUR de Ana López G. por ${memo}`,
+    todayAt(size.time),
   );
   const paid = formatCents(size.paidCents);
 

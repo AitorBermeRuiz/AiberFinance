@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { captureNotice, todayAt } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
@@ -58,7 +59,12 @@ test("a received Bizum is proposed as the refund of a purchase, confirmed, and l
     `Openbank info: pago con tu tarjeta **0000 el ${today} ${size.time} por ${size.paid} EUR en ${size.merchant}.`,
   );
   const before = await spent(request, size.category);
-  await capture(request, `Has recibido un Bizum de ${size.back}  EUR de Ana López G. por ${memo}`);
+  // It arrives the minute of the purchase: the purchase is the last expense before it.
+  await captureNotice(
+    request,
+    `Has recibido un Bizum de ${size.back}  EUR de Ana López G. por ${memo}`,
+    todayAt(size.time),
+  );
 
   await page.goto("/");
   const row = page

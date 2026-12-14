@@ -68,7 +68,7 @@ def capture_notice(
         )
         if parsed.amount_cents < 0
         else propose_incoming_payment(
-            store, day=parsed.date, amount_cents=parsed.amount_cents
+            store, day=parsed.date, amount_cents=parsed.amount_cents, time=parsed.time
         )
     )
     movement_id = store.add_movement(
@@ -83,6 +83,7 @@ def capture_notice(
         memo=memo,
         category=proposal.category,
         refund_of=proposal.refund_of,
+        parts=proposal.parts,
         basis=proposal.basis,
         rule_id=proposal.rule_id,
         ai=proposal.ai,
