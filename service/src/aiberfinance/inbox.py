@@ -15,6 +15,7 @@ from aiberfinance.movements import (
     describe,
     euros,
     on_claim,
+    on_removal,
     read_movement,
 )
 from aiberfinance.proposals import OTROS_INGRESOS
@@ -96,6 +97,14 @@ class PaymentSplit(BaseModel):
     candidates: list[Candidate]
     parts: list[Part]
     split_cents: int  # what the parts sum
+
+
+class TransferChoice(BaseModel):
+    """The other account of a transfer: the app creates the other side there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    account: str
 
 
 class ExpectedRefund(BaseModel):
@@ -184,6 +193,8 @@ def choose_split(
     """Correcting confirms: the movement becomes what the owner chose, pending or
     not, all of it or, for money in, in parts that sum it."""
     chosen = read_movement(store, movement_id)
+    if chosen.transfer:
+        raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
     if choice.parts is None:
         if choice.refund_of is not None and chosen.amount_cents < 0:
             raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
@@ -257,6 +268,37 @@ def choose_split(
         f"{euros(expense['remaining_cents'])} por devolver: no cabe un reembolso de "
         f"{euros(part.amount_cents)}."
     )
+
+
+def turn_into_transfer(
+    store: Store,
+    movement_id: int,
+    choice: TransferChoice,
+    now: datetime,
+    ai: AI | None,
+) -> Change:
+    """The refunds of an expense go back to pending with a new proposal, as when it
+    is deleted; undo puts everything back."""
+    movement = read_movement(store, movement_id)
+    account = next((a for a in store.accounts() if a["name"] == choice.account), None)
+    if account is None:
+        raise InvalidChoice(f"No hay ninguna cuenta «{choice.account}».")
+    if account["name"] == movement.account:
+        raise InvalidChoice("Un traspaso va a otra cuenta, no a la suya.")
+    toward = "a" if movement.amount_cents < 0 else "desde"
+    summary = f"Traspaso {toward} {choice.account}: {describe(movement)}."
+    outcome = store.turn_into_transfer(
+        movement_id,
+        account_id=account["id"],
+        summary=summary,
+        changed_at=now,
+        redirect=on_removal(ai),
+    )
+    if outcome == "no_movement":  # deleted between the read and the transfer
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if outcome == "is_transfer":
+        raise CannotChoose("Ese movimiento ya es un traspaso.")
+    return Change(change_id=outcome, summary=summary)
 
 
 def expect_refund(

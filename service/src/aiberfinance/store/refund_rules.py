@@ -53,7 +53,7 @@ def pay_back_waiting(
         """
         SELECT p.id, p.date, p.time, p.amount_cents, p.memo, p.contact
           FROM movement e JOIN movement p ON p.status = 'pending'
-           AND p.amount_cents > 0
+           AND p.amount_cents > 0 AND p.pair_id IS NULL  -- a transfer side pays none
            AND p.date BETWEEN date(e.date, '-30 days') AND date(e.date, '+30 days')
           LEFT JOIN rule r ON r.kind = 'refund'
            AND casefold(p.contact) = casefold(r.match_text)

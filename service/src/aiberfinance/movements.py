@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from functools import partial
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,7 @@ from aiberfinance.store.refund_rules import (
     redirect_refunds,
     revisit_claims,
 )
+from aiberfinance.store.removals import Redirect
 from aiberfinance.trimming import trimmed
 
 
@@ -53,6 +54,13 @@ class MovementProposal(BaseModel):
     alternative: Alternative | SplitAlternative | None
 
 
+class Transfer(BaseModel):
+    pair_id: int  # the other side
+    other_account: str
+    direction: Literal["out", "in"]  # this side's: money out of or into its account
+    side: Literal["captured", "created"]  # created by the app, as ADR 0003 says
+
+
 class Movement(BaseModel):
     id: int
     account: str
@@ -65,7 +73,8 @@ class Movement(BaseModel):
     memo: str | None
     status: str
     note: str | None  # the owner's, when choosing
-    splits: list[Split]
+    splits: list[Split]  # none for a transfer side
+    transfer: Transfer | None
     proposal: MovementProposal | None  # none for history entered without one
     # An expense's: what its refunds pay back, pending ones too, and what is left.
     refunded_cents: int | None
@@ -111,6 +120,10 @@ class InvalidEntry(Exception):
     pass
 
 
+class CannotDelete(Exception):
+    pass
+
+
 class HandEntry(BaseModel):
     """What the owner types with "+". A chosen category confirms it; without one it
     waits in the inbox with a proposal."""
@@ -145,6 +158,10 @@ def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Pr
 
 def on_claim(ai: AI | None) -> Claims:
     return partial(revisit_claims, propose=partial(propose_again, ai=ai))
+
+
+def on_removal(ai: AI | None) -> Redirect:
+    return partial(redirect_refunds, propose=partial(propose_again, ai=ai))
 
 
 def on_arrival(
@@ -244,12 +261,14 @@ def delete_movement(
     store: Store, movement_id: int, now: datetime, ai: AI | None = None
 ) -> Change:
     """For a movement that never existed: it stops counting, and undo puts it back."""
-    summary = f"Borrado {describe(read_movement(store, movement_id))}."
+    deleted = read_movement(store, movement_id)
+    if deleted.transfer and deleted.transfer.side == "created":
+        raise CannotDelete(
+            "Ese lado del traspaso lo creó la app: se borra con su pareja."
+        )
+    summary = f"Borrado {describe(deleted)}."
     change_id = store.delete(
-        movement_id,
-        summary=summary,
-        changed_at=now,
-        redirect=partial(redirect_refunds, propose=partial(propose_again, ai=ai)),
+        movement_id, summary=summary, changed_at=now, redirect=on_removal(ai)
     )
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
@@ -263,7 +282,9 @@ def describe(movement: Movement) -> str:
         movement.merchant or movement.contact or movement.memo,
         movement.amount_cents,
         date.fromisoformat(movement.date),
-        [s.category for s in movement.splits],
+        [f"Traspaso con {movement.transfer.other_account}"]
+        if movement.transfer
+        else [s.category for s in movement.splits],
     )
 
 

@@ -203,8 +203,9 @@ class MovementsStore(StoreBase):
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:
-        """Pending movements, oldest first, each with its splits."""
-        return self._movements("m.status = 'pending'", ())
+        """Pending movements, oldest first, each with its splits; not the created side
+        of a transfer, which waits with its pair."""
+        return self._movements("m.status = 'pending' AND m.source <> 'created'", ())
 
     def movement(self, movement_id: int) -> dict[str, Any] | None:
         """One movement with its splits, as pending_movements gives them; None when
@@ -382,7 +383,15 @@ class MovementsStore(StoreBase):
                                           WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
                             THEN {REFUNDED} END AS refunded_cents,
-                       m.expected_refund_cents, {OWED} AS owed_cents
+                       m.expected_refund_cents, {OWED} AS owed_cents,
+                       (SELECT json_object(
+                                 'pair_id', o.id, 'other_account', oa.name,
+                                 'direction', CASE WHEN m.amount_cents < 0
+                                                   THEN 'out' ELSE 'in' END,
+                                 'side', CASE WHEN m.source = 'created'
+                                              THEN 'created' ELSE 'captured' END)
+                          FROM movement o JOIN account oa ON oa.id = o.account_id
+                         WHERE o.id = m.pair_id) AS transfer
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id
@@ -396,6 +405,7 @@ class MovementsStore(StoreBase):
                 | {
                     "splits": json.loads(row["splits"]),
                     "proposal": row["proposal"] and json.loads(row["proposal"]),
+                    "transfer": row["transfer"] and json.loads(row["transfer"]),
                 }
                 for row in rows
             ]

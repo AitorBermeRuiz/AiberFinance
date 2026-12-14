@@ -30,6 +30,7 @@ def test_a_hand_entry_with_its_category_is_born_confirmed_and_counts_in_the_budg
         "memo": "Cena con amigos",
         "status": "confirmed",
         "note": None,
+        "transfer": None,
         "splits": [
             {
                 "amount_cents": 1240,

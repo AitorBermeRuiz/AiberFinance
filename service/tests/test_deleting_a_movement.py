@@ -225,6 +225,44 @@ def test_a_replacement_selected_by_rule_still_needs_confirmation_after_deletion(
     assert movement(api, payment)["status"] == "confirmed"
 
 
+def test_deleting_a_transfer_side_deletes_its_created_side_and_undo_brings_both_back(
+    api: TestClient, capture: Capture
+) -> None:
+    expense = purchase(capture, "03/11", "37,41", "TIENDA EJEMPLO ES")
+    api.put(f"/api/movements/{expense}/transfer", json={"account": "Efectivo"})
+    captured = movement(api, expense)
+    created = movement(api, captured["transfer"]["pair_id"])
+
+    answer = api.delete(f"/api/movements/{expense}")
+
+    assert answer.status_code == 200
+    assert answer.json()["summary"] == (
+        "Borrado TIENDA EJEMPLO ES 37,41 € del 03/11 en Traspaso con Efectivo."
+    )
+    assert api.get(f"/api/movements/{expense}").status_code == 404
+    assert api.get(f"/api/movements/{created['id']}").status_code == 404
+    undone = api.post(f"/api/changes/{answer.json()['change_id']}/undo")
+    assert undone.status_code == 200
+    assert movement(api, expense) == captured
+    assert movement(api, created["id"]) == created
+
+
+def test_deleting_the_created_side_of_a_transfer_is_refused(
+    api: TestClient, capture: Capture
+) -> None:
+    expense = purchase(capture, "03/11", "37,41", "TIENDA EJEMPLO ES")
+    api.put(f"/api/movements/{expense}/transfer", json={"account": "Efectivo"})
+    created = movement(api, expense)["transfer"]["pair_id"]
+
+    answer = api.delete(f"/api/movements/{created}")
+
+    assert answer.status_code == 409
+    assert answer.json() == {
+        "detail": "Ese lado del traspaso lo creó la app: se borra con su pareja."
+    }
+    assert movement(api, created)["transfer"]["pair_id"] == expense
+
+
 def test_undoing_a_delete_gives_back_the_expense_a_refund_was_proposed_for(
     api: TestClient, capture: Capture
 ) -> None:

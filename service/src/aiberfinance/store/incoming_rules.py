@@ -69,7 +69,7 @@ def give_pending_payments(
     payments = connection.execute(
         """
         SELECT id, date, amount_cents, contact FROM movement
-         WHERE status = 'pending' AND amount_cents > 0
+         WHERE status = 'pending' AND amount_cents > 0 AND pair_id IS NULL
            AND casefold(contact) = casefold(:text)
            AND (:amount IS NULL OR amount_cents = :amount)
          ORDER BY date, time, id

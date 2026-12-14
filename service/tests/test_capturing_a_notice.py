@@ -55,6 +55,7 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "memo": None,
                 "status": "pending",
                 "note": None,
+                "transfer": None,
                 "splits": [
                     {
                         "amount_cents": 1240,
@@ -92,6 +93,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             "memo": "Cena",
             "status": "pending",
             "note": None,
+            "transfer": None,
             "splits": [
                 {
                     "amount_cents": 2500,
@@ -197,6 +199,7 @@ def test_every_other_openbank_movement_is_pending_in_the_openbank_account(
             "memo": None,
             "status": "pending",
             "note": None,
+            "transfer": None,
             **movement,
         }
     ]

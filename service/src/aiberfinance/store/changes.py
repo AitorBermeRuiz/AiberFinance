@@ -21,8 +21,8 @@ class ChangesStore(StoreBase):
     def confirm(
         self, movement_id: int, *, summary: str, changed_at: datetime, claims: Claims
     ) -> int | None:
-        """Confirm a pending movement and log the change for undo; the change id, or
-        None when the movement is not pending."""
+        """Confirm a pending movement, and the other side of a transfer with it, and
+        log the change for undo; the change id, or None when it is not pending."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             # The write lock from the start, so nothing changes the row once read.
@@ -33,10 +33,18 @@ class ChangesStore(StoreBase):
             ).fetchone()
             if row is None:
                 return None
+            pair = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (row["pair_id"],)
+            ).fetchall()
             connection.execute(
-                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
+                "UPDATE movement SET status = 'confirmed' WHERE id IN (?, ?)",
+                (movement_id, row["pair_id"]),
             )
-            before = {"movement": [dict(row)], "split": [], "proposal": []}
+            before = {
+                "movement": [dict(row), *map(dict, pair)],
+                "split": [],
+                "proposal": [],
+            }
             if row["amount_cents"] > 0:
                 claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "confirm", summary, before, changed_at)
@@ -141,35 +149,6 @@ class ChangesStore(StoreBase):
                 claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "correct", summary, before, changed_at)
 
-    def delete(
-        self,
-        movement_id: int,
-        *,
-        summary: str,
-        changed_at: datetime,
-        redirect: Callable[
-            [sqlite3.Connection, int, datetime, dict[str, list[dict[str, Any]]]], None
-        ],
-    ) -> int | None:
-        """Delete a movement and redirect its refunds in one undoable change."""
-        # shortcut: a transfer pair pointing at it fails the foreign key; handle it
-        # when transfers create such rows.
-        with self._connect() as connection, connection:  # the second commits all
-            connection.row_factory = sqlite3.Row
-            connection.execute("BEGIN IMMEDIATE")
-            before = _rows_of(connection, movement_id)
-            if not before["movement"]:
-                return None
-            if before["movement"][0]["amount_cents"] < 0:
-                # The search must no longer see this expense, even before its
-                # refunds have moved and the foreign key allows deletion.
-                connection.execute(
-                    "DELETE FROM split WHERE movement_id = ?", (movement_id,)
-                )
-            redirect(connection, movement_id, changed_at, before)
-            connection.execute("DELETE FROM movement WHERE id = ?", (movement_id,))
-            return _log_change(connection, "delete", summary, before, changed_at)
-
     def change(self, change_id: int) -> dict[str, Any] | None:
         """One change log entry without its rows; None when there is no such change."""
         with self._connect() as connection:
@@ -231,6 +210,8 @@ class ChangesStore(StoreBase):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
+            # Until commit: the two sides of a transfer come back pointing at each other.
+            connection.execute("PRAGMA defer_foreign_keys = ON")
             action, undone_at, before_json = connection.execute(
                 "SELECT action, undone_at, before_json FROM change_log WHERE id = ?",
                 (change_id,),
@@ -263,10 +244,11 @@ class ChangesStore(StoreBase):
                 SELECT 1 FROM json_each(?, '$.split') logged
                  WHERE logged.value ->> '$.refund_of_id' IS NOT NULL
                    AND logged.value ->> '$.refund_of_id'
-                       NOT IN (SELECT id FROM movement
+                       NOT IN (SELECT id FROM movement WHERE pair_id IS NULL
                                UNION ALL
                                SELECT value ->> '$.id' FROM json_each(?, '$.movement')
-                                WHERE value ->> '$.amount_cents' < 0)
+                                WHERE value ->> '$.amount_cents' < 0
+                                  AND value ->> '$.pair_id' IS NULL)
                 """,
                 (before_json, before_json),
             ).fetchone():

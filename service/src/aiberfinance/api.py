@@ -42,13 +42,16 @@ from aiberfinance.inbox import (
     NotPending,
     PaymentSplit,
     SplitChoice,
+    TransferChoice,
     choose_split,
     confirm_movement,
     expect_refund,
     propose_split,
     read_inbox,
+    turn_into_transfer,
 )
 from aiberfinance.movements import (
+    CannotDelete,
     HandEntry,
     InvalidEntry,
     Movement,
@@ -91,6 +94,7 @@ REFUSALS: dict[type[Exception], int] = {
     NotPending: 409,
     CannotChoose: 409,
     CannotUndo: 409,
+    CannotDelete: 409,
     RuleCollides: 409,
     NoRuleFor: 409,
     InvalidChoice: 422,
@@ -219,6 +223,10 @@ def create_app(
     @app.put("/api/movements/{movement_id}/splits")
     def choose(movement_id: Id, choice: SplitChoice) -> Change:
         return choose_split(store, movement_id, choice, now(), ai)
+
+    @app.put("/api/movements/{movement_id}/transfer")
+    def make_transfer(movement_id: Id, choice: TransferChoice) -> Change:
+        return turn_into_transfer(store, movement_id, choice, now(), ai)
 
     @app.put("/api/movements/{movement_id}/expected-refund")
     def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
