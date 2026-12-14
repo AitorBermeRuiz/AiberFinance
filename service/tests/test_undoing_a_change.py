@@ -175,7 +175,8 @@ def test_undo_never_refunds_an_expense_beyond_its_amount(
     corrected = api.put(
         f"/api/movements/{first}/splits", json={"category": "Otros ingresos"}
     ).json()["change_id"]
-    capture(BIZUM_RECEIVED)  # now the refund of the dinner: 15 € left
+    # From someone else, so memory does not take it: the dinner's refund, 15 € left.
+    capture(BIZUM_RECEIVED.replace("Ana López G.", "Luis Pérez M."))
 
     answer = api.post(f"/api/changes/{corrected}/undo")
 
