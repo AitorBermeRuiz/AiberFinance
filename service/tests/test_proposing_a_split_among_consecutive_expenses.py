@@ -157,6 +157,25 @@ def test_a_payment_that_fits_in_the_last_expense_goes_there(
     assert movement["proposal"]["basis"] == "search"
 
 
+def test_a_payment_that_fits_in_a_later_expense_under_5_euros_is_not_split(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    expense(capture, ai, "04/11 21:00", "10,37", "RESTAURANTE EJEMPLO ES", "Ocio")
+    expense(capture, ai, "04/11 22:00", "10,61", "BAR EJEMPLO ES", "Ocio")
+    api.post(  # pays back the bar but 1,01 €
+        "/api/movements",
+        json={"account": "Efectivo", "amount_cents": 960, "date": "2026-11-04"},
+    )
+    bus = expense(capture, ai, "04/11 23:00", "4,13", "BUS EJEMPLO ES", "Transporte")
+
+    small = BIZUM_RECEIVED.replace("25,00", "2,87")
+    payment = capture(small).json()["movement_id"]
+
+    movement = api.get(f"/api/movements/{payment}").json()
+    assert movement["splits"] == [refund(bus, 287)]  # the latest it fits
+    assert movement["proposal"]["basis"] == "search"
+
+
 def test_a_payment_that_fits_in_none_is_proposed_as_before(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:

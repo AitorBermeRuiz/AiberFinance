@@ -231,14 +231,17 @@ def _consecutive_expenses(
     with 3 hours or less between one and the next; a cheaper one neither joins nor
     cuts. When the payment does not fit in the last but fits in what they all have
     left, split among them as the owner's split would."""
-    expenses = [
+    before = [
         e
         for e in store.recent_expenses(day)
-        if e["cost_cents"] >= 500
         # the same day, a later time: it came after the payment
-        and not (e["date"] == day.isoformat() and time and (e["time"] or "") > time)
+        if not (e["date"] == day.isoformat() and time and (e["time"] or "") > time)
     ]
-    if not expenses or expenses[0]["remaining_cents"] >= amount_cents:
+    expenses = [e for e in before if e["cost_cents"] >= 500]
+    # A cheaper last expense the payment fits in also lets the order go on.
+    if not expenses or any(
+        e["remaining_cents"] >= amount_cents for e in (before[0], expenses[0])
+    ):
         # Nothing before it, or it fits in the last: the order goes on, so the AI and
         # the latest expense it fits decide, as the prototype did. This step splits.
         return None
