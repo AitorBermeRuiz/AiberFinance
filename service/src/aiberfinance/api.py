@@ -16,6 +16,7 @@ from pydantic import BaseModel, StringConstraints
 from aiberfinance.accounts import Accounts, read_accounts
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
+from aiberfinance.assets import Assets, read_assets
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
@@ -252,6 +253,10 @@ def create_app(
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:
         return read_accounts(store)
+
+    @app.get("/api/assets")
+    def get_assets() -> Assets:
+        return read_assets(store)
 
     @app.get("/api/categories")
     def get_categories() -> Categories:

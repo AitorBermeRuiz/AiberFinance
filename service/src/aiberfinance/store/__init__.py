@@ -2,6 +2,7 @@
 per area; Store gathers them behind one object."""
 
 from aiberfinance.store.accounts import AccountsStore
+from aiberfinance.store.assets import AssetsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.movements import MovementsStore
@@ -12,6 +13,7 @@ from aiberfinance.store.rules import RulesStore
 
 class Store(
     AccountsStore,
+    AssetsStore,
     BudgetStore,
     ChangesStore,
     MovementsStore,
