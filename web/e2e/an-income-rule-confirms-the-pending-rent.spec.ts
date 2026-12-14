@@ -6,8 +6,11 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: a tenant only this project's payment has.
-  const tenant = `Inquilina Ejemplo ${testInfo.project.name}`;
+  // Every spec, screen size and run shares one store: a tenant and a friend only this project's
+  // run has, so the rules a failed run left behind never meet them. Letters only: the capture
+  // trims numbers from a contact.
+  const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
+  const tenant = `Inquilina Ejemplo ${run}`;
   await captureNotice(request, `Has recibido un Bizum de 640,00  EUR de ${tenant} por Alquiler`);
   await page.goto("/");
   const pending = page
@@ -33,7 +36,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   await expect(rules.filter({ hasText: rent })).toBeVisible();
 
   // A refund rule asks for the merchant whose expense it pays back, and no category.
-  const friend = `Amiga Ejemplo ${testInfo.project.name}`;
+  const friend = `Amiga Ejemplo ${run}`;
   await page.getByLabel("Tipo de regla").selectOption("Reembolso");
   await expect(page.getByLabel("Categoría")).toHaveCount(0);
   await page.getByLabel("Contacto").fill(friend);
@@ -48,7 +51,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   await expect(page.getByRole("status").first()).not.toHaveText("Leyendo…");
   await expect(pending).toHaveCount(0);
 
-  // Gone, so another run starts with neither rule.
+  // Gone, so the store keeps no rule of this run.
   await page.getByRole("button", { name: "Reglas" }).click();
   for (const sentence of [rent, payback]) {
     await rules.filter({ hasText: sentence }).getByRole("button", { name: "Borrar" }).click();

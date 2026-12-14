@@ -92,13 +92,14 @@ export function RulesScreen() {
           ))}
         </ul>
       )}
-      {categories.state === "read" && assets.state === "read" && (
+      {categories.state === "read" && (
         <RuleForm
           // A new form for each rule chosen, filled with it.
           key={editing?.id ?? "new"}
           rule={editing}
           categories={categories.data.categories}
-          assets={assets.data.assets}
+          // Origen offers none until the assets arrive: every other rule needs none.
+          assets={assets.state === "read" ? assets.data.assets : []}
           onSave={save}
           onCancel={() => setEditing(null)}
           onOutcome={setOutcome}
