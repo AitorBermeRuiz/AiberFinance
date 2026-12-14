@@ -22,6 +22,64 @@ OWED_BESIDES = f"max(m.expected_refund_cents - {REFUNDED_BESIDES}, 0)"
 AI_BASES = ("ai", "ai_split", "memo_amounts")
 
 
+def write_splits(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    kind: str,
+    category: str | None,
+    refund_of: int | None,
+    parts: list[tuple[int | None, int]] | None,
+    amount_cents: int,
+    asset_id: int | None,
+) -> sqlite3.Cursor:
+    """Write a movement's splits as add_movement describes them; the last one's
+    cursor. Raises LookupError, rolling the transaction back, for no such category."""
+    for expense, cents in parts or [(refund_of, abs(amount_cents))]:
+        if expense is not None:
+            split = connection.execute(
+                "INSERT INTO split (movement_id, amount_cents, kind, "
+                "refund_of_id) VALUES (?, ?, 'refund', ?)",
+                (movement_id, cents, expense),
+            )
+        else:
+            split = connection.execute(
+                "INSERT INTO split (movement_id, amount_cents, kind, "
+                "category_id, asset_id) SELECT ?, ?, ?, id, ? FROM category "
+                "WHERE name = ? AND kind = ?",
+                (movement_id, cents, kind, asset_id, category, kind),
+            )
+        if split.rowcount != 1:  # raising rolls the movement back too
+            raise LookupError(f"the store has no {kind} category {category!r}")
+    return split
+
+
+def log_proposal(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    author: str,
+    basis: str,
+    rule_id: int | None,
+    created: str,
+) -> list[int]:
+    """Log a movement's splits as one proposal each; their ids."""
+    cursor = connection.execute(
+        "INSERT INTO proposal (movement_id, author, basis, rule_id, "
+        "amount_cents, kind, category_id, refund_of_id, asset_id, "
+        "created_at) SELECT movement_id, ?, ?, ?, amount_cents, kind, "
+        "category_id, refund_of_id, asset_id, ? FROM split "
+        "WHERE movement_id = ? "
+        "ORDER BY id",
+        (author, basis, rule_id, created, movement_id),
+    )
+    return [
+        id_
+        for (id_,) in connection.execute(
+            "SELECT id FROM proposal WHERE movement_id = ? ORDER BY id DESC LIMIT ?",
+            (movement_id, cursor.rowcount),
+        )
+    ]
+
+
 class MovementsStore(StoreBase):
     def add_movement(
         self,
@@ -80,39 +138,20 @@ class MovementsStore(StoreBase):
             )
             movement_id = cursor.lastrowid
             assert movement_id is not None
-            for expense, cents in parts or [(refund_of, abs(amount_cents))]:
-                if expense is not None:
-                    split = connection.execute(
-                        "INSERT INTO split (movement_id, amount_cents, kind, "
-                        "refund_of_id) VALUES (?, ?, 'refund', ?)",
-                        (movement_id, cents, expense),
-                    )
-                else:
-                    split = connection.execute(
-                        "INSERT INTO split (movement_id, amount_cents, kind, "
-                        "category_id, asset_id) SELECT ?, ?, ?, id, ? FROM category "
-                        "WHERE name = ? AND kind = ?",
-                        (movement_id, cents, kind, asset_id, category, kind),
-                    )
-                if split.rowcount != 1:  # raising rolls the movement back too
-                    raise LookupError(f"the store has no {kind} category {category!r}")
+            split = write_splits(
+                connection,
+                movement_id,
+                kind,
+                category,
+                refund_of,
+                parts,
+                amount_cents,
+                asset_id,
+            )
             created = created_at.strftime("%Y-%m-%d %H:%M")
             if basis is not None:
-                connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, rule_id, "
-                    "amount_cents, kind, category_id, refund_of_id, asset_id, "
-                    "created_at) SELECT movement_id, ?, ?, ?, amount_cents, kind, "
-                    "category_id, refund_of_id, asset_id, ? FROM split "
-                    "WHERE movement_id = ? "
-                    "ORDER BY id",
-                    (
-                        "ai" if basis in AI_BASES else "code",
-                        basis,
-                        rule_id,
-                        created,
-                        movement_id,
-                    ),
-                )
+                author = "ai" if basis in AI_BASES else "code"
+                log_proposal(connection, movement_id, author, basis, rule_id, created)
             if ai is not None:
                 connection.execute(
                     "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
@@ -149,48 +188,6 @@ class MovementsStore(StoreBase):
         there is no such movement."""
         found = self._movements("m.id = ?", (movement_id,))
         return found[0] if found else None
-
-    def refund_candidates(self, day: date, amount_cents: int) -> list[dict[str, Any]]:
-        """The expenses an incoming payment of this day and amount can pay back, the
-        latest first: dated in the 30 days before it, with at least that much left once
-        the refunds already pointing at them, pending ones too, are taken off. Each
-        with its id, merchant, owed_cents (what it is still owed of its expected
-        refund, None when it is not marked) and of_asset (its category belongs to an
-        asset)."""
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = connection.execute(
-                f"""
-                SELECT m.id, m.merchant, {OWED} AS owed_cents,
-                       k.asset_id IS NOT NULL AS of_asset
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                  JOIN category k ON k.id = s.category_id
-                 WHERE m.date BETWEEN date(:day, '-30 days') AND :day
-                   AND -m.amount_cents - {REFUNDED} >= :amount
-                 ORDER BY m.date DESC, m.time DESC, m.id DESC
-                """,
-                {"day": day.isoformat(), "amount": amount_cents},
-            )
-            return [dict(row) for row in rows]
-
-    def owed_refunds_of_asset(self, asset_id: int, day: date) -> list[dict[str, Any]]:
-        """The expenses in a category of the asset, dated up to day, still owed some
-        of their expected refund, the oldest first; each with its id and owed_cents."""
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = connection.execute(
-                f"""
-                SELECT m.id, {OWED} AS owed_cents
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                  JOIN category k ON k.id = s.category_id
-                 WHERE k.asset_id = :asset AND m.date <= :day AND {OWED} > 0
-                 ORDER BY m.date, m.time, m.id
-                """,
-                {"asset": asset_id, "day": day.isoformat()},
-            )
-            return [dict(row) for row in rows]
 
     def confirmed_payment_splits(
         self, contact: str, amount_cents: int

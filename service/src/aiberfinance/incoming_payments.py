@@ -25,6 +25,7 @@ from aiberfinance.proposals import (
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
+from aiberfinance.store.pay_back import ExpensesReading
 
 
 def propose_incoming_payment(
@@ -135,19 +136,28 @@ def _memo_amounts_sum(memo: str | None, amount_cents: int) -> bool:
 def _contact_rule(
     store: Store, day: date, amount_cents: int, contact: str | None
 ) -> Proposal | None:
-    """Step 2: the owner's income or refund rule for the contact. A refund rule pays
-    back the latest expense at its merchant the payment fits in, else waits for it in
-    Otros ingresos. An income rule settles first what the expenses of its asset are
-    still owed of their expected refunds, oldest first, and the rest is its income."""
+    """Step 2: the owner's income or refund rule for the contact."""
     rule = store.incoming_rule(contact, amount_cents) if contact else None
-    if rule is None:
-        return None
+    return None if rule is None else rule_proposal(store, rule, day, amount_cents)
+
+
+def rule_proposal(
+    expenses: Store | ExpensesReading,
+    rule: dict[str, Any],
+    day: date,
+    amount_cents: int,
+) -> Proposal:
+    """What an income or refund rule (its id, kind, category, asset_id and
+    refund_merchant) gives a payment. A refund rule pays back the latest expense at
+    its merchant the payment fits in, else waits for it in Otros ingresos. An income
+    rule settles first what the expenses of its asset are still owed of their
+    expected refunds, oldest first, and the rest is its income."""
     if rule["kind"] == "refund":
         merchant = rule["refund_merchant"].casefold()
         expense = next(
             (
                 e
-                for e in store.refund_candidates(day, amount_cents)
+                for e in expenses.refund_candidates(day, amount_cents)
                 if e["merchant"] and merchant in e["merchant"].casefold()
             ),
             None,
@@ -159,7 +169,9 @@ def _contact_rule(
         rule["category"], "rule", rule_id=rule["id"], asset_id=rule["asset_id"]
     )
     owed = (
-        store.owed_refunds_of_asset(rule["asset_id"], day) if rule["asset_id"] else []
+        expenses.owed_refunds_of_asset(rule["asset_id"], day)
+        if rule["asset_id"]
+        else []
     )
     parts: list[tuple[int | None, int]] = []
     rest = amount_cents

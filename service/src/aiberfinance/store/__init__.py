@@ -5,6 +5,7 @@ from aiberfinance.store.accounts import AccountsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.movements import MovementsStore
+from aiberfinance.store.pay_back import PayBackStore
 from aiberfinance.store.refund_rules import RefundRulesStore
 from aiberfinance.store.rules import RulesStore
 
@@ -14,6 +15,7 @@ class Store(
     BudgetStore,
     ChangesStore,
     MovementsStore,
+    PayBackStore,
     RefundRulesStore,
     RulesStore,
 ):

@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change, _rules_collide, _RulesCollide
+from aiberfinance.store.incoming_rules import MOST_SPECIFIC as INCOMING_RULE
+from aiberfinance.store.incoming_rules import Propose, give_pending_payments
 
 # The expense rule for an expense at :merchant that cost :cost: the most specific of
 # those it matches, one with that amount before one without, then the longer text.
@@ -55,16 +57,7 @@ class RulesStore(StoreBase):
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             found = connection.execute(
-                """
-                SELECT r.id, r.kind, k.name AS category, r.asset_id, r.refund_merchant
-                  FROM rule r LEFT JOIN category k ON k.id = r.category_id
-                 WHERE r.kind IN ('income', 'refund')
-                   AND casefold(r.match_text) = casefold(:contact)
-                   AND (r.amount_cents IS NULL OR r.amount_cents = :amount)
-                 ORDER BY r.amount_cents IS NOT NULL DESC
-                 LIMIT 1
-                """,
-                {"contact": contact, "amount": amount_cents},
+                INCOMING_RULE, {"contact": contact, "amount": amount_cents}
             ).fetchone()
             return dict(found) if found else None
 
@@ -79,6 +72,7 @@ class RulesStore(StoreBase):
         category: str | None,
         asset: str | None,
         refund_merchant: str | None,
+        propose: Propose,
         summary: str,
         changed_at: datetime,
     ) -> (
@@ -87,15 +81,17 @@ class RulesStore(StoreBase):
     ):
         """Create a rule of that kind, or change rule_id, which keeps its kind. An
         expense rule confirms the pending expenses it matches, each in the category of
-        the most specific rule that matches it; confirmed ones are never touched. Logs
-        the change for undo; (change id, rule id, the movements it confirmed). Refused
+        the most specific rule that matches it; an income or refund rule gives the
+        pending payments it decides what propose says. Confirmed ones are never
+        touched. Logs the change for undo; (change id, rule id, the movements it
+        confirmed). Refused
         when another rule reads the same text, in any case, and amount: an expense
         rule the merchant, an income or refund rule the contact."""
         try:
             return self._save_rule(
                 rule_id,
                 (kind, match_text, amount_cents, display_name, category),
-                (asset, refund_merchant),
+                (asset, refund_merchant, propose),
                 summary,
                 changed_at,
             )
@@ -106,7 +102,7 @@ class RulesStore(StoreBase):
         self,
         rule_id: int | None,
         fields: tuple[str, str, int | None, str | None, str | None],
-        income_or_refund: tuple[str | None, str | None],
+        income_or_refund: tuple[str | None, str | None, Propose],
         summary: str,
         changed_at: datetime,
     ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "no_asset"]:
@@ -115,7 +111,7 @@ class RulesStore(StoreBase):
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             kind, match_text, amount_cents, display_name, category = fields
-            asset, refund_merchant = income_or_refund
+            asset, refund_merchant, propose = income_or_refund
             chosen = connection.execute(
                 "SELECT id FROM category WHERE name = ? AND kind = ?", (category, kind)
             ).fetchone()
@@ -211,9 +207,14 @@ class RulesStore(StoreBase):
                     (best["id"], moment, split_id),
                 )
                 before["proposal"].append({"id": proposal.lastrowid})
+            confirmed = [m["id"] for m in before["movement"]]
+            if kind != "expense":
+                confirmed += give_pending_payments(
+                    connection, rule_id, propose, moment, before
+                )
             action = "create_rule" if rule.keys() == {"id"} else "change_rule"
             change_id = _log_change(connection, action, summary, before, changed_at)
-            return change_id, rule_id, [m["id"] for m in before["movement"]]
+            return change_id, rule_id, confirmed
 
     def delete_rule(
         self, rule_id: int, *, summary: str, changed_at: datetime

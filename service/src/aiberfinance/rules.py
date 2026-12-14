@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.changes import Change
+from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements import Movement, euros, read_movement
 from aiberfinance.proposals import merchant_name
 from aiberfinance.store import Store
@@ -36,7 +37,7 @@ class Rules(BaseModel):
 
 class RuleChange(Change):
     rule: Rule
-    confirmed: list[Movement]  # the pending expenses it confirmed
+    confirmed: list[Movement]  # the pending movements it confirmed
 
 
 class RuleSuggestion(BaseModel):
@@ -189,6 +190,7 @@ def _save(
         category=category,
         asset=asset,
         refund_merchant=fields["refund_merchant"],
+        propose=rule_proposal,
         summary=summary,
         changed_at=now,
     )
