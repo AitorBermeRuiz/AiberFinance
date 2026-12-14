@@ -18,6 +18,8 @@ REFUNDED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
                  FROM split r
                 WHERE r.refund_of_id = m.id AND r.movement_id <> :payment)"""
 OWED_BESIDES = f"max(m.expected_refund_cents - {REFUNDED_BESIDES}, 0)"
+# The bases of a proposal the AI made.
+AI_BASES = ("ai", "ai_split", "memo_amounts")
 
 
 class MovementsStore(StoreBase):
@@ -39,6 +41,7 @@ class MovementsStore(StoreBase):
         basis: str | None,
         rule_id: int | None = None,
         ai: str | None = None,
+        ai_parts: list[tuple[int | None, int]] | None = None,
         status: str,
         created_at: datetime,
     ) -> int:
@@ -49,8 +52,10 @@ class MovementsStore(StoreBase):
         each, or (None, cents) of income in category. basis says why the code
         proposed it, and the splits are logged as its proposal, with the rule that
         classified it if any; None for history entered without one. The proposal is
-        the AI's when basis is 'ai'; ai is the AI's expense category beside the code's
-        proposal, logged as a proposal of its own."""
+        the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
+        the code's proposal, and ai_parts the AI's parts of money in beside it, as
+        parts are, (None, cents) in Otros ingresos: each logged as proposals of their
+        own."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
@@ -98,7 +103,7 @@ class MovementsStore(StoreBase):
                     "category_id, refund_of_id, ? FROM split WHERE movement_id = ? "
                     "ORDER BY id",
                     (
-                        "ai" if basis == "ai" else "code",
+                        "ai" if basis in AI_BASES else "code",
                         basis,
                         rule_id,
                         created,
@@ -113,6 +118,22 @@ class MovementsStore(StoreBase):
                     "FROM split s JOIN category k ON k.name = ? AND k.kind = s.kind "
                     "WHERE s.id = ?",
                     (created, ai, split.lastrowid),
+                )
+            for expense, cents in ai_parts or []:
+                connection.execute(
+                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+                    "kind, category_id, refund_of_id, created_at) "
+                    "VALUES (?, 'ai', 'ai', ?, ?, (SELECT id FROM category "
+                    "WHERE name = 'Otros ingresos' AND kind = 'income' AND ? IS NULL), "
+                    "?, ?)",
+                    (
+                        movement_id,
+                        cents,
+                        "income" if expense is None else "refund",
+                        expense,
+                        expense,
+                        created,
+                    ),
                 )
             return movement_id
 
@@ -174,13 +195,13 @@ class MovementsStore(StoreBase):
 
     def recent_expenses(self, day: date) -> list[dict[str, Any]]:
         """The expenses dated in the 30 days up to day, the latest first, each with its
-        id, date, time, category, cost_cents, remaining_cents (counting pending
-        refunds) and owed_cents (None when it is not marked)."""
+        id, date, time, merchant, memo, category, cost_cents, remaining_cents (counting
+        pending refunds) and owed_cents (None when it is not marked)."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
-                SELECT m.id, m.date, m.time, k.name AS category,
+                SELECT m.id, m.date, m.time, m.merchant, m.memo, k.name AS category,
                        -m.amount_cents AS cost_cents,
                        -m.amount_cents - {REFUNDED} AS remaining_cents,
                        {OWED} AS owed_cents
@@ -265,13 +286,35 @@ class MovementsStore(StoreBase):
                        (SELECT json_object(
                                  'basis', p.basis, 'category', k.name,
                                  -- the AI's category when it is not the code's
-                                 'alternative', CASE WHEN p.author = 'code' THEN
+                                 'alternative', CASE WHEN p.author = 'code'
+                                                      AND m.amount_cents < 0 THEN
                                    (SELECT nullif(ka.name, k.name)
                                       FROM proposal a
                                       JOIN category ka ON ka.id = a.category_id
                                      WHERE a.movement_id = m.id
                                        AND a.author = 'ai'
                                      ORDER BY a.id DESC LIMIT 1) END,
+                                 -- the AI's parts of money in, logged only when
+                                 -- they are not the code's
+                                 'ai_parts', CASE WHEN p.author = 'code'
+                                                   AND m.amount_cents > 0
+                                                   -- none once an expense of it
+                                                   -- is deleted: the rest would
+                                                   -- not sum the payment
+                                                   AND NOT EXISTS (
+                                     SELECT 1 FROM proposal d
+                                      WHERE d.movement_id = m.id
+                                        AND d.author = 'ai'
+                                        AND d.kind = 'refund'
+                                        AND d.refund_of_id IS NULL) THEN
+                                   (SELECT json_group_array(json_object(
+                                             'amount_cents', a.amount_cents,
+                                             'refund_of', a.refund_of_id,
+                                             'category', ka.name))
+                                      FROM proposal a
+                                      LEFT JOIN category ka ON ka.id = a.category_id
+                                     WHERE a.movement_id = m.id
+                                       AND a.author = 'ai') END,
                                  -- a refund's expense, as its reason names it
                                  'refund_of', (SELECT json_object(
                                      'who', coalesce(e.merchant, e.contact, e.memo),
