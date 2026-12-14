@@ -7,7 +7,12 @@ from datetime import date
 from typing import Any, Protocol
 
 from aiberfinance.store.changes import _rows_of
-from aiberfinance.store.movements import log_proposal, write_splits
+from aiberfinance.store.movements import (
+    AI_BASES,
+    log_alternative,
+    log_proposal,
+    write_splits,
+)
 from aiberfinance.store.pay_back import ExpensesReading
 
 # The income or refund rule for a payment of :amount from :contact: one with that
@@ -36,6 +41,10 @@ class Proposed(Protocol):
     def parts(self) -> list[tuple[int | None, int]] | None: ...
     @property
     def asset_id(self) -> int | None: ...
+    @property
+    def rule_id(self) -> int | None: ...
+    @property
+    def ai_parts(self) -> list[tuple[int | None, int]] | None: ...
 
 
 # What a rule gives a payment: (the expenses as the transaction sees them, the rule
@@ -60,7 +69,7 @@ def give_pending_payments(
     payments = connection.execute(
         """
         SELECT id, date, amount_cents, contact FROM movement
-         WHERE status = 'pending' AND amount_cents > 0
+         WHERE status = 'pending' AND amount_cents > 0 AND pair_id IS NULL
            AND casefold(contact) = casefold(:text)
            AND (:amount IS NULL OR amount_cents = :amount)
          ORDER BY date, time, id
@@ -74,39 +83,61 @@ def give_pending_payments(
         ).fetchone()
         if rule[0] != rule_id:  # a rule with its amount decides it
             continue
-        rows = _rows_of(connection, payment_id)
-        # Its own splits gone first: they take no room from the expenses it may pay.
-        connection.execute("DELETE FROM split WHERE movement_id = ?", (payment_id,))
+        rows = release_payment(connection, payment_id)
         proposal = propose(
             ExpensesReading(connection), dict(rule), date.fromisoformat(day), cents
         )
-        write_splits(
-            connection,
-            payment_id,
-            "income",
-            proposal.category,
-            proposal.refund_of,
-            proposal.parts,
-            cents,
-            proposal.asset_id,
-        )
-        rows["split"] += [
-            {"id": id_}  # undo deletes a row logged by its id alone
-            for (id_,) in connection.execute(
-                "SELECT id FROM split WHERE movement_id = ?", (payment_id,)
-            )
-        ]
-        rows["proposal"] += [
-            {"id": id_}
-            for id_ in log_proposal(
-                connection, payment_id, "code", proposal.basis, rule_id, created
-            )
-        ]
+        apply_payment(connection, payment_id, cents, proposal, created, rows)
         if proposal.basis == "rule":
-            connection.execute(
-                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (payment_id,)
-            )
             confirmed.append(payment_id)
         for table, logged in rows.items():
             before[table] += logged
     return confirmed
+
+
+def release_payment(
+    connection: sqlite3.Connection, payment_id: int
+) -> dict[str, list[dict[str, Any]]]:
+    """Save for undo and free only this payment's room before searching."""
+    rows = _rows_of(connection, payment_id)
+    connection.execute("DELETE FROM split WHERE movement_id = ?", (payment_id,))
+    return rows
+
+
+def apply_payment(
+    connection: sqlite3.Connection,
+    payment_id: int,
+    cents: int,
+    proposal: Proposed,
+    created: str,
+    rows: dict[str, list[dict[str, Any]]],
+    *,
+    confirm_rule: bool = True,
+) -> None:
+    """Apply a proposal to a released payment, logging the new rows for undo."""
+    write_splits(
+        connection,
+        payment_id,
+        "income",
+        proposal.category,
+        proposal.refund_of,
+        proposal.parts,
+        cents,
+        proposal.asset_id,
+    )
+    rows["split"] += [
+        {"id": id_}  # undo deletes a row logged by its id alone
+        for (id_,) in connection.execute(
+            "SELECT id FROM split WHERE movement_id = ?", (payment_id,)
+        )
+    ]
+    author = "ai" if proposal.basis in AI_BASES else "code"
+    ids = log_proposal(
+        connection, payment_id, author, proposal.basis, proposal.rule_id, created
+    )
+    ids += log_alternative(connection, payment_id, proposal.ai_parts, created)
+    rows["proposal"] += [{"id": id_} for id_ in ids]
+    if confirm_rule and proposal.basis == "rule":
+        connection.execute(
+            "UPDATE movement SET status = 'confirmed' WHERE id = ?", (payment_id,)
+        )

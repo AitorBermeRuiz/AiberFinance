@@ -7,6 +7,7 @@ from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.pay_back import PayBackStore
+from aiberfinance.store.removals import RemovalsStore
 from aiberfinance.store.rules import RulesStore
 
 
@@ -17,6 +18,7 @@ class Store(
     ChangesStore,
     MovementsStore,
     PayBackStore,
+    RemovalsStore,
     RulesStore,
 ):
     pass

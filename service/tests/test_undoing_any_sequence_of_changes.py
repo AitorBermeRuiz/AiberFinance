@@ -224,6 +224,15 @@ class Changes(RuleBasedStateMachine):
 
     @operation(
         "PUT",
+        "/api/movements/{movement_id}/transfer",
+        movement=nth,
+        account=st.sampled_from(ACCOUNTS),
+    )
+    def turn_into_a_transfer(self, movement: int, account: str) -> Request:
+        return {"movement_id": self.movement(movement)}, {"account": account}
+
+    @operation(
+        "PUT",
         "/api/movements/{movement_id}/expected-refund",
         movement=nth,
         expected=st.fixed_dictionaries({})

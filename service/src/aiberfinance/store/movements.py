@@ -14,11 +14,15 @@ REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
 # What expense m is still owed of its expected refund, never stored: nothing once its
 # refunds reach the amount. NULL when it is not marked.
 OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
-# The same two, leaving out the refunds of payment :payment.
+# Exclude the parts that the owner is replacing.
 REFUNDED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
                  FROM split r
                 WHERE r.refund_of_id = m.id AND r.movement_id <> :payment)"""
-OWED_BESIDES = f"max(m.expected_refund_cents - {REFUNDED_BESIDES}, 0)"
+# The owner may displace a proposal, never a confirmed refund.
+CONFIRMED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
+                 FROM split r JOIN movement p ON p.id = r.movement_id
+                WHERE r.refund_of_id = m.id AND r.movement_id <> :payment
+                  AND p.status = 'confirmed')"""
 # The bases of a proposal the AI made.
 AI_BASES = ("ai", "ai_split", "memo_amounts")
 
@@ -79,6 +83,35 @@ def log_proposal(
             (movement_id, cursor.rowcount),
         )
     ]
+
+
+def log_alternative(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    ai_parts: list[tuple[int | None, int]] | None,
+    created: str,
+) -> list[int]:
+    """Log the AI's alternative parts beside the code's; their ids for undo."""
+    ids = []
+    for expense, cents in ai_parts or []:
+        cursor = connection.execute(
+            "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+            "kind, category_id, refund_of_id, created_at) "
+            "VALUES (?, 'ai', 'ai', ?, ?, (SELECT id FROM category "
+            "WHERE name = 'Otros ingresos' AND kind = 'income' AND ? IS NULL), "
+            "?, ?)",
+            (
+                movement_id,
+                cents,
+                "income" if expense is None else "refund",
+                expense,
+                expense,
+                created,
+            ),
+        )
+        assert cursor.lastrowid is not None
+        ids.append(cursor.lastrowid)
+    return ids
 
 
 class MovementsStore(StoreBase):
@@ -164,29 +197,15 @@ class MovementsStore(StoreBase):
                     "WHERE s.id = ?",
                     (created, ai, split.lastrowid),
                 )
-            for expense, cents in ai_parts or []:
-                connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
-                    "kind, category_id, refund_of_id, created_at) "
-                    "VALUES (?, 'ai', 'ai', ?, ?, (SELECT id FROM category "
-                    "WHERE name = 'Otros ingresos' AND kind = 'income' AND ? IS NULL), "
-                    "?, ?)",
-                    (
-                        movement_id,
-                        cents,
-                        "income" if expense is None else "refund",
-                        expense,
-                        expense,
-                        created,
-                    ),
-                )
+            log_alternative(connection, movement_id, ai_parts, created)
             if then is not None:
                 then(connection, movement_id)
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:
-        """Pending movements, oldest first, each with its splits."""
-        return self._movements("m.status = 'pending'", ())
+        """Pending movements, oldest first, each with its splits; not the created side
+        of a transfer, which waits with its pair."""
+        return self._movements("m.status = 'pending' AND m.source <> 'created'", ())
 
     def movement(self, movement_id: int) -> dict[str, Any] | None:
         """One movement with its splits, as pending_movements gives them; None when
@@ -239,25 +258,32 @@ class MovementsStore(StoreBase):
             return [dict(row) for row in rows]
 
     def split_candidates(
-        self, payment_id: int, day: date, text: str | None, ticked: list[int]
+        self,
+        payment_id: int,
+        day: date,
+        text: str | None,
+        ticked: list[int],
+        amount: int,
     ) -> list[dict[str, Any]]:
         """The expenses an incoming payment of this day can be split among, the latest
         first: the ticked ones, and those with something left that, given text, hold it
         in their merchant or memo in any case, of any date, or else are dated in the 30
         days up to the day. Each with its id, date, time, merchant (its memo when it has
-        none), remaining_cents and owed_cents, counting every refund but the payment's
-        own: those are what a split replaces."""
+        none), remaining_cents and owed_cents, excluding the payment's own
+        parts. Keep other reservations when the payment fits without displacing them."""
+        reserved = f"""CASE WHEN -m.amount_cents - {REFUNDED_BESIDES} >= :amount
+                            THEN {REFUNDED_BESIDES} ELSE {CONFIRMED_BESIDES} END"""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
                 SELECT m.id, m.date, m.time, coalesce(m.merchant, m.memo) AS merchant,
-                       -m.amount_cents - {REFUNDED_BESIDES} AS remaining_cents,
-                       {OWED_BESIDES} AS owed_cents
+                       -m.amount_cents - {reserved} AS remaining_cents,
+                       max(m.expected_refund_cents - {reserved}, 0) AS owed_cents
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                  WHERE m.id IN (SELECT value FROM json_each(:ticked))
-                    OR (-m.amount_cents - {REFUNDED_BESIDES} > 0
+                    OR (-m.amount_cents - {CONFIRMED_BESIDES} > 0
                         AND CASE WHEN :text IS NULL
                                  THEN m.date BETWEEN date(:day, '-30 days') AND :day
                                  ELSE instr(casefold(m.merchant), casefold(:text)) > 0
@@ -267,6 +293,7 @@ class MovementsStore(StoreBase):
                 """,
                 {
                     "payment": payment_id,
+                    "amount": amount,
                     "day": day.isoformat(),
                     "text": text,
                     "ticked": json.dumps(ticked),
@@ -356,7 +383,15 @@ class MovementsStore(StoreBase):
                                           WHERE x.movement_id = m.id
                                             AND x.kind = 'expense')
                             THEN {REFUNDED} END AS refunded_cents,
-                       m.expected_refund_cents, {OWED} AS owed_cents
+                       m.expected_refund_cents, {OWED} AS owed_cents,
+                       (SELECT json_object(
+                                 'pair_id', o.id, 'other_account', oa.name,
+                                 'direction', CASE WHEN m.amount_cents < 0
+                                                   THEN 'out' ELSE 'in' END,
+                                 'side', CASE WHEN m.source = 'created'
+                                              THEN 'created' ELSE 'captured' END)
+                          FROM movement o JOIN account oa ON oa.id = o.account_id
+                         WHERE o.id = m.pair_id) AS transfer
                   FROM movement m
                   JOIN account a ON a.id = m.account_id
                   LEFT JOIN card c ON c.id = m.card_id
@@ -370,6 +405,7 @@ class MovementsStore(StoreBase):
                 | {
                     "splits": json.loads(row["splits"]),
                     "proposal": row["proposal"] and json.loads(row["proposal"]),
+                    "transfer": row["transfer"] and json.loads(row["transfer"]),
                 }
                 for row in rows
             ]

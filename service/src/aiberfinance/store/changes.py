@@ -2,11 +2,16 @@
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.movements import REFUNDED, REFUNDED_BESIDES
+from aiberfinance.store.movements import CONFIRMED_BESIDES, REFUNDED
+
+type Claims = Callable[
+    [sqlite3.Connection, list[int], datetime, dict[str, list[dict[str, Any]]]], None
+]
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
@@ -14,10 +19,10 @@ UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
 
 class ChangesStore(StoreBase):
     def confirm(
-        self, movement_id: int, *, summary: str, changed_at: datetime
+        self, movement_id: int, *, summary: str, changed_at: datetime, claims: Claims
     ) -> int | None:
-        """Confirm a pending movement and log the change for undo; the change id, or
-        None when the movement is not pending."""
+        """Confirm a pending movement, and the other side of a transfer with it, and
+        log the change for undo; the change id, or None when it is not pending."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             # The write lock from the start, so nothing changes the row once read.
@@ -28,10 +33,20 @@ class ChangesStore(StoreBase):
             ).fetchone()
             if row is None:
                 return None
+            pair = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (row["pair_id"],)
+            ).fetchall()
             connection.execute(
-                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
+                "UPDATE movement SET status = 'confirmed' WHERE id IN (?, ?)",
+                (movement_id, row["pair_id"]),
             )
-            before = {"movement": [dict(row)]}
+            before = {
+                "movement": [dict(row), *map(dict, pair)],
+                "split": [],
+                "proposal": [],
+            }
+            if row["amount_cents"] > 0:
+                claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "confirm", summary, before, changed_at)
 
     def expect_refund(
@@ -66,11 +81,12 @@ class ChangesStore(StoreBase):
         *,
         parts: list[tuple[str | None, int | None, int]],
         note: str | None,
+        claims: Claims,
         summary: str,
         changed_at: datetime,
     ) -> (
         int
-        | Literal["no_movement"]
+        | Literal["no_movement", "transfer"]
         | tuple[Literal["no_category", "no_expense", "does_not_fit"], int]
     ):
         """Make the splits of a movement the parts the owner chose and confirm the
@@ -83,10 +99,13 @@ class ChangesStore(StoreBase):
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             found = connection.execute(
-                "SELECT amount_cents FROM movement WHERE id = ?", (movement_id,)
+                "SELECT amount_cents, pair_id FROM movement WHERE id = ?",
+                (movement_id,),
             ).fetchone()
             if found is None:
                 return "no_movement"
+            if found["pair_id"] is not None:  # became one after the caller read it
+                return "transfer"
             kind = "expense" if found["amount_cents"] < 0 else "income"
             splits: list[tuple[int, str, int | None, int | None]] = []
             for index, (category, refund_of, cents) in enumerate(parts):
@@ -101,7 +120,7 @@ class ChangesStore(StoreBase):
                     continue
                 expense = connection.execute(
                     f"""
-                    SELECT -m.amount_cents - {REFUNDED_BESIDES} AS left
+                    SELECT -m.amount_cents - {CONFIRMED_BESIDES} AS left
                       FROM movement m
                       JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                      WHERE m.id = :expense
@@ -129,28 +148,9 @@ class ChangesStore(StoreBase):
                 "UPDATE movement SET status = 'confirmed', note = ? WHERE id = ?",
                 (note, movement_id),
             )
+            if kind == "income":
+                claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "correct", summary, before, changed_at)
-
-    def delete(
-        self, movement_id: int, *, summary: str, changed_at: datetime
-    ) -> int | Literal["has_refunds"] | None:
-        """Delete a movement, its splits and proposals (they cascade), logging their
-        rows for undo; the change id, None when there is no such movement, or
-        has_refunds for an expense refunds point at: they would point at nothing."""
-        # shortcut: a transfer pair pointing at it fails the foreign key; handle it
-        # when transfers create such rows.
-        with self._connect() as connection, connection:  # the second commits all
-            connection.row_factory = sqlite3.Row
-            connection.execute("BEGIN IMMEDIATE")
-            before = _rows_of(connection, movement_id)
-            if not before["movement"]:
-                return None
-            if connection.execute(
-                "SELECT 1 FROM split WHERE refund_of_id = ? LIMIT 1", (movement_id,)
-            ).fetchone():
-                return "has_refunds"
-            connection.execute("DELETE FROM movement WHERE id = ?", (movement_id,))
-            return _log_change(connection, "delete", summary, before, changed_at)
 
     def change(self, change_id: int) -> dict[str, Any] | None:
         """One change log entry without its rows; None when there is no such change."""
@@ -213,6 +213,8 @@ class ChangesStore(StoreBase):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
+            # Until commit: the two sides of a transfer come back pointing at each other.
+            connection.execute("PRAGMA defer_foreign_keys = ON")
             action, undone_at, before_json = connection.execute(
                 "SELECT action, undone_at, before_json FROM change_log WHERE id = ?",
                 (change_id,),
@@ -245,12 +247,18 @@ class ChangesStore(StoreBase):
                 SELECT 1 FROM json_each(?, '$.split') logged
                  WHERE logged.value ->> '$.refund_of_id' IS NOT NULL
                    AND logged.value ->> '$.refund_of_id'
-                       NOT IN (SELECT id FROM movement)
+                       NOT IN (SELECT id FROM movement WHERE pair_id IS NULL
+                               UNION ALL
+                               SELECT value ->> '$.id' FROM json_each(?, '$.movement')
+                                WHERE value ->> '$.amount_cents' < 0
+                                  AND value ->> '$.pair_id' IS NULL)
                 """,
-                (before_json,),
+                (before_json, before_json),
             ).fetchone():
                 raise _RefundGone
             before: dict[str, list[dict[str, Any]]] = json.loads(before_json)
+            before.pop("expense_id", None)
+            movements = {row["id"] for row in before.get("movement", [])}
             rows_before_undo = {}
             for table, rows in before.items():
                 if table not in UNDOABLE_TABLES:
@@ -263,11 +271,20 @@ class ChangesStore(StoreBase):
                         (json.dumps(rows),),
                     )
                 ]
+                existing = {row["id"] for row in rows_before_undo[table]}
                 for logged in rows:
                     if logged.keys() == {"id"}:  # a row the change created
                         connection.execute(
                             f"DELETE FROM {table} WHERE id = ?", (logged["id"],)
                         )
+                        continue
+                    # An external proposal was logged only to restore its link.
+                    # If a new decision replaced it, there is no link to restore.
+                    if (
+                        table == "proposal"
+                        and logged["movement_id"] not in movements
+                        and logged["id"] not in existing
+                    ):
                         continue
                     row = (
                         _as_its_foreign_keys_left_it(connection, logged)
@@ -379,12 +396,21 @@ def _log_change(
     summary: str,
     before: dict[str, list[dict[str, Any]]],
     changed_at: datetime,
+    *,
+    expense_id: int | None = None,
 ) -> int:
     """Log a change with the rows it touched as they were; its id."""
     cursor = connection.execute(
         "INSERT INTO change_log (changed_at, action, summary, before_json) "
         "VALUES (?, ?, ?, ?)",
-        (changed_at.strftime("%Y-%m-%d %H:%M"), action, summary, json.dumps(before)),
+        (
+            changed_at.strftime("%Y-%m-%d %H:%M"),
+            action,
+            summary,
+            json.dumps(
+                before if expense_id is None else before | {"expense_id": expense_id}
+            ),
+        ),
     )
     assert cursor.lastrowid is not None
     return cursor.lastrowid

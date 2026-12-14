@@ -6,10 +6,11 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import rule_proposal
-from aiberfinance.movements import Movement, euros, read_movement
+from aiberfinance.movements import Movement, euros, on_claim, read_movement
 from aiberfinance.proposals import merchant_name
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
@@ -135,16 +136,21 @@ def suggest_rule(
     return RuleSuggestion(match_text=match_text, category=category, sentence=sentence)
 
 
-def create_rule(store: Store, new: NewRule, now: datetime) -> RuleChange:
-    return _save(store, None, new.model_dump(), "Creada", now)
+def create_rule(store: Store, new: NewRule, now: datetime, ai: AI | None) -> RuleChange:
+    return _save(store, None, new.model_dump(), "Creada", now, ai)
 
 
 def change_rule(
-    store: Store, rule_id: int, patch: RulePatch, now: datetime
+    store: Store, rule_id: int, patch: RulePatch, now: datetime, ai: AI | None
 ) -> RuleChange:
     current = _read_rule(store, rule_id).model_dump()
     return _save(
-        store, rule_id, current | patch.model_dump(exclude_unset=True), "Cambiada", now
+        store,
+        rule_id,
+        current | patch.model_dump(exclude_unset=True),
+        "Cambiada",
+        now,
+        ai,
     )
 
 
@@ -175,7 +181,12 @@ def _sentence(rule: dict[str, Any]) -> str:
 
 
 def _save(
-    store: Store, rule_id: int | None, fields: dict[str, Any], verb: str, now: datetime
+    store: Store,
+    rule_id: int | None,
+    fields: dict[str, Any],
+    verb: str,
+    now: datetime,
+    ai: AI | None,
 ) -> RuleChange:
     fields = _checked(fields)
     match_text, amount = fields["match_text"], fields["amount_cents"]
@@ -191,6 +202,7 @@ def _save(
         asset=asset,
         refund_merchant=fields["refund_merchant"],
         propose=rule_proposal,
+        claims=on_claim(ai),
         summary=summary,
         changed_at=now,
     )

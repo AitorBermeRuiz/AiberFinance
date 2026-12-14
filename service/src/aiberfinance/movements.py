@@ -1,7 +1,8 @@
 """Movements: each one as a screen reads it."""
 
 from datetime import date, datetime
-from typing import Any
+from functools import partial
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,8 +10,16 @@ from aiberfinance.ai import AI
 from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.proposals import propose_expense, reason
+from aiberfinance.proposals import Proposal, propose_expense, reason
 from aiberfinance.store import Store
+from aiberfinance.store.changes import Claims
+from aiberfinance.store.refund_rules import (
+    pay_back_waiting,
+    payment_arrived,
+    redirect_refunds,
+    revisit_claims,
+)
+from aiberfinance.store.removals import Redirect
 from aiberfinance.trimming import trimmed
 
 
@@ -45,6 +54,13 @@ class MovementProposal(BaseModel):
     alternative: Alternative | SplitAlternative | None
 
 
+class Transfer(BaseModel):
+    pair_id: int  # the other side
+    other_account: str
+    direction: Literal["out", "in"]  # this side's: money out of or into its account
+    side: Literal["captured", "created"]  # created by the app, as ADR 0003 says
+
+
 class Movement(BaseModel):
     id: int
     account: str
@@ -57,7 +73,8 @@ class Movement(BaseModel):
     memo: str | None
     status: str
     note: str | None  # the owner's, when choosing
-    splits: list[Split]
+    splits: list[Split]  # none for a transfer side
+    transfer: Transfer | None
     proposal: MovementProposal | None  # none for history entered without one
     # An expense's: what its refunds pay back, pending ones too, and what is left.
     refunded_cents: int | None
@@ -127,6 +144,47 @@ def read_movement(store: Store, movement_id: int) -> Movement:
     return Movement.from_store(movement)
 
 
+def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Proposal:
+    return propose_incoming_payment(
+        store,
+        day=date.fromisoformat(payment["date"]),
+        time=payment["time"],
+        amount_cents=payment["amount_cents"],
+        memo=payment["memo"],
+        contact=payment["contact"],
+        ai=ai,
+    )
+
+
+def on_claim(ai: AI | None) -> Claims:
+    return partial(revisit_claims, propose=partial(propose_again, ai=ai))
+
+
+def on_removal(ai: AI | None) -> Redirect:
+    return partial(redirect_refunds, propose=partial(propose_again, ai=ai))
+
+
+def on_arrival(
+    who: str | None,
+    amount_cents: int,
+    day: date,
+    category: str | None,
+    now: datetime,
+    ai: AI | None,
+) -> partial[int | None]:
+    if amount_cents >= 0:
+        return partial(
+            payment_arrived, propose=partial(propose_again, ai=ai), changed_at=now
+        )
+
+    return partial(
+        pay_back_waiting,
+        propose=partial(propose_again, ai=ai),
+        expense=described(who, amount_cents, day, [category]),
+        changed_at=now,
+    )
+
+
 def enter_movement(
     store: Store, entry: HandEntry, now: datetime, ai: AI | None = None
 ) -> Movement:
@@ -189,6 +247,7 @@ def enter_movement(
             ai_parts=ai_parts,
             status=status,
             created_at=now,
+            then=on_arrival(memo, entry.amount_cents, entry.date, category, now, ai),
         )
     except LookupError:
         kind = "gasto" if entry.amount_cents < 0 else "ingreso"
@@ -198,17 +257,21 @@ def enter_movement(
     return read_movement(store, movement_id)
 
 
-def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
+def delete_movement(
+    store: Store, movement_id: int, now: datetime, ai: AI | None = None
+) -> Change:
     """For a movement that never existed: it stops counting, and undo puts it back."""
-    summary = f"Borrado {describe(read_movement(store, movement_id))}."
-    change_id = store.delete(movement_id, summary=summary, changed_at=now)
+    deleted = read_movement(store, movement_id)
+    if deleted.transfer and deleted.transfer.side == "created":
+        raise CannotDelete(
+            "Ese lado del traspaso lo creó la app: se borra con su pareja."
+        )
+    summary = f"Borrado {describe(deleted)}."
+    change_id = store.delete(
+        movement_id, summary=summary, changed_at=now, redirect=on_removal(ai)
+    )
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
-    if change_id == "has_refunds":
-        raise CannotDelete(
-            "No se puede borrar un gasto con reembolsos: pasa antes esos reembolsos a "
-            "otro gasto o a ingreso."
-        )
     return Change(change_id=change_id, summary=summary)
 
 
@@ -219,7 +282,9 @@ def describe(movement: Movement) -> str:
         movement.merchant or movement.contact or movement.memo,
         movement.amount_cents,
         date.fromisoformat(movement.date),
-        [s.category for s in movement.splits],
+        [f"Traspaso con {movement.transfer.other_account}"]
+        if movement.transfer
+        else [s.category for s in movement.splits],
     )
 
 

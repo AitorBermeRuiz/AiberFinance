@@ -5,7 +5,12 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _log_change, _rules_collide, _RulesCollide
+from aiberfinance.store.changes import (
+    Claims,
+    _log_change,
+    _rules_collide,
+    _RulesCollide,
+)
 from aiberfinance.store.incoming_rules import MOST_SPECIFIC as INCOMING_RULE
 from aiberfinance.store.incoming_rules import Propose, give_pending_payments
 
@@ -73,6 +78,7 @@ class RulesStore(StoreBase):
         asset: str | None,
         refund_merchant: str | None,
         propose: Propose,
+        claims: Claims,
         summary: str,
         changed_at: datetime,
     ) -> (
@@ -92,6 +98,7 @@ class RulesStore(StoreBase):
                 rule_id,
                 (kind, match_text, amount_cents, display_name, category),
                 (asset, refund_merchant, propose),
+                claims,
                 summary,
                 changed_at,
             )
@@ -103,6 +110,7 @@ class RulesStore(StoreBase):
         rule_id: int | None,
         fields: tuple[str, str, int | None, str | None, str | None],
         income_or_refund: tuple[str | None, str | None, Propose],
+        claims: Claims,
         summary: str,
         changed_at: datetime,
     ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "no_asset"]:
@@ -212,6 +220,8 @@ class RulesStore(StoreBase):
                 confirmed += give_pending_payments(
                     connection, rule_id, propose, moment, before
                 )
+                claimants = [m["id"] for m in before["movement"]]
+                claims(connection, claimants, changed_at, before)
             action = "create_rule" if rule.keys() == {"id"} else "change_rule"
             change_id = _log_change(connection, action, summary, before, changed_at)
             return change_id, rule_id, confirmed

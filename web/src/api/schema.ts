@@ -166,6 +166,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make Transfer */
+        put: operations["make_transfer_api_movements__movement_id__transfer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/expected-refund": {
         parameters: {
             query?: never;
@@ -531,6 +548,7 @@ export interface components {
             note: string | null;
             /** Splits */
             splits: components["schemas"]["Split"][];
+            transfer: components["schemas"]["Transfer"] | null;
             proposal: components["schemas"]["MovementProposal"] | null;
             /** Refunded Cents */
             refunded_cents: number | null;
@@ -726,6 +744,31 @@ export interface components {
             parts?: components["schemas"]["Part"][] | null;
             /** Note */
             note?: string | null;
+        };
+        /** Transfer */
+        Transfer: {
+            /** Pair Id */
+            pair_id: number;
+            /** Other Account */
+            other_account: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "out" | "in";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "captured" | "created";
+        };
+        /**
+         * TransferChoice
+         * @description The other account of a transfer: the app creates the other side there.
+         */
+        TransferChoice: {
+            /** Account */
+            account: string;
         };
     };
     responses: never;
@@ -1041,6 +1084,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SplitChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    make_transfer_api_movements__movement_id__transfer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferChoice"];
             };
         };
         responses: {
