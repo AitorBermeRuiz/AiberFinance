@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -103,6 +104,7 @@ class MovementsStore(StoreBase):
         ai_parts: list[tuple[int | None, int]] | None = None,
         status: str,
         created_at: datetime,
+        then: Callable[[sqlite3.Connection, int], object] | None = None,
     ) -> int:
         """Store a movement with its one split: an expense in an expense category when
         money goes out (amount_cents < 0), an income in an income category when it
@@ -115,7 +117,8 @@ class MovementsStore(StoreBase):
         the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
         the code's proposal, and ai_parts the AI's parts of money in beside it, as
         parts are, (None, cents) in Otros ingresos: each logged as proposals of their
-        own."""
+        own. then, given, writes more on the connection with the movement's id, in
+        its transaction: kept with it or neither."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
             cursor = connection.execute(
@@ -177,6 +180,8 @@ class MovementsStore(StoreBase):
                         created,
                     ),
                 )
+            if then is not None:
+                then(connection, movement_id)
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:

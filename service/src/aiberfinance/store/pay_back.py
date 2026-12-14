@@ -49,9 +49,11 @@ class ExpensesReading:
             f"""
             SELECT m.id, {OWED} AS owed_cents
               FROM movement m
-              JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-              JOIN category k ON k.id = s.category_id
-             WHERE k.asset_id = :asset AND m.date <= :day AND {OWED} > 0
+             WHERE m.date <= :day AND {OWED} > 0
+               AND EXISTS (  -- once, however many of its splits are of the asset
+                   SELECT 1 FROM split s JOIN category k ON k.id = s.category_id
+                    WHERE s.movement_id = m.id AND s.kind = 'expense'
+                      AND k.asset_id = :asset)
              ORDER BY m.date, m.time, m.id
             """,
             {"asset": asset_id, "day": day.isoformat()},

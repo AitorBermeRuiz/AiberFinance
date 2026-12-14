@@ -214,13 +214,23 @@ def delete_movement(store: Store, movement_id: int, now: datetime) -> Change:
 
 def describe(movement: Movement) -> str:
     """'SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros'"""
-    day = date.fromisoformat(movement.date).strftime("%d/%m")
-    categories = ", ".join(s.category or "Reembolso" for s in movement.splits)
-    # A hand entry has only its memo to say what it was.
-    who = movement.merchant or movement.contact or movement.memo
+    return described(
+        # A hand entry has only its memo to say what it was.
+        movement.merchant or movement.contact or movement.memo,
+        movement.amount_cents,
+        date.fromisoformat(movement.date),
+        [s.category for s in movement.splits],
+    )
+
+
+def described(
+    who: str | None, amount_cents: int, day: date, categories: list[str | None]
+) -> str:
+    """describe's sentence from its parts, for a movement not stored yet."""
     if who is None:  # a transfer says neither who nor what
-        who = "Sin comercio" if movement.amount_cents < 0 else "Sin contacto"
-    return f"{who} {euros(abs(movement.amount_cents))} del {day} en {categories}"
+        who = "Sin comercio" if amount_cents < 0 else "Sin contacto"
+    named = ", ".join(category or "Reembolso" for category in categories)
+    return f"{who} {euros(abs(amount_cents))} del {day.strftime('%d/%m')} en {named}"
 
 
 def euros(cents: int) -> str:

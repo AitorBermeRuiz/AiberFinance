@@ -207,12 +207,13 @@ def _memo_names_a_merchant(
     store: Store, day: date, amount_cents: int, memo: str | None
 ) -> Proposal | None:
     """Step 4: the latest expense the payment fits in whose merchant name, or the
-    display name of a rule for its merchant, has a word that starts with a word of the
-    memo ("cine" names "CINES EJEMPLO")."""
+    display name of an expense rule for its merchant, has a word that starts with a
+    word of the memo ("cine" names "CINES EJEMPLO")."""
     wanted = {w for w in _words(memo or "") if w.upper() not in _LINKING_WORDS}
     if not wanted:
         return None
-    rules = store.rules()
+    # An income or refund rule's text is a contact, and its display name no merchant's.
+    rules = [r for r in store.rules() if r["kind"] == "expense"]
 
     def named(merchant: str) -> bool:
         names = [merchant_name(merchant)] + [

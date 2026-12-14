@@ -1,6 +1,7 @@
 """Capture: a bank notice, as raw text, becomes a movement."""
 
 from datetime import datetime
+from functools import partial
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,10 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import describe, read_movement
+from aiberfinance.movements import described
 from aiberfinance.notice_reader import read_notice
 from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
+from aiberfinance.store.refund_rules import pay_back_waiting
 from aiberfinance.trimming import trimmed
 
 
@@ -79,6 +81,19 @@ def capture_notice(
             ai=ai,
         )
     )
+    pay_back = None
+    if parsed.amount_cents < 0:  # the expense a refund rule's payments may wait for
+        expense = described(
+            merchant or contact or memo,
+            parsed.amount_cents,
+            parsed.date,
+            [proposal.category],
+        )
+        pay_back = partial(
+            pay_back_waiting,
+            summary=f"Reembolso de {expense} por una regla tuya.",
+            changed_at=now,
+        )
     movement_id = store.add_movement(
         account_id=account_id,
         card_id=card_id,
@@ -100,14 +115,8 @@ def capture_notice(
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
         status="confirmed" if proposal.basis == "rule" else "pending",
         created_at=now,
+        then=pay_back,  # in the expense's transaction: both kept or neither
     )
-    if parsed.amount_cents < 0:  # the expense a refund rule's payments may wait for
-        expense = describe(read_movement(store, movement_id))
-        store.pay_back_waiting(
-            movement_id,
-            summary=f"Reembolso de {expense} por una regla tuya.",
-            changed_at=now,
-        )
     return CaptureAnswer(status="created", movement_id=movement_id)
 
 

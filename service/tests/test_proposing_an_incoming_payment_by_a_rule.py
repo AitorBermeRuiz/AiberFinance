@@ -240,3 +240,65 @@ def test_an_expected_refund_of_the_rules_asset_is_settled_first_and_the_rest_is_
         0,
         4010,
     ]
+
+
+def test_an_expense_of_the_asset_in_two_splits_is_settled_once(
+    api: TestClient, capture: Capture, store_path: Path
+) -> None:
+    add_rule(api, TENANT, "Rentas", **RENT)
+    repair = purchase(capture, "20/10", "100,00", "FERRETERIA EJEMPLO ES")
+    api.put(f"/api/movements/{repair}/splits", json={"category": "Piso"})
+    expect_back(api, repair, 3000)
+    # No API splits an expense yet; the store holds it in two parts of the asset.
+    with sqlite3.connect(store_path) as store:
+        store.execute(
+            "UPDATE split SET amount_cents = 6000 WHERE movement_id = ?", (repair,)
+        )
+        store.execute(
+            "INSERT INTO split (movement_id, amount_cents, kind, category_id) "
+            "SELECT ?, 4000, 'expense', id FROM category WHERE name = 'Piso'",
+            (repair,),
+        )
+
+    payment = bizum(capture, "650,00")
+
+    assert movement(api, payment)["splits"] == [
+        refund(3000, repair),
+        income(62000, "Rentas"),
+    ]
+    assert movement(api, repair)["owed_cents"] == 0
+
+
+def test_expected_refunds_that_take_the_whole_payment_leave_no_income(
+    api: TestClient, capture: Capture
+) -> None:
+    add_rule(api, TENANT, "Rentas", **RENT)
+    roof = purchase(capture, "20/10", "800,00", "REFORMAS EJEMPLO ES")
+    api.put(f"/api/movements/{roof}/splits", json={"category": "Piso"})
+    expect_back(api, roof, 70000)
+
+    payment = bizum(capture, "650,00")
+
+    rent = movement(api, payment)
+    assert rent["status"] == "pending"
+    assert rent["splits"] == [refund(65000, roof)]
+    assert rent["proposal"]["basis"] == "rule_expected"
+    assert rent["proposal"]["reason"] == (
+        "Una regla tuya lo usa para saldar lo que quedaba por cobrar de los gastos de "
+        "su origen."
+    )
+
+
+def test_a_payment_waiting_for_a_deleted_refund_rule_says_it_goes_to_otros_ingresos(
+    api: TestClient, capture: Capture
+) -> None:
+    rule = add_rule(api, TENANT, **PAYBACK)
+    payment = bizum(capture, "9,99")
+
+    assert api.delete(f"/api/rules/{rule}").status_code == 200
+
+    waiting = movement(api, payment)
+    assert waiting["splits"] == [income(999, "Otros ingresos")]
+    assert waiting["proposal"]["reason"] == (
+        "Lo esperaba una regla tuya que ya no existe: va a Otros ingresos."
+    )
