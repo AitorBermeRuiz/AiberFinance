@@ -7,6 +7,13 @@ export const today = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Madrid",
 }).format(new Date());
 
+/** Today in Madrid at time ("23:58"), as a notice's arrival: a notice with no date of its own,
+ * like a Bizum, is dated then. A payment is proposed from the expenses before it. */
+export function todayAt(time: string) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+  return `${day}T${time}:00`;
+}
+
 /** Captures a card purchase of today from a made-up notice in the exact shape Openbank sends;
  * card **0000 is the demo debit card. Answers the movement's id. */
 export async function capturePurchase(
@@ -21,10 +28,15 @@ export async function capturePurchase(
   );
 }
 
-/** Captures a made-up notice in the exact shape Openbank sends. Answers the movement's id. */
-export async function captureNotice(request: APIRequestContext, notice: string) {
+/** Captures a made-up notice in the exact shape Openbank sends, arrived at receivedAt (see
+ * todayAt) or now. Answers the movement's id. */
+export async function captureNotice(
+  request: APIRequestContext,
+  notice: string,
+  receivedAt?: string,
+) {
   const answer = await request.post("/api/capture/notices", {
-    data: { source: "openbank", raw_text: notice },
+    data: { source: "openbank", raw_text: notice, received_at: receivedAt },
     headers: { "X-Api-Token": process.env.AIBERFINANCE_E2E_CAPTURE_TOKEN ?? "" },
   });
   const body = await answer.json();

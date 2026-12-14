@@ -1,20 +1,24 @@
 """Proposals: what the code proposes for a new movement, and why in one sentence."""
 
 from collections.abc import Callable, Iterable
-from datetime import date
+from datetime import date, datetime, timedelta
+from functools import partial
 from typing import Any, Literal, NamedTuple
 
 from aiberfinance.ai import AI, AIUnavailable, ExpenseQuestion, ask_expense_category
+from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 
 
 class Proposal(NamedTuple):
     category: str | None  # None for a refund: it counts in its expense's
     # Where it comes from: 'rule', 'memory', 'ai', 'expected_exact', 'expected',
-    # 'search', 'ai_unavailable' when the AI failed and nothing else applies, or
-    # 'fallback' when no step applies.
+    # 'search', 'series', 'ai_unavailable' when the AI failed and nothing else
+    # applies, or 'fallback' when no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
+    # A payment split among expenses: (expense id, cents), (None, cents) in category.
+    parts: list[tuple[int | None, int]] | None = None
     rule_id: int | None = None  # the rule that classified it: it is born confirmed
     ai: str | None = None  # the AI's category, logged beside the code's proposal
 
@@ -63,10 +67,21 @@ def propose_expense(
     return Proposal(answer, "ai") if answer else fallback
 
 
-def propose_incoming_payment(store: Store, *, day: date, amount_cents: int) -> Proposal:
-    """The first step that applies, in order; Otros ingresos when none does."""
+def propose_incoming_payment(
+    store: Store, *, day: date, amount_cents: int, time: str | None = None
+) -> Proposal:
+    """The first step that applies, in order; Otros ingresos when none does. time,
+    when known, leaves out of the consecutive expenses those after the payment."""
+    # Steps 1, 2, 4, 5 and 8 of the spec's order come with their tickets, each in its
+    # place.
+    steps: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
+        _expected_refund_owed_exactly,
+        _expected_refund_it_fits,
+        partial(_consecutive_expenses, time=time),
+        _latest_expense_it_fits,
+    )
     return next(
-        (p for step in _INCOMING_STEPS if (p := step(store, day, amount_cents))),
+        (p for step in steps if (p := step(store, day, amount_cents))),
         OTROS_INGRESOS,
     )
 
@@ -86,6 +101,12 @@ def reason(
         who = refund_of["who"] or "un gasto sin comercio"
         day = date.fromisoformat(refund_of["date"]).strftime("%d/%m")
         return f"Reembolso de {who} del {day}: {_WHY_THAT_EXPENSE[basis]}."
+    if basis == "series":
+        return (
+            "Llegó tras varios gastos seguidos de la misma categoría y no cabe en el "
+            "último: repartido entre ellos, primero lo que estuviera por cobrar y el "
+            "resto en proporción a lo que le queda a cada uno."
+        )
     if basis == "rule":  # rebuilt on every read: the rule may be gone by then
         return f"Una regla tuya lo pone en {category}."
     if basis == "ai":
@@ -203,6 +224,54 @@ def _expected_refund_it_fits(
     )
 
 
+def _consecutive_expenses(
+    store: Store, day: date, amount_cents: int, time: str | None
+) -> Proposal | None:
+    """Step 7: from the last expense of 5 € or more before the payment, back through those of its category
+    with 3 hours or less between one and the next; a cheaper one neither joins nor
+    cuts. When the payment does not fit in the last but fits in what they all have
+    left, split among them as the owner's split would."""
+    expenses = [
+        e
+        for e in store.recent_expenses(day)
+        if e["cost_cents"] >= 500
+        # the same day, a later time: it came after the payment
+        and not (e["date"] == day.isoformat() and time and (e["time"] or "") > time)
+    ]
+    if not expenses or expenses[0]["remaining_cents"] >= amount_cents:
+        # Nothing before it, or it fits in the last: the order goes on, so the AI and
+        # the latest expense it fits decide, as the prototype did. This step splits.
+        return None
+    consecutive = expenses[:1]
+    for earlier in expenses[1:]:
+        later = consecutive[-1]
+        joined = (
+            earlier["category"] == later["category"]
+            # with no time, nothing says how far apart they are
+            and earlier["time"] is not None
+            and later["time"] is not None
+            and _moment(later) - _moment(earlier) <= timedelta(hours=3)
+        )
+        if not joined:
+            break
+        consecutive.append(earlier)
+    consecutive = [e for e in consecutive if e["remaining_cents"] > 0]
+    if (
+        len(consecutive) < 2
+        or sum(e["remaining_cents"] for e in consecutive) < amount_cents
+    ):
+        return None
+    return Proposal(
+        OTROS_INGRESOS.category,
+        "series",
+        parts=split_payment(amount_cents, consecutive, {}),
+    )
+
+
+def _moment(expense: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(f"{expense['date']}T{expense['time']}")
+
+
 def _latest_expense_it_fits(
     store: Store, day: date, amount_cents: int
 ) -> Proposal | None:
@@ -216,12 +285,3 @@ def _refund_of_the_latest(
     """The refund of the first of those expenses, which come the latest first."""
     expense = next(iter(expenses), None)
     return Proposal(None, basis, refund_of=expense["id"]) if expense else None
-
-
-# Steps 1, 2, 4, 5, 7 and 8 of the spec's order come with their tickets, each in its
-# place.
-_INCOMING_STEPS: tuple[Callable[[Store, date, int], Proposal | None], ...] = (
-    _expected_refund_owed_exactly,
-    _expected_refund_it_fits,
-    _latest_expense_it_fits,
-)

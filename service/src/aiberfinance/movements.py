@@ -127,6 +127,7 @@ def enter_movement(
     category: str | None
     basis: str | None = None
     refund_of: int | None = None
+    parts: list[tuple[int | None, int]] | None = None
     alternative: str | None = None
     if entry.category:  # chosen: no proposal to work out
         category, status = entry.category, "confirmed"
@@ -145,9 +146,10 @@ def enter_movement(
                 store, day=entry.date, amount_cents=entry.amount_cents
             )
         )
-        category, refund_of, basis, alternative = (
+        category, refund_of, parts, basis, alternative = (
             proposal.category,
             proposal.refund_of,
+            proposal.parts,
             proposal.basis,
             proposal.ai,
         )
@@ -163,6 +165,7 @@ def enter_movement(
             memo=memo,
             category=category,
             refund_of=refund_of,
+            parts=parts,
             basis=basis,
             ai=alternative,
             status=status,
