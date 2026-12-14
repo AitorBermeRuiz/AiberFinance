@@ -209,6 +209,11 @@ def test_a_replacement_selected_by_rule_still_needs_confirmation_after_deletion(
     assert movement(api, payment)["splits"] == [refund(999, other)]
     assert movement(api, payment)["status"] == "pending"
     assert not ai.refund_questions
+    replacement = movement(api, payment)
+    history = api.get("/api/changes").json()
+    purchase(capture, "04/11", "14,05", "BAR EJEMPLO ES")
+    assert movement(api, payment) == replacement
+    assert api.get("/api/changes").json() == history
     assert api.post(f"/api/movements/{payment}/confirm").status_code == 200
     change = answer.json()["change_id"]
     refused = api.post(f"/api/changes/{change}/undo")

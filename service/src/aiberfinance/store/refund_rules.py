@@ -28,12 +28,13 @@ class _Transaction(Store):
 
 def _decision(rows: Rows) -> list[dict[str, Any]]:
     """Compare the current splits, latest code proposal and AI parts as read.
-    Applying a rule can leave older code proposals behind."""
+    Applying a rule can leave older code proposals behind. Ignore status: the
+    same rule proposal still needs owner approval after its expense was deleted."""
     code = [p for p in rows["proposal"] if p["author"] == "code"]
     ai = [p for p in rows["proposal"] if p["author"] == "ai"]
     return [
         {k: v for k, v in row.items() if k not in ("id", "created_at")}
-        for row in rows["movement"] + rows["split"] + code[-1:] + ai
+        for row in rows["split"] + code[-1:] + ai
     ]
 
 
