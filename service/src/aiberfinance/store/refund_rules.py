@@ -17,9 +17,10 @@ def pay_back_waiting(
 ) -> int | None:
     """Make the pending payments a refund rule for the expense's merchant matches
     (its contact in any case, its amount) the expense's refund, confirmed: the
-    oldest first, dated in the 30 days up to it, while it has room. Within the
-    transaction that stores the expense, so both are kept or neither. Logged for
-    undo; the change id, or None when no payment was waiting."""
+    oldest first, dated in the 30 days up to it, each that still fits; one that does
+    not keeps waiting. Within the transaction that stores the expense, so both are
+    kept or neither. Logged for undo; the change id, or None when no payment was
+    waiting."""
     connection.row_factory = sqlite3.Row
     expense = connection.execute(
         f"SELECT -m.amount_cents - {REFUNDED} AS room FROM movement m WHERE m.id = ?",
@@ -48,7 +49,7 @@ def pay_back_waiting(
     room = expense["room"]
     for payment in waiting:
         if payment["amount_cents"] > room:
-            break
+            continue
         room -= payment["amount_cents"]
         for table, rows in _rows_of(connection, payment["id"]).items():
             before[table] += rows

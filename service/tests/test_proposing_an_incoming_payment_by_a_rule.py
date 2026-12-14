@@ -205,6 +205,24 @@ def test_a_refund_rule_waits_for_its_expense_and_pays_it_back_when_it_arrives(
     assert movement(api, expense)["refunded_cents"] == 0
 
 
+def test_a_waiting_payment_that_does_not_fit_lets_a_later_one_that_fits_be_paid_back(
+    api: TestClient, capture: Capture
+) -> None:
+    friend = "Luis Pérez M."
+    add_rule(api, TENANT, **PAYBACK | {"amount_cents": 1540})
+    add_rule(api, friend, **PAYBACK | {"amount_cents": 520})
+    too_big = bizum(capture, "15,40")
+    fits = bizum(capture, "5,20", contact=friend)
+
+    expense = purchase(capture, "05/11", "10,60", "PLATAFORMA EJEMPLO ES")
+
+    assert movement(api, fits)["status"] == "confirmed"
+    assert movement(api, fits)["splits"] == [refund(520, expense)]
+    assert movement(api, too_big)["proposal"]["basis"] == "rule_waiting"
+    assert inbox(api) == [too_big, expense]
+    assert movement(api, expense)["refunded_cents"] == 520
+
+
 def test_an_expected_refund_of_the_rules_asset_is_settled_first_and_the_rest_is_the_rule(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
