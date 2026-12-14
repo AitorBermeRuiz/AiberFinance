@@ -11,7 +11,10 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   // trims numbers from a contact.
   const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
   const tenant = `Inquilina Ejemplo ${run}`;
-  await captureNotice(request, `Has recibido un Bizum de 640,00  EUR de ${tenant} por Alquiler`);
+  // A pending payment is searched again whenever an expense arrives: one bigger than all the other
+  // specs' purchases together is the refund of none of them, alone or split among a series, so it
+  // never takes room another spec counts on.
+  await captureNotice(request, `Has recibido un Bizum de 9.712,00  EUR de ${tenant} por Alquiler`);
   await page.goto("/");
   const pending = page
     .getByRole("list", { name: "Por revisar" })
