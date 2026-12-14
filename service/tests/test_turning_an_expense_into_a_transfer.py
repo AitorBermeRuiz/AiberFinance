@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from conftest import FakeAI
+from conftest import TRANSFER_MADE, FakeAI
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment import purchase
 from test_proposing_an_incoming_payment_by_a_rule import (
@@ -105,7 +105,7 @@ def test_turning_a_movement_into_a_transfer_is_refused_when_it_cannot_be(
             422,
             "Un traspaso va a otra cuenta, no a la suya.",
         ),
-        (transfer(api, expense, "CaixaBank"), 409, "Ese movimiento ya es un traspaso."),
+        (transfer(api, expense, "Efectivo"), 409, "Ese movimiento ya es un traspaso."),
         (transfer(api, created, "CaixaBank"), 409, "Ese movimiento ya es un traspaso."),
     ]
 
@@ -115,21 +115,23 @@ def test_turning_a_movement_into_a_transfer_is_refused_when_it_cannot_be(
     assert api.get("/api/changes").json() == changes
 
 
-def test_a_transfer_is_not_corrected_into_splits(
+def test_a_transfer_made_is_proposed_in_otros_and_turned_into_a_transfer(
     api: TestClient, capture: Capture
 ) -> None:
-    expense = purchase(capture, "03/11", "37,41", "TIENDA EJEMPLO ES")
-    transfer(api, expense, "Efectivo")
-    before = movement(api, expense)
+    made = capture(TRANSFER_MADE).json()["movement_id"]
+    assert movement(api, made)["splits"][0]["category"] == "Otros"
 
-    answer = api.put(f"/api/movements/{expense}/splits", json={"category": "Otros"})
+    answer = transfer(api, made, "CaixaBank")
 
-    assert answer.status_code == 409
-    assert answer.json() == {"detail": "Un traspaso no se corrige: deshazlo o bórralo."}
-    assert movement(api, expense) == before
+    assert answer.status_code == 200
+    captured = movement(api, made)
+    assert captured["splits"] == []
+    assert captured["transfer"]["other_account"] == "CaixaBank"
+    assert movement(api, captured["transfer"]["pair_id"])["amount_cents"] == 123456
+    assert spent(api, "2026-11")["Otros"] == 0
 
 
-def test_a_correction_that_read_the_expense_before_it_became_a_transfer_is_refused(
+def test_a_correction_that_read_the_expense_before_it_became_a_transfer_removes_its_created_side(
     api: TestClient, capture: Capture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     expense = purchase(capture, "03/11", "37,41", "TIENDA EJEMPLO ES")
@@ -147,13 +149,12 @@ def test_a_correction_that_read_the_expense_before_it_became_a_transfer_is_refus
 
     answer = api.put(f"/api/movements/{expense}/splits", json={"category": "Otros"})
 
-    assert answer.status_code == 409
-    assert answer.json() == {"detail": "Un traspaso no se corrige: deshazlo o bórralo."}
-    captured = movement(api, expense)
-    assert captured["splits"] == []
-    assert captured["status"] == "pending"
-    assert movement(api, captured["transfer"]["pair_id"])["status"] == "pending"
-    assert spent(api, "2026-11")["Otros"] == 0
+    assert answer.status_code == 200
+    corrected = movement(api, expense)
+    assert corrected["transfer"] is None
+    assert corrected["status"] == "confirmed"
+    assert api.get(f"/api/movements/{expense + 1}").status_code == 404
+    assert spent(api, "2026-11")["Otros"] == 3741
 
 
 def test_the_refunds_of_an_expense_turned_into_a_transfer_go_back_to_pending_and_undo_restores_all(

@@ -102,6 +102,7 @@ class Movement(BaseModel):
                     row["memo"],
                     proposed["refund_of"],
                     proposed["refund_merchant"],
+                    proposed["other_account"],
                 ),
                 alternative=alternative,
             )

@@ -37,11 +37,24 @@ def propose_incoming_payment(
     memo: str | None = None,
     contact: str | None = None,
     ai: AI | None = None,
+    received_transfer_in: int | None = None,
 ) -> Proposal:
     """The first step that applies, in order; Otros ingresos when none does. time,
     when known, leaves out the expenses after the payment. The AI is asked every time:
     when the code proposes, the AI's answer is logged beside it if it differs. Only a
-    rule that confirms the payment alone is not asked about."""
+    rule that confirms the payment alone, and a received transfer with no sender, are
+    not asked about. received_transfer_in: the account such a transfer entered."""
+    if received_transfer_in is not None:  # step 1
+        others = [
+            a["id"]
+            for a in store.accounts()
+            if a["kind"] == "bank" and a["id"] != received_transfer_in
+        ]
+        # With no one other bank, nothing says where it came from: the order goes on.
+        if len(others) == 1:
+            return _expected_refund_owed_exactly(store, day, amount_cents) or Proposal(
+                None, "received_transfer", other_account_id=others[0]
+            )
     ruled = _contact_rule(store, day, amount_cents, contact)
     if ruled and ruled.basis == "rule":
         return ruled
@@ -70,7 +83,6 @@ def propose_incoming_payment(
     except AIUnavailable:
         answer = None
     by_ai = None if answer is None else _ais_proposal(answer, amount_cents)
-    # Step 1 of the spec's order comes with its ticket, in its place.
     steps: list[Callable[[Store, date, int], Proposal | None]] = [
         lambda *_: ruled,
         _expected_refund_owed_exactly,

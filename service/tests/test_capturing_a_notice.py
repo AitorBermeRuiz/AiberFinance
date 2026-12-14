@@ -160,29 +160,6 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "owed_cents": None,
             },
         ),
-        (
-            TRANSFER_RECEIVED,
-            {
-                "date": "2026-11-05",
-                "time": "13:00",
-                "amount_cents": 26000,
-                "merchant": None,
-                "contact": None,
-                "splits": [
-                    {
-                        "amount_cents": 26000,
-                        "kind": "income",
-                        "category": "Otros ingresos",
-                        "refund_of": None,
-                    }
-                ],
-                "proposal": PROPOSED_IN_OTROS_INGRESOS,
-                "refunded_cents": None,
-                "remaining_cents": None,
-                "expected_refund_cents": None,
-                "owed_cents": None,
-            },
-        ),
     ],
 )
 def test_every_other_openbank_movement_is_pending_in_the_openbank_account(

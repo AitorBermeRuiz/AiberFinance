@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any
 
 from aiberfinance.store.base import StoreBase
 
@@ -14,15 +14,6 @@ REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
 # What expense m is still owed of its expected refund, never stored: nothing once its
 # refunds reach the amount. NULL when it is not marked.
 OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
-# Exclude the parts that the owner is replacing.
-REFUNDED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
-                 FROM split r
-                WHERE r.refund_of_id = m.id AND r.movement_id <> :payment)"""
-# The owner may displace a proposal, never a confirmed refund.
-CONFIRMED_BESIDES = """(SELECT ifnull(sum(r.amount_cents), 0)
-                 FROM split r JOIN movement p ON p.id = r.movement_id
-                WHERE r.refund_of_id = m.id AND r.movement_id <> :payment
-                  AND p.status = 'confirmed')"""
 # The bases of a proposal the AI made.
 AI_BASES = ("ai", "ai_split", "memo_amounts")
 
@@ -114,6 +105,26 @@ def log_alternative(
     return ids
 
 
+def create_other_side(
+    connection: sqlite3.Connection, movement_id: int, account_id: int, created: str
+) -> int:
+    """Make a movement a transfer side by creating its other side in that account
+    (ADR 0003), with the opposite amount, its date and status; the created side's id.
+    A transfer is no expense: nothing is expected back from it."""
+    cursor = connection.execute(
+        "INSERT INTO movement (account_id, date, amount_cents, source, status, "
+        "pair_id, created_at) SELECT ?, date, -amount_cents, 'created', status, id, ? "
+        "FROM movement WHERE id = ?",
+        (account_id, created, movement_id),
+    )
+    assert cursor.lastrowid is not None
+    connection.execute(
+        "UPDATE movement SET pair_id = ?, expected_refund_cents = NULL WHERE id = ?",
+        (cursor.lastrowid, movement_id),
+    )
+    return cursor.lastrowid
+
+
 class MovementsStore(StoreBase):
     def add_movement(
         self,
@@ -135,6 +146,7 @@ class MovementsStore(StoreBase):
         asset_id: int | None = None,
         ai: str | None = None,
         ai_parts: list[tuple[int | None, int]] | None = None,
+        other_account_id: int | None = None,
         status: str,
         created_at: datetime,
         then: Callable[[sqlite3.Connection, int], object] | None = None,
@@ -150,7 +162,8 @@ class MovementsStore(StoreBase):
         the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
         the code's proposal, and ai_parts the AI's parts of money in beside it, as
         parts are, (None, cents) in Otros ingresos: each logged as proposals of their
-        own. then, given, writes more on the connection with the movement's id, in
+        own. other_account_id, given, makes it a proposed transfer with that account
+        instead: no splits, and its other side created. then, given, writes more on the connection with the movement's id, in
         its transaction: kept with it or neither."""
         kind = "expense" if amount_cents < 0 else "income"
         with self._connect() as connection, connection:  # the second commits both rows
@@ -174,18 +187,27 @@ class MovementsStore(StoreBase):
             )
             movement_id = cursor.lastrowid
             assert movement_id is not None
-            split = write_splits(
-                connection,
-                movement_id,
-                kind,
-                category,
-                refund_of,
-                parts,
-                amount_cents,
-                asset_id,
-            )
             created = created_at.strftime("%Y-%m-%d %H:%M")
-            if basis is not None:
+            if other_account_id is not None:
+                create_other_side(connection, movement_id, other_account_id, created)
+                connection.execute(
+                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+                    "kind, account_id, created_at) "
+                    "VALUES (?, 'code', ?, ?, 'transfer', ?, ?)",
+                    (movement_id, basis, abs(amount_cents), other_account_id, created),
+                )
+            else:
+                split = write_splits(
+                    connection,
+                    movement_id,
+                    kind,
+                    category,
+                    refund_of,
+                    parts,
+                    amount_cents,
+                    asset_id,
+                )
+            if basis is not None and other_account_id is None:
                 author = "ai" if basis in AI_BASES else "code"
                 log_proposal(connection, movement_id, author, basis, rule_id, created)
             if ai is not None:
@@ -203,123 +225,18 @@ class MovementsStore(StoreBase):
             return movement_id
 
     def pending_movements(self) -> list[dict[str, Any]]:
-        """Pending movements, oldest first, each with its splits; not the created side
-        of a transfer, which waits with its pair."""
-        return self._movements("m.status = 'pending' AND m.source <> 'created'", ())
+        """Pending movements, oldest first, each with its splits; a transfer once, by
+        the side that came first: the created side waits with its pair, and keeps
+        waiting so once its real side has joined it."""
+        return self._movements(
+            "m.status = 'pending' AND (m.pair_id IS NULL OR m.id < m.pair_id)", ()
+        )
 
     def movement(self, movement_id: int) -> dict[str, Any] | None:
         """One movement with its splits, as pending_movements gives them; None when
         there is no such movement."""
         found = self._movements("m.id = ?", (movement_id,))
         return found[0] if found else None
-
-    def confirmed_payment_splits(
-        self, contact: str, amount_cents: int
-    ) -> list[tuple[str | None, str | None]]:
-        """(category, merchant of the expense it refunds) of each split of the latest
-        confirmed incoming payment of that amount from contact; empty when none."""
-        with self._connect() as connection:
-            return connection.execute(
-                """
-                SELECT k.name, e.merchant
-                  FROM split s
-                  LEFT JOIN category k ON k.id = s.category_id
-                  LEFT JOIN movement e ON e.id = s.refund_of_id
-                 WHERE s.movement_id = (
-                         SELECT id FROM movement
-                          WHERE status = 'confirmed' AND contact = :contact
-                            AND amount_cents = :amount
-                          ORDER BY date DESC, id DESC LIMIT 1)
-                 ORDER BY s.id
-                """,
-                {"contact": contact, "amount": amount_cents},
-            ).fetchall()
-
-    def recent_expenses(self, day: date) -> list[dict[str, Any]]:
-        """The expenses dated in the 30 days up to day, the latest first, each with its
-        id, date, time, merchant, memo, category, cost_cents, remaining_cents (counting
-        pending refunds) and owed_cents (None when it is not marked)."""
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = connection.execute(
-                f"""
-                SELECT m.id, m.date, m.time, m.merchant, m.memo, k.name AS category,
-                       -m.amount_cents AS cost_cents,
-                       -m.amount_cents - {REFUNDED} AS remaining_cents,
-                       {OWED} AS owed_cents
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                  JOIN category k ON k.id = s.category_id
-                 WHERE m.date BETWEEN date(:day, '-30 days') AND :day
-                 ORDER BY m.date DESC, m.time DESC, m.id DESC
-                """,
-                {"day": day.isoformat()},
-            )
-            return [dict(row) for row in rows]
-
-    def split_candidates(
-        self,
-        payment_id: int,
-        day: date,
-        text: str | None,
-        ticked: list[int],
-        amount: int,
-    ) -> list[dict[str, Any]]:
-        """The expenses an incoming payment of this day can be split among, the latest
-        first: the ticked ones, and those with something left that, given text, hold it
-        in their merchant or memo in any case, of any date, or else are dated in the 30
-        days up to the day. Each with its id, date, time, merchant (its memo when it has
-        none), remaining_cents and owed_cents, excluding the payment's own
-        parts. Keep other reservations when the payment fits without displacing them."""
-        reserved = f"""CASE WHEN -m.amount_cents - {REFUNDED_BESIDES} >= :amount
-                            THEN {REFUNDED_BESIDES} ELSE {CONFIRMED_BESIDES} END"""
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = connection.execute(
-                f"""
-                SELECT m.id, m.date, m.time, coalesce(m.merchant, m.memo) AS merchant,
-                       -m.amount_cents - {reserved} AS remaining_cents,
-                       max(m.expected_refund_cents - {reserved}, 0) AS owed_cents
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                 WHERE m.id IN (SELECT value FROM json_each(:ticked))
-                    OR (-m.amount_cents - {CONFIRMED_BESIDES} > 0
-                        AND CASE WHEN :text IS NULL
-                                 THEN m.date BETWEEN date(:day, '-30 days') AND :day
-                                 ELSE instr(casefold(m.merchant), casefold(:text)) > 0
-                                   OR instr(casefold(m.memo), casefold(:text)) > 0
-                             END)
-                 ORDER BY m.date DESC, m.time DESC, m.id DESC
-                """,
-                {
-                    "payment": payment_id,
-                    "amount": amount,
-                    "day": day.isoformat(),
-                    "text": text,
-                    "ticked": json.dumps(ticked),
-                },
-            )
-            return [dict(row) for row in rows]
-
-    def confirmed_expense_texts(
-        self, column: Literal["merchant", "memo"]
-    ) -> list[tuple[str, str]]:
-        """(text, category) of every confirmed expense with a text in that column, the
-        latest first."""
-        if column not in ("merchant", "memo"):  # spliced into SQL
-            raise ValueError(f"no movement text {column!r}")
-        with self._connect() as connection:
-            return connection.execute(
-                f"""
-                SELECT m.{column}, k.name
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                  JOIN category k ON k.id = s.category_id
-                 WHERE m.status = 'confirmed' AND m.{column} IS NOT NULL
-                 -- Within a day, the last entered: not every movement has a time.
-                 ORDER BY m.date DESC, m.id DESC
-                """
-            ).fetchall()
 
     def _movements(self, where: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         with self._connect() as connection:
@@ -373,7 +290,10 @@ class MovementsStore(StoreBase):
                                  -- a waiting refund rule's merchant, as its
                                  -- reason names it
                                  'refund_merchant', (SELECT r.refund_merchant
-                                   FROM rule r WHERE r.id = p.rule_id))
+                                   FROM rule r WHERE r.id = p.rule_id),
+                                 -- a proposed transfer's other account
+                                 'other_account', (SELECT o.name FROM account o
+                                                    WHERE o.id = p.account_id))
                           FROM proposal p LEFT JOIN category k ON k.id = p.category_id
                          -- the code's latest, else the AI's
                          WHERE p.movement_id = m.id
