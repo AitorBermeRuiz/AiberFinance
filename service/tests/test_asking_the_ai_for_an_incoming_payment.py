@@ -340,3 +340,32 @@ def test_an_income_entered_by_hand_asks_the_ai_too(
     assert answer.json()["proposal"]["basis"] == "ai"
     [question] = ai.refund_questions
     assert (question.contact, question.memo, question.time) == (None, "peli", None)
+
+
+def test_not_a_refund_agrees_with_an_income_category_the_code_proposed(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    notice = "Has recibido un Bizum de 31,47  EUR de Luis Pérez M. por alquiler"
+    first = capture(notice).json()["movement_id"]
+    api.put(f"/api/movements/{first}/splits", json={"category": "Rentas"})
+    ai.refund = []  # the AI never said Otros ingresos, only that it is no refund
+
+    again = capture(notice).json()["movement_id"]
+
+    found = movement(api, again)
+    assert found["proposal"]["basis"] == "contact_memory"
+    assert found["proposal"]["alternative"] is None
+
+
+def test_an_alternative_whose_expense_was_deleted_is_not_offered(
+    api: TestClient, capture: Capture, ai: FakeAI
+) -> None:
+    cinema, supermarket = cinema_and_supermarket(capture, ai)
+    ai.refund = [(supermarket, 1835)]
+    payment = bizum(capture, "18,35", "cine")
+
+    assert api.delete(f"/api/movements/{supermarket}").status_code == 200
+
+    found = movement(api, payment)
+    assert found["splits"] == [refund(cinema, 1835)]
+    assert found["proposal"]["alternative"] is None

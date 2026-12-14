@@ -149,6 +149,8 @@ def propose_incoming_payment(
         by_ai is None
         or proposal.basis in AI_BASES
         or _as_parts(proposal, amount_cents) == _as_parts(by_ai, amount_cents)
+        # "not a refund" names no income category: any income the code proposed agrees
+        or (answer == [] and all(e is None for e, _, _ in _as_parts(proposal, 0)))
     ):
         return proposal
     return proposal._replace(ai_parts=by_ai.parts or [(by_ai.refund_of, amount_cents)])

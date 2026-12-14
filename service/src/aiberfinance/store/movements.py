@@ -297,7 +297,16 @@ class MovementsStore(StoreBase):
                                  -- the AI's parts of money in, logged only when
                                  -- they are not the code's
                                  'ai_parts', CASE WHEN p.author = 'code'
-                                                   AND m.amount_cents > 0 THEN
+                                                   AND m.amount_cents > 0
+                                                   -- none once an expense of it
+                                                   -- is deleted: the rest would
+                                                   -- not sum the payment
+                                                   AND NOT EXISTS (
+                                     SELECT 1 FROM proposal d
+                                      WHERE d.movement_id = m.id
+                                        AND d.author = 'ai'
+                                        AND d.kind = 'refund'
+                                        AND d.refund_of_id IS NULL) THEN
                                    (SELECT json_group_array(json_object(
                                              'amount_cents', a.amount_cents,
                                              'refund_of', a.refund_of_id,
