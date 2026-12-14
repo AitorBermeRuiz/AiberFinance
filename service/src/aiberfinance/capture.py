@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import on_new_expense
+from aiberfinance.movements import on_arrival
 from aiberfinance.notice_reader import read_notice
 from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
@@ -100,7 +100,7 @@ def capture_notice(
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
         status="confirmed" if proposal.basis == "rule" else "pending",
         created_at=now,
-        then=on_new_expense(
+        then=on_arrival(
             merchant or contact or memo,
             parsed.amount_cents,
             parsed.date,
@@ -142,7 +142,7 @@ def capture_cash(
         ai=proposal.ai,
         status="pending",
         created_at=now,
-        then=on_new_expense(
+        then=on_arrival(
             memo, -cash.amount_cents, now.date(), proposal.category, now, ai
         ),
     )

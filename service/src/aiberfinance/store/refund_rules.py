@@ -79,6 +79,54 @@ def pay_back_waiting(
     )
 
 
+def revisit_claims(
+    connection: sqlite3.Connection,
+    claimants: list[int],
+    changed_at: datetime,
+    before: Rows,
+    *,
+    propose: Search,
+) -> None:
+    """Search each other pending payment once, after all claims are in place."""
+    payments = connection.execute(
+        """
+        WITH claiming AS (SELECT value FROM json_each(?))
+        SELECT p.* FROM movement p
+         WHERE p.status = 'pending' AND p.id NOT IN claiming
+           AND p.id IN (
+               SELECT other.movement_id FROM split claim
+                 JOIN split other ON other.refund_of_id = claim.refund_of_id
+                WHERE claim.movement_id IN claiming)
+         ORDER BY p.date, p.time, p.id
+        """,
+        (json.dumps(claimants),),
+    ).fetchall()
+    search_again(connection, payments, propose, changed_at, before)
+
+
+def payment_arrived(
+    connection: sqlite3.Connection,
+    payment_id: int,
+    *,
+    propose: Search,
+    changed_at: datetime,
+) -> int | None:
+    connection.row_factory = sqlite3.Row
+    before: Rows = {"movement": [], "split": [], "proposal": []}
+    revisit_claims(connection, [payment_id], changed_at, before, propose=propose)
+    if not before["movement"]:
+        return None
+    return _log_change(
+        connection,
+        "refund_search",
+        "Propuestas de reembolso actualizadas al llegar otro pago.",
+        before,
+        changed_at,
+        # The existing arrival marker identifies the triggering movement.
+        expense_id=payment_id,
+    )
+
+
 def _before_arrival(connection: sqlite3.Connection, expense_id: int) -> dict[int, Rows]:
     """Deleting the last entry immediately reverses its search too. A later
     movement (even without a log entry) or change invalidates that snapshot."""
@@ -123,7 +171,7 @@ def redirect_refunds(
     *,
     propose: Search,
 ) -> None:
-    """The expense no longer counts. Its refunds all need the owner again."""
+    """Reverse an immediate arrival, or redirect a deleted expense's refunds."""
     payments = connection.execute(
         """
         SELECT p.* FROM movement p

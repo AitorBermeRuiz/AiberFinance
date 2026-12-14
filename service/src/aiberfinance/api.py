@@ -214,11 +214,11 @@ def create_app(
 
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: Id) -> Change:
-        return confirm_movement(store, movement_id, now())
+        return confirm_movement(store, movement_id, now(), ai)
 
     @app.put("/api/movements/{movement_id}/splits")
     def choose(movement_id: Id, choice: SplitChoice) -> Change:
-        return choose_split(store, movement_id, choice, now())
+        return choose_split(store, movement_id, choice, now(), ai)
 
     @app.put("/api/movements/{movement_id}/expected-refund")
     def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
@@ -238,11 +238,11 @@ def create_app(
 
     @app.post("/api/rules")
     def add_rule(new: NewRule) -> RuleChange:
-        return create_rule(store, new, now())
+        return create_rule(store, new, now(), ai)
 
     @app.patch("/api/rules/{rule_id}")
     def edit_rule(rule_id: Id, patch: RulePatch) -> RuleChange:
-        return change_rule(store, rule_id, patch, now())
+        return change_rule(store, rule_id, patch, now(), ai)
 
     @app.delete("/api/rules/{rule_id}")
     def remove_rule(rule_id: Id) -> Change:

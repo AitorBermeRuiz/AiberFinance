@@ -7,7 +7,11 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.movements import REFUNDED, REFUNDED_BESIDES
+from aiberfinance.store.movements import CONFIRMED_BESIDES, REFUNDED
+
+type Claims = Callable[
+    [sqlite3.Connection, list[int], datetime, dict[str, list[dict[str, Any]]]], None
+]
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
@@ -15,7 +19,7 @@ UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
 
 class ChangesStore(StoreBase):
     def confirm(
-        self, movement_id: int, *, summary: str, changed_at: datetime
+        self, movement_id: int, *, summary: str, changed_at: datetime, claims: Claims
     ) -> int | None:
         """Confirm a pending movement and log the change for undo; the change id, or
         None when the movement is not pending."""
@@ -32,7 +36,9 @@ class ChangesStore(StoreBase):
             connection.execute(
                 "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
             )
-            before = {"movement": [dict(row)]}
+            before = {"movement": [dict(row)], "split": [], "proposal": []}
+            if row["amount_cents"] > 0:
+                claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "confirm", summary, before, changed_at)
 
     def expect_refund(
@@ -67,6 +73,7 @@ class ChangesStore(StoreBase):
         *,
         parts: list[tuple[str | None, int | None, int]],
         note: str | None,
+        claims: Claims,
         summary: str,
         changed_at: datetime,
     ) -> (
@@ -102,7 +109,7 @@ class ChangesStore(StoreBase):
                     continue
                 expense = connection.execute(
                     f"""
-                    SELECT -m.amount_cents - {REFUNDED_BESIDES} AS left
+                    SELECT -m.amount_cents - {CONFIRMED_BESIDES} AS left
                       FROM movement m
                       JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                      WHERE m.id = :expense
@@ -130,6 +137,8 @@ class ChangesStore(StoreBase):
                 "UPDATE movement SET status = 'confirmed', note = ? WHERE id = ?",
                 (note, movement_id),
             )
+            if kind == "income":
+                claims(connection, [movement_id], changed_at, before)
             return _log_change(connection, "correct", summary, before, changed_at)
 
     def delete(
@@ -157,7 +166,7 @@ class ChangesStore(StoreBase):
                 connection.execute(
                     "DELETE FROM split WHERE movement_id = ?", (movement_id,)
                 )
-                redirect(connection, movement_id, changed_at, before)
+            redirect(connection, movement_id, changed_at, before)
             connection.execute("DELETE FROM movement WHERE id = ?", (movement_id,))
             return _log_change(connection, "delete", summary, before, changed_at)
 

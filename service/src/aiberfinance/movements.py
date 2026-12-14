@@ -12,7 +12,13 @@ from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.proposals import Proposal, propose_expense, reason
 from aiberfinance.store import Store
-from aiberfinance.store.refund_rules import pay_back_waiting, redirect_refunds
+from aiberfinance.store.changes import Claims
+from aiberfinance.store.refund_rules import (
+    pay_back_waiting,
+    payment_arrived,
+    redirect_refunds,
+    revisit_claims,
+)
 from aiberfinance.trimming import trimmed
 
 
@@ -137,16 +143,22 @@ def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Pr
     )
 
 
-def on_new_expense(
+def on_claim(ai: AI | None) -> Claims:
+    return partial(revisit_claims, propose=partial(propose_again, ai=ai))
+
+
+def on_arrival(
     who: str | None,
     amount_cents: int,
     day: date,
     category: str | None,
     now: datetime,
     ai: AI | None,
-) -> partial[int | None] | None:
+) -> partial[int | None]:
     if amount_cents >= 0:
-        return None
+        return partial(
+            payment_arrived, propose=partial(propose_again, ai=ai), changed_at=now
+        )
 
     return partial(
         pay_back_waiting,
@@ -218,9 +230,7 @@ def enter_movement(
             ai_parts=ai_parts,
             status=status,
             created_at=now,
-            then=on_new_expense(
-                memo, entry.amount_cents, entry.date, category, now, ai
-            ),
+            then=on_arrival(memo, entry.amount_cents, entry.date, category, now, ai),
         )
     except LookupError:
         kind = "gasto" if entry.amount_cents < 0 else "ingreso"

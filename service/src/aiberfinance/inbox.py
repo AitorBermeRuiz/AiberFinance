@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiberfinance.ai import AI
 from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import (
@@ -13,6 +14,7 @@ from aiberfinance.movements import (
     Split,
     describe,
     euros,
+    on_claim,
     read_movement,
 )
 from aiberfinance.proposals import OTROS_INGRESOS
@@ -132,7 +134,11 @@ def propose_split(
     candidates = [
         Candidate(**expense, ticked=expense["id"] in ticked)
         for expense in store.split_candidates(
-            movement_id, date.fromisoformat(payment.date), text, ticked
+            movement_id,
+            date.fromisoformat(payment.date),
+            text,
+            ticked,
+            payment.amount_cents,
         )
     ]
     if set(ticked) - {candidate.id for candidate in candidates}:
@@ -160,16 +166,20 @@ def read_inbox(store: Store) -> Inbox:
     return Inbox(count=len(movements), movements=movements)
 
 
-def confirm_movement(store: Store, movement_id: int, now: datetime) -> Change:
+def confirm_movement(
+    store: Store, movement_id: int, now: datetime, ai: AI | None
+) -> Change:
     summary = f"Confirmado {describe(read_movement(store, movement_id))}."
-    change_id = store.confirm(movement_id, summary=summary, changed_at=now)
+    change_id = store.confirm(
+        movement_id, summary=summary, changed_at=now, claims=on_claim(ai)
+    )
     if change_id is None:
         raise NotPending("Ese movimiento ya está confirmado.")
     return Change(change_id=change_id, summary=summary)
 
 
 def choose_split(
-    store: Store, movement_id: int, choice: SplitChoice, now: datetime
+    store: Store, movement_id: int, choice: SplitChoice, now: datetime, ai: AI | None
 ) -> Change:
     """Correcting confirms: the movement becomes what the owner chose, pending or
     not, all of it or, for money in, in parts that sum it."""
@@ -212,6 +222,7 @@ def choose_split(
         movement_id,
         parts=[(part.category, part.refund_of, part.amount_cents) for part in parts],
         note=trimmed(choice.note),
+        claims=on_claim(ai),
         summary=summary,
         changed_at=now,
     )
@@ -229,21 +240,20 @@ def choose_split(
     if problem == "no_expense":
         raise InvalidChoice("No hay ningún gasto con ese número.")
     assert part.refund_of is not None  # does_not_fit
-    if choice.parts is None:
-        left = read_movement(store, part.refund_of).remaining_cents or 0
-        raise CannotChoose(
-            f"A ese gasto le quedan {euros(left)} por devolver: no cabe un reembolso "
-            f"de {euros(chosen.amount_cents)}."
-        )
     expense = next(
         e
         for e in store.split_candidates(
-            movement_id, date.fromisoformat(chosen.date), None, [part.refund_of]
+            movement_id,
+            date.fromisoformat(chosen.date),
+            None,
+            [part.refund_of],
+            chosen.amount_cents,
         )
         if e["id"] == part.refund_of
     )
+    merchant = expense["merchant"] if choice.parts is not None else None
     raise CannotChoose(
-        f"A {expense['merchant'] or 'ese gasto'} le quedan "
+        f"A {merchant or 'ese gasto'} le quedan "
         f"{euros(expense['remaining_cents'])} por devolver: no cabe un reembolso de "
         f"{euros(part.amount_cents)}."
     )
