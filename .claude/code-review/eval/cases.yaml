@@ -1,0 +1,29 @@
+cases:
+  - name: pr-17
+    base: 4a1875140f94980535223fd2871e164082a48632
+    head: 8149c2947de5def3892d73e40ac6fa854badd6f0
+    expected_findings:
+      - file: web/src/screens/inbox/InboxScreen.tsx
+        line: 79
+        severity: important
+        summary: "Confirmar stays enabled while its confirm is on its way, so a second tap sends a second confirm; the service refuses it with 409 and that refusal replaces the summary of the confirm that worked."
+        failure_scenario: "The owner double-taps Confirmar on \"Supermercado Ejemplo\". The first request confirms it; the second answers \"Ese movimiento ya está confirmado.\", and that message is left on screen as if the confirm had failed."
+    source: fixed in PR 44 (0456f8f)
+  - name: pr-44
+    base: aafb09cc17f34ab3a1b8a84caa34b987c0495b45
+    head: 0229a6eda4598a4b7cca7b73eebc5a3767a4cdff
+    expected_findings:
+      - file: web/src/screens/inbox/InboxScreen.tsx
+        line: 53
+        severity: important
+        summary: "The buttons are enabled again as soon as a change is answered, before the inbox is read again, so a confirmed row still offers Confirmar; a tap in that gap sends a second confirm whose refusal replaces the summary and its Deshacer button. Before this PR the row left the list at once."
+        failure_scenario: "On a slow connection the owner confirms an expense and taps its row again before the list refreshes: \"Ese movimiento ya está confirmado.\" replaces the summary, and the Deshacer button next to it disappears."
+    source: fixed in PR 53 (6f8a54f)
+  - name: pr-56
+    base: 3ce0ab211f275b1d473a21cce1f55b79f59f1db4
+    head: f54cb9d05aca621623e93e91c33f4e3ad670043d
+    expected_findings: []
+  - name: pr-60
+    base: 8de5d09f3cb6321cc6b047f3f2a620051415b0af
+    head: 7c9e545a976a6ceae638b06709dcce36701bf423
+    expected_findings: []

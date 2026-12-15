@@ -1,0 +1,41 @@
+import { writeFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { screenshot } from "../e2e/screenshot.ts";
+
+// Eyes rather than a test of features: each screen as the owner opens it, anything the browser
+// reported on the way, and the screen's roles and names as text beside its screenshot, to write
+// flows from. Each button is named like its screen's heading.
+const screens = ["Bandeja", "Presupuesto", "Reglas", "Apuntar un movimiento"];
+
+test("every screen shows without a browser error or a failed request", async ({
+  page,
+}, testInfo) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`page: ${error.message}`));
+  page.on("requestfailed", (request) =>
+    problems.push(`failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`),
+  );
+  page.on("response", (response) => {
+    if (response.status() >= 400)
+      problems.push(`${response.status()}: ${response.request().method()} ${response.url()}`);
+  });
+
+  await page.goto("/");
+  for (const name of screens) {
+    await page.getByRole("navigation", { name: "Pantallas" }).getByRole("button", { name }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    const slug = name.toLowerCase().replaceAll(" ", "-");
+    const path = screenshot(testInfo, `verify-${slug}`);
+    await page.screenshot({ path, fullPage: true });
+    await writeFile(
+      path.replace(/\.png$/, ".aria.yml"),
+      await page.getByRole("main").ariaSnapshot(),
+    );
+  }
+
+  expect(problems).toEqual([]);
+});
