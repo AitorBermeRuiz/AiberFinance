@@ -15,7 +15,9 @@ from zoneinfo import ZoneInfo
 from aiberfinance.bounds import MAX_CENTS
 
 MADRID = ZoneInfo("Europe/Madrid")
-_AMOUNT = r"(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})"
+# Up to 12 digits of euros, past what the store keeps: a longer run is no amount, and
+# Python refuses to turn thousands of digits into a number.
+_AMOUNT = r"(?P<amount>\d{1,3}(?:\.\d{3}){0,3},\d{2}|\d{1,12},\d{2})"
 # The day as the notice writes it, and a time that exists.
 _WHEN = r"el (?P<day>\S+) (?P<time>(?:[01]\d|2[0-3]):[0-5]\d)"
 _ACCOUNT = r"\*+\d{4}"  # the account's last digits: read past, never kept

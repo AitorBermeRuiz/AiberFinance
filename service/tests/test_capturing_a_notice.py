@@ -395,6 +395,8 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
         (CARD_PURCHASE.replace("13:45", "25:99"), "openbank"),  # no such time
         (CARD_PURCHASE.replace("12,40", "0,00"), "openbank"),  # nothing paid
+        # An amount of thousands of digits: more than Python turns into a number.
+        (CARD_PURCHASE.replace("12,40", "9" * 5000 + ",00"), "openbank"),
         # A card nobody has: the statement brings that purchase later.
         (CARD_PURCHASE.replace("**0000", "**9999"), "openbank"),
         # A CaixaBank card in an Openbank notice: never booked to another bank.
