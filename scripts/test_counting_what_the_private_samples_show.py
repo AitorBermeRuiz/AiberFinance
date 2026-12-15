@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from email.message import EmailMessage
 from pathlib import Path
 
 CHECK = Path(__file__).with_name("private_check.py")
@@ -15,6 +16,24 @@ NOTICES = (
     "Has recibido un Bizum de 18,22  EUR de Lucía Ejemplo P. por Cena\n"
     "Un cobro nuevo de 9,15 EUR que el lector no conoce\n"
 )
+# A CaixaBank alert email's HTML body, in the shape of the real ones.
+CAIXABANK_EMAIL = """<html><head><title>CaixaBank</title></head><body><table>
+<tr><td>CaixaBank te informa</td></tr>
+<tr><td><b> Aviso de transferencia</b></td></tr>
+<tr><td>&nbsp;
+<br>El 05-11-26 se ha realizado un {kind} de ahorro casa en la cuenta acabada en 987 por
+un importe de 260,00 EUR realizada por ANA LOPEZ GARCIA.
+<br/><br/>
+Recuerda que puedes gestionar la informaci&oacute;n de tus cuentas.
+</td></tr></table></body></html>
+"""
+
+
+def write_email(path: Path, html: str) -> None:
+    message = EmailMessage()
+    message["Subject"] = "Aviso de transferencia"
+    message.set_content(html, subtype="html")
+    path.write_bytes(message.as_bytes())
 
 
 def run_check(folder: Path) -> subprocess.CompletedProcess[str]:
@@ -35,6 +54,8 @@ def test_it_counts_what_the_reader_and_the_trimming_do_and_prints_no_sample(
     samples = tmp_path / ".scratch"
     samples.mkdir()
     (samples / "notices.txt").write_text(NOTICES, encoding="utf-8")
+    write_email(samples / "made.eml", CAIXABANK_EMAIL.format(kind="CARGO"))
+    write_email(samples / "received.eml", CAIXABANK_EMAIL.format(kind="ABONO"))
 
     output = run_check(tmp_path).stdout
 
@@ -43,7 +64,8 @@ def test_it_counts_what_the_reader_and_the_trimming_do_and_prints_no_sample(
         "  read as a card purchase: 1",
         "  read as a received Bizum: 1",
         "  read as nothing: 2, 1 of them holding an amount",
-        "Texts: 5",
+        "CaixaBank emails: 2, 1 of them read as a transfer made",
+        "Texts: 17",
         "  keep a run of 10 or more digits after trim: 0",
         "  change when trimmed twice: 0",
     ]

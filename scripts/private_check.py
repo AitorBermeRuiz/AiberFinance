@@ -9,9 +9,9 @@ import sys
 from collections import Counter
 from datetime import datetime
 
-from private_samples import FOLDER, notices, sample_texts
+from private_samples import FOLDER, emails, notices, sample_texts
 
-from aiberfinance.notice_reader import NoticeMovement, read_notice
+from aiberfinance.notice_reader import NoticeMovement, read_email, read_notice
 from aiberfinance.trimming import trim
 
 _LONG_NUMBER = re.compile(r"\d{10,}")  # what trim must never leave
@@ -50,6 +50,9 @@ def main() -> int:
     print(
         f"  read as nothing: {unread}, {unread_with_amount} of them holding an amount"
     )
+    bodies = emails()
+    made = sum(read_email(body, now) is not None for body in bodies)
+    print(f"CaixaBank emails: {len(bodies)}, {made} of them read as a transfer made")
 
     trimmed = [trim(text) for _, text in sample_texts()]
     print(f"Texts: {len(trimmed)}")

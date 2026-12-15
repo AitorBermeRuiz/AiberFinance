@@ -10,6 +10,8 @@ Server details (host names, webhook paths, network layout) are not written here:
 
 The raw text of one bank notice, exactly as it arrived. The service reads it; the caller never parses anything.
 
+Openbank's notices arrive as text. CaixaBank's arrive as alert emails: the workflow sends the email's HTML body as `raw_text`, without taking anything out of it, and the service reads the movement from it. Today it reads CaixaBank's alert of a transfer made; any other email answers `ignored`. The workflow forwards only the emails CaixaBank itself sends, checked by their sender: the service reads the alert where it opens the email, but it cannot tell an alert quoted in a reply or a forward from a real one.
+
 ### Header
 
 | Header | Value |
@@ -23,7 +25,7 @@ Without the right token the service answers `401` and stores nothing, before rea
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `source` | `"openbank"` or `"caixabank"` | yes | The bank that sent the notice. |
-| `raw_text` | string, 1 to 2000 characters | yes | The notice text, untouched. |
+| `raw_text` | string, 1 to 100000 characters | yes | The notice text, untouched; for a CaixaBank email, its HTML body. |
 | `received_at` | ISO 8601 date and time | no | When the notice arrived. Without a zone it is read as Madrid time. When missing, the service uses its own clock. |
 
 A body that does not fit, or carries unknown fields, is refused with `422` and stores nothing.

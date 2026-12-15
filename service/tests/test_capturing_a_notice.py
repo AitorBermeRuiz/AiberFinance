@@ -7,6 +7,7 @@ import pytest
 from conftest import (
     BIZUM_PURCHASE,
     BIZUM_RECEIVED,
+    CAIXABANK_TRANSFER,
     CAPTURE_TOKEN,
     CARD_PURCHASE,
     DEMO_STARTUP_DATA,
@@ -180,6 +181,44 @@ def test_every_other_openbank_movement_is_pending_in_the_openbank_account(
             **movement,
         }
     ]
+
+
+def test_a_caixabank_transfer_alert_becomes_a_pending_expense_in_the_caixabank_account(
+    api: TestClient, capture: Capture
+) -> None:
+    answer = capture(CAIXABANK_TRANSFER, "caixabank")
+
+    assert answer.status_code == 200
+    assert answer.json()["status"] == "created"
+    [movement] = api.get("/api/inbox").json()["movements"]
+    assert movement == {
+        "id": answer.json()["movement_id"],
+        "account": "CaixaBank",
+        "card": None,
+        "date": "2026-11-05",
+        "time": "13:00",  # it writes no time: the one it arrived at
+        "amount_cents": -26000,
+        "merchant": None,
+        # Who made it, as the email says: the owner.
+        "contact": "ANA LOPEZ GARCIA",
+        "memo": "ahorro casa",
+        "status": "pending",
+        "note": None,
+        "transfer": None,
+        "splits": [
+            {
+                "amount_cents": 26000,
+                "kind": "expense",
+                "category": "Otros",
+                "refund_of": None,
+            }
+        ],
+        "proposal": PROPOSED_IN_OTROS,
+        "refunded_cents": 0,
+        "remaining_cents": 26000,
+        "expected_refund_cents": None,
+        "owed_cents": None,
+    }
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-Api-Token": "wrong-token"}])
@@ -356,12 +395,18 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
         (CARD_PURCHASE.replace("03/11", "31/02"), "openbank"),  # no such day
         (CARD_PURCHASE.replace("13:45", "25:99"), "openbank"),  # no such time
         (CARD_PURCHASE.replace("12,40", "0,00"), "openbank"),  # nothing paid
+        # An amount of thousands of digits: more than Python turns into a number.
+        (CARD_PURCHASE.replace("12,40", "9" * 5000 + ",00"), "openbank"),
         # A card nobody has: the statement brings that purchase later.
         (CARD_PURCHASE.replace("**0000", "**9999"), "openbank"),
         # A CaixaBank card in an Openbank notice: never booked to another bank.
         (CARD_PURCHASE.replace("**0000", "**0003"), "openbank"),
-        # CaixaBank emails are read in a later milestone.
+        # CaixaBank sends emails: an Openbank notice under its name is none of them.
         (CARD_PURCHASE, "caixabank"),
+        # Money in: no sample of a CaixaBank email of one has been seen yet.
+        (CAIXABANK_TRANSFER.replace("CARGO", "ABONO"), "caixabank"),
+        # An email under Openbank's name: no notice Openbank sends.
+        (CAIXABANK_TRANSFER, "openbank"),
     ],
 )
 def test_any_other_notice_is_ignored_and_stores_nothing(
@@ -383,7 +428,7 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
     answers = [
         created,
         *transfers,
-        capture(CARD_PURCHASE + " " + "x" * 2000),  # too long: refused with a 422
+        capture(CARD_PURCHASE + " " + "x" * 100_000),  # too long: refused with a 422
         api.get("/api/inbox"),
         api.get("/api/accounts"),
         # Its summary and the change log's copy of the movement are scanned too.
@@ -393,6 +438,21 @@ def test_no_response_and_no_stored_text_holds_the_last_four_digits(
     assert [a.status_code for a in answers] == [200, 200, 200, 422, 200, 200, 200]
     assert [t.json()["status"] for t in transfers] == ["created", "created"]
     assert_nowhere("0000", answers, store_path)
+
+
+def test_no_response_and_no_stored_text_holds_the_account_digits_of_an_email(
+    api: TestClient, capture: Capture, store_path: Path
+) -> None:
+    created = capture(CAIXABANK_TRANSFER, "caixabank")
+    answers = [
+        created,
+        api.get("/api/inbox"),
+        api.post(f"/api/movements/{created.json()['movement_id']}/confirm"),
+    ]
+
+    assert [a.status_code for a in answers] == [200, 200, 200]
+    assert created.json()["status"] == "created"
+    assert_nowhere("987", answers, store_path)
 
 
 def test_a_long_number_in_a_notice_is_cut_before_the_movement_is_stored(

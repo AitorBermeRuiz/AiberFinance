@@ -54,6 +54,70 @@ TRANSFER_RECEIVED = (
     'estos avisos a tu gusto desde el apartado "Notificaciones” en la web y app. '
     "+info: 900000000"
 )
+# Made-up alert email in the exact shape CaixaBank sends, as the workflow forwards it: its
+# HTML body. Abridged: the real one has a longer head and far more hidden filler. The
+# account ends in 987, which no amount here holds, so the privacy test can look for it.
+CAIXABANK_TRANSFER = """<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+        <title>CaixaBank</title>
+        <style type="text/css">body { margin: 0; } .font14 { font-size: 14px !important; }</style>
+    </head>
+<body bgcolor="#EFEFEF" style="background-color: #EFEFEF">
+        <!--preheader2 oculto-->
+        <!--[if !mso 9]><!-->
+            <div style="mso-hide:all;">
+                <span style="margin:0;padding: 0;font-size: 0;line-height: 0;" class="hiddenmobile">
+                    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&zwnj;
+                    &nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</span>
+            </div>
+            <!--<![endif]-->
+                <!-- C&oacute;digo com&uacute;n entre NL y SV -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#efefef">
+                    <tr>
+                        <td align="center" >
+                            <table width="640" border="0" cellspacing="0" cellpadding="0" align="center" class="p100" bgcolor="#ffffff">
+                                <tr>
+                                    <td align="center">
+                                        <table width="520" border="0" cellspacing="0" cellpadding="0" align="center" class="p90">
+                                            <tr>
+                                                <td align="center" width="100%" style="font-size:16px; line-height: 20px; font-weight: 700;" class="font14">
+                                                    CaixaBank te informa
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td align="center" width="100%" style="font-size:40px; line-height: 48px; font-weight: 700" class="font35">
+                                                <b> Aviso de transferencia</b>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td align="center" width="100%" style="font-size:16px; line-height: 20px; padding: 30px 20px" class="font14 top20">
+                                                    &nbsp;
+                                                    <br>El 05-11-26 se ha realizado un CARGO de ahorro casa en la cuenta acabada en 987 por un importe de 260,00 EUR realizada por ANA LOPEZ GARCIA.
+                                                    <br/><br/>
+                                                    Recuerda que puedes gestionar la informaci&oacute;n de tus cuentas desde la app o la p&aacute;gina web de CaixaBankNow, tu banca digital.
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+    <!-- END C&oacute;digo com&uacute;n entre NL y SV -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EFEFEF">
+        <tr>
+                        <td align="center" width="100%" style="font-size:12px; line-height: 14px; padding: 40px 0" class="font10">
+                          Este correo proviene de una direcci&oacute;n que no admite respuestas. Por favor, no respondas a este mensaje.<br><br>
+                        Te recordamos que CaixaBank nunca te solicitar&#225;, ni por correo electr&#243;nico ni en formularios, datos confidenciales como contrase&#241;as o n&#250;meros secretos.
+                        </td>
+        </tr>
+    </table>
+</body>
+</html>
+"""
 
 
 @pytest.fixture(autouse=True)
