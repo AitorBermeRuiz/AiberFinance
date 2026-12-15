@@ -10,7 +10,7 @@ Server details (host names, webhook paths, network layout) are not written here:
 
 The raw text of one bank notice, exactly as it arrived. The service reads it; the caller never parses anything.
 
-Openbank's notices arrive as text. CaixaBank's arrive as alert emails: the workflow sends the email's HTML body as `raw_text`, without taking anything out of it, and the service reads the movement from it. Today it reads CaixaBank's alert of a transfer made; any other email answers `ignored`.
+Openbank's notices arrive as text. CaixaBank's arrive as alert emails: the workflow sends the email's HTML body as `raw_text`, without taking anything out of it, and the service reads the movement from it. Today it reads CaixaBank's alert of a transfer made; any other email answers `ignored`. The workflow forwards only the emails CaixaBank itself sends, checked by their sender: the service reads the alert where it opens the email, but it cannot tell an alert quoted in a reply or a forward from a real one.
 
 ### Header
 
