@@ -75,3 +75,17 @@ def test_a_transfer_notice_fired_twice_after_joining_its_created_side_is_a_dupli
 
     assert capture(api, TRANSFER_RECEIVED) == "duplicate"
     assert api.get("/api/inbox").json()["count"] == 1
+
+
+def test_a_leap_day_notice_is_not_lost_to_the_duplicate_check(api: TestClient) -> None:
+    answer = api.post(
+        "/api/capture/notices",
+        json={
+            "source": "openbank",
+            "raw_text": CARD_PURCHASE.replace("03/11 13:45", "29/02 18:18"),
+            "received_at": "2028-02-29T18:20:00+01:00",
+        },
+        headers={"X-Api-Token": CAPTURE_TOKEN},
+    )
+
+    assert answer.json()["status"] == "created"

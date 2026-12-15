@@ -49,8 +49,9 @@ class CaptureAnswer(BaseModel):
 IGNORED = CaptureAnswer(status="ignored")
 DUPLICATE = CaptureAnswer(status="duplicate")
 # Read with no arrival of its own, so that a notice that takes its time from when it
-# arrived reads the same both times the Shortcut fires it.
-_ANY_ARRIVAL = datetime(2000, 1, 1, tzinfo=UTC)
+# arrived reads the same both times the Shortcut fires it. The last day of a leap year:
+# a day written without its year falls in 2000, where every day exists, 29/02 too.
+_ANY_ARRIVAL = datetime(2000, 12, 31, 12, tzinfo=UTC)
 
 
 class RecentNotices:
