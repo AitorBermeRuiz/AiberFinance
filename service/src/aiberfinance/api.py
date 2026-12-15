@@ -23,6 +23,7 @@ from aiberfinance.capture import (
     CaptureAnswer,
     Cash,
     Notice,
+    RecentNotices,
     capture_cash,
     capture_notice,
 )
@@ -118,6 +119,7 @@ def create_app(
     """startup_data fills a new store; now is the clock, replaced by tests; ai is the
     external AI, none to propose without it."""
     store = Store(store_path)
+    recent_notices = RecentNotices()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -172,7 +174,7 @@ def create_app(
 
     @app.post(f"{CAPTURE_DOOR}notices", dependencies=[Depends(require_capture_token)])
     def capture_notices(notice: Notice) -> CaptureAnswer:
-        return capture_notice(store, notice, now(), ai)
+        return capture_notice(store, notice, now(), recent_notices, ai)
 
     @app.post(f"{CAPTURE_DOOR}cash", dependencies=[Depends(require_capture_token)])
     def capture_cash_expense(cash: Cash) -> CaptureAnswer:

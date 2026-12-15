@@ -423,7 +423,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "created" | "ignored";
+            status: "created" | "advance_notice" | "duplicate" | "ignored";
             /** Movement Id */
             movement_id?: number | null;
         };

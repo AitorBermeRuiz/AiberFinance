@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, NOW, FakeAI
+from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, Clock, FakeAI
 from fastapi.testclient import TestClient
 from test_managing_expense_rules import add_rule
 from test_proposing_an_incoming_payment import Capture, expect_back, purchase
@@ -22,7 +22,9 @@ PAYBACK: dict[str, Any] = {
 
 
 @pytest.fixture
-def api(store_path: Path, tmp_path: Path, ai: FakeAI) -> Iterator[TestClient]:
+def api(
+    store_path: Path, tmp_path: Path, ai: FakeAI, clock: Clock
+) -> Iterator[TestClient]:
     """The demo service with an expense category of its made-up asset."""
     startup = tmp_path / "startup.sql"
     startup.write_text(
@@ -36,7 +38,7 @@ def api(store_path: Path, tmp_path: Path, ai: FakeAI) -> Iterator[TestClient]:
         store_path,
         capture_token=CAPTURE_TOKEN,
         startup_data=startup,
-        now=lambda: NOW,
+        now=lambda: clock.now,
         ai=ai,
     )
     with TestClient(app) as client:

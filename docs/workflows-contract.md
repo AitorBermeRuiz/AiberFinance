@@ -47,7 +47,9 @@ Example, made-up:
 | `status` | Meaning |
 |---|---|
 | `created` | The notice became a movement; `movement_id` is its id. |
-| `ignored` | Not a movement, or not one the service reads yet. Nothing was stored. |
+| `advance_notice` | The advance notice of a direct debit: kept, with its issuer, amount and announced day, to match what is expected. No movement. |
+| `duplicate` | It reads to the same data as a notice that entered less than a minute before: the iOS Shortcut fired it twice. Nothing was stored. After that minute, the same notice is a second movement. |
+| `ignored` | Not a movement (the advance notice of a card settlement among them), or not one the service reads yet. Nothing was stored. |
 
 ```json
 { "status": "created", "movement_id": 1 }

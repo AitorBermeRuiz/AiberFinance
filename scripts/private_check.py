@@ -11,15 +11,22 @@ from datetime import datetime
 
 from private_samples import FOLDER, emails, notices, sample_texts
 
-from aiberfinance.notice_reader import NoticeMovement, read_email, read_notice
+from aiberfinance.notice_reader import (
+    AdvanceNotice,
+    NoticeMovement,
+    read_email,
+    read_notice,
+)
 from aiberfinance.trimming import trim
 
 _LONG_NUMBER = re.compile(r"\d{10,}")  # what trim must never leave
 _AMOUNT = re.compile(r"\d,\d{2}\b")
 
 
-def kind(movement: NoticeMovement) -> str:
+def kind(movement: NoticeMovement | AdvanceNotice) -> str:
     """The kind of notice a movement was read from, told by what it brings."""
+    if isinstance(movement, AdvanceNotice):
+        return "direct debit advance notice"
     if movement.card_last4:
         return "card purchase" if movement.amount_cents < 0 else "refund to a card"
     if movement.contact:

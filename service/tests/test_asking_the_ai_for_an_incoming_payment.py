@@ -87,7 +87,7 @@ def test_amounts_in_the_memo_that_sum_the_payment_are_read_by_the_ai(
             memo=MEMO_AMOUNTS,
             amount_cents=4137,
             date=date(2026, 11, 5),
-            time="13:00",
+            time="13:02",  # it arrived after the two expenses, a minute apart each
             expenses=(
                 CandidateExpense(
                     drinks,
