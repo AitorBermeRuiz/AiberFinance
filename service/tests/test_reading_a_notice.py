@@ -9,7 +9,12 @@ from datetime import UTC, date, datetime
 import pytest
 from conftest import CAIXABANK_TRANSFER, CARD_PURCHASE
 
-from aiberfinance.notice_reader import NoticeMovement, read_email, read_notice
+from aiberfinance.notice_reader import (
+    AdvanceNotice,
+    NoticeMovement,
+    read_email,
+    read_notice,
+)
 
 RECEIVED = datetime(2026, 10, 24, 18, 20)
 
@@ -112,7 +117,7 @@ def test_a_card_purchase_reads_every_date_form_openbank_writes(
         "BAR EJEMPLO ES."
     )
     parsed = read_notice(text, datetime(2026, 11, 5, 13, 0))
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert (parsed.date, parsed.time) == (day, "13:45")
 
 
@@ -161,7 +166,7 @@ def test_a_received_transfer_is_an_income_dated_when_it_arrived() -> None:
 def test_a_contact_with_one_initial_loses_the_dot_of_the_missing_one() -> None:
     text = "Has recibido un Bizum de 18,00  EUR de LUIS PEREZ M. . por agua"
     parsed = read_notice(text, RECEIVED)
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert (parsed.contact, parsed.memo) == ("LUIS PEREZ M.", "agua")
 
 
@@ -171,7 +176,7 @@ def test_a_purchase_written_in_december_and_received_in_january_is_last_year() -
         "BAR EJEMPLO ES."
     )
     parsed = read_notice(text, datetime(2027, 1, 1, 0, 1))
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert parsed.date == date(2026, 12, 31)
 
 
@@ -182,15 +187,31 @@ def test_a_purchase_dated_just_after_its_arrival_is_this_year() -> None:
         "BAR EJEMPLO ES."
     )
     parsed = read_notice(text, datetime(2026, 11, 5, 23, 59))
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert parsed.date == date(2026, 11, 6)
 
 
 def test_an_arrival_time_with_a_zone_is_read_in_madrid_time() -> None:
     text = "Has recibido un Bizum de 7,00  EUR de Ana López G. por Cena"
     parsed = read_notice(text, datetime(2026, 10, 24, 22, 12, tzinfo=UTC))
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert (parsed.date, parsed.time) == (date(2026, 10, 25), "00:12")
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [". +info: 900 000 000 o 910 000 000", ".", ""],  # the bank does not always add it
+)
+def test_a_direct_debit_advance_notice_reads_its_issuer_amount_and_day(
+    tail: str,
+) -> None:
+    text = (
+        "Te informamos de que recibirás un cargo por importe de 1.054,90 EUR de RENTING "
+        f"EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-16{tail}"
+    )
+    assert read_notice(text, RECEIVED) == AdvanceNotice(
+        "RENTING EJEMPLO S.A.", -105490, date(2026, 11, 16)
+    )
 
 
 def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
@@ -199,7 +220,7 @@ def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
         "TIENDA EJEMPLO ES."
     )
     parsed = read_notice(text, RECEIVED)
-    assert parsed is not None
+    assert isinstance(parsed, NoticeMovement)
     assert parsed.amount_cents == -123456
 
 
@@ -222,6 +243,9 @@ def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
         "Openbank info: pago con tu tarjeta **0000 el 03/11 10:00 por "
         "10000000000,01 EUR en BAR EJEMPLO ES.",
         "Has recibido un Bizum de 99999999999999999999,00  EUR de Ana López G. por Cena",
+        # A direct debit announced for a day that does not exist.
+        "Te informamos de que recibirás un cargo por importe de 54,90 EUR de RENTING "
+        "EJEMPLO S.A. en tu cuenta acabada en ***0000 el día 2026-02-30.",
     ],
 )
 def test_any_other_text_reads_to_nothing(text: str) -> None:

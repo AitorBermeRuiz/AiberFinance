@@ -1,8 +1,9 @@
 """Reads the raw text of a bank notice, moved from the previous bot. Patterns, no AI.
 
 Today it reads the five kinds of Openbank notice that are a movement, a refund to a
-card in an invented shape, and CaixaBank's alert email of a transfer made; every other
-text, the notices that are not a movement included, reads to nothing.
+card in an invented shape, Openbank's advance notice of a direct debit, and CaixaBank's
+alert email of a transfer made; every other text, the notices that are not a movement
+included, reads to nothing.
 """
 
 import html
@@ -72,6 +73,12 @@ _MOVEMENTS = (
     ),
 )
 
+# Openbank's advance notice of a direct debit: who will charge how much, and on which day.
+_DIRECT_DEBIT_ADVANCE_NOTICE = re.compile(
+    rf"^Te informamos de que recibirás un cargo por importe de {_AMOUNT} EUR de "
+    rf"(?P<issuer>.+?) en tu cuenta acabada en {_ACCOUNT} el día "
+    rf"(?P<day>\d{{4}}-\d{{2}}-\d{{2}}){_MORE_INFO}$"
+)
 
 # CaixaBank's alert of a transfer made, in the visible text of its email. It opens the
 # email, after hidden filler: an alert quoted below another email's text is not this
@@ -98,12 +105,28 @@ class NoticeMovement:
     card_last4: str | None = None  # the card it was paid with, if any
 
 
-def read_notice(raw_text: str, received_at: datetime) -> NoticeMovement | None:
-    """The movement a notice tells of; None for any other text."""
+@dataclass(frozen=True)
+class AdvanceNotice:
+    """A charge the bank announces before making it: not a movement."""
+
+    issuer: str
+    amount_cents: int  # signed as the charge will be: negative
+    due_date: date  # the day announced for the charge
+
+
+def read_notice(
+    raw_text: str, received_at: datetime
+) -> NoticeMovement | AdvanceNotice | None:
+    """The movement a notice tells of, or the charge it announces; None for any other
+    text."""
     text = " ".join(raw_text.split()).removesuffix(".")
     for pattern, sign in _MOVEMENTS:
         if m := pattern.match(text):
-            return _movement(m.groupdict(), sign, _in_madrid(received_at))
+            return _movement(m.groupdict(), sign, in_madrid(received_at))
+    if m := _DIRECT_DEBIT_ADVANCE_NOTICE.match(text):
+        due, cents = _day(m["day"], received_at), _cents(m["amount"])
+        if due is not None and 0 < cents <= MAX_CENTS:
+            return AdvanceNotice(m["issuer"], -cents, due)
     return None
 
 
@@ -113,11 +136,11 @@ def read_email(html_body: str, received_at: datetime) -> NoticeMovement | None:
     shown = html_body.partition("</head>")[2]  # the head holds a title and styles
     text = " ".join(html.unescape(_TAG.sub(" ", shown)).split())
     if m := _CAIXABANK_TRANSFER_MADE.match(text):
-        return _movement(m.groupdict(), -1, _in_madrid(received_at))
+        return _movement(m.groupdict(), -1, in_madrid(received_at))
     return None
 
 
-def _in_madrid(received_at: datetime) -> datetime:
+def in_madrid(received_at: datetime) -> datetime:
     """A time without a zone is Madrid's."""
     if received_at.tzinfo is None:
         return received_at.replace(tzinfo=MADRID)

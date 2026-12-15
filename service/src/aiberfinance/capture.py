@@ -1,6 +1,8 @@
 """Capture: a bank notice, as raw text, becomes a movement."""
 
-from datetime import datetime
+import threading
+from collections.abc import Callable, Hashable
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,10 +11,16 @@ from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import on_arrival
-from aiberfinance.notice_reader import read_email, read_notice
+from aiberfinance.notice_reader import (
+    AdvanceNotice,
+    NoticeMovement,
+    in_madrid,
+    read_email,
+    read_notice,
+)
 from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
-from aiberfinance.trimming import trimmed
+from aiberfinance.trimming import trim, trimmed
 
 
 class Notice(BaseModel):
@@ -34,20 +42,74 @@ class Cash(BaseModel):
 
 
 class CaptureAnswer(BaseModel):
-    status: Literal["created", "ignored"]
+    status: Literal["created", "advance_notice", "duplicate", "ignored"]
     movement_id: int | None = None
 
 
 IGNORED = CaptureAnswer(status="ignored")
+DUPLICATE = CaptureAnswer(status="duplicate")
+# Read with no arrival of its own, so that a notice that takes its time from when it
+# arrived reads the same both times the Shortcut fires it.
+_ANY_ARRIVAL = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+class RecentNotices:
+    """What each notice that entered in the last minute read to, and when it entered: a
+    notice that reads the same within that minute is the Shortcut firing it twice."""
+
+    # shortcut: kept in memory, so a restart forgets the last minute and it holds for one
+    # service process only; move it to the store if the service ever runs several.
+    def __init__(self) -> None:
+        self._entered: dict[Hashable, datetime] = {}
+        self._lock = threading.Lock()  # a double fire can arrive on two threads at once
+
+    def once(
+        self, read: Hashable, now: datetime, capture: Callable[[], CaptureAnswer]
+    ) -> CaptureAnswer:
+        """capture's answer, or duplicate when the same read entered less than a minute
+        before; one capture at a time, so the second of a double fire waits for the
+        first."""
+        with self._lock:
+            self._entered = {
+                r: t for r, t in self._entered.items() if now - t < timedelta(minutes=1)
+            }
+            if read in self._entered:
+                return DUPLICATE
+            answer = capture()
+            if answer.status != "ignored":
+                self._entered[read] = now
+            return answer
 
 
 def capture_notice(
-    store: Store, notice: Notice, now: datetime, ai: AI | None = None
+    store: Store,
+    notice: Notice,
+    now: datetime,
+    recent: RecentNotices,
+    ai: AI | None = None,
 ) -> CaptureAnswer:
     read = read_notice if notice.source == "openbank" else read_email
+    if (as_read := read(notice.raw_text, _ANY_ARRIVAL)) is None:
+        return IGNORED  # not a movement
+    return recent.once(
+        (notice.source, as_read),
+        now,
+        lambda: _capture(store, notice, read, now, ai),
+    )
+
+
+def _capture(
+    store: Store,
+    notice: Notice,
+    read: Callable[[str, datetime], NoticeMovement | AdvanceNotice | None],
+    now: datetime,
+    ai: AI | None,
+) -> CaptureAnswer:
     parsed = read(notice.raw_text, notice.received_at or now)
     if parsed is None:
         return IGNORED  # not a movement
+    if isinstance(parsed, AdvanceNotice):
+        return _keep_advance_notice(store, notice, parsed, now)
     if parsed.card_last4 is None:
         card_id, account_id = None, store.bank_account(notice.source)
     else:
@@ -131,6 +193,23 @@ def capture_notice(
         ),
     )
     return CaptureAnswer(status="created", movement_id=movement_id)
+
+
+def _keep_advance_notice(
+    store: Store, notice: Notice, announced: AdvanceNotice, now: datetime
+) -> CaptureAnswer:
+    """Kept, with no movement: what it announces only sharpens what is expected."""
+    account_id = store.bank_account(notice.source)
+    if account_id is None:
+        return IGNORED  # not one account of ours
+    store.add_advance_notice(
+        account_id=account_id,
+        issuer=trim(announced.issuer),
+        amount_cents=announced.amount_cents,
+        due_date=announced.due_date,
+        received_at=in_madrid(notice.received_at or now),
+    )
+    return CaptureAnswer(status="advance_notice")
 
 
 def capture_cash(

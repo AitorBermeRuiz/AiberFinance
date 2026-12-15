@@ -22,7 +22,7 @@ from pathlib import Path
 from check_file_size import git
 from private_samples import FOLDER, notices, sample_texts
 
-from aiberfinance.notice_reader import read_notice
+from aiberfinance.notice_reader import AdvanceNotice, read_notice
 
 # "12,40", "12.40" and "1.234,56", but not the start of "0.12.40" or of "12,405".
 # shortcut: an amount written in cents ("1240") passes; any number would be one. Upgrade
@@ -56,8 +56,12 @@ def real_values() -> tuple[set[str], set[str]]:
     names = set()
     for notice in notices():
         # Any day reads a notice's names; the day read is not used.
-        movement = read_notice(notice, datetime(2026, 1, 1))
-        for name in (movement.merchant, movement.contact) if movement else ():
+        read = read_notice(notice, datetime(2026, 1, 1))
+        if isinstance(read, AdvanceNotice):
+            found: tuple[str | None, ...] = (read.issuer,)
+        else:
+            found = (read.merchant, read.contact) if read else ()
+        for name in found:
             if name and len(name) >= _SHORTEST_NAME:
                 names.add(name.casefold())
     return real_numbers, names

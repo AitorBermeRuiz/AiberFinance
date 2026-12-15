@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Callable, Iterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -166,32 +166,55 @@ def ai() -> FakeAI:
     return FakeAI()
 
 
-def demo_app(store_path: Path, ai: AI | None = None) -> FastAPI:
-    """The service every test drives: the demo's start-up data and a fixed clock."""
+class Clock:
+    """The service's clock in tests: NOW until a test moves it on."""
+
+    def __init__(self) -> None:
+        self.now = NOW
+
+    def wait(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+def demo_app(
+    store_path: Path, ai: AI | None = None, clock: Clock | None = None
+) -> FastAPI:
+    """The service every test drives: the demo's start-up data and a clock that moves
+    only when the test moves it."""
+    moved = clock or Clock()
     return create_app(
         store_path,
         capture_token=CAPTURE_TOKEN,
         startup_data=DEMO_STARTUP_DATA,
-        now=lambda: NOW,
+        now=lambda: moved.now,
         ai=ai,
     )
 
 
 @pytest.fixture
-def api(store_path: Path, ai: FakeAI) -> Iterator[TestClient]:
-    with TestClient(demo_app(store_path, ai)) as client:
+def api(store_path: Path, ai: FakeAI, clock: Clock) -> Iterator[TestClient]:
+    with TestClient(demo_app(store_path, ai, clock)) as client:
         yield client
 
 
 @pytest.fixture
-def capture(api: TestClient) -> Callable[..., httpx2.Response]:
-    """Post a notice the way the workflow does: raw text and the token header."""
+def capture(api: TestClient, clock: Clock) -> Callable[..., httpx2.Response]:
+    """Post a notice the way the workflow does: raw text and the token header. A minute
+    passes after each, so the same notice posted again is a second movement, not the
+    Shortcut firing twice."""
 
     def post(raw_text: str, source: str = "openbank") -> httpx2.Response:
-        return api.post(
+        answer = api.post(
             "/api/capture/notices",
             json={"source": source, "raw_text": raw_text},
             headers={"X-Api-Token": CAPTURE_TOKEN},
         )
+        clock.wait(60)
+        return answer
 
     return post

@@ -376,13 +376,7 @@ def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
             "+info: 900 000000",
             "openbank",
         ),
-        # Advance notices of a direct debit and of a card settlement: later tickets.
-        (
-            "Te informamos de que recibirás un cargo por importe de 120,00 EUR de "
-            "RENTING EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-20. "
-            "+info: 91 000 00 00 o 900 00 00 00",
-            "openbank",
-        ),
+        # The advance notice of a card settlement counts in nothing.
         (
             "Info: Se cargarán 260,00EUR por liquidación tarjeta crédito. Ten el "
             "importe disponible en cuenta *0000 el ultimo día hábil de mes y evita "
