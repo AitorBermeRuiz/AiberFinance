@@ -71,15 +71,16 @@ _MOVEMENTS = (
 )
 
 
-# CaixaBank's alert of a transfer made, in the visible text of its email. Its title comes
-# first, so that no other alert is read for one.
+# CaixaBank's alert of a transfer made, in the visible text of its email. It opens the
+# email, after hidden filler: an alert quoted below another email's text is not this
+# one. Its title comes first, so that no other alert is read for one.
 _CAIXABANK_TRANSFER_MADE = re.compile(
-    r"CaixaBank te informa Aviso de transferencia "
+    r"\W*CaixaBank te informa Aviso de transferencia "
     r"El (?P<day>\d{2}-\d{2}-\d{2}) se ha realizado un CARGO de (?P<memo>.+?) "
     rf"en la cuenta acabada en \d+ por un importe de {_AMOUNT} EUR "
     r"realizada por (?P<contact>.+?)\. Recuerda que"
 )
-_TAG = re.compile(r"<[^>]*>")
+_TAG = re.compile(r"<[^<>]*>")  # stops at the next "<": linear on malformed HTML
 
 
 @dataclass(frozen=True)
@@ -107,8 +108,9 @@ def read_notice(raw_text: str, received_at: datetime) -> NoticeMovement | None:
 def read_email(html_body: str, received_at: datetime) -> NoticeMovement | None:
     """The movement a CaixaBank alert email tells of, read from its HTML body; None for
     any other text."""
-    text = " ".join(html.unescape(_TAG.sub(" ", html_body)).split())
-    if m := _CAIXABANK_TRANSFER_MADE.search(text):
+    shown = html_body.partition("</head>")[2]  # the head holds a title and styles
+    text = " ".join(html.unescape(_TAG.sub(" ", shown)).split())
+    if m := _CAIXABANK_TRANSFER_MADE.match(text):
         return _movement(m.groupdict(), -1, _in_madrid(received_at))
     return None
 

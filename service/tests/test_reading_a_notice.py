@@ -264,6 +264,10 @@ def test_a_letter_an_alert_writes_as_an_html_entity_is_read_as_the_letter() -> N
         CAIXABANK_TRANSFER.replace("Aviso de transferencia", "Aviso de compra"),
         CAIXABANK_TRANSFER.replace("05-11-26", "31-02-26"),  # no such day
         CAIXABANK_TRANSFER.replace("260,00", "0,00"),  # nothing paid
+        # An alert quoted below another email's own text is not that email's.
+        CAIXABANK_TRANSFER.replace(
+            "<!--preheader2 oculto-->", "<h1>Aviso de compra</h1><blockquote>"
+        ),
         CARD_PURCHASE,  # an Openbank notice is no email
     ],
 )
