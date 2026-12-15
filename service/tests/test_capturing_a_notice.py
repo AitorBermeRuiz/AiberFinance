@@ -72,6 +72,7 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "owed_cents": None,
             }
         ],
+        "same_as": [],
     }
 
 
@@ -232,7 +233,7 @@ def test_a_notice_without_the_right_token_is_refused_and_stores_nothing(
     )
 
     assert answer.status_code == 401
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
 
 
 def test_a_caller_without_the_token_learns_nothing_about_the_body(
@@ -280,7 +281,11 @@ def test_a_bizum_when_the_bank_has_two_accounts_is_ignored(
         )
 
         assert answer.json() == {"status": "ignored", "movement_id": None}
-        assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+        assert api.get("/api/inbox").json() == {
+            "count": 0,
+            "movements": [],
+            "same_as": [],
+        }
 
 
 def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
@@ -305,7 +310,11 @@ def test_a_notice_for_a_card_whose_digits_two_cards_share_is_ignored(
         )
 
         assert answer.json() == {"status": "ignored", "movement_id": None}
-        assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+        assert api.get("/api/inbox").json() == {
+            "count": 0,
+            "movements": [],
+            "same_as": [],
+        }
 
 
 @pytest.mark.parametrize(
@@ -334,7 +343,7 @@ def test_a_movement_in_a_category_the_store_lacks_is_refused_and_stores_nothing(
             created_at=NOW,
         )
 
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
 
 
 def test_a_malformed_notice_is_refused_with_a_spanish_sentence(
@@ -410,7 +419,7 @@ def test_any_other_notice_is_ignored_and_stores_nothing(
 
     assert answer.status_code == 200
     assert answer.json() == {"status": "ignored", "movement_id": None}
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
 
 
 def test_no_response_and_no_stored_text_holds_the_last_four_digits(

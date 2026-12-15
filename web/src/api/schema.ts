@@ -149,6 +149,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/same-as": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Same As
+         * @description movement_id is the notice's.
+         */
+        post: operations["join_same_as_api_movements__movement_id__same_as_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/not-same": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Both
+         * @description movement_id is the notice's.
+         */
+        post: operations["keep_both_api_movements__movement_id__not_same_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/splits": {
         parameters: {
             query?: never;
@@ -508,6 +548,8 @@ export interface components {
             count: number;
             /** Movements */
             movements: components["schemas"]["Movement"][];
+            /** Same As */
+            same_as: components["schemas"]["SameAsQuestion"][];
         };
         /** LoggedChange */
         LoggedChange: {
@@ -712,6 +754,20 @@ export interface components {
         Rules: {
             /** Rules */
             rules: components["schemas"]["Rule"][];
+        };
+        /**
+         * SameAsAnswer
+         * @description The hand entry of the question the owner answers, as the card showed it: the
+         *     notice's other one may have changed since.
+         */
+        SameAsAnswer: {
+            /** Entered */
+            entered: number;
+        };
+        /** SameAsQuestion */
+        SameAsQuestion: {
+            notice: components["schemas"]["Movement"];
+            entered: components["schemas"]["Movement"];
         };
         /** Split */
         Split: {
@@ -1051,6 +1107,76 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    join_same_as_api_movements__movement_id__same_as_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SameAsAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    keep_both_api_movements__movement_id__not_same_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SameAsAnswer"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

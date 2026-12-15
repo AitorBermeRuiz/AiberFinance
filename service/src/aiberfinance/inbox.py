@@ -19,14 +19,16 @@ from aiberfinance.movements import (
     read_movement,
 )
 from aiberfinance.proposals import OTROS_INGRESOS
+from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
 
 class Inbox(BaseModel):
-    count: int
+    count: int  # things to do: the pending movements and the cards that are not one
     movements: list[Movement]
+    same_as: list[SameAsQuestion]  # its two movements are not in movements
 
 
 class NotPending(Exception):
@@ -171,8 +173,16 @@ def propose_split(
 
 
 def read_inbox(store: Store) -> Inbox:
-    movements = [Movement.from_store(m) for m in store.pending_movements()]
-    return Inbox(count=len(movements), movements=movements)
+    same_as = same_as_questions(store)
+    asked = {m.id for q in same_as for m in (q.notice, q.entered)}
+    movements = [
+        Movement.from_store(m)
+        for m in store.pending_movements()
+        if m["id"] not in asked
+    ]
+    return Inbox(
+        count=len(movements) + len(same_as), movements=movements, same_as=same_as
+    )
 
 
 def confirm_movement(

@@ -53,7 +53,7 @@ def test_a_captured_expense_matching_a_rule_is_born_confirmed_in_its_category(
         "Alimentación",
         ruled("Alimentación"),
     )
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
 
 
 def test_a_rule_comes_before_memory(api: TestClient, capture: Capture) -> None:

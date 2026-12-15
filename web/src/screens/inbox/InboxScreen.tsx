@@ -10,6 +10,7 @@ import {
 } from "../../api/service.ts";
 import { MovementRow } from "./MovementRow.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
+import { SameAsCard } from "./SameAsCard.tsx";
 
 type Inbox = components["schemas"]["Inbox"];
 type Change = components["schemas"]["Change"];
@@ -47,6 +48,19 @@ export function InboxScreen() {
   }
   const confirm = (id: number) =>
     change(true, write("POST", `/api/movements/${id}/confirm`, "No se ha podido confirmar."));
+  // Both ids: the card answers the question it showed, not the one asked now.
+  const same = (notice: number, entered: number) =>
+    change(
+      true,
+      write("POST", `/api/movements/${notice}/same-as`, "No se ha podido juntar.", { entered }),
+    );
+  const two = (notice: number, entered: number) =>
+    change(
+      true,
+      write("POST", `/api/movements/${notice}/not-same`, "No se ha podido guardar que son dos.", {
+        entered,
+      }),
+    );
   const choose = (id: number, category: string, note: string) =>
     change(
       true,
@@ -111,6 +125,18 @@ export function InboxScreen() {
             </button>
           )}
         </div>
+        {inbox.state === "read" && inbox.data.same_as.length > 0 && (
+          <ul className="rows" aria-label="Preguntas">
+            {inbox.data.same_as.map((question) => (
+              <SameAsCard
+                key={question.notice.id}
+                question={question}
+                onSame={() => same(question.notice.id, question.entered.id)}
+                onTwo={() => two(question.notice.id, question.entered.id)}
+              />
+            ))}
+          </ul>
+        )}
         {inbox.state === "read" && inbox.data.movements.length > 0 && (
           <ul className="rows" aria-label="Por revisar">
             {inbox.data.movements.map((movement) => (
