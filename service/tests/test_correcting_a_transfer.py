@@ -21,6 +21,12 @@ def test_correcting_a_transfer_to_a_category_removes_its_created_side_undoably(
     )
 
     assert answer.status_code == 200, answer.text
+    summary = (
+        "Confirmado Sin contacto 260,00 € del 05/11 en Otros ingresos; deja de ser un "
+        "traspaso con CaixaBank."
+    )
+    assert answer.json()["summary"] == summary
+    assert api.get("/api/changes").json()["changes"][0]["summary"] == summary
     corrected = movement(api, payment)
     assert corrected["transfer"] is None
     assert corrected["splits"] == [income(26000, "Otros ingresos")]

@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import TRANSFER_RECEIVED
+from conftest import BIZUM_RECEIVED, TRANSFER_RECEIVED
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment_by_a_rule import inbox, movement
 from test_turning_an_expense_into_a_transfer import side, transfer
@@ -67,4 +67,18 @@ def test_a_notice_of_another_amount_is_a_movement_of_its_own(
     answer = capture(TRANSFER_RECEIVED)
 
     assert answer.json()["movement_id"] not in (sent, created)
+    assert movement(api, created) == before
+
+
+def test_a_notice_that_names_someone_never_joins_a_created_side(
+    api: TestClient, capture: Capture
+) -> None:
+    sent, created = sent_from_caixabank(api, 2500)
+    before = movement(api, created)
+
+    answer = capture(BIZUM_RECEIVED)
+
+    bizum = answer.json()["movement_id"]
+    assert bizum not in (sent, created)
+    assert movement(api, bizum)["contact"] == "Ana López G."
     assert movement(api, created) == before

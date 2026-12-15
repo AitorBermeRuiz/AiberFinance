@@ -222,6 +222,11 @@ def choose_split(
         if len(set(expenses)) < len(expenses):
             raise InvalidChoice("Un gasto no puede estar en dos partes.")
     kind = "expense" if chosen.amount_cents < 0 else "income"
+    undone = (
+        f"; deja de ser un traspaso con {chosen.transfer.other_account}"
+        if chosen.transfer
+        else ""
+    )
     chosen.transfer = None
     chosen.splits = [
         Split(
@@ -232,7 +237,7 @@ def choose_split(
         )
         for part in parts
     ]
-    summary = f"Confirmado {describe(chosen)}."
+    summary = f"Confirmado {describe(chosen)}{undone}."
     outcome = store.choose_split(
         movement_id,
         parts=[(part.category, part.refund_of, part.amount_cents) for part in parts],
@@ -243,7 +248,7 @@ def choose_split(
     )
     if outcome == "no_movement":  # deleted between the read and the choice
         raise NoSuchMovement("Ese movimiento no existe.")
-    if outcome == "transfer":  # both sides real, or created since the read
+    if outcome == "transfer":  # both sides real: a created side is refused above
         raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
     if isinstance(outcome, int):
         return Change(change_id=outcome, summary=summary)

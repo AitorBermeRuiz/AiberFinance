@@ -125,6 +125,28 @@ def create_other_side(
     return cursor.lastrowid
 
 
+def propose_transfer(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    account_id: int,
+    basis: str,
+    amount_cents: int,
+    created: str,
+) -> tuple[int, int]:
+    """Make a movement with no splits a proposed transfer with that account: its other
+    side created and the proposal logged with its basis; (the created side's id, the
+    proposal's id)."""
+    side = create_other_side(connection, movement_id, account_id, created)
+    cursor = connection.execute(
+        "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+        "kind, account_id, created_at) "
+        "VALUES (?, 'code', ?, ?, 'transfer', ?, ?)",
+        (movement_id, basis, abs(amount_cents), account_id, created),
+    )
+    assert cursor.lastrowid is not None
+    return side, cursor.lastrowid
+
+
 class MovementsStore(StoreBase):
     def add_movement(
         self,
@@ -189,12 +211,14 @@ class MovementsStore(StoreBase):
             assert movement_id is not None
             created = created_at.strftime("%Y-%m-%d %H:%M")
             if other_account_id is not None:
-                create_other_side(connection, movement_id, other_account_id, created)
-                connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
-                    "kind, account_id, created_at) "
-                    "VALUES (?, 'code', ?, ?, 'transfer', ?, ?)",
-                    (movement_id, basis, abs(amount_cents), other_account_id, created),
+                assert basis is not None  # a proposed transfer always says why
+                propose_transfer(
+                    connection,
+                    movement_id,
+                    other_account_id,
+                    basis,
+                    amount_cents,
+                    created,
                 )
             else:
                 split = write_splits(

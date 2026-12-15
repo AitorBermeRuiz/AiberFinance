@@ -11,6 +11,7 @@ from aiberfinance.store.movements import (
     AI_BASES,
     log_alternative,
     log_proposal,
+    propose_transfer,
     write_splits,
 )
 from aiberfinance.store.pay_back import ExpensesReading
@@ -45,6 +46,8 @@ class Proposed(Protocol):
     def rule_id(self) -> int | None: ...
     @property
     def ai_parts(self) -> list[tuple[int | None, int]] | None: ...
+    @property
+    def other_account_id(self) -> int | None: ...
 
 
 # What a rule gives a payment: (the expenses as the transaction sees them, the rule
@@ -114,7 +117,20 @@ def apply_payment(
     *,
     confirm_rule: bool = True,
 ) -> None:
-    """Apply a proposal to a released payment, logging the new rows for undo."""
+    """Apply a proposal to a released payment, logging the new rows for undo. A
+    proposed transfer creates its other side, which undo deletes."""
+    if proposal.other_account_id is not None:
+        side, proposal_id = propose_transfer(
+            connection,
+            payment_id,
+            proposal.other_account_id,
+            proposal.basis,
+            cents,
+            created,
+        )
+        rows["movement"].append({"id": side})
+        rows["proposal"].append({"id": proposal_id})
+        return
     write_splits(
         connection,
         payment_id,

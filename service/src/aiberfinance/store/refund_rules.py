@@ -51,7 +51,8 @@ def pay_back_waiting(
     connection.row_factory = sqlite3.Row
     waiting = connection.execute(
         """
-        SELECT p.id, p.date, p.time, p.amount_cents, p.memo, p.contact
+        SELECT p.id, p.account_id, p.source, p.date, p.time, p.amount_cents,
+               p.merchant, p.memo, p.contact
           FROM movement e JOIN movement p ON p.status = 'pending'
            AND p.amount_cents > 0 AND p.pair_id IS NULL  -- a transfer side pays none
            AND p.date BETWEEN date(e.date, '-30 days') AND date(e.date, '+30 days')

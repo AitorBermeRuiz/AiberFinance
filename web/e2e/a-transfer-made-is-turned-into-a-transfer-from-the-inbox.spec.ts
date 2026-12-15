@@ -58,4 +58,16 @@ test("a transfer made, proposed in Otros, is turned into a transfer with the acc
   // The proposal's reason no longer applies: it was Otros.
   await expect(sent).not.toContainText("va a Otros");
   await page.screenshot({ path: screenshot(testInfo, "inbox-transfer"), fullPage: true });
+
+  // Not a transfer after all: a category turns it back into an expense, without its created side.
+  await sent.getByRole("button", { name: "Cambiar categoría" }).click();
+  await sent.getByLabel("Categoría").selectOption("Ocio");
+  await sent.getByRole("button", { name: "Guardar y confirmar" }).click();
+
+  await expect(
+    page.getByRole("status").filter({
+      hasText: `Confirmado Sin comercio ${size.sent} € del ${today} en Ocio; deja de ser un traspaso con ${size.account}.`,
+    }),
+  ).toBeVisible();
+  await expect(sent).toHaveCount(0);
 });

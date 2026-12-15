@@ -71,8 +71,10 @@ export function MovementRow({
   const moneyIn = movement.amount_cents > 0;
   const choices =
     categories?.filter((category) => category.kind === (moneyIn ? "income" : "expense")) ?? [];
-  // Not before the categories arrive: an empty picker would send no category.
-  const canChoose = choices.length > 0 && movement.splits.length === 1;
+  // Not before the categories arrive: an empty picker would send no category. A captured transfer
+  // side has no splits; a category undoes the transfer, as the service removes its created side.
+  const canChoose =
+    choices.length > 0 && (movement.splits.length === 1 || movement.transfer?.side === "captured");
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule = canChoose && isExpense && movement.merchant !== null;
@@ -153,7 +155,7 @@ export function MovementRow({
       {open === "split" && <SplitForm movement={movement} who={who} onSplit={split} />}
       {open === "category" && (
         <CategoryForm
-          // A refund has no category.
+          // A refund has no category, nor a transfer: the permanent one is preselected.
           proposed={movement.splits[0]?.category ?? null}
           choices={choices}
           onChoose={onChoose}

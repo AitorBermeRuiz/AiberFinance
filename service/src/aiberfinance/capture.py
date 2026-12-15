@@ -57,15 +57,14 @@ def capture_notice(
         return IGNORED  # not one account or card of ours: the statement brings it later
     merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
     contact = trimmed(parsed.contact)
-    if parsed.card_last4 is None:  # the app creates no side with a card
+    # A transfer's notice, made or received, is the one that names no one.
+    names_no_one = not (merchant or contact or memo)
+    if parsed.card_last4 is None and names_no_one:  # no side is created with a card
         joined = store.join_created_side(
             account_id=account_id,
             day=parsed.date,
             time=parsed.time,
             amount_cents=parsed.amount_cents,
-            merchant=merchant,
-            contact=contact,
-            memo=memo,
             summary="Juntado el aviso con el lado del traspaso que creó la app.",
             changed_at=now,
         )
@@ -91,8 +90,7 @@ def capture_notice(
             memo=memo,
             contact=contact,
             ai=ai,
-            # A received transfer: the one notice of money in that names no one.
-            received_transfer_in=None if merchant or contact or memo else account_id,
+            received_transfer_in=account_id if names_no_one else None,
         )
     )
     movement_id = store.add_movement(
