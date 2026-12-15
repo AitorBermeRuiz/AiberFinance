@@ -231,3 +231,75 @@ def test_answering_a_movement_with_no_question_is_refused(
 
 def test_answering_a_movement_that_does_not_exist_is_refused(api: TestClient) -> None:
     assert answering(api, "same-as", 424242, 424243).status_code == 404
+
+
+def refund(api: TestClient, expense: int, cents: int) -> int:
+    """A made-up confirmed payment that pays back cents of the expense; its id."""
+    payment = enter(api, amount_cents=cents, category="Otros ingresos")
+    answer = api.put(f"/api/movements/{payment}/splits", json={"refund_of": expense})
+    assert answer.status_code == 200, answer.text
+    return payment
+
+
+def test_same_as_moves_the_notices_refunds_to_the_entry_and_undo_back(
+    api: TestClient, capture: Capture
+) -> None:
+    notice = capture(CARD_PURCHASE).json()["movement_id"]
+    entered = enter(api)
+    payment = refund(api, notice, 500)
+    before = movement(api, payment)
+    change = answering(api, "same-as", notice, entered).json()["change_id"]
+
+    assert movement(api, payment)["splits"][0]["refund_of"] == entered
+    assert movement(api, entered)["remaining_cents"] == 740
+
+    assert api.post(f"/api/changes/{change}/undo").status_code == 200
+    assert movement(api, payment) == before
+
+
+@pytest.mark.parametrize("later", ["correct", "delete"])
+def test_undoing_same_as_is_refused_once_a_refund_it_moved_changed(
+    api: TestClient, capture: Capture, later: str
+) -> None:
+    notice = capture(CARD_PURCHASE).json()["movement_id"]
+    entered = enter(api)
+    payment = refund(api, notice, 500)
+    change = answering(api, "same-as", notice, entered).json()["change_id"]
+    if later == "correct":
+        changed = api.put(
+            f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"}
+        )
+    else:
+        changed = api.delete(f"/api/movements/{payment}")
+    assert changed.status_code == 200, changed.text
+    joined, changes = movement(api, entered), api.get("/api/changes").json()
+
+    answer = api.post(f"/api/changes/{change}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json() == {
+        "detail": "No se puede deshacer: el movimiento ha cambiado después de ese "
+        "cambio."
+    }
+    assert movement(api, entered) == joined
+    assert api.get("/api/changes").json() == changes
+
+
+def test_same_as_that_would_refund_more_than_the_expense_cost_is_refused(
+    api: TestClient, capture: Capture
+) -> None:
+    notice = capture(CARD_PURCHASE).json()["movement_id"]
+    entered = enter(api)
+    refund(api, notice, 800)
+    refund(api, entered, 800)
+    before = (movement(api, notice), movement(api, entered))
+    changes = api.get("/api/changes").json()
+
+    refused = answering(api, "same-as", notice, entered)
+
+    assert refused.status_code == 409
+    assert refused.json() == {
+        "detail": "No se pueden juntar: sus reembolsos pagarían más de lo que costó."
+    }
+    assert (movement(api, notice), movement(api, entered)) == before
+    assert api.get("/api/changes").json() == changes

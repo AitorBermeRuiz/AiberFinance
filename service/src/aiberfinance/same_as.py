@@ -29,6 +29,10 @@ class NoQuestion(Exception):
     pass
 
 
+class CannotJoin(Exception):
+    pass
+
+
 NO_QUESTION = "Ese movimiento no tiene ninguna pregunta de si es el apuntado."
 
 
@@ -52,6 +56,10 @@ def same_as(
     )
     if change_id is None:
         raise NoQuestion(NO_QUESTION)
+    if change_id == "over_refunded":
+        raise CannotJoin(
+            "No se pueden juntar: sus reembolsos pagarían más de lo que costó."
+        )
     return Change(change_id=change_id, summary=summary)
 
 

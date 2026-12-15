@@ -1,10 +1,13 @@
 """Is it the one you entered? A notice and a hand entry that could be the same."""
 
+import json
 import sqlite3
 from datetime import datetime
+from typing import Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change, _rows_of
+from aiberfinance.store.movements import REFUNDED
 
 THEY_ARE_TWO = "they_are_two"
 
@@ -18,12 +21,21 @@ class SameAsStore(StoreBase):
 
     def join_entered(
         self, notice_id: int, entered_id: int, *, summary: str, changed_at: datetime
+    ) -> int | Literal["over_refunded"] | None:
+        try:
+            return self._join_entered(notice_id, entered_id, summary, changed_at)
+        except _OverRefunded:  # raised inside the transaction: nothing is kept
+            return "over_refunded"
+
+    def _join_entered(
+        self, notice_id: int, entered_id: int, summary: str, changed_at: datetime
     ) -> int | None:
         """Join a notice with the hand entry it is, as a notice joins the created side
         of a transfer: the entry keeps its id, splits, status and note, and takes the
         notice's date, time, card, and merchant, contact and memo when it has them;
         refunds of the notice pay back the entry. One undoable change; its id, or None
-        when the two are not a question."""
+        when the two are not a question. Refused when the refunds of both would pay
+        back more than it cost."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -34,10 +46,20 @@ class SameAsStore(StoreBase):
             ).fetchone()
             before = _rows_of(connection, notice_id)
             before["movement"].insert(0, dict(entered))
-            before["split"] += [
+            refunds = [
                 dict(row)
                 for row in connection.execute(
                     "SELECT * FROM split WHERE refund_of_id = ?", (notice_id,)
+                )
+            ]
+            before["split"] += refunds
+            # Their payments as touched too, so undo is refused once one has changed.
+            before["movement"] += [
+                dict(row)
+                for row in connection.execute(
+                    "SELECT * FROM movement WHERE id IN "
+                    "(SELECT value FROM json_each(?)) AND id <> ?",
+                    (json.dumps([r["movement_id"] for r in refunds]), notice_id),
                 )
             ]
             connection.execute(
@@ -57,7 +79,15 @@ class SameAsStore(StoreBase):
                 """,
                 {"notice": notice_id, "entered": entered_id},
             )
+            # shortcut: a notice joined to a statement line cannot be deleted (its
+            # foreign key refuses, nothing changes); re-point or exclude it once
+            # statements are uploaded (milestone 3).
             connection.execute("DELETE FROM movement WHERE id = ?", (notice_id,))
+            if connection.execute(
+                f"SELECT 1 FROM movement m WHERE m.id = ? AND {REFUNDED} > -m.amount_cents",
+                (entered_id,),
+            ).fetchone():
+                raise _OverRefunded
             return _log_change(connection, "join", summary, before, changed_at)
 
     def remember_they_are_two(
@@ -83,6 +113,10 @@ class SameAsStore(StoreBase):
                 {"remembered": remembered},
                 changed_at,
             )
+
+
+class _OverRefunded(Exception):
+    pass
 
 
 def _questions(connection: sqlite3.Connection) -> list[tuple[int, int]]:

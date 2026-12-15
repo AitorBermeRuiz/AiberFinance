@@ -78,7 +78,13 @@ from aiberfinance.rules import (
     read_rules,
     suggest_rule,
 )
-from aiberfinance.same_as import NoQuestion, SameAsAnswer, not_same, same_as
+from aiberfinance.same_as import (
+    CannotJoin,
+    NoQuestion,
+    SameAsAnswer,
+    not_same,
+    same_as,
+)
 from aiberfinance.store import Store
 
 # The public door: everything under it requires the token header, so a new capture
@@ -95,6 +101,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchRule: 404,
     NotPending: 409,
     NoQuestion: 409,
+    CannotJoin: 409,
     CannotChoose: 409,
     CannotUndo: 409,
     CannotDelete: 409,
