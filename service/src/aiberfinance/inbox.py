@@ -191,10 +191,13 @@ def choose_split(
     store: Store, movement_id: int, choice: SplitChoice, now: datetime, ai: AI | None
 ) -> Change:
     """Correcting confirms: the movement becomes what the owner chose, pending or
-    not, all of it or, for money in, in parts that sum it."""
+    not, all of it or, for money in, in parts that sum it. A transfer stops being one,
+    and the side the app created for it goes."""
     chosen = read_movement(store, movement_id)
-    if chosen.transfer:
-        raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
+    if chosen.transfer and chosen.transfer.side == "created":
+        raise CannotChoose(
+            "Ese lado del traspaso lo creó la app: se corrige con su pareja."
+        )
     if choice.parts is None:
         if choice.refund_of is not None and chosen.amount_cents < 0:
             raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
@@ -219,6 +222,12 @@ def choose_split(
         if len(set(expenses)) < len(expenses):
             raise InvalidChoice("Un gasto no puede estar en dos partes.")
     kind = "expense" if chosen.amount_cents < 0 else "income"
+    undone = (
+        f"; deja de ser un traspaso con {chosen.transfer.other_account}"
+        if chosen.transfer
+        else ""
+    )
+    chosen.transfer = None
     chosen.splits = [
         Split(
             amount_cents=part.amount_cents,
@@ -228,7 +237,7 @@ def choose_split(
         )
         for part in parts
     ]
-    summary = f"Confirmado {describe(chosen)}."
+    summary = f"Confirmado {describe(chosen)}{undone}."
     outcome = store.choose_split(
         movement_id,
         parts=[(part.category, part.refund_of, part.amount_cents) for part in parts],
@@ -239,7 +248,7 @@ def choose_split(
     )
     if outcome == "no_movement":  # deleted between the read and the choice
         raise NoSuchMovement("Ese movimiento no existe.")
-    if outcome == "transfer":  # turned into one between the read and the choice
+    if outcome == "transfer":  # both sides real: a created side is refused above
         raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
     if isinstance(outcome, int):
         return Change(change_id=outcome, summary=summary)

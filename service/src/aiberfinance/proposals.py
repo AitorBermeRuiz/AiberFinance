@@ -20,6 +20,7 @@ class Proposal(NamedTuple):
     # after its asset's expected refunds), 'rule_waiting' (a refund rule whose
     # expense has not arrived), 'expected_exact',
     # 'memo_merchant', 'contact_memory', 'expected', 'search', 'series',
+    # 'received_transfer' (a received transfer with no sender),
     # 'ai_unavailable' when the AI failed and nothing else applies, or 'fallback' when
     # no step applies.
     basis: str
@@ -32,6 +33,7 @@ class Proposal(NamedTuple):
     # The AI's parts of a payment, as parts are, logged beside the code's proposal
     # when they differ from it.
     ai_parts: list[tuple[int | None, int]] | None = None
+    other_account_id: int | None = None  # a transfer: the account of its other side
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -85,10 +87,17 @@ def reason(
     memo: str | None,
     refund_of: dict[str, Any] | None = None,
     refund_merchant: str | None = None,
+    other_account: str | None = None,
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund.
-    refund_merchant: a waiting refund rule's, None when the rule is gone."""
+    refund_merchant: a waiting refund rule's, None when the rule is gone.
+    other_account: a proposed transfer's."""
+    if basis == "received_transfer":
+        return (
+            "Una transferencia recibida sin remitente se propone como traspaso desde "
+            f"{other_account}."
+        )
     if basis == "memo_amounts":
         return "El concepto trae importes y la IA lo ha propuesto según ellos."
     if basis == "ai_split":

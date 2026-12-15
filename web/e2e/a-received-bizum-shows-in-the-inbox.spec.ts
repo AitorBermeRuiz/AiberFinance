@@ -5,8 +5,10 @@ test("a received Bizum is pending in the inbox with its contact, memo and propos
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: this one writes a memo of its own.
-  const memo = `Cena ${testInfo.project.name}`;
+  // Every spec and screen size shares one store: this one writes a memo of its own. It names
+  // the demo's petrol station, which no other spec buys at: the payment stays its refund when
+  // another spec's purchase arrives and the pending payments are searched again.
+  const memo = `Mitad gasolinera ${testInfo.project.name === "iphone" ? 1 : 2}`;
   // Made-up notice in the exact shape Openbank sends; it has no date: it is dated on arrival.
   const bizumReceived = `Has recibido un Bizum de 25,00  EUR de Ana López G. por ${memo}`;
   const answer = await request.post("/api/capture/notices", {
@@ -23,7 +25,7 @@ test("a received Bizum is pending in the inbox with its contact, memo and propos
     .filter({ hasText: memo });
   await expect(row).toContainText("Ana López G.");
   await expect(row).toContainText(/(?<!-)25,00\s€/); // money in: no minus sign
-  // The demo store spends more than 25 € most days: it is the refund of one of those.
+  // Every petrol of the demo store costs more than 25 €: it is the refund of the latest.
   await expect(row).toContainText("Reembolso");
   await page.screenshot({ path: screenshot(testInfo, "inbox-bizum"), fullPage: true });
 });

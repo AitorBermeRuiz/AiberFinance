@@ -5,10 +5,13 @@ from aiberfinance.store.accounts import AccountsStore
 from aiberfinance.store.assets import AssetsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
+from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.pay_back import PayBackStore
 from aiberfinance.store.removals import RemovalsStore
 from aiberfinance.store.rules import RulesStore
+from aiberfinance.store.searches import SearchesStore
+from aiberfinance.store.transfers import TransfersStore
 
 
 class Store(
@@ -16,9 +19,12 @@ class Store(
     AssetsStore,
     BudgetStore,
     ChangesStore,
+    CorrectionsStore,
     MovementsStore,
     PayBackStore,
     RemovalsStore,
     RulesStore,
+    SearchesStore,
+    TransfersStore,
 ):
     pass

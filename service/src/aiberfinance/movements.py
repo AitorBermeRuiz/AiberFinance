@@ -102,6 +102,7 @@ class Movement(BaseModel):
                     row["memo"],
                     proposed["refund_of"],
                     proposed["refund_merchant"],
+                    proposed["other_account"],
                 ),
                 alternative=alternative,
             )
@@ -153,6 +154,11 @@ def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Pr
         memo=payment["memo"],
         contact=payment["contact"],
         ai=ai,
+        # A received transfer's notice names no one, as capture proposes it.
+        received_transfer_in=payment["account_id"]
+        if payment["source"] == "captured"
+        and not (payment["merchant"] or payment["contact"] or payment["memo"])
+        else None,
     )
 
 

@@ -10,16 +10,18 @@ type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type RuleSuggestion = components["schemas"]["RuleSuggestion"];
 type Part = components["schemas"]["Part"];
 // The forms a row opens under it.
-type Form = "category" | "expected" | "rule" | "split";
+type Form = "category" | "expected" | "rule" | "split" | "transfer";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
 export function MovementRow({
   movement,
   categories,
+  accounts,
   onConfirm,
   onChoose,
   onExpect,
+  onTransfer,
   onSplit,
   onAddRule,
 }: {
@@ -27,10 +29,15 @@ export function MovementRow({
   /** Every category, of which the row offers those of the movement's direction; null until
    * they arrive, and the row then offers no change of category. */
   categories: Category[] | null;
+  /** Every account's name, of which the row offers the others as a transfer's; null until they
+   * arrive, and the row then offers no transfer. */
+  accounts: string[] | null;
   onConfirm: () => void;
   onChoose: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
+  /** Makes the movement a transfer with that account, which does not confirm it; whether it did. */
+  onTransfer: (account: string) => Promise<boolean>;
   /** Splits money in into parts, which confirms it; whether it did. */
   onSplit: (parts: Part[]) => Promise<boolean>;
   onAddRule: (match_text: string, category: string) => void;
@@ -44,10 +51,17 @@ export function MovementRow({
   const expect = async (expected: ExpectedRefund) => {
     if (await onExpect(expected)) setOpen(null);
   };
+  const transfer = async (account: string) => {
+    if (await onTransfer(account)) setOpen(null);
+  };
   const split = async (parts: Part[]) => {
     if (await onSplit(parts)) setOpen(null);
   };
-  const proposed = movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
+  // A transfer has no splits: it says the other account instead.
+  const proposed = movement.transfer
+    ? `Traspaso ${movement.transfer.direction === "out" ? "a" : "desde"} ${movement.transfer.other_account}`
+    : movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
+  const others = accounts?.filter((account) => account !== movement.account) ?? [];
   // Money in names its contact. A transfer says neither who nor what.
   const who =
     movement.merchant ??
@@ -57,8 +71,10 @@ export function MovementRow({
   const moneyIn = movement.amount_cents > 0;
   const choices =
     categories?.filter((category) => category.kind === (moneyIn ? "income" : "expense")) ?? [];
-  // Not before the categories arrive: an empty picker would send no category.
-  const canChoose = choices.length > 0 && movement.splits.length === 1;
+  // Not before the categories arrive: an empty picker would send no category. A captured transfer
+  // side has no splits; a category undoes the transfer, as the service removes its created side.
+  const canChoose =
+    choices.length > 0 && (movement.splits.length === 1 || movement.transfer?.side === "captured");
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule = canChoose && isExpense && movement.merchant !== null;
@@ -75,7 +91,11 @@ export function MovementRow({
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
       <span className="muted">{proposed}</span>
-      {movement.proposal && <span className="muted wide">{movement.proposal.reason}</span>}
+      {/* Turned into a transfer by the owner, its proposal's reason no longer applies. */}
+      {movement.proposal &&
+        (!movement.transfer || movement.proposal.basis === "received_transfer") && (
+          <span className="muted wide">{movement.proposal.reason}</span>
+        )}
       {movement.memo && <span className="muted">{movement.memo}</span>}
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
@@ -106,6 +126,15 @@ export function MovementRow({
             Repartir en partes
           </button>
         )}
+        {others.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={open === "transfer"}
+            onClick={() => toggle("transfer")}
+          >
+            Es un traspaso
+          </button>
+        )}
         {isExpense && (
           <button
             type="button"
@@ -122,10 +151,11 @@ export function MovementRow({
         )}
       </div>
       {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
+      {open === "transfer" && <TransferForm others={others} onTransfer={transfer} />}
       {open === "split" && <SplitForm movement={movement} who={who} onSplit={split} />}
       {open === "category" && (
         <CategoryForm
-          // A refund has no category.
+          // A refund has no category, nor a transfer: the permanent one is preselected.
           proposed={movement.splits[0]?.category ?? null}
           choices={choices}
           onChoose={onChoose}
@@ -199,6 +229,44 @@ function ExpectedRefundForm({
           Quitar la marca
         </button>
       )}
+    </form>
+  );
+}
+
+/** The other account of a transfer, among the others than the movement's own. */
+function TransferForm({
+  others,
+  onTransfer,
+}: {
+  others: string[];
+  onTransfer: (account: string) => void;
+}) {
+  const busy = useWriting();
+  const [account, setAccount] = useState(others[0]);
+  return (
+    <form
+      className="actions"
+      aria-label="Es un traspaso"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (account !== undefined) onTransfer(account);
+      }}
+    >
+      <label>
+        Otra cuenta
+        <select
+          name="account"
+          value={account}
+          onChange={(event) => setAccount(event.currentTarget.value)}
+        >
+          {others.map((other) => (
+            <option key={other}>{other}</option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" disabled={busy}>
+        Guardar
+      </button>
     </form>
   );
 }

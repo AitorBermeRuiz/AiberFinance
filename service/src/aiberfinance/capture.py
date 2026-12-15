@@ -57,6 +57,19 @@ def capture_notice(
         return IGNORED  # not one account or card of ours: the statement brings it later
     merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
     contact = trimmed(parsed.contact)
+    # A transfer's notice, made or received, is the one that names no one.
+    names_no_one = not (merchant or contact or memo)
+    if parsed.card_last4 is None and names_no_one:  # no side is created with a card
+        joined = store.join_created_side(
+            account_id=account_id,
+            day=parsed.date,
+            time=parsed.time,
+            amount_cents=parsed.amount_cents,
+            summary="Juntado el aviso con el lado del traspaso que creó la app.",
+            changed_at=now,
+        )
+        if joined is not None:
+            return CaptureAnswer(status="created", movement_id=joined)
     proposal = (
         propose_expense(
             store,
@@ -77,6 +90,7 @@ def capture_notice(
             memo=memo,
             contact=contact,
             ai=ai,
+            received_transfer_in=account_id if names_no_one else None,
         )
     )
     movement_id = store.add_movement(
@@ -97,6 +111,7 @@ def capture_notice(
         asset_id=proposal.asset_id,
         ai=proposal.ai,
         ai_parts=proposal.ai_parts,
+        other_account_id=proposal.other_account_id,
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
         status="confirmed" if proposal.basis == "rule" else "pending",
         created_at=now,

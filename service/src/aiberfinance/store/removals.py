@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change, _rows_of
+from aiberfinance.store.movements import create_other_side
 
 # Sends the refunds of a movement that stops being an expense back to pending.
 type Redirect = Callable[
@@ -59,7 +60,8 @@ class RemovalsStore(StoreBase):
     ) -> int | Literal["no_movement", "is_transfer"]:
         """Make a movement a transfer side: its splits go, its refunds are redirected
         and the other side is created in that account (ADR 0003), with the opposite
-        amount, its date and status; one undoable change."""
+        amount, its date and status; one undoable change. A captured side whose other
+        side was created moves it to another account."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -67,30 +69,29 @@ class RemovalsStore(StoreBase):
             if not before["movement"]:
                 return "no_movement"
             row = before["movement"][0]
-            if row["pair_id"] is not None:
-                return "is_transfer"
+            pair = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (row["pair_id"],)
+            ).fetchone()
+            if pair is not None:
+                if (
+                    row["source"] == "created"
+                    or pair["source"] != "created"
+                    or pair["account_id"] == account_id
+                ):
+                    return "is_transfer"
+                before["movement"].append(dict(pair))
             # Before redirecting, so the search no longer sees it as an expense.
             connection.execute(
                 "DELETE FROM split WHERE movement_id = ?", (movement_id,)
             )
             redirect(connection, movement_id, changed_at, before)
-            cursor = connection.execute(
-                "INSERT INTO movement (account_id, date, amount_cents, source, status, "
-                "pair_id, created_at) VALUES (?, ?, ?, 'created', ?, ?, ?)",
-                (
-                    account_id,
-                    row["date"],
-                    -row["amount_cents"],
-                    row["status"],
-                    movement_id,
-                    changed_at.strftime("%Y-%m-%d %H:%M"),
-                ),
+            created = create_other_side(
+                connection,
+                movement_id,
+                account_id,
+                changed_at.strftime("%Y-%m-%d %H:%M"),
             )
-            before["movement"].append({"id": cursor.lastrowid})  # undo deletes it
-            # A transfer is no expense: nothing is expected back from it.
-            connection.execute(
-                "UPDATE movement SET pair_id = ?, expected_refund_cents = NULL "
-                "WHERE id = ?",
-                (cursor.lastrowid, movement_id),
-            )
+            before["movement"].append({"id": created})  # undo deletes it
+            if pair is not None:  # unpaired above: nothing points at it any more
+                connection.execute("DELETE FROM movement WHERE id = ?", (pair["id"],))
             return _log_change(connection, "transfer", summary, before, changed_at)

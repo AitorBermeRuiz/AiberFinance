@@ -24,6 +24,8 @@ export function InboxScreen() {
   );
   // Never shown failed: without them the owner can still confirm what is proposed.
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
+  // Nor these: without them the owner can still do everything but make a transfer.
+  const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
   const busy = useWriting();
@@ -62,6 +64,13 @@ export function InboxScreen() {
         "No se ha podido marcar por cobrar.",
         expected,
       ),
+    );
+  const transfer = (id: number, account: string) =>
+    change(
+      true,
+      write("PUT", `/api/movements/${id}/transfer`, "No se ha podido marcar el traspaso.", {
+        account,
+      }),
     );
   const split = (id: number, parts: Part[]) =>
     change(
@@ -111,7 +120,13 @@ export function InboxScreen() {
                 categories={categories.state === "read" ? categories.data.categories : null}
                 onConfirm={() => confirm(movement.id)}
                 onChoose={(category, note) => choose(movement.id, category, note)}
+                accounts={
+                  accounts.state === "read"
+                    ? accounts.data.accounts.map((account) => account.name)
+                    : null
+                }
                 onExpect={(expected) => expect(movement.id, expected)}
+                onTransfer={(account) => transfer(movement.id, account)}
                 onSplit={(parts) => split(movement.id, parts)}
                 onAddRule={addRule}
               />
