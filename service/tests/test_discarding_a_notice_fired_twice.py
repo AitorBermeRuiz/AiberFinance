@@ -3,8 +3,16 @@ of the first, is discarded. Made-up notices in the real shape; the clock is repl
 
 from datetime import datetime
 
-from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, NOW, Clock
+from conftest import (
+    BIZUM_RECEIVED,
+    CAPTURE_TOKEN,
+    CARD_PURCHASE,
+    NOW,
+    TRANSFER_RECEIVED,
+    Clock,
+)
 from fastapi.testclient import TestClient
+from test_joining_a_notice_with_a_created_side import sent_from_caixabank
 
 
 def capture(api: TestClient, raw_text: str) -> str:
@@ -56,3 +64,14 @@ def test_a_notice_that_reads_differently_within_the_minute_is_another_movement(
     clock.wait(10)
 
     assert capture(api, CARD_PURCHASE.replace("12,40", "12,41")) == "created"
+
+
+def test_a_transfer_notice_fired_twice_after_joining_its_created_side_is_a_duplicate(
+    api: TestClient, clock: Clock
+) -> None:
+    sent_from_caixabank(api, 26000)
+    assert capture(api, TRANSFER_RECEIVED) == "created"  # joined the created side
+    clock.wait(5)
+
+    assert capture(api, TRANSFER_RECEIVED) == "duplicate"
+    assert api.get("/api/inbox").json()["count"] == 1

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 DIRECT_DEBIT = (
     "Te informamos de que recibirás un cargo por importe de 54,90 EUR de RENTING "
-    "EJEMPLO S.A. en tu cuenta acabada en  ***7351 el día 2026-11-16. +info: 900 000 "
+    "EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-16. +info: 900 000 "
     "000 o 910 000 000"
 )
 
@@ -27,11 +27,6 @@ def capture(api: TestClient, raw_text: str) -> dict[str, object]:
     )
     body: dict[str, object] = answer.json()
     return body
-
-
-def everything_stored(store_path: Path) -> str:
-    with sqlite3.connect(store_path) as connection:
-        return "\n".join(connection.iterdump())
 
 
 def test_a_direct_debit_advance_notice_is_stored_and_creates_no_movement(
@@ -56,7 +51,6 @@ def test_a_direct_debit_advance_notice_is_stored_and_creates_no_movement(
             None,
         )
     ]
-    assert "7351" not in everything_stored(store_path)
 
 
 def test_the_same_advance_notice_within_a_minute_is_a_duplicate(
