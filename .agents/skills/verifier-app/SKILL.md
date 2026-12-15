@@ -1,30 +1,61 @@
 ---
 name: verifier-app
-description: Run AiberFinance in the background and drive it in a browser to see a change working, with screenshots and the service's log as evidence. Use before reporting a change done, and when asked to run, verify, look at or screenshot the app.
+description: Verify a change to AiberFinance in the running app: start it, look at every screen, drive the flows and probes the diff reaches, and report what was seen with screenshots and logs. Use before committing or reporting a change done, and when asked to run, verify, look at or screenshot the app.
 ---
 
-# Verify AiberFinance in the running app
+# Verify a change in the running app
 
-Run every command from the repo root.
+Verification is what the running app was seen doing, captured; the suites are CI's evidence, not yours. A change is verified when every flow it reaches was driven at both sizes and looked at, and every probe its diff triggers held.
 
 ## Steps
 
-1. **Start** with `make verify-up`. It is up when it prints the web and API addresses; the app runs on in the background on its own ports, so the owner's `make dev` and the end-to-end run are untouched. A taken port means another checkout's app is up: run it again with `VERIFY_SERVICE_PORT` and `VERIFY_WEB_PORT` set to free ports, and pass the same two to `make verify-down`.
-2. **Drive** the screens the change reaches, through the browser tools of the Playwright MCP server: `browser_navigate` to the web address, `browser_snapshot` to read the page, `browser_click` and `browser_type` to act as the owner would. The screens are the tabs Bandeja (the inbox), Presupuesto, Reglas and + (a new movement).
-3. **Capture** the evidence: a `browser_take_screenshot` of each frame that shows the change, at iPhone size (`browser_resize` 393×852) and Mac size (1440×900), named `web/screenshots/verify-<screen>-<size>.png` (git-ignored); then `browser_console_messages`, and the logs in `.verify/service.log` and `.verify/web.log`. Look at each screenshot before reporting it.
-4. **Stop** with `make verify-down`, also when the check failed. It frees both ports and deletes `.verify/`, so read the logs first.
+1. **Scope.** Read the whole change: `git diff origin/main...`, plus `git diff HEAD` for what is not committed. Write its claim in one line. List each flow in [features.md](features.md) whose source paths the diff touches, and each probe in [probes.md](probes.md) whose trigger it matches. Done when every changed file maps to a flow, a probe, or no surface (tests, docs). A diff that edits `web/verify/` or this skill is judged by the check it changed: say so in the report.
+2. **Start**: `make verify-up`, about 3 s. A refused start names its reason (a taken port, a `.verify/` left behind: `make verify-down`); another checkout's app on the ports means setting `VERIFY_SERVICE_PORT` and `VERIFY_WEB_PORT` on every verify target. A start that fails prints the logs' tail: when the change broke the start, that is the first finding.
+3. **Write the drive.** One throwaway spec per flow and probe in `web/verify/scratch/` (git-ignored), written like an e2e test: helpers from `web/e2e/service.ts`, role and name selectors from features.md, a merchant and amounts no other spec uses, and a screenshot of the frame the owner would judge by. Read the labels of an unfamiliar screen with the Playwright MCP tools (`browser_navigate`, then `browser_snapshot`) and write the spec from them: a tool call per click costs a round trip, a spec runs the whole flow in one.
+4. **Look**: `make verify-look`. One run takes every screen at iPhone and Mac size, failing on a console error, page error or failed request, then your scratch specs at both sizes, then the warnings and errors in the logs, failing on a traceback. A failed spec prints its step and leaves its last frame in `web/test-results/verify/`. Read each screenshot of a changed frame in `web/screenshots/verify-*`. Done when every planned flow and probe ran at both sizes and you looked at each frame.
+5. **Fix and look again.** The service and the web reload on save, so a fix needs only step 4. Still failing after three rounds: stop, and bring the owner the failing check, its capture and what was tried.
+6. **Stop**: `make verify-down`, after a failure too. It deletes `.verify/`, so read the logs before.
+7. **Report** in the shape below.
+8. **Keep what was learned.** A scratch flow proving a behaviour the e2e suite lacks becomes an e2e test named after it. A bug that reaches a review or the owner after verification passed becomes a probe, with its trigger and fix commit. Then delete the scratch specs.
+
+**Fresh eyes.** When the diff triggers a money probe, hand steps 1 to 7 to a subagent given only the diff, its claim and this skill: it has not read your reasoning, so it does not share its blind spots.
+
+## A scratch spec
+
+```ts
+import { expect, test } from "@playwright/test";
+import { screenshot } from "../../e2e/screenshot.ts";
+import { capturePurchase, today } from "../../e2e/service.ts";
+
+test("a captured purchase is confirmed from the inbox", async ({ page, request }, testInfo) => {
+  const merchant = `PAPELERIA VERIFY ${testInfo.project.name.toUpperCase()}`;
+  await capturePurchase(request, merchant, "7,35");
+  await page.goto("/");
+  const list = page.getByRole("list", { name: "Por revisar" });
+  await list.getByRole("listitem").filter({ hasText: merchant }).getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Confirmado ${merchant} 7,35 € del ${today}` })).toBeVisible();
+  await page.screenshot({ path: screenshot(testInfo, "verify-confirmed"), fullPage: true });
+});
+```
 
 ## The app it starts
 
-- **Store**: the demo store, generated anew on every start: three years of made-up purchases that end yesterday, the latest still pending in the inbox. A change made in it lasts until the next start.
-- **Live code**: the service reloads on a Python edit and the web on a TypeScript one, so a fix shows without a restart.
-- **AI**: the real one that `.env` configures, as in `make dev`. Every capture costs a call and can wait up to 5 s for its answer. Without a key in `.env`, the service logs a warning and memory or Otros propose instead: the AI is off, the app is fine.
-- **Notices**: capture one with the README's `curl` on port 8020 and token `dev-token`. Write it with made-up data in the real shape (card `**0000`, a merchant like `RESTAURANTE EJEMPLO ES`, invented amounts and times): it reaches Anthropic. The samples in `.scratch/` stay on this machine.
+- **Store**: the demo store, new on every start: three years of made-up purchases ending yesterday, the latest pending. Specs share it until the next start, hence a merchant and amounts of their own.
+- **AI**: the real one `.env` configures, as in `make dev`; each capture costs a call and waits up to 5 s. To see it answer, capture a merchant the store never saw: its proposal reads «La IA lo pone en …» (`basis: "ai"` in `GET /api/inbox`). `ai_unavailable` means the call failed, and `.verify/service.log` says why; Otros alone tells nothing, as the AI may have had no answer.
+- **Data**: made-up, in the real shape: card `**0000`, merchants like `LIBRERIA INVENTADA ES`, invented amounts and times. What is captured reaches Anthropic; the samples in `.scratch/` stay on this machine.
+- **Alongside**: its own ports, store and Vite mode, so `make dev` and `make e2e` keep running beside it.
 
-## Without the browser tools
+## Report
 
-When the Playwright MCP tools are missing from the session, script the same steps with the library the end-to-end suite already installs, run from `web/`:
-
-```sh
-node --input-type=module -e "import {chromium} from '@playwright/test'; const b = await chromium.launch(); const p = await b.newPage({viewport: {width: 393, height: 852}}); await p.goto('http://127.0.0.1:5190'); await p.screenshot({path: 'screenshots/verify-inbox-iphone.png'}); await b.close();"
 ```
+## Verification: <the claim>
+Verdict: PASS | FAIL | BLOCKED
+Scope: <flows and probes run, and the diff paths that chose them>
+Steps:
+1. ✅/❌/⚠️ <what was done to the running app> → <what it showed> (<screenshot or log line>)
+2. 🔍 <a probe> → <what held or broke>
+Findings: <whatever made you pause: friction, slowness, odd copy, a log warning>
+Not covered: <what was skipped, and why>
+```
+
+PASS means everything planned ran and held; anything ambiguous is FAIL, with its capture.

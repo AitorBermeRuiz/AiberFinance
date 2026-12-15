@@ -1,0 +1,53 @@
+# Feature map
+
+The flows the owner uses, screen by screen: the code that reaches each, what working looks like to the owner, and the e2e spec in `web/e2e/` that pins its exact texts. Each screen opens from its button in the navigation «Pantallas» and shows a heading of the same name.
+
+## Bandeja
+
+Code: `web/src/screens/inbox/`; the service's `inbox.py`, `proposals.py`, `same_as.py`, `splitting.py`, `incoming_payments.py`, `changes.py` and their `store/` modules.
+
+A row per pending movement in the list «Por revisar»: merchant, amount, date, the proposed category and its reason. The heading counts them («N por revisar»).
+
+| Flow | Works when | Spec |
+| --- | --- | --- |
+| `Confirmar` | the status says «Confirmado …», the row leaves, Presupuesto counts it | `a-confirmed-card-purchase-counts-in-the-budget` |
+| `Deshacer el último cambio` | the movement is pending again and the budget as before | `a-confirm-can-be-undone-from-the-inbox` |
+| `Cambiar categoría` | no category can be chosen until they arrive; confirmed in the chosen one, which the next purchase there is proposed | `a-category-is-corrected-from-the-inbox`, `a-category-is-offered-only-once-the-categories-arrive` |
+| The AI's alternative | shown when the AI disagrees with memory; one tap confirms in the AI's category | `the-ais-alternative-is-confirmed-from-the-inbox` |
+| `Es un traspaso` | a transfer to the chosen account, shown once | `a-transfer-made-is-turned-into-a-transfer-from-the-inbox` |
+| `Por cobrar` | says what is owed until a payment of that amount pays it back | `an-expense-is-marked-expected-refund` |
+| `Añadir regla` | the rule confirms every pending match; undo takes it back | `a-rule-is-added-from-the-inbox` |
+| A received Bizum | pending with contact, memo and proposal; confirmed as a refund it lowers its category, also when the AI proposed it | `a-received-bizum-shows-in-the-inbox`, `a-confirmed-refund-lowers-the-budget`, `the-ais-refund-is-confirmed-from-the-inbox` |
+| `Repartir en partes` | the parts the service computes, each editable, then confirmed | `splitting-a-bizum-between-a-dinner-and-the-drinks` |
+| «¿Es el que apuntaste?», in the list «Preguntas» | `Es el mismo` joins the notice with the hand entry, `Son dos` keeps both, and each undoes | `a-notice-is-joined-with-the-movement-entered-by-hand` |
+| A second tap on `Confirmar` | sends nothing more | `a-second-tap-sends-no-second-change` |
+| «Cambios recientes» | lists the changes made, each with its own `Deshacer` | none |
+
+## Presupuesto
+
+Code: `web/src/screens/budget/`; the service's `budget.py` and `store/budget.py`.
+
+What was spent this month in each category («Gastado en diciembre de 2026»). A confirmed purchase adds to its category, a confirmed refund takes from it, and a cash entry from + adds to it: `a-confirmed-card-purchase-counts-in-the-budget`, `a-confirmed-refund-lowers-the-budget`, `a-cash-expense-entered-with-plus-counts-in-the-budget`.
+
+## Reglas
+
+Code: `web/src/screens/rules/`; the service's `rules.py`, `store/rules.py`, `store/incoming_rules.py` and `store/refund_rules.py`.
+
+| Flow | Works when | Spec |
+| --- | --- | --- |
+| `Nueva regla`, `Editar regla`, delete | the rule confirms the matching pending expense; edited and deleted, it stops | `a-rule-confirms-the-matching-pending-expense` |
+| Income and refund rules | the income rule confirms the pending rent; a refund rule is created | `an-income-rule-confirms-the-pending-rent` |
+| A rule the service refuses | told in a sentence, and the form keeps what was typed; an amount that is none, or zero, sends nothing | `a-rule-form-keeps-what-was-typed-when-it-cannot-save` |
+| Without the assets | an expense rule is still created, and Origen offers none | `a-rule-is-created-without-the-assets` |
+
+## Apuntar un movimiento (the + button)
+
+Code: `web/src/screens/new-movement/`, `web/src/format/`; the service's `movements.py` and `store/movements.py`.
+
+A cash entry is saved and counts in Presupuesto (`a-cash-expense-entered-with-plus-counts-in-the-budget`). While an entry is on its way the form stays open: the direction chosen is kept for the next, and an amount the service refuses stays typed (`a-form-stays-open-until-the-service-answers`). Submitted twice, it is entered once (`a-second-tap-sends-no-second-change`).
+
+## Capture, through the API only
+
+Code: the service's `capture.py`, `notice_reader.py`, `trimming.py`, `ai.py`, `ai_providers/` and `store/advance_notices.py`.
+
+`POST /api/capture/notices` with the header `X-Api-Token: dev-token` and `{"source": "openbank" | "caixabank", "raw_text": "…"}`; the shapes are in `web/e2e/service.ts` and the README. A card purchase becomes a pending row whose proposal comes from a rule, memory («La última vez en …»), the AI («La IA lo pone en …») or Otros. A notice that is no movement answers `ignored`; the same notice twice is kept once. Advance notices: `service/tests/test_capturing_an_advance_notice.py`.
