@@ -1,8 +1,10 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { screenshot } from "../e2e/screenshot.ts";
 
-// Eyes rather than a test of features: each screen as the owner opens it, and anything the
-// browser reported on the way. Each button is named like its screen's heading.
+// Eyes rather than a test of features: each screen as the owner opens it, anything the browser
+// reported on the way, and the screen's roles and names as text beside its screenshot, to write
+// flows from. Each button is named like its screen's heading.
 const screens = ["Bandeja", "Presupuesto", "Reglas", "Apuntar un movimiento"];
 
 test("every screen shows without a browser error or a failed request", async ({
@@ -27,7 +29,12 @@ test("every screen shows without a browser error or a failed request", async ({
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const slug = name.toLowerCase().replaceAll(" ", "-");
-    await page.screenshot({ path: screenshot(testInfo, `verify-${slug}`), fullPage: true });
+    const path = screenshot(testInfo, `verify-${slug}`);
+    await page.screenshot({ path, fullPage: true });
+    await writeFile(
+      path.replace(/\.png$/, ".aria.yml"),
+      await page.getByRole("main").ariaSnapshot(),
+    );
   }
 
   expect(problems).toEqual([]);

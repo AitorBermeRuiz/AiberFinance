@@ -116,20 +116,25 @@ verify-up: $(WEB_DEPS)
 	for url in http://127.0.0.1:$(VERIFY_SERVICE_PORT)/api/inbox http://127.0.0.1:$(VERIFY_WEB_PORT); do \
 	  for _ in $$(seq 80); do \
 	    curl -sf --max-time 2 -o /dev/null $$url && continue 2; \
-	    grep -qE "Traceback|Error" $(VERIFY_DIR)/*.log && break; sleep 0.5; done; \
+	    grep -qE "Traceback|ERROR:|Error:" $(VERIFY_DIR)/*.log && break; sleep 0.5; done; \
 	  tail -n 40 $(VERIFY_DIR)/*.log >&2; $(MAKE) --no-print-directory verify-down >/dev/null; exit 1; done
 	echo "Web: http://127.0.0.1:$(VERIFY_WEB_PORT)  API: http://127.0.0.1:$(VERIFY_SERVICE_PORT)/docs  Logs: .verify/"
 
 # One look at the running app: every screen at both sizes and the flows an agent wrote in
-# web/verify/scratch/, then the warnings and errors in the logs. A traceback fails it too.
+# web/verify/scratch/, then the warnings and errors the logs gained since the last look, so an
+# error already fixed fails no later look. A new traceback fails it too.
 verify-look: $(WEB_DEPS)
 	curl -sf -o /dev/null http://127.0.0.1:$(VERIFY_WEB_PORT) \
 	  || { echo "Nothing answers on port $(VERIFY_WEB_PORT): make verify-up first." >&2; exit 1; }
 	status=0; \
 	(cd web && VERIFY_WEB_PORT=$(VERIFY_WEB_PORT) npx playwright test -c verify/playwright.config.ts) || status=1; \
-	echo "Warnings and errors in .verify/:"; \
-	grep -nE "WARNING|ERROR|Traceback|Internal server error" $(VERIFY_DIR)/*.log || echo "  none"; \
-	if grep -q Traceback $(VERIFY_DIR)/service.log; then echo "The service raised: see its traceback." >&2; exit 1; fi; \
+	echo "Warnings and errors in .verify/ since the last look:"; \
+	for log in $(VERIFY_DIR)/service.log $(VERIFY_DIR)/web.log; do \
+	  seen=$$(cat $$log.seen 2>/dev/null || echo 0); \
+	  new=$$(tail -c +$$((seen + 1)) $$log); \
+	  printf '%s\n' "$$new" | grep -E "WARNING|ERROR|Traceback|Error:" | sed "s|^|  $$(basename $$log): |" || true; \
+	  case "$$new" in *Traceback*) echo "The service raised: see its traceback." >&2; status=1;; esac; \
+	  wc -c < $$log > $$log.seen; done; \
 	exit $$status
 
 # Keeps .verify/ while either port still answers, so a stop that failed never takes the logs.
