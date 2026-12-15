@@ -1,14 +1,15 @@
 """The notice reader, moved from the previous bot with its tests and grown to every kind
-of Openbank notice that is a movement.
+of Openbank notice that is a movement, and to CaixaBank's alert emails.
 
-Made-up data in the real shape of Openbank's notices.
+Made-up data in the real shape of Openbank's notices and CaixaBank's emails.
 """
 
 from datetime import UTC, date, datetime
 
 import pytest
+from conftest import CAIXABANK_TRANSFER, CARD_PURCHASE
 
-from aiberfinance.notice_reader import NoticeMovement, read_notice
+from aiberfinance.notice_reader import NoticeMovement, read_email, read_notice
 
 RECEIVED = datetime(2026, 10, 24, 18, 20)
 
@@ -225,3 +226,46 @@ def test_an_amount_with_thousands_reads_to_whole_cents() -> None:
 )
 def test_any_other_text_reads_to_nothing(text: str) -> None:
     assert read_notice(text, RECEIVED) is None
+
+
+def test_a_caixabank_transfer_alert_is_a_transfer_made_at_the_time_it_arrived() -> None:
+    # The email writes the day, with a two-digit year, and no time.
+    assert read_email(
+        CAIXABANK_TRANSFER, datetime(2026, 11, 5, 20, 31)
+    ) == NoticeMovement(
+        date=date(2026, 11, 5),
+        time="20:31",
+        amount_cents=-26000,
+        contact="ANA LOPEZ GARCIA",
+        memo="ahorro casa",
+    )
+
+
+def test_an_alert_amount_with_thousands_reads_to_whole_cents() -> None:
+    email = CAIXABANK_TRANSFER.replace("260,00", "1.260,00")
+    movement = read_email(email, RECEIVED)
+    assert movement is not None
+    assert movement.amount_cents == -126000
+
+
+def test_a_letter_an_alert_writes_as_an_html_entity_is_read_as_the_letter() -> None:
+    email = CAIXABANK_TRANSFER.replace("ahorro casa", "pago a&ntilde;o")
+    movement = read_email(email, RECEIVED)
+    assert movement is not None
+    assert movement.memo == "pago año"
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        # Money in: no sample of one has been seen yet.
+        CAIXABANK_TRANSFER.replace("CARGO", "ABONO"),
+        # Another kind of alert.
+        CAIXABANK_TRANSFER.replace("Aviso de transferencia", "Aviso de compra"),
+        CAIXABANK_TRANSFER.replace("05-11-26", "31-02-26"),  # no such day
+        CAIXABANK_TRANSFER.replace("260,00", "0,00"),  # nothing paid
+        CARD_PURCHASE,  # an Openbank notice is no email
+    ],
+)
+def test_any_other_email_reads_to_nothing(email: str) -> None:
+    assert read_email(email, RECEIVED) is None

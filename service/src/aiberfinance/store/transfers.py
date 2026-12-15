@@ -15,13 +15,16 @@ class TransfersStore(StoreBase):
         day: date,
         time: str | None,
         amount_cents: int,
+        contact: str | None,
+        memo: str | None,
         summary: str,
         changed_at: datetime,
     ) -> int | None:
         """Join the movement a notice tells of with the created side of a transfer it
         is the real side of (ADR 0003): in its account, of its amount, dated within
-        three days, the nearest. That side becomes captured, with the notice's date
-        and time; one undoable change. Its id, or None when no side matches."""
+        three days, the nearest. That side becomes captured, with the notice's date,
+        time, and contact and memo when it has them; one undoable change. Its id, or
+        None when no side matches."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -39,9 +42,9 @@ class TransfersStore(StoreBase):
             if row is None:
                 return None
             connection.execute(
-                "UPDATE movement SET source = 'captured', date = ?, time = ? "
-                "WHERE id = ?",
-                (day.isoformat(), time, row["id"]),
+                "UPDATE movement SET source = 'captured', date = ?, time = ?, "
+                "contact = coalesce(?, contact), memo = coalesce(?, memo) WHERE id = ?",
+                (day.isoformat(), time, contact, memo, row["id"]),
             )
             _log_change(
                 connection, "join", summary, {"movement": [dict(row)]}, changed_at

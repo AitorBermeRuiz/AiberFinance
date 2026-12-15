@@ -9,7 +9,7 @@ from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import on_arrival
-from aiberfinance.notice_reader import read_notice
+from aiberfinance.notice_reader import read_email, read_notice
 from aiberfinance.proposals import propose_expense
 from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
@@ -19,7 +19,8 @@ class Notice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: Literal["openbank", "caixabank"]
-    raw_text: str = Field(min_length=1, max_length=2000)
+    # A notice's text, or the HTML body of a CaixaBank email: about 15,000 characters.
+    raw_text: str = Field(min_length=1, max_length=100_000)
     received_at: datetime | None = None  # when it arrived; now when missing
 
 
@@ -43,9 +44,8 @@ IGNORED = CaptureAnswer(status="ignored")
 def capture_notice(
     store: Store, notice: Notice, now: datetime, ai: AI | None = None
 ) -> CaptureAnswer:
-    if notice.source != "openbank":
-        return IGNORED  # CaixaBank emails are read in a later ticket
-    parsed = read_notice(notice.raw_text, notice.received_at or now)
+    read = read_notice if notice.source == "openbank" else read_email
+    parsed = read(notice.raw_text, notice.received_at or now)
     if parsed is None:
         return IGNORED  # not a movement
     if parsed.card_last4 is None:
@@ -57,14 +57,20 @@ def capture_notice(
         return IGNORED  # not one account or card of ours: the statement brings it later
     merchant, memo = trimmed(parsed.merchant), trimmed(parsed.memo)
     contact = trimmed(parsed.contact)
-    # A transfer's notice, made or received, is the one that names no one.
+    # A transfer's notice, made or received, is Openbank's that names no one, or
+    # CaixaBank's: its memo and name are the owner's own words.
+    # shortcut: every CaixaBank email read is a transfer made; once the reader reads
+    # another kind, it has to say which kind it read.
     names_no_one = not (merchant or contact or memo)
-    if parsed.card_last4 is None and names_no_one:  # no side is created with a card
+    transfer_notice = names_no_one or notice.source == "caixabank"
+    if parsed.card_last4 is None and transfer_notice:  # no side is created with a card
         joined = store.join_created_side(
             account_id=account_id,
             day=parsed.date,
             time=parsed.time,
             amount_cents=parsed.amount_cents,
+            contact=contact,
+            memo=memo,
             summary="Juntado el aviso con el lado del traspaso que creó la app.",
             changed_at=now,
         )

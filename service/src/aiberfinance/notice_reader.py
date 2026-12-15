@@ -1,10 +1,11 @@
 """Reads the raw text of a bank notice, moved from the previous bot. Patterns, no AI.
 
-Today it reads the five kinds of Openbank notice that are a movement, and a refund to a
-card in an invented shape; every other text, the notices that are not a movement
-included, reads to nothing.
+Today it reads the five kinds of Openbank notice that are a movement, a refund to a
+card in an invented shape, and CaixaBank's alert email of a transfer made; every other
+text, the notices that are not a movement included, reads to nothing.
 """
 
+import html
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -70,6 +71,17 @@ _MOVEMENTS = (
 )
 
 
+# CaixaBank's alert of a transfer made, in the visible text of its email. Its title comes
+# first, so that no other alert is read for one.
+_CAIXABANK_TRANSFER_MADE = re.compile(
+    r"CaixaBank te informa Aviso de transferencia "
+    r"El (?P<day>\d{2}-\d{2}-\d{2}) se ha realizado un CARGO de (?P<memo>.+?) "
+    rf"en la cuenta acabada en \d+ por un importe de {_AMOUNT} EUR "
+    r"realizada por (?P<contact>.+?)\. Recuerda que"
+)
+_TAG = re.compile(r"<[^>]*>")
+
+
 @dataclass(frozen=True)
 class NoticeMovement:
     """The movement a notice tells of."""
@@ -86,15 +98,26 @@ class NoticeMovement:
 def read_notice(raw_text: str, received_at: datetime) -> NoticeMovement | None:
     """The movement a notice tells of; None for any other text."""
     text = " ".join(raw_text.split()).removesuffix(".")
-    received = (
-        received_at.replace(tzinfo=MADRID)
-        if received_at.tzinfo is None
-        else received_at.astimezone(MADRID)
-    )
     for pattern, sign in _MOVEMENTS:
         if m := pattern.match(text):
-            return _movement(m.groupdict(), sign, received)
+            return _movement(m.groupdict(), sign, _in_madrid(received_at))
     return None
+
+
+def read_email(html_body: str, received_at: datetime) -> NoticeMovement | None:
+    """The movement a CaixaBank alert email tells of, read from its HTML body; None for
+    any other text."""
+    text = " ".join(html.unescape(_TAG.sub(" ", html_body)).split())
+    if m := _CAIXABANK_TRANSFER_MADE.search(text):
+        return _movement(m.groupdict(), -1, _in_madrid(received_at))
+    return None
+
+
+def _in_madrid(received_at: datetime) -> datetime:
+    """A time without a zone is Madrid's."""
+    if received_at.tzinfo is None:
+        return received_at.replace(tzinfo=MADRID)
+    return received_at.astimezone(MADRID)
 
 
 def _movement(
@@ -102,10 +125,9 @@ def _movement(
 ) -> NoticeMovement | None:
     """The movement from a pattern's named groups; None for a day that does not exist
     or for an amount no movement can have: nothing, or more than the store keeps."""
-    if "day" in groups:
-        day, time = _day(groups["day"], received), groups["time"]
-    else:  # no date in the text: it happened when it arrived
-        day, time = received.date(), received.strftime("%H:%M")
+    # No date or no time in the text: it happened when it arrived.
+    day = _day(groups["day"], received) if "day" in groups else received.date()
+    time = groups.get("time") or received.strftime("%H:%M")
     cents = _cents(groups["amount"])
     if day is None or not 0 < cents <= MAX_CENTS:
         return None
@@ -122,12 +144,14 @@ def _movement(
 
 def _day(written: str, received: datetime) -> date | None:
     """The day a notice writes, in any of its forms ('3/11', '03/11', '2026-11-03',
-    '03-11-2026'); None for a day that does not exist."""
+    '03-11-2026', '03-11-26'); None for a day that does not exist."""
     try:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", written):
             return date.fromisoformat(written)
         if re.fullmatch(r"\d{2}-\d{2}-\d{4}", written):
             return datetime.strptime(written, "%d-%m-%Y").date()
+        if re.fullmatch(r"\d{2}-\d{2}-\d{2}", written):
+            return datetime.strptime(written, "%d-%m-%y").date()
         if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})", written):
             day, month = int(m[1]), int(m[2])
             # No year: a day later than the day after its arrival is from last year. One

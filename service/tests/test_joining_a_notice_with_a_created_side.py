@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, TRANSFER_RECEIVED
+from conftest import BIZUM_RECEIVED, CAIXABANK_TRANSFER, TRANSFER_RECEIVED
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment_by_a_rule import inbox, movement
 from test_turning_an_expense_into_a_transfer import side, transfer
@@ -82,3 +82,25 @@ def test_a_notice_that_names_someone_never_joins_a_created_side(
     assert bizum not in (sent, created)
     assert movement(api, bizum)["contact"] == "Ana López G."
     assert movement(api, created) == before
+
+
+def test_a_caixabank_transfer_alert_joins_the_side_an_openbank_notice_created(
+    api: TestClient, capture: Capture
+) -> None:
+    # The Openbank notice comes first: a transfer from CaixaBank, its side created.
+    received = capture(TRANSFER_RECEIVED).json()["movement_id"]
+    created = movement(api, received)["transfer"]["pair_id"]
+
+    # It names someone and has a memo, yet it is the real side of a transfer.
+    answer = capture(CAIXABANK_TRANSFER, "caixabank")
+
+    assert answer.json() == {"status": "created", "movement_id": created}
+    joined = movement(api, created)
+    assert joined["transfer"] == side(received, "Openbank", "out", "captured")
+    assert (joined["account"], joined["date"], joined["amount_cents"]) == (
+        "CaixaBank",
+        "2026-11-05",
+        -26000,
+    )
+    assert (joined["contact"], joined["memo"]) == ("ANA LOPEZ GARCIA", "ahorro casa")
+    assert inbox(api) == [received]

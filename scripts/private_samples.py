@@ -56,6 +56,18 @@ def notices(folder: Path = FOLDER) -> list[str]:
     return list(dict.fromkeys(line for line in lines if line))
 
 
+def emails(folder: Path = FOLDER) -> list[str]:
+    """The HTML body of each alert email in the samples; none for one without it."""
+    bodies = []
+    for path in sorted(folder.rglob("*.eml")):
+        message = email.message_from_bytes(
+            path.read_bytes(), policy=email.policy.default
+        )
+        if body := message.get_body(("html",)):
+            bodies.append(body.get_content())
+    return bodies
+
+
 def _text_lines(path: Path) -> list[str]:
     return path.read_text("utf-8", errors="replace").splitlines()
 
