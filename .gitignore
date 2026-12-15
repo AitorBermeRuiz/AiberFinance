@@ -28,6 +28,7 @@ web/test-results/
 web/playwright-report/
 
 # Local data
+.verify/
 *.db
 *.sqlite
 *.sqlite3
