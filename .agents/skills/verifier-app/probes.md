@@ -1,59 +1,63 @@
 # Probes
 
-Each probe comes from a bug that reached a commit. Run those whose trigger the diff matches; a probe that held still goes in the report. The inputs are exact: the fix commit's test holds the shape that broke, and a near miss proves nothing.
+Each probe replays a bug fixed in this repo, at a surface verify reaches: its origin names the fix commit, or the e2e spec that pins it. Run those whose trigger the diff matches; a probe that held still goes in the report. Use the input as written: it is the one that broke, and a near miss proves nothing.
 
-Add a probe when a bug gets past verification, with its trigger, probe and fix commit; delete one whose code is gone.
+Add a probe when a bug gets past verification, with its trigger, its exact input and its origin. Delete one whose code is gone.
 
 ## The capture never answers 500
 
 - **Trigger**: `notice_reader.py`, `capture.py`, `trimming.py`, or the capture route in `api.py`.
-- **Probe**: capture an amount of 5000 digits, a `raw_text` of 100 000 characters, an empty text, an unknown `source`, and a request without the token. Each answers `ignored` or a 4xx with a Spanish sentence, never a 500, and `.verify/service.log` shows no traceback.
-- **Origin**: `4de2a83`. On its parent, the 5000 digits answered 500; with 1000 they do not show it.
+- **Probe**: capture `Openbank info: pago con tu tarjeta **0000 el <dd/mm> 10:00 por <5000 nines>,00 EUR en COMERCIO EJEMPLO ES.` It answers `{"status":"ignored"}`, and `.verify/service.log` gains no traceback.
+- **Origin**: `4de2a83`. Graded: on its parent this answered 500 Internal Server Error; with 1000 nines it does not show.
 
-## Dates at the edges of the year
+## A leap-day notice is kept
 
-- **Trigger**: how `notice_reader.py` reads a day, or how `capture.py` and `store/advance_notices.py` spot a duplicate.
-- **Probe**: notices dated 29/02 of a leap year, 31/12 and 01/01, near midnight. Each lands on its day, and the same notice sent twice is kept once.
+- **Trigger**: how `notice_reader.py` reads a day, or how `capture.py` spots a duplicate.
+- **Probe**: `captureNotice` with `Openbank info: pago con tu tarjeta **0000 el 29/02 18:18 por 12,40 EUR en SUPERMERCADO EJEMPLO ES.` received at `2028-02-29T18:20:00+01:00`. It answers `created`.
 - **Origin**: `c414007`.
 
 ## A second tap sends nothing
 
 - **Trigger**: a button or form in `web/src/screens/` that sends a change.
-- **Probe**: two clicks in one task (`evaluate` calling `click()` twice), and a click while the first request is held (`hold`). One request, one status sentence.
+- **Probe**: two clicks in one task (`evaluate` calling `click()` twice), then a click while the first request is held with `hold`. One request, one status sentence.
 - **Origin**: `web/e2e/a-second-tap-sends-no-second-change.spec.ts`.
 
-## A stale screen answers only what it showed
+## A stale card answers only its own question
 
-- **Trigger**: `web/src/screens/inbox/`, `same_as.py`, or a route in `api.py` that takes an id.
-- **Probe**: two pages on the inbox. Answer a card in one, then the same card in the other: the second is refused in a sentence and nothing else changes.
+- **Trigger**: `web/src/screens/inbox/SameAsCard.tsx`, `same_as.py` or `store/same_as.py`.
+- **Probe**: enter two hand payments that match one notice, and capture it. Page A shows the card for the notice and the first entry. In page B, answer `Son dos`: the card now asks about the second entry. Answer `Es el mismo` in page A. It is refused with «Ese movimiento no tiene ninguna pregunta de si es el apuntado.», and all three movements and «Cambios recientes» stay as they were.
 - **Origin**: `d31a7bd`.
 
-## Money never over-refunds, and undo restores exactly
+## Joining a notice with its hand entry keeps the money right
 
-- **Trigger**: `store/pay_back.py`, `store/same_as.py`, `store/corrections.py`, `store/changes.py`, `splitting.py`, `incoming_payments.py` or `budget.py`.
-- **Probe**: note Presupuesto's totals. Refund, join or split at the edge (exactly what is left, then a cent more), change the same movement again, and undo the first change. The cent more is refused, the later change survives the undo, and the totals end as noted.
-- **Origin**: `8cb7a6e`, `66fb5b2`, `0f82dc9`, `8348449`.
+- **Trigger**: `same_as.py`, `store/same_as.py`, `store/changes.py` or `store/pay_back.py`.
+- **Probe**:
+  - A purchase of 12,40 € entered by hand and its notice, with a confirmed refund of 8,00 € on each. `Es el mismo` is refused: the two refunds would pay back more than it cost.
+  - The same pair with one refund of 5,00 € on the notice. Join them, then correct or delete that refund, then undo the join. The undo is refused with «No se puede deshacer: el movimiento ha cambiado después de ese cambio.»
+  - A received Bizum of 25,00 € (`Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena`) and 25,00 € entered by hand as income on its day. They are asked about, and `Es el mismo` joins them.
+- **Origin**: `8cb7a6e`, `66fb5b2`.
 
-## A typed amount shows what the service kept
+## A split shows what the service kept
 
-- **Trigger**: `web/src/screens/inbox/SplitForm.tsx`, `web/src/format/`, or any amount field.
-- **Probe**: type more than an expense has left, then the same amount again, a decimal with a comma and with a dot, and edit a shown amount in place. The field ends on the service's amount; an amount it refuses stays typed beside its sentence.
-- **Origin**: `2b71c64`, `e984c7c`, `39724ad`, `527ec1f`.
+- **Trigger**: `web/src/screens/inbox/SplitForm.tsx`, `web/src/format/` or `splitting.py`.
+- **Probe**: the moves of `splitting-a-bizum-between-a-dinner-and-the-drinks.spec.ts` against the change:
+  - Type more than the drinks have left. The field shows the capped part and the excess shows as Otros ingresos.
+  - Type the same amount again. The field still shows the capped part.
+  - Type in the dinner's field while the drinks' recalculation is held. What was typed stays, with the focus.
+  - Edit a prefilled part as shown, with its thousands dot and euro sign. It is taken.
+  - Through the API, `refund-candidates` with two typed amounts for one expense answers 422 «Un gasto no puede tener dos importes.»
+- **Origin**: `e984c7c`, `2b71c64`, `39724ad`, `527ec1f`, `0f82dc9`.
 
-## A form works while what it reads is late or fails
+## A form works while what it reads fails
 
 - **Trigger**: a screen that reads another resource with `useRead` (categories, assets, accounts).
-- **Probe**: hold that resource with `page.route`, then answer it with a 500. Nothing can be chosen before it arrives, and the form still saves without it.
+- **Probe**:
+  - `page.route("**/api/assets", …)` answering 500, then open Reglas. It says «No se han podido leer los orígenes.», an income rule's Origen offers only «Sin origen», and an expense rule is still created.
+  - Categories held with `hold`. No category can be chosen until they arrive, then the proposed one is offered.
 - **Origin**: `47d2309`, `web/e2e/a-category-is-offered-only-once-the-categories-arrive.spec.ts`.
 
-## The AI proposes only what can be confirmed
+## A notice that names someone never joins a transfer
 
-- **Trigger**: `ai.py`, `ai_providers/`, `proposals.py` or `incoming_payments.py`.
-- **Probe**: with the real AI, capture a merchant the store never saw and a received Bizum whose memo names a recent purchase. Each proposal and alternative confirms with one tap, and no text the AI returns shows card digits.
-- **Origin**: `1bf6a5a`, `ee7a440`.
-
-## A transfer appears once
-
-- **Trigger**: `store/transfers.py`, or how `capture.py` joins a transfer notice.
-- **Probe**: turn a payment into a transfer from the inbox, then capture the other side's notice. One transfer in each account, and nothing left pending.
-- **Origin**: `0c52d31`, `6e1c388`.
+- **Trigger**: `store/transfers.py`, or how `capture.py` joins a notice with the side a transfer created.
+- **Probe**: enter 25,00 € out of CaixaBank yesterday and turn it into a transfer to Openbank, then capture the Bizum of 25,00 € above. The Bizum is its own pending row with its contact, and the transfer's created side is unchanged.
+- **Origin**: `0c52d31`.

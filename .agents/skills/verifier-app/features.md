@@ -27,7 +27,7 @@ A row per pending movement in the list «Por revisar»: merchant, amount, date, 
 
 Code: `web/src/screens/budget/`; the service's `budget.py` and `store/budget.py`.
 
-What was spent this month in each category («Gastado en diciembre de 2026»). A confirmed purchase adds to its category, a confirmed refund takes from it, and a cash entry from + adds to it: `a-confirmed-card-purchase-counts-in-the-budget`, `a-confirmed-refund-lowers-the-budget`, `a-cash-expense-entered-with-plus-counts-in-the-budget`.
+What was spent this month in each category («Gastado en <mes> de <año>»). A confirmed purchase adds to its category, a confirmed refund takes from it, and a cash entry from + adds to it: `a-confirmed-card-purchase-counts-in-the-budget`, `a-confirmed-refund-lowers-the-budget`, `a-cash-expense-entered-with-plus-counts-in-the-budget`.
 
 ## Reglas
 
