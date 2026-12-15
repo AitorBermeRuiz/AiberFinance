@@ -84,7 +84,8 @@ class SameAsStore(StoreBase):
             # statements are uploaded (milestone 3).
             connection.execute("DELETE FROM movement WHERE id = ?", (notice_id,))
             if connection.execute(
-                f"SELECT 1 FROM movement m WHERE m.id = ? AND {REFUNDED} > -m.amount_cents",
+                "SELECT 1 FROM movement m WHERE m.id = ? AND m.amount_cents < 0 "
+                f"AND {REFUNDED} > -m.amount_cents",  # only an expense is paid back
                 (entered_id,),
             ).fetchone():
                 raise _OverRefunded

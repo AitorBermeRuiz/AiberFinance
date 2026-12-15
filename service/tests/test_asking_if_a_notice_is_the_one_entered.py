@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from conftest import CARD_PURCHASE
+from conftest import BIZUM_RECEIVED, CARD_PURCHASE
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment_by_a_rule import inbox, movement
 
@@ -303,3 +303,21 @@ def test_same_as_that_would_refund_more_than_the_expense_cost_is_refused(
     }
     assert (movement(api, notice), movement(api, entered)) == before
     assert api.get("/api/changes").json() == changes
+
+
+def test_same_as_joins_money_in_too(api: TestClient, capture: Capture) -> None:
+    notice = capture(BIZUM_RECEIVED).json()["movement_id"]  # 25,00 € in, on 05/11
+    entered = enter(
+        api,
+        amount_cents=2500,
+        date="2026-11-05",
+        memo="cena con Ana",
+        category="Otros ingresos",
+    )
+    assert questions(api) == [(notice, entered)]
+
+    answer = answering(api, "same-as", notice, entered)
+
+    assert answer.status_code == 200, answer.text
+    assert movement(api, entered)["contact"] == "Ana López G."
+    assert api.get(f"/api/movements/{notice}").status_code == 404
