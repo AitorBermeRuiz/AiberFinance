@@ -4,7 +4,7 @@ import { type Read, reader } from "./service.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const inbox = (count: number) => ({ count, movements: [] });
+const inbox = (count: number) => ({ count, movements: [], same_as: [] });
 
 it("shows the newest read's answer when an older one arrives late", async () => {
   const calls = heldService();

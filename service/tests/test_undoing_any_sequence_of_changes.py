@@ -207,6 +207,14 @@ class Changes(RuleBasedStateMachine):
     def confirm(self, movement: int) -> Request:
         return {"movement_id": self.movement(movement)}, None
 
+    @operation("POST", "/api/movements/{movement_id}/same-as", movement=nth)
+    def same_as(self, movement: int) -> Request:
+        return {"movement_id": self.movement(movement)}, None
+
+    @operation("POST", "/api/movements/{movement_id}/not-same", movement=nth)
+    def not_same(self, movement: int) -> Request:
+        return {"movement_id": self.movement(movement)}, None
+
     @operation(
         "PUT",
         "/api/movements/{movement_id}/splits",

@@ -78,6 +78,7 @@ from aiberfinance.rules import (
     read_rules,
     suggest_rule,
 )
+from aiberfinance.same_as import NoQuestion, not_same, same_as
 from aiberfinance.store import Store
 
 # The public door: everything under it requires the token header, so a new capture
@@ -93,6 +94,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchChange: 404,
     NoSuchRule: 404,
     NotPending: 409,
+    NoQuestion: 409,
     CannotChoose: 409,
     CannotUndo: 409,
     CannotDelete: 409,
@@ -221,6 +223,14 @@ def create_app(
     @app.post("/api/movements/{movement_id}/confirm")
     def confirm(movement_id: Id) -> Change:
         return confirm_movement(store, movement_id, now(), ai)
+
+    @app.post("/api/movements/{movement_id}/same-as")
+    def join_same_as(movement_id: Id) -> Change:
+        return same_as(store, movement_id, now())
+
+    @app.post("/api/movements/{movement_id}/not-same")
+    def keep_both(movement_id: Id) -> Change:
+        return not_same(store, movement_id, now())
 
     @app.put("/api/movements/{movement_id}/splits")
     def choose(movement_id: Id, choice: SplitChoice) -> Change:

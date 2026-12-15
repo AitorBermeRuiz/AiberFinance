@@ -13,7 +13,7 @@ def test_a_fresh_store_answers_an_empty_inbox(
     response = api.get("/api/inbox")
 
     assert response.status_code == 200
-    assert response.json() == {"count": 0, "movements": []}
+    assert response.json() == {"count": 0, "movements": [], "same_as": []}
     assert store_path.exists()
 
 
@@ -32,7 +32,7 @@ def test_start_up_data_ending_in_a_comment_still_builds_the_store(
     ) as api:
         response = api.get("/api/inbox")
 
-    assert response.json() == {"count": 0, "movements": []}
+    assert response.json() == {"count": 0, "movements": [], "same_as": []}
 
 
 def test_an_existing_store_opens_without_changing_its_data(store_path: Path) -> None:
@@ -45,7 +45,7 @@ def test_an_existing_store_opens_without_changing_its_data(store_path: Path) -> 
     ) as second_run:
         response = second_run.get("/api/inbox")
 
-    assert response.json() == {"count": 0, "movements": []}
+    assert response.json() == {"count": 0, "movements": [], "same_as": []}
     assert store_path.read_bytes() == before
 
 

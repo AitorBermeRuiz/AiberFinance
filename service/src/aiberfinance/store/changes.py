@@ -184,6 +184,13 @@ class ChangesStore(StoreBase):
             movements = {row["id"] for row in before.get("movement", [])}
             rows_before_undo = {}
             for table, rows in before.items():
+                if table == "remembered":  # what the change remembered is forgotten
+                    for logged in rows:
+                        connection.execute(
+                            "DELETE FROM remembered WHERE kind = ? AND subject = ?",
+                            (logged["kind"], logged["subject"]),
+                        )
+                    continue
                 if table not in UNDOABLE_TABLES:
                     raise ValueError(f"change {change_id} holds rows of {table!r}")
                 rows_before_undo[table] = [

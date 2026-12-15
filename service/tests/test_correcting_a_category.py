@@ -27,7 +27,7 @@ def test_correcting_the_category_of_a_pending_expense_confirms_it(
     assert answer.json()["summary"] == (
         "Confirmado SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Alimentación."
     )
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": []}
+    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
     assert spent(api)["Alimentación"] == 1240
     assert spent(api)["Otros"] == 0
 

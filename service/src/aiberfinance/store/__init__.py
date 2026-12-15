@@ -11,6 +11,7 @@ from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.pay_back import PayBackStore
 from aiberfinance.store.removals import RemovalsStore
 from aiberfinance.store.rules import RulesStore
+from aiberfinance.store.same_as import SameAsStore
 from aiberfinance.store.searches import SearchesStore
 from aiberfinance.store.transfers import TransfersStore
 
@@ -26,6 +27,7 @@ class Store(
     PayBackStore,
     RemovalsStore,
     RulesStore,
+    SameAsStore,
     SearchesStore,
     TransfersStore,
 ):
