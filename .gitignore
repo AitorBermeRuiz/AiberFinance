@@ -26,6 +26,7 @@ dist/
 web/screenshots/
 web/test-results/
 web/playwright-report/
+web/verify/scratch/
 
 # Local data
 .verify/

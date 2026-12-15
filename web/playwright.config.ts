@@ -1,7 +1,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig } from "@playwright/test";
+import { sizes } from "./e2e/sizes.ts";
 
 // A fresh demo store for every run, so the suite never sees another run's data. Set once in
 // the main process; the workers inherit it. Absolute, because uv runs the service from service/.
@@ -23,11 +24,7 @@ export default defineConfig({
   forbidOnly: true,
   // The owner's zone, as the service's clock: a runner in UTC would date entries in another month.
   use: { baseURL: web, timezoneId: "Europe/Madrid" },
-  projects: [
-    // iPhone size in Chromium: one browser to install; WebKit stays out until a test needs it.
-    { name: "iphone", use: { ...devices["iPhone 15"], defaultBrowserType: "chromium" } },
-    { name: "mac", use: { viewport: { width: 1440, height: 900 } } },
-  ],
+  projects: sizes,
   webServer: [
     {
       // The demo store is generated first: the service then starts on three years of purchases,
