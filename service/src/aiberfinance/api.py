@@ -78,7 +78,7 @@ from aiberfinance.rules import (
     read_rules,
     suggest_rule,
 )
-from aiberfinance.same_as import NoQuestion, not_same, same_as
+from aiberfinance.same_as import NoQuestion, SameAsAnswer, not_same, same_as
 from aiberfinance.store import Store
 
 # The public door: everything under it requires the token header, so a new capture
@@ -225,12 +225,14 @@ def create_app(
         return confirm_movement(store, movement_id, now(), ai)
 
     @app.post("/api/movements/{movement_id}/same-as")
-    def join_same_as(movement_id: Id) -> Change:
-        return same_as(store, movement_id, now())
+    def join_same_as(movement_id: Id, answer: SameAsAnswer) -> Change:
+        """movement_id is the notice's."""
+        return same_as(store, movement_id, answer, now())
 
     @app.post("/api/movements/{movement_id}/not-same")
-    def keep_both(movement_id: Id) -> Change:
-        return not_same(store, movement_id, now())
+    def keep_both(movement_id: Id, answer: SameAsAnswer) -> Change:
+        """movement_id is the notice's."""
+        return not_same(store, movement_id, answer, now())
 
     @app.put("/api/movements/{movement_id}/splits")
     def choose(movement_id: Id, choice: SplitChoice) -> Change:

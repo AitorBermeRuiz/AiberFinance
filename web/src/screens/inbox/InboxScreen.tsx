@@ -48,12 +48,18 @@ export function InboxScreen() {
   }
   const confirm = (id: number) =>
     change(true, write("POST", `/api/movements/${id}/confirm`, "No se ha podido confirmar."));
-  const same = (noticeId: number) =>
-    change(true, write("POST", `/api/movements/${noticeId}/same-as`, "No se ha podido juntar."));
-  const two = (noticeId: number) =>
+  // Both ids: the card answers the question it showed, not the one asked now.
+  const same = (notice: number, entered: number) =>
     change(
       true,
-      write("POST", `/api/movements/${noticeId}/not-same`, "No se ha podido guardar que son dos."),
+      write("POST", `/api/movements/${notice}/same-as`, "No se ha podido juntar.", { entered }),
+    );
+  const two = (notice: number, entered: number) =>
+    change(
+      true,
+      write("POST", `/api/movements/${notice}/not-same`, "No se ha podido guardar que son dos.", {
+        entered,
+      }),
     );
   const choose = (id: number, category: string, note: string) =>
     change(
@@ -125,8 +131,8 @@ export function InboxScreen() {
               <SameAsCard
                 key={question.notice.id}
                 question={question}
-                onSame={() => same(question.notice.id)}
-                onTwo={() => two(question.notice.id)}
+                onSame={() => same(question.notice.id, question.entered.id)}
+                onTwo={() => two(question.notice.id, question.entered.id)}
               />
             ))}
           </ul>

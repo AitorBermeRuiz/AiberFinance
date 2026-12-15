@@ -3,8 +3,9 @@ asked about, whichever arrives second, so a second real payment is not swallowed
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from aiberfinance.bounds import Id
 from aiberfinance.changes import Change
 from aiberfinance.movements import Movement, describe, read_movement
 from aiberfinance.store import Store
@@ -13,6 +14,15 @@ from aiberfinance.store import Store
 class SameAsQuestion(BaseModel):
     notice: Movement
     entered: Movement  # by hand, with "+"
+
+
+class SameAsAnswer(BaseModel):
+    """The hand entry of the question the owner answers, as the card showed it: the
+    notice's other one may have changed since."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entered: Id
 
 
 class NoQuestion(Exception):
@@ -31,9 +41,11 @@ def same_as_questions(store: Store) -> list[SameAsQuestion]:
     ]
 
 
-def same_as(store: Store, movement_id: int, now: datetime) -> Change:
+def same_as(
+    store: Store, notice_id: int, answer: SameAsAnswer, now: datetime
+) -> Change:
     """The notice and the hand entry are one movement: they are joined."""
-    question = _question(store, movement_id)
+    question = _question(store, notice_id, answer.entered)
     summary = f"Juntado el aviso con {describe(question.entered)}."
     change_id = store.join_entered(
         question.notice.id, question.entered.id, summary=summary, changed_at=now
@@ -43,9 +55,11 @@ def same_as(store: Store, movement_id: int, now: datetime) -> Change:
     return Change(change_id=change_id, summary=summary)
 
 
-def not_same(store: Store, movement_id: int, now: datetime) -> Change:
+def not_same(
+    store: Store, notice_id: int, answer: SameAsAnswer, now: datetime
+) -> Change:
     """They are two movements: both are kept, and the question is not asked again."""
-    question = _question(store, movement_id)
+    question = _question(store, notice_id, answer.entered)
     summary = f"Son dos: {describe(question.notice)} y {describe(question.entered)}."
     change_id = store.remember_they_are_two(
         question.notice.id, question.entered.id, summary=summary, changed_at=now
@@ -55,10 +69,10 @@ def not_same(store: Store, movement_id: int, now: datetime) -> Change:
     return Change(change_id=change_id, summary=summary)
 
 
-def _question(store: Store, movement_id: int) -> SameAsQuestion:
-    """The question the movement is in, either of its two."""
-    read_movement(store, movement_id)  # refused when there is no such movement
+def _question(store: Store, notice_id: int, entered_id: int) -> SameAsQuestion:
+    """The question of exactly this notice and hand entry."""
+    read_movement(store, notice_id)  # refused when there is no such movement
     for question in same_as_questions(store):
-        if movement_id in (question.notice.id, question.entered.id):
+        if (question.notice.id, question.entered.id) == (notice_id, entered_id):
             return question
     raise NoQuestion(NO_QUESTION)

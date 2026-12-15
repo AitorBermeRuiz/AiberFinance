@@ -158,7 +158,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Join Same As */
+        /**
+         * Join Same As
+         * @description movement_id is the notice's.
+         */
         post: operations["join_same_as_api_movements__movement_id__same_as_post"];
         delete?: never;
         options?: never;
@@ -175,7 +178,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Keep Both */
+        /**
+         * Keep Both
+         * @description movement_id is the notice's.
+         */
         post: operations["keep_both_api_movements__movement_id__not_same_post"];
         delete?: never;
         options?: never;
@@ -749,6 +755,15 @@ export interface components {
             /** Rules */
             rules: components["schemas"]["Rule"][];
         };
+        /**
+         * SameAsAnswer
+         * @description The hand entry of the question the owner answers, as the card showed it: the
+         *     notice's other one may have changed since.
+         */
+        SameAsAnswer: {
+            /** Entered */
+            entered: number;
+        };
         /** SameAsQuestion */
         SameAsQuestion: {
             notice: components["schemas"]["Movement"];
@@ -1122,7 +1137,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SameAsAnswer"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1153,7 +1172,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SameAsAnswer"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

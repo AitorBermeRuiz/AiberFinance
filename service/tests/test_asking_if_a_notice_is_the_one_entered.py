@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment_by_a_rule import inbox, movement
 
 Capture = Callable[..., httpx2.Response]
+NO_QUESTION = "Ese movimiento no tiene ninguna pregunta de si es el apuntado."
 
 # CARD_PURCHASE is 12,40 € out of Openbank on 03/11 at 13:45, at SUPERMERCADO EJEMPLO ES.
 
@@ -25,6 +26,13 @@ def enter(api: TestClient, **entry: Any) -> int:
     assert answer.status_code == 200, answer.text
     entered: int = answer.json()["id"]
     return entered
+
+
+def answering(
+    api: TestClient, answer: str, notice: int, entered: int
+) -> httpx2.Response:
+    """POST same-as or not-same for the question of that notice and hand entry."""
+    return api.post(f"/api/movements/{notice}/{answer}", json={"entered": entered})
 
 
 def questions(api: TestClient) -> list[tuple[int, int]]:
@@ -101,7 +109,7 @@ def test_same_as_joins_them_with_the_notices_data_and_the_owners_choice(
     assert api.put(f"/api/movements/{entered}/splits", json=chosen).status_code == 200
     notice = capture(CARD_PURCHASE).json()["movement_id"]
 
-    answer = api.post(f"/api/movements/{notice}/same-as")
+    answer = answering(api, "same-as", notice, entered)
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["summary"] == (
@@ -126,16 +134,23 @@ def test_same_as_joins_them_with_the_notices_data_and_the_owners_choice(
     assert api.get("/api/inbox").json()["count"] == 0
 
 
-def test_same_as_from_the_hand_entry_joins_them_too(
+def test_an_answer_to_a_question_no_longer_asked_is_refused(
     api: TestClient, capture: Capture
 ) -> None:
     notice = capture(CARD_PURCHASE).json()["movement_id"]
-    entered = enter(api)
+    first, second = enter(api), enter(api)
+    seen = (movement(api, notice), movement(api, first), movement(api, second))
+    # Another tab says they are two: the notice is now asked about with the second.
+    answering(api, "not-same", notice, first)
+    assert questions(api) == [(notice, second)]
+    changes = api.get("/api/changes").json()
 
-    assert api.post(f"/api/movements/{entered}/same-as").status_code == 200
+    refused = answering(api, "same-as", notice, first)  # the card this tab still shows
 
-    assert movement(api, entered)["merchant"] == "SUPERMERCADO EJEMPLO ES"
-    assert api.get(f"/api/movements/{notice}").status_code == 404
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": NO_QUESTION}
+    assert (movement(api, notice), movement(api, first), movement(api, second)) == seen
+    assert api.get("/api/changes").json() == changes
 
 
 def test_undoing_same_as_puts_both_back_and_asks_again(
@@ -144,7 +159,7 @@ def test_undoing_same_as_puts_both_back_and_asks_again(
     notice = capture(CARD_PURCHASE).json()["movement_id"]
     entered = enter(api)
     before = (movement(api, notice), movement(api, entered))
-    change = api.post(f"/api/movements/{notice}/same-as").json()["change_id"]
+    change = answering(api, "same-as", notice, entered).json()["change_id"]
 
     assert api.post(f"/api/changes/{change}/undo").status_code == 200
 
@@ -155,9 +170,9 @@ def test_undoing_same_as_puts_both_back_and_asks_again(
 def test_undoing_same_as_is_refused_once_the_joined_movement_changed(
     api: TestClient, capture: Capture
 ) -> None:
-    capture(CARD_PURCHASE)
+    notice = capture(CARD_PURCHASE).json()["movement_id"]
     entered = enter(api)
-    change = api.post(f"/api/movements/{entered}/same-as").json()["change_id"]
+    change = answering(api, "same-as", notice, entered).json()["change_id"]
     api.put(f"/api/movements/{entered}/splits", json={"category": "Hogar"})
     joined = movement(api, entered)
 
@@ -174,7 +189,7 @@ def test_they_are_two_keeps_both_and_does_not_ask_again(
     entered = enter(api)
     before = (movement(api, notice), movement(api, entered))
 
-    answer = api.post(f"/api/movements/{notice}/not-same")
+    answer = answering(api, "not-same", notice, entered)
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["summary"] == (
@@ -190,7 +205,7 @@ def test_they_are_two_keeps_both_and_does_not_ask_again(
 def test_undoing_they_are_two_asks_again(api: TestClient, capture: Capture) -> None:
     notice = capture(CARD_PURCHASE).json()["movement_id"]
     entered = enter(api)
-    change = api.post(f"/api/movements/{entered}/not-same").json()["change_id"]
+    change = answering(api, "not-same", notice, entered).json()["change_id"]
 
     assert api.post(f"/api/changes/{change}/undo").status_code == 200
 
@@ -202,18 +217,17 @@ def test_answering_a_movement_with_no_question_is_refused(
     api: TestClient, capture: Capture, answer: str
 ) -> None:
     notice = capture(CARD_PURCHASE).json()["movement_id"]
-    before = movement(api, notice)
+    other = enter(api, amount_cents=-990)
+    before = (movement(api, notice), movement(api, other))
     changes = api.get("/api/changes").json()
 
-    refused = api.post(f"/api/movements/{notice}/{answer}")
+    refused = answering(api, answer, notice, other)
 
     assert refused.status_code == 409
-    assert refused.json() == {
-        "detail": "Ese movimiento no tiene ninguna pregunta de si es el apuntado."
-    }
-    assert movement(api, notice) == before
+    assert refused.json() == {"detail": NO_QUESTION}
+    assert (movement(api, notice), movement(api, other)) == before
     assert api.get("/api/changes").json() == changes
 
 
 def test_answering_a_movement_that_does_not_exist_is_refused(api: TestClient) -> None:
-    assert api.post("/api/movements/424242/same-as").status_code == 404
+    assert answering(api, "same-as", 424242, 424243).status_code == 404
