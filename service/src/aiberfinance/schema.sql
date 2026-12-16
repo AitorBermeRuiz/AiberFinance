@@ -196,6 +196,23 @@ INSERT INTO statement_template (name, built_in, definition) VALUES
     "decimal_mark": ",",
     "newest_first": true,
     "covers_until": "Fecha de descarga:\\s*(\\d{2}/\\d{2}/\\d{4})"
+  }'),
+  -- A binary Excel whose cells are typed: a date is a date and an amount a number. The
+  -- second text ("Más datos") is read with the first. It says no download day.
+  ('CaixaBank, cuenta', 1, '{
+    "bank": "caixabank",
+    "table": "xls",
+    "columns": {
+      "booking_date": "Fecha",
+      "value_date": "Fecha valor",
+      "text": "Movimiento",
+      "more_text": "Más datos",
+      "amount": "Importe",
+      "balance": "Saldo"
+    },
+    "date_format": "%d/%m/%Y",
+    "decimal_mark": ",",
+    "newest_first": true
   }');
 
 -- Statement (glossary: extracto): one uploaded file.
