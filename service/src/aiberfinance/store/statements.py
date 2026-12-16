@@ -36,6 +36,7 @@ class LinesCounted:
     already_uploaded: int
     joined: int
     created: list[int]  # the movements created from lines that joined none
+    corrected: int = 0  # of the joined, those that took the line's amount
 
 
 class StatementsStore(StoreBase):
@@ -149,17 +150,23 @@ class StatementsStore(StoreBase):
                     assert stored is not None  # the line the insert collided with
                     already.append(stored)
             joined: list[dict[str, Any]] = []
-            unjoined: list[tuple[int, dict[str, Any]]] = []
             refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
-            for line_id, row in new:  # all joins first: a created movement joins none
-                if row["kind"] != "normal":  # a settlement or top-up: no movement
-                    continue
-                movement = _join(connection, line_id, row, names_it)
-                if movement is None:
-                    unjoined.append((line_id, row))
-                else:
-                    joined.append(dict(movement))
-                    _refresh(connection, dict(movement), row, moment, refreshed)
+            # A settlement or top-up joins nothing and brings no movement.
+            unjoined = [(i, row) for i, row in new if row["kind"] == "normal"]
+            corrected = 0
+            # All joins first, as a created movement joins none; exact amounts before
+            # corrected ones, so a tip never takes the movement another line is.
+            for join in (_join, _join_corrected):
+                left = []
+                for line_id, row in unjoined:
+                    movement = join(connection, line_id, row, names_it)
+                    if movement is None:
+                        left.append((line_id, row))
+                    else:
+                        joined.append(dict(movement))
+                        corrected += join is _join_corrected
+                        _refresh(connection, dict(movement), row, moment, refreshed)
+                unjoined = left
             searched: dict[str, list[dict[str, Any]]] = {
                 "movement": [],
                 "split": [],
@@ -182,6 +189,7 @@ class StatementsStore(StoreBase):
                 already_uploaded=len(already),
                 joined=len(joined),
                 created=created,
+                corrected=corrected,
             )
             # What the change created goes first: undo deletes it, and of a row logged
             # again only the first entry counts, as it was before the upload.
@@ -266,6 +274,44 @@ def _join(
     return movement
 
 
+def _join_corrected(
+    connection: sqlite3.Connection,
+    line_id: int,
+    row: dict[str, Any],
+    names_it: "NamesIt",
+) -> sqlite3.Row | None:
+    """Join a card's line that no movement has the amount of (a pre-authorisation, a
+    tip) with the one movement of that card, direction and day whose merchant the line
+    names, joined to no other line and in one split. The movement as it was, or None
+    when there is not exactly one."""
+    made = row["movement"]
+    if made["card_id"] is None:
+        return None
+    candidates = connection.execute(
+        """
+        SELECT m.* FROM movement m
+         WHERE m.account_id = :account_id AND m.card_id = :card_id AND m.date = :day
+           AND (m.amount_cents < 0) = (:amount_cents < 0)
+           AND NOT EXISTS (SELECT 1 FROM statement_line l WHERE l.movement_id = m.id)
+        """,
+        {**row, "card_id": made["card_id"]},
+    ).fetchall()
+    named = [m for m in candidates if names_it(dict(m), made)]
+    if len(named) != 1:
+        return None
+    movement: sqlite3.Row = named[0]
+    (splits,) = connection.execute(
+        "SELECT count(*) FROM split WHERE movement_id = ?", (movement["id"],)
+    ).fetchone()
+    if splits != 1:  # its parts could not say which one the difference is in
+        return None
+    connection.execute(
+        "UPDATE statement_line SET movement_id = ? WHERE id = ?",
+        (movement["id"], line_id),
+    )
+    return movement
+
+
 def _days_apart(day: str, other: str) -> int:
     return abs((date.fromisoformat(day) - date.fromisoformat(other)).days)
 
@@ -287,6 +333,21 @@ def _refresh(
     # line's (its value date, the same day as a rule); store where a date came from
     # if they ever differ.
     day = movement["date"] if movement["card_id"] is not None else row["day"]
+    if movement["amount_cents"] != row["amount_cents"]:  # joined by _join_corrected
+        before["split"] += map(
+            dict,
+            connection.execute(
+                "SELECT * FROM split WHERE movement_id = ?", (movement["id"],)
+            ),
+        )
+        connection.execute(
+            "UPDATE split SET amount_cents = ? WHERE movement_id = ?",
+            (abs(row["amount_cents"]), movement["id"]),
+        )
+        connection.execute(
+            "UPDATE movement SET amount_cents = ?, notice_amount_cents = ? WHERE id = ?",
+            (row["amount_cents"], movement["amount_cents"], movement["id"]),
+        )
     connection.execute(
         "UPDATE movement SET date = ?, merchant = coalesce(merchant, ?), "
         "contact = coalesce(contact, ?), memo = coalesce(memo, ?) WHERE id = ?",
