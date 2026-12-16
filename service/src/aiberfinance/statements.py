@@ -134,7 +134,13 @@ def _upload(
         )
     account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
     bank = template["definition"]["bank"]
-    lines = [_line(store, bank, account_id, line) for line in read.lines]
+    # A credit card's file: its card is the account's one of that kind.
+    card_id = None
+    if card_kind := template["definition"].get("card"):
+        card_id = store.one_card(account_id, card_kind)
+        if card_id is None:
+            return refused("No hay una sola tarjeta de esa cuenta a la que subirlo.")
+    lines = [_line(store, bank, account_id, line, card_id) for line in read.lines]
     # The upload holds the store's write lock: a notice captured meanwhile would be
     # refused if the AI were awaited in it. Dry runs learn its questions, the AI is
     # asked with no lock held, and the upload runs on the answers. Expenses first: a
@@ -152,6 +158,7 @@ def _upload(
         propose=partial(_propose, ai=answers),
         propose_payment=partial(propose_again, ai=answers),
         names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
+        card={"card_id": card_id, **(read.figures or {})} if card_id else None,
     )
     if ai is not None:
         upload(dry_run=True)
@@ -171,11 +178,15 @@ def _upload(
     )
 
 
-def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str, Any]:
+def _line(
+    store: Store, bank: str, account_id: int, line: ReadLine, card_id: int | None
+) -> dict[str, Any]:
     """What the store keeps of a line, the day it joins around and, under 'movement',
     what a movement made from it holds. Only the line shapes of the banks in _BANKS
     are known; any other line is its whole text, dated by the statement."""
-    shape = _BANKS[bank].read_line(line.raw_text) if bank in _BANKS else None
+    reads = _BANKS[bank].read_card_line if card_id and bank in _BANKS else None
+    reads = reads or (_BANKS[bank].read_line if bank in _BANKS else None)
+    shape = reads(line.raw_text) if reads else None
     if shape is None:  # the text names a merchant when money goes out, else says why
         shape = (
             LineShape(merchant=line.text)
@@ -190,7 +201,7 @@ def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str,
         "day": day.isoformat(),
         "movement": {
             # The card only when it pays from this account: a guess could be another's.
-            "card_id": card[0] if card and card[1] == account_id else None,
+            "card_id": card_id or (card[0] if card and card[1] == account_id else None),
             "day": day,
             "merchant": shape.merchant,
             "contact": shape.contact,

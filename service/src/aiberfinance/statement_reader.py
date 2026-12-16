@@ -23,6 +23,7 @@ from aiberfinance.trimming import trim
 class ReadLine:
     booking_date: str
     value_date: str | None
+    time: str | None  # 'HH:MM', a credit card's lines only
     text: str  # trimmed (ADR 0009)
     amount_cents: int
     balance_cents: int | None
@@ -35,6 +36,8 @@ class ReadLine:
 class ReadStatement:
     covers_until: str | None  # the day the file says it was downloaded, if it says
     lines: list[ReadLine]  # oldest first
+    # A credit card file's total, limit and available, in cents; None for any other.
+    figures: dict[str, int] | None = None
 
 
 class UnreadableLine(Exception):
@@ -61,8 +64,12 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
         return None
     names = [cell.strip() for cell in table.rows[header]]
     where = {datum: names.index(name) for datum, name in columns.items()}
+    labels = template.get("figures", {})
+    figures = _figures(table.rows, labels, template)
     lines = []
     for n, row in enumerate(table.rows[header + 1 :], start=1):
+        if _first_cell(row) in labels.values():  # the closing Total row is no line
+            continue
         cells = {d: row[i].strip() if i < len(row) else "" for d, i in where.items()}
         if not any(cells.values()):  # the bank's closing border row
             continue
@@ -77,8 +84,40 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
     if template["newest_first"]:
         lines.reverse()
     return ReadStatement(
-        covers_until=_covers_until(table.text, template), lines=_numbered(lines)
+        covers_until=_covers_until(table.text, template),
+        lines=_numbered(lines),
+        figures=figures,
     )
+
+
+def _first_cell(row: list[str]) -> str:
+    return next((cell.strip() for cell in row if cell.strip()), "")
+
+
+def _figures(
+    rows: list[list[str]], labels: dict[str, str], template: dict[str, Any]
+) -> dict[str, int] | None:
+    """What a file writes beside each label ("Límite:", "Total"), as cents: the cell
+    after the label's, 'EUR' dropped. None when the template has no figures."""
+    if not labels:
+        return None
+    found = {}
+    for figure, label in labels.items():
+        for row in rows:
+            cells = [cell.strip() for cell in row if cell.strip()]
+            if cells[:1] == [label] and len(cells) > 1:
+                try:
+                    found[figure] = _cents(
+                        cells[1].removesuffix("EUR").strip(), template
+                    )
+                except ValueError:
+                    raise UnreadableLine(
+                        f"No se ha podido leer «{label}» del fichero."
+                    ) from None
+                break
+        else:
+            raise UnreadableLine(f"Falta «{label}» en el fichero.")
+    return found
 
 
 def _covers_until(text: str, template: dict[str, Any]) -> str | None:
@@ -86,7 +125,11 @@ def _covers_until(text: str, template: dict[str, Any]) -> str | None:
     pattern = template.get("covers_until")
     found = re.search(pattern, text) if pattern else None
     try:
-        return _day(found.group(1), template) if found else None
+        # The download day may be written otherwise than the lines' days.
+        written = template | {
+            "date_format": template.get("covers_until_format", template["date_format"])
+        }
+        return _day(found.group(1), written) if found else None
     except ValueError:  # a day that does not exist: as if it were not written
         return None
 
@@ -97,10 +140,15 @@ def _line(cells: dict[str, str], template: dict[str, Any]) -> dict[str, Any]:
     return {
         "booking_date": _day(cells["booking_date"], template),
         "value_date": _day(value_date, template) if value_date else None,
+        "time": _time(cells["time"]) if cells.get("time") else None,
         "text": trim(cells["text"]),
         "amount_cents": _cents(cells["amount"], template),
         "balance_cents": _cents(balance, template) if balance else None,
     }
+
+
+def _time(written: str) -> str:
+    return datetime.strptime(written, "%H:%M").strftime("%H:%M")
 
 
 def _numbered(lines: list[tuple[dict[str, Any], str]]) -> list[ReadLine]:

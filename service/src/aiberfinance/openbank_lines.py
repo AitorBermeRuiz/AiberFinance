@@ -84,6 +84,13 @@ def read_line(text: str) -> LineShape | None:
     return None
 
 
+def read_card_line(text: str) -> LineShape | None:
+    """A credit card file's line: the merchant, cut short by the bank, after the wallet
+    that paid ("Apple pay: ") when there is one."""
+    merchant = trimmed(" ".join(text.split()).split(": ", 1)[-1])
+    return LineShape(merchant=merchant) if merchant else None
+
+
 def _without_tail(memo: str | None) -> str | None:
     """A received transfer's memo ends with its first three or four letters again
     ("Pago IBI Pag"): that tail goes."""
