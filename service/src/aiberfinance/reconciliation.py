@@ -2,6 +2,8 @@
 A month is squared when all four checks pass; it is computed on every read, so it is lost
 the moment something in the month changes."""
 
+from datetime import date, timedelta
+
 from pydantic import BaseModel
 
 from aiberfinance.store import Store
@@ -18,11 +20,23 @@ class LineWithoutMovement(BaseModel):
     amount_cents: int
 
 
+class LineToJoin(BaseModel):
+    id: int
+    date: str  # the bank's operation date
+    text: str
+    amount_cents: int
+    movement_id: int | None  # the movement the line brought, which joining deletes
+
+
 class MovementWithoutLine(BaseModel):
     id: int
     date: str
     text: str
     amount_cents: int
+    # A statement of its account covers five days past its date: the owner decides
+    # whether it existed, which line it is or which account it belongs to.
+    flagged: bool
+    lines_to_join: list[LineToJoin]  # its account's, its direction, near its date
 
 
 class CorrectedAmount(BaseModel):
@@ -95,7 +109,18 @@ def _reconcile(
         squared=all(checks.values()),
         missing_stretches=stretches,
         lines_without_movement=[LineWithoutMovement(**line) for line in lines],
-        movements_without_line=[MovementWithoutLine(**m) for m in movements],
+        movements_without_line=[
+            MovementWithoutLine(
+                **m,
+                flagged=uploaded_until is not None
+                and (date.fromisoformat(m["date"]) + timedelta(days=5)).isoformat()
+                <= str(uploaded_until),
+                lines_to_join=[
+                    LineToJoin(**line) for line in store.lines_to_join(m["id"])
+                ],
+            )
+            for m in movements
+        ],
         corrected_amounts=[
             CorrectedAmount(**m) for m in store.corrected_amounts(account_id, first[:7])
         ],
