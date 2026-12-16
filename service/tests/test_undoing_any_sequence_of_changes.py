@@ -337,6 +337,20 @@ class Changes(RuleBasedStateMachine):
     def separate(self, movement: int) -> Request:
         return {"movement_id": self.movement(movement)}, None
 
+    @operation("POST", "/api/movements/{movement_id}/join", movement=nth, line=nth)
+    def join_by_hand(self, movement: int, line: int) -> Request:
+        # Lines are numbered from 1 and an upload brings a few: one often exists.
+        return {"movement_id": self.movement(movement)}, {"line_id": line + 1}
+
+    @operation(
+        "PUT",
+        "/api/movements/{movement_id}/account",
+        movement=nth,
+        account=st.sampled_from(ACCOUNTS),
+    )
+    def move_to_account(self, movement: int, account: str) -> Request:
+        return {"movement_id": self.movement(movement)}, {"account": account}
+
     @operation(*UNDO, change=nth)
     def undo(self, change: int) -> Request:
         # One past the last made too: a change that does not exist.

@@ -122,6 +122,14 @@ class PaymentSplit(BaseModel):
     split_cents: int  # what the parts sum
 
 
+class AccountChoice(BaseModel):
+    """The account a movement belongs to."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    account: str
+
+
 class TransferChoice(BaseModel):
     """The other account of a transfer: the app creates the other side there."""
 
@@ -332,6 +340,32 @@ def choose_split(
         f"{euros(expense['remaining_cents'])} por devolver: no cabe un reembolso de "
         f"{euros(part.amount_cents)}."
     )
+
+
+def move_to_account(
+    store: Store, movement_id: int, choice: AccountChoice, now: datetime
+) -> Change:
+    """For a movement no line of its account joins because it is another account's:
+    it moves as it is, as the owner has no other way to edit an account."""
+    movement = read_movement(store, movement_id)
+    account = next((a for a in store.accounts() if a["name"] == choice.account), None)
+    if account is None:
+        raise InvalidChoice(f"No hay ninguna cuenta «{choice.account}».")
+    if account["name"] == movement.account:
+        raise InvalidChoice(f"Ese movimiento ya es de {movement.account}.")
+    summary = f"Movido a {choice.account} {describe(movement)}."
+    outcome = store.move_to_account(
+        movement_id, account_id=account["id"], summary=summary, changed_at=now
+    )
+    if outcome == "no_movement":  # deleted between the read and the move
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if outcome == "transfer":
+        raise CannotChoose(
+            "Un lado de un traspaso no se mueve: deshaz el traspaso antes."
+        )
+    if outcome == "joined":
+        raise CannotChoose("Una línea del extracto de su cuenta ya lo ha juntado.")
+    return Change(change_id=outcome, summary=summary)
 
 
 def turn_into_transfer(

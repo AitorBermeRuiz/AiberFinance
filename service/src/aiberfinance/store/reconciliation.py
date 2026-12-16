@@ -74,6 +74,30 @@ class ReconciliationStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
+    def lines_to_join(self, movement_id: int) -> list[dict[str, Any]]:
+        """The statement lines the movement could be joined with by hand: its account's,
+        its direction, booked within a week of its date, and joined to no movement but
+        the one they brought. Nearest first."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                """
+                SELECT l.id, l.booking_date AS date, l.text, l.amount_cents,
+                       l.movement_id
+                  FROM statement_line l JOIN movement m ON m.id = :id
+                 WHERE l.account_id = m.account_id AND l.card_id IS NULL
+                   AND l.kind = 'normal'
+                   AND (l.amount_cents < 0) = (m.amount_cents < 0)
+                   AND abs(julianday(l.booking_date) - julianday(m.date)) <= 7
+                   AND (l.movement_id IS NULL
+                        OR (SELECT source FROM movement b WHERE b.id = l.movement_id)
+                           = 'statement')
+                 ORDER BY abs(julianday(l.booking_date) - julianday(m.date)), l.id
+                """,
+                {"id": movement_id},
+            )
+            return [dict(row) for row in rows]
+
     def movements_without_line(
         self, account_id: int, start_date: str, until: str
     ) -> list[dict[str, Any]]:
