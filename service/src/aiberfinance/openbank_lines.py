@@ -4,7 +4,7 @@ for, and a direct debit's creditor (spec: Statements, bank-specific knowledge)."
 
 import re
 from datetime import date
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from aiberfinance.trimming import trimmed
 
@@ -80,3 +80,28 @@ def _day(written: str | None) -> date | None:
         return date.fromisoformat(written) if written else None
     except ValueError:  # a day that does not exist: as if it were not written
         return None
+
+
+def names_it(movement: dict[str, Any], line: dict[str, Any]) -> bool:
+    """Whether a line (its merchant and contact, as read_line gives them) names the
+    movement: one merchant starts the other, or the contact is the movement's in the
+    statement's form, its first name and the initials of the next two words ("Ana
+    López García" is "ANA L G")."""
+    merchant = (movement["merchant"] or "").casefold()
+    named = (line["merchant"] or "").casefold()
+    if (
+        merchant
+        and named
+        and (merchant.startswith(named) or named.startswith(merchant))
+    ):
+        return True
+    contact = line["contact"]
+    return bool(contact and movement["contact"]) and (
+        statement_form(movement["contact"]) == contact.upper()
+    )
+
+
+def statement_form(contact: str) -> str:
+    """'Ana López G.' as Openbank writes it in a Bizum line: 'ANA L G'."""
+    first, *rest = contact.upper().split()
+    return " ".join([first, *(word[0] for word in rest[:2])])

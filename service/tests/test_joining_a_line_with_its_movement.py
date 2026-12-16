@@ -87,3 +87,72 @@ def test_a_line_already_uploaded_joins_nothing_new(
     capture(CARD_PURCHASE)  # the same purchase captured again: a second movement
 
     assert joined(api, LINE) == 0
+
+
+def reconciled(api: TestClient, *movement_ids: int) -> list[bool]:
+    return [api.get(f"/api/movements/{m}").json()["reconciled"] for m in movement_ids]
+
+
+def bought(capture: Capture, day: str, merchant: str) -> int:
+    """A made-up card purchase of 20,13 € at merchant on day ('03/11'); its id."""
+    notice = (
+        f"Openbank info: pago con tu tarjeta **0000 el {day} 10:00 por 20,13 EUR en "
+        f"{merchant}."
+    )
+    movement_id: int = capture(notice).json()["movement_id"]
+    return movement_id
+
+
+def test_of_several_movements_the_line_joins_the_one_of_the_nearest_date(
+    api: TestClient, capture: Capture
+) -> None:
+    farther = bought(capture, "02/11", "LIBRERIA EJEMPLO ES")
+    nearer = bought(capture, "04/11", "LIBRERIA EJEMPLO ES")
+
+    joined(api, card_purchase_line("04/11/2026", "LIBRERIA EJEMPLO", "-20,13", "9,00"))
+
+    assert reconciled(api, farther, nearer) == [False, True]
+
+
+def test_at_the_same_distance_the_line_joins_the_merchant_its_text_starts_with(
+    api: TestClient, capture: Capture
+) -> None:
+    other = bought(capture, "03/11", "PANADERIA EJEMPLO ES")
+    named = bought(capture, "05/11", "LIBRERIA EJEMPLO ES")
+
+    joined(api, card_purchase_line("04/11/2026", "LIBRERIA EJEMPLO", "-20,13", "9,00"))
+
+    assert reconciled(api, other, named) == [False, True]
+
+
+def test_a_bizum_joins_the_contact_the_line_names_in_its_statement_form(
+    api: TestClient, capture: Capture
+) -> None:
+    other = capture(
+        "Has recibido un Bizum de 25,00  EUR de Luis Pérez Martín por Cena"
+    ).json()["movement_id"]
+    named = capture(
+        "Has recibido un Bizum de 25,00  EUR de Ana López García por Cena"
+    ).json()["movement_id"]
+    line = (
+        "05/11/2026",
+        "05/11/2026",
+        "BIZUM DE ANA L G CONCEPTO Cena",
+        "25,00",
+        "9,00",
+    )
+
+    joined(api, line)
+
+    assert reconciled(api, other, named) == [False, True]
+
+
+def test_a_movement_is_not_reconciled_until_a_line_joins_it(
+    api: TestClient, capture: Capture
+) -> None:
+    movement_id = capture(CARD_PURCHASE).json()["movement_id"]
+    assert reconciled(api, movement_id) == [False]
+
+    joined(api, LINE)
+
+    assert reconciled(api, movement_id) == [True]
