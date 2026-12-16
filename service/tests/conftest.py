@@ -1,5 +1,6 @@
 """The API test harness: a fresh temporary store per test, driven through HTTP."""
 
+import base64
 import os
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -218,3 +219,70 @@ def capture(api: TestClient, clock: Clock) -> Callable[..., httpx2.Response]:
         return answer
 
     return post
+
+
+# A made-up Openbank account statement in the exact shape the bank exports it: an HTML
+# table with an .xls extension, in ISO-8859-1, newest line first, an empty cell after
+# each one with data and the text padded with spaces. Abridged: the real one has a
+# longer style block. The account number and the card's are long numbers that no
+# amount or date here holds, so the privacy test can look for them.
+OPENBANK_ACCOUNT_NUMBER = "0000 1111 22 3456789012"
+OPENBANK_CARD_NUMBER = "4000123456789010"
+_OPENBANK_HEAD = """
+\t<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="es" lang="es"><head><STYLE type="text/css">
+\t#CuerpoDetalle {{font-size:10pt;font-family:arial;}}
+</STYLE><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" /></head><body><table><tr style="height:13pt;vertical-align:middle;margin-top:13.5pt"><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr><td id="TDSeparadorInicial" /><td id="TDNoWrappedTituloBorderBottom"><b><font id="CabeceraTitulo">Cuentas - 
+\t\t\t\tMovimientos</font></b></td><td id="TDTituloSeparadorBorderBotton" /><td id="TDTituloBorderBotton" /><td id="TDTituloSeparadorBorderBotton" /><td id="TDTituloBorderBotton" /><td id="TDTituloSeparadorBorderBotton" /><td id="TDTituloBorderBotton" /><td id="TDTituloSeparadorBorderBotton" /><td id="TDTituloBorderBotton" /></tr><tr style="height:12.75pt;vertical-align:middle"><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td id="TDNoWrappedRight"><font id="CabeceraFechaDescarga">Fecha de descarga: <b>{downloaded}</b></font></td></tr><tr><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft"><font id="CabeceraCuerpo">Número de Cuenta:
+\t\t\t\t</font></td><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft"><b><font id="CabeceraCuerpoNoCuenta">{account_number}</font></b></td><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr><td id="TDSeparadorInicial" /><font id="CabeceraCuerpo"><td id="TDNoWrappedLeft">Descripción:
+\t\t\t\t\t</td><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft"><b>CUENTA NÓMINA OPEN                                </b></td></font><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr><td id="TDSeparadorInicial" /><font id="CabeceraCuerpo"><td id="TDNoWrappedLeft">Titular:
+\t\t\t\t\t</td><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft"><b>LÓPEZ GARCÍA ANA</b></td></font><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr><td id="TDSeparadorInicial" /><font id="CabeceraCuerpo"><td id="TDNoWrappedLeft">Saldo:
+\t\t\t\t\t</td><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft"><b>{balance} EUR</b></td></font><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr style="height:13.5pt"><td id="TDSeparadorInicial" /><td id="TDNoWrappedSubTituloBorderBottom"><font id="CabeceraSubTitulo"><b>Lista de Movimientos</b></font></td><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /></tr><tr><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /><td id="TDSeparadorInicial" /><td /></tr><tr style="height:12.75pt;vertical-align:middle"><td id="TDSeparadorInicial" /><td id="TDNoWrappedColCuerpoTituloBorderBottom" width="80"><font id="CuerpoDetalleTitulo"><b>Fecha Operación</b></font></td><td id="TDSeparadorInicial" /><td id="TDNoWrappedColCuerpoTituloBorderBottom" width="80"><font id="CuerpoDetalleTitulo"><b>Fecha Valor</b></font></td><td id="TDSeparadorInicial" /><td id="TDNoWrappedColCuerpoTituloBorderBottom" width="400"><font id="CuerpoDetalleTitulo"><b>Concepto</b></font></td><td id="TDSeparadorInicial" /><td id="TDNoWrappedColCuerpoTituloBorderBottom" width="100"><font id="CuerpoDetalleTitulo"><b>Importe</b></font></td><td id="TDSeparadorInicial" /><td id="TDNoWrappedColCuerpoTituloBorderBottom" width="100"><font id="CuerpoDetalleTitulo"><b>Saldo</b></font></td></tr>"""
+_OPENBANK_LINE = """<tr style="height:15pt;vertical-align:middle"><td id="TDSeparadorInicial" /><td id="TDListadoBorderBottom" width="80" align="center"><font id="CuerpoDetalle">{booking}</font></td><td id="TDListadoBorderBottom" /><td id="TDListadoBorderBottom" width="80" align="center"><font id="CuerpoDetalle">{value}</font></td><td id="TDListadoBorderBottom" /><td id="TDListadoBorderBottom" width="400" align="left"><font id="CuerpoDetalle">{text:<100}</font></td><td id="TDListadoBorderBottom" /><td id="TDListadoBorderBottom" width="100" align="right"><font id="CuerpoDetalle">{amount}</font></td><td id="TDListadoBorderBottom" /><td id="TDListadoBorderBottom" width="100" align="right"><font id="CuerpoDetalle">{balance}</font></td></tr>"""
+_OPENBANK_TAIL = """<tr style="height:13.5pt"><td id="TDSeparadorInicial" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /><td id="TDSubTituloSeparadorBorderBotton" /><td id="TDSubTituloBorderBotton" /></tr></table></body></html>
+"""
+
+
+def card_purchase_line(
+    day: str, merchant: str, amount: str, balance: str
+) -> tuple[str, ...]:
+    """A debit card purchase as an Openbank account file writes it: booked and valued two
+    days after the real day, which its text carries. day: 'DD/MM/YYYY'."""
+    d, m, y = day.split("/")
+    booked = f"{int(d) + 2:02d}/{m}/{y}"
+    text = (
+        f"Apple pay: COMPRA EN {merchant}, CON LA TARJETA : {OPENBANK_CARD_NUMBER} "
+        f"EL {y}-{m}-{d}"
+    )
+    return (booked, booked, text, amount, balance)
+
+
+def openbank_account_file(
+    *lines: tuple[str, ...], downloaded: str = "05/11/2026 9:30h"
+) -> bytes:
+    """lines, newest first as the bank writes them: (operation day, value day, text,
+    amount, balance after it), dates 'DD/MM/YYYY' and amounts '-1.087,30'."""
+    balance = lines[0][4] if lines else "0,00"
+    rows = "".join(
+        _OPENBANK_LINE.format(
+            booking=booking, value=value, text=text, amount=amount, balance=after
+        )
+        for booking, value, text, amount, after in lines
+    )
+    head = _OPENBANK_HEAD.format(
+        downloaded=downloaded, account_number=OPENBANK_ACCOUNT_NUMBER, balance=balance
+    )
+    return (head + rows + _OPENBANK_TAIL).encode("iso-8859-1")
+
+
+def upload(api: TestClient, *files: tuple[str, bytes]) -> httpx2.Response:
+    """Upload statement files as the web does: each one's name and its bytes in base64."""
+    return api.post(
+        "/api/statements",
+        json={
+            "files": [
+                {"name": name, "content": base64.b64encode(content).decode()}
+                for name, content in files
+            ]
+        },
+    )

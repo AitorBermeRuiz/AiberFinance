@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _log_change, _rows_of
+from aiberfinance.store.changes import _lines_joined_to, _log_change, _rows_of
 from aiberfinance.store.movements import create_other_side
 
 # Sends the refunds of a movement that stops being an expense back to pending.
@@ -43,6 +43,9 @@ class RemovalsStore(StoreBase):
                     "DELETE FROM split WHERE movement_id = ?", (movement_id,)
                 )
             redirect(connection, movement_id, changed_at, before)
+            before["statement_line"] = _lines_joined_to(
+                connection, movement_id, pair_id
+            )
             # One statement: each side's pair_id points at the other.
             connection.execute(
                 "DELETE FROM movement WHERE id IN (?, ?)", (movement_id, pair_id)
@@ -93,5 +96,6 @@ class RemovalsStore(StoreBase):
             )
             before["movement"].append({"id": created})  # undo deletes it
             if pair is not None:  # unpaired above: nothing points at it any more
+                before["statement_line"] = _lines_joined_to(connection, pair["id"])
                 connection.execute("DELETE FROM movement WHERE id = ?", (pair["id"],))
             return _log_change(connection, "transfer", summary, before, changed_at)

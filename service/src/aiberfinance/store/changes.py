@@ -14,7 +14,9 @@ type Claims = Callable[
 ]
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
-UNDOABLE_TABLES = frozenset({"rule", "movement", "split", "proposal"})
+UNDOABLE_TABLES = frozenset(
+    {"rule", "movement", "split", "proposal", "statement_line", "statement"}
+)
 
 
 class ChangesStore(StoreBase):
@@ -110,11 +112,13 @@ class ChangesStore(StoreBase):
             "is_an_undo",
             "refund_gone",
             "rules_collide",
+            "lines_used_after",
         ]
     ):
         """Put back the rows a change touched, as they were, and log the undo as a
         change of its own; its id. Refused when the change was already undone, when
-        a later change touched one of its movements or rules, so newer work is kept,
+        a later change touched one of its movements, rules or statement lines (a later
+        upload holding them too), so newer work is kept,
         when it is an undo itself: the owner redoes the change instead, when a refund
         it puts back would point at an expense deleted since or pay back more than
         the expense cost, as other refunds took its place, or when a rule it puts
@@ -131,7 +135,13 @@ class ChangesStore(StoreBase):
         self, change_id: int, summary: str, changed_at: datetime
     ) -> (
         int
-        | Literal["already_undone", "changed_after", "rule_changed_after", "is_an_undo"]
+        | Literal[
+            "already_undone",
+            "changed_after",
+            "rule_changed_after",
+            "lines_used_after",
+            "is_an_undo",
+        ]
     ):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -148,7 +158,8 @@ class ChangesStore(StoreBase):
                 """
                 SELECT logged.path
                   FROM change_log later,
-                       (SELECT '$.movement' AS path UNION ALL SELECT '$.rule') logged,
+                       (SELECT '$.movement' AS path UNION ALL SELECT '$.rule'
+                        UNION ALL SELECT '$.statement_line') logged,
                        json_each(later.before_json, logged.path) theirs,
                        json_each(:before, logged.path) mine
                  WHERE later.id > :id
@@ -158,11 +169,11 @@ class ChangesStore(StoreBase):
                 {"id": change_id, "before": before_json},
             ).fetchone()
             if touched_later:
-                return (
-                    "changed_after"
-                    if touched_later["path"] == "$.movement"
-                    else "rule_changed_after"
-                )
+                if touched_later["path"] == "$.movement":
+                    return "changed_after"
+                if touched_later["path"] == "$.rule":
+                    return "rule_changed_after"
+                return "lines_used_after"
             if action == "undo":
                 return "is_an_undo"
             if connection.execute(
@@ -268,6 +279,22 @@ def _rows_of(
             ("proposal", "movement_id = :id OR refund_of_id = :id"),
         )
     }
+
+
+def _lines_joined_to(
+    connection: sqlite3.Connection, *movement_ids: int | None
+) -> list[dict[str, Any]]:
+    """The statement lines joined to these movements, as they are: a change that
+    deletes a movement logs them, as deleting it leaves them without one and undo
+    joins them again."""
+    return [
+        dict(row)
+        for row in connection.execute(
+            "SELECT * FROM statement_line WHERE movement_id IN "
+            "(SELECT value FROM json_each(?))",
+            (json.dumps(movement_ids),),
+        )
+    ]
 
 
 def _as_its_foreign_keys_left_it(

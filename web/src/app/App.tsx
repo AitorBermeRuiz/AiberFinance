@@ -5,12 +5,14 @@ import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
+import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 
 // Each screen's button: its text, and a name for screen readers when the text is a sign.
 const screens = {
   inbox: { text: "Bandeja", label: undefined, show: InboxScreen },
   budget: { text: "Presupuesto", label: undefined, show: BudgetScreen },
   rules: { text: "Reglas", label: undefined, show: RulesScreen },
+  uploadStatement: { text: "Subir extracto", label: undefined, show: UploadStatementScreen },
   newMovement: { text: "+", label: "Apuntar un movimiento", show: NewMovementScreen },
 } as const;
 type Screen = keyof typeof screens;

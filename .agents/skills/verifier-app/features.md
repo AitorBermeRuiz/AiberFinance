@@ -40,6 +40,12 @@ Code: `web/src/screens/rules/`; the service's `rules.py`, `store/rules.py`, `sto
 | A rule the service refuses | told in a sentence, and the form keeps what was typed; an amount that is none, or zero, sends nothing | `a-rule-form-keeps-what-was-typed-when-it-cannot-save` |
 | Without the assets | an expense rule is still created, and Origen offers none | `a-rule-is-created-without-the-assets` |
 
+## Subir extracto
+
+Code: `web/src/screens/upload-statement/`; the service's `statements.py`, `statement_reader.py`, `store/statements.py` and the built-in templates in `schema.sql`.
+
+The owner picks one or several files in «Ficheros del banco». The list «Subidos ahora» says, per file, «Subido … a Openbank: N líneas leídas, …, N juntadas y N sin movimiento.» or why it was refused; «Extractos subidos» lists every file with its account and «hasta el <día>». A line joins a captured purchase of the same amount within three days of the day its text carries; the same file again adds no line. A made-up Openbank file is built in `an-openbank-statement-is-uploaded-and-joins-its-purchase`; an upload is undone from «Cambios recientes» in Bandeja, and one whose lines a later upload holds is refused (`a-statement-uploaded-twice-adds-nothing-and-is-undone`).
+
 ## Apuntar un movimiento (the + button)
 
 Code: `web/src/screens/new-movement/`, `web/src/format/`; the service's `movements.py` and `store/movements.py`.
