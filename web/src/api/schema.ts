@@ -533,6 +533,29 @@ export interface components {
             /** Assets */
             assets: components["schemas"]["Asset"][];
         };
+        /**
+         * BalanceEquation
+         * @description Why the system's balance is not the bank's: bank balance - unsettled + what is
+         *     left on the virtual card = system balance (ADR 0004).
+         */
+        BalanceEquation: {
+            /** Account */
+            account: string;
+            /** Bank Balance Cents */
+            bank_balance_cents: number | null;
+            /** Unsettled Cents */
+            unsettled_cents: number;
+            /** Loaded Cents */
+            loaded_cents: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Left Cents */
+            left_cents: number;
+            /** System Balance Cents */
+            system_balance_cents: number;
+            /** Holds */
+            holds: boolean;
+        };
         /** Budget */
         Budget: {
             /** Month */
@@ -570,6 +593,33 @@ export interface components {
             status: "created" | "advance_notice" | "duplicate" | "ignored";
             /** Movement Id */
             movement_id?: number | null;
+        };
+        /**
+         * CardReconciliation
+         * @description A credit card, squared by the same four checks but the balance chain: its lines
+         *     sum its file's total instead.
+         */
+        CardReconciliation: {
+            /** Card */
+            card: string;
+            /** Squared */
+            squared: boolean;
+            /** Lines Sum The File Total */
+            lines_sum_the_file_total: boolean;
+            /** Every Line Has Movement */
+            every_line_has_movement: boolean;
+            /** No Movement Without Line */
+            no_movement_without_line: boolean;
+            /** Uploads Reach The 5Th */
+            uploads_reach_the_5th: boolean;
+            /** Unsettled Cents */
+            unsettled_cents: number;
+            /** Unsettled Matches The File */
+            unsettled_matches_the_file: boolean | null;
+            /** Lines Without Movement */
+            lines_without_movement: components["schemas"]["LineWithoutMovement"][];
+            /** Movements Without Line */
+            movements_without_line: components["schemas"]["MovementWithoutLine"][];
         };
         /**
          * Cash
@@ -910,6 +960,10 @@ export interface components {
             month: string;
             /** Accounts */
             accounts: components["schemas"]["AccountReconciliation"][];
+            /** Cards */
+            cards: components["schemas"]["CardReconciliation"][];
+            /** Balance Equations */
+            balance_equations: components["schemas"]["BalanceEquation"][];
         };
         /** Refusal */
         Refusal: {

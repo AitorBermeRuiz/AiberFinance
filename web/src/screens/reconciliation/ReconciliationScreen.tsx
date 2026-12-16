@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useWriting, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { BalanceEquationBlock, CardChecks } from "./CardBlocks.tsx";
 
 type Reconciliation = components["schemas"]["Reconciliation"];
 type Account = Reconciliation["accounts"][number];
@@ -57,6 +58,12 @@ export function ReconciliationScreen() {
       {reconciliation.state === "read" &&
         reconciliation.data.accounts.map((account) => (
           <AccountChecks key={account.account} account={account} mark={mark} />
+        ))}
+      {reconciliation.state === "read" &&
+        reconciliation.data.cards.map((card) => <CardChecks key={card.card} card={card} />)}
+      {reconciliation.state === "read" &&
+        reconciliation.data.balance_equations.map((equation) => (
+          <BalanceEquationBlock key={equation.account} equation={equation} />
         ))}
     </section>
   );
