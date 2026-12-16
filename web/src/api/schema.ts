@@ -582,8 +582,8 @@ export interface components {
             lines_already_uploaded: number;
             /** Lines Joined */
             lines_joined: number;
-            /** Lines Without Movement */
-            lines_without_movement: number;
+            /** Movements Created */
+            movements_created: number[];
         };
         /** Inbox */
         Inbox: {

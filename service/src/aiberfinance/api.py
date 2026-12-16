@@ -287,7 +287,7 @@ def create_app(
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:
         """Each file's content in base64; each is answered on its own, in order."""
-        return upload_statements(store, files, now())
+        return upload_statements(store, files, now(), ai)
 
     @app.get("/api/statements")
     def get_statements() -> Statements:

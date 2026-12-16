@@ -10,7 +10,9 @@ from fastapi.testclient import TestClient
 Capture = Callable[..., httpx2.Response]
 LINE = card_purchase_line("03/11/2026", "SUPERMERCADO EJEMPLO", "-12,40", "987,60")
 FILE = ("extracto.xls", openbank_account_file(LINE))
-SUMMARY = "Subido extracto.xls a Openbank: 1 línea leída, 1 juntada y 0 sin movimiento."
+SUMMARY = (
+    "Subido extracto.xls a Openbank: 1 línea leída, 1 juntada y 0 movimientos nuevos."
+)
 
 
 def uploaded(api: TestClient) -> dict[str, object]:

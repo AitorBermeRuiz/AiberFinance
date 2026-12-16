@@ -6,7 +6,7 @@ tables.
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
 from typing import Any
@@ -23,6 +23,8 @@ class ReadLine:
     amount_cents: int
     balance_cents: int | None
     repeat_no: int  # 1, 2, 3... among identical lines of the file
+    # As the bank wrote it, for what only its untrimmed text tells: never stored.
+    raw_text: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,7 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
         if not any(cells.values()):  # the bank's closing border row
             continue
         try:
-            lines.append(_line(cells, template))
+            lines.append((_line(cells, template), cells["text"]))
         except ValueError:
             raise UnreadableLine(
                 f"No se ha podido leer la línea {n} del fichero."
@@ -93,14 +95,15 @@ def _line(cells: dict[str, str], template: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _numbered(lines: list[dict[str, Any]]) -> list[ReadLine]:
-    """Each line with its repetition number among the identical ones before it."""
+def _numbered(lines: list[tuple[dict[str, Any], str]]) -> list[ReadLine]:
+    """Each line with its repetition number among the identical ones before it, as
+    they are stored."""
     seen: Counter[tuple[Any, ...]] = Counter()
     numbered = []
-    for line in lines:
+    for line, raw_text in lines:
         key = tuple(line.values())
         seen[key] += 1
-        numbered.append(ReadLine(**line, repeat_no=seen[key]))
+        numbered.append(ReadLine(**line, repeat_no=seen[key], raw_text=raw_text))
     return numbered
 
 

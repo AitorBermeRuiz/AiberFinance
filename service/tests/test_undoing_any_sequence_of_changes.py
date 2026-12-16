@@ -42,6 +42,14 @@ OPERATIONS: set[tuple[str, str]] = set()
 # Small numbers, so a drawn one often names a movement or a change that exists, and
 # one payment often fits what another expense has left.
 nth = st.integers(min_value=0, max_value=12)
+# Openbank's line shapes, made up; None for a card purchase of the debit card.
+LINE_TEXTS = [
+    None,
+    "BIZUM DE LUIS M P CONCEPTO Cena",
+    "BIZUM A FAVOR DE ANA L G CONCEPTO: Regalo",
+    "RECIBO SEGUROS EJEMPLO S.A. Nº RECIBO 0000111122 REF. MANDATO ES00ZZZ98765432A",
+    "CARGO POR SERVICIO EJEMPLO",
+]
 cents = st.integers(min_value=1, max_value=3000)
 then_undo = st.booleans()
 ACCOUNTS = ["Efectivo", "Openbank", "No such account"]
@@ -299,17 +307,23 @@ class Changes(RuleBasedStateMachine):
     @operation(
         "POST",
         "/api/statements",
-        amounts=st.lists(cents, max_size=3),
-        money_in=st.booleans(),
+        lines=st.lists(
+            st.tuples(cents, st.booleans(), st.sampled_from(LINE_TEXTS)), max_size=3
+        ),
     )
-    def upload_a_statement(self, amounts: list[int], money_in: bool) -> Request:
-        """Lines of the amounts drawn for the notices and hand entries, so they join."""
-        sign = "" if money_in else "-"
-        lines = [
-            card_purchase_line("03/11/2026", "SUPERMERCADO", sign + written(a), "1,37")
-            for a in amounts
+    def upload_a_statement(self, lines: list[tuple[int, bool, str | None]]) -> Request:
+        """Lines of the amounts drawn for the notices and hand entries, so they join;
+        those that do not join become movements, which search the pending payments."""
+        written_lines = [
+            card_purchase_line("03/11/2026", "SUPERMERCADO", sign, "1,37")
+            if text is None
+            else ("05/11/2026", "04/11/2026", text, sign, "1,37")
+            for sign, text in (
+                (("" if money_in else "-") + written(a), text)
+                for a, money_in, text in lines
+            )
         ]
-        content = openbank_account_file(*lines)
+        content = openbank_account_file(*written_lines)
         return {}, {
             "files": [{"name": "extracto.xls", "content": b64encode(content).decode()}]
         }
