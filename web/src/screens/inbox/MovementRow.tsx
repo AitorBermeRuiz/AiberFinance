@@ -10,12 +10,14 @@ type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type RuleSuggestion = components["schemas"]["RuleSuggestion"];
 type Part = components["schemas"]["Part"];
 // The forms a row opens under it.
-type Form = "category" | "expected" | "rule" | "split" | "transfer";
+export type Form = "category" | "expected" | "rule" | "split" | "transfer";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
 export function MovementRow({
   movement,
+  under,
+  startOpen = null,
   categories,
   accounts,
   onConfirm,
@@ -26,6 +28,10 @@ export function MovementRow({
   onAddRule,
 }: {
   movement: Movement;
+  /** It sits below the expense it is proposed to pay back. */
+  under: boolean;
+  /** The form the row opens on, if any. */
+  startOpen?: Form | null;
   /** Every category, of which the row offers those of the movement's direction; null until
    * they arrive, and the row then offers no change of category. */
   categories: Category[] | null;
@@ -44,7 +50,7 @@ export function MovementRow({
 }) {
   const busy = useWriting();
   // The form open under the row, if any.
-  const [open, setOpen] = useState<Form | null>(null);
+  const [open, setOpen] = useState<Form | null>(startOpen);
   const toggle = (form: Form) => setOpen(open === form ? null : form);
   // Marking does not confirm, so the row stays: its form closes instead. Refused, it stays
   // open with what was typed, to correct it.
@@ -86,7 +92,7 @@ export function MovementRow({
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
   return (
-    <li>
+    <li className={under ? "under" : undefined}>
       <span className="merchant">{who}</span>
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>

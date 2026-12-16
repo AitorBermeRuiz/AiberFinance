@@ -162,7 +162,8 @@ def test_the_card_is_squared_by_the_same_checks_but_the_balance_chain(
 def test_a_card_purchase_without_its_line_leaves_the_card_not_squared(
     api: TestClient, capture: Capture
 ) -> None:
-    capture(CREDIT.replace("11,10", "3,15"))
+    # The day before the line's: on its day, a line of another amount would correct it.
+    capture(CREDIT.replace("11,10", "3,15").replace("03/11", "02/11"))
     upload(api, ("tarjeta.xls", CARD_FILE))
 
     (card,) = reconciliation(api)["cards"]
@@ -170,6 +171,33 @@ def test_a_card_purchase_without_its_line_leaves_the_card_not_squared(
     assert card["squared"] is False
     assert card["no_movement_without_line"] is False
     assert [m["amount_cents"] for m in card["movements_without_line"]] == [-315]
+
+
+def test_a_card_line_of_another_amount_corrects_the_purchase_its_merchant_names(
+    api: TestClient, capture: Capture
+) -> None:
+    capture(CREDIT.replace("11,10", "3,15"))
+
+    file = upload(api, ("tarjeta.xls", CARD_FILE)).json()["files"][0]
+
+    assert (file["lines_joined"], file["lines_corrected"]) == (1, 1)
+    (card,) = reconciliation(api)["cards"]
+    assert card["movements_without_line"] == []
+    assert (
+        card["unsettled_cents"] == 12000 + 1845
+    )  # the line's amount, not the notice's
+
+
+def test_a_card_line_separated_from_its_purchase_is_a_purchase_of_the_card(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase = capture(CREDIT.replace("11,10", "3,15")).json()["movement_id"]
+    upload(api, ("tarjeta.xls", CARD_FILE))
+
+    separated = api.post(f"/api/movements/{purchase}/unjoin").json()
+
+    line = api.get(f"/api/movements/{separated['movement_created']}").json()
+    assert (line["card"], line["amount_cents"]) == ("Tarjeta de crédito", -1110)
 
 
 def test_a_file_that_does_not_sum_its_total_is_not_squared(api: TestClient) -> None:

@@ -2,6 +2,7 @@
 A month is squared when all four checks pass; it is computed on every read, so it is lost
 the moment something in the month changes."""
 
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import BaseModel
@@ -21,11 +22,33 @@ class LineWithoutMovement(BaseModel):
     amount_cents: int
 
 
+class LineToJoin(BaseModel):
+    id: int
+    date: str  # the bank's operation date
+    text: str
+    amount_cents: int
+    movement_id: int | None  # the movement the line brought, which joining deletes
+
+
 class MovementWithoutLine(BaseModel):
     id: int
     date: str
     text: str
     amount_cents: int
+    # A statement of its account covers five days past its date: the owner decides
+    # whether it existed, which line it is or which account it belongs to.
+    flagged: bool
+    lines_to_join: list[LineToJoin]  # its account's, its direction, near its date
+
+
+class CorrectedAmount(BaseModel):
+    """A movement whose statement line joined it with another amount, which it took."""
+
+    id: int
+    date: str
+    text: str
+    amount_cents: int  # the statement's
+    notice_amount_cents: int
 
 
 class AccountReconciliation(BaseModel):
@@ -38,6 +61,8 @@ class AccountReconciliation(BaseModel):
     missing_stretches: list[MissingStretch]  # those that touch the month
     lines_without_movement: list[LineWithoutMovement]
     movements_without_line: list[MovementWithoutLine]
+    # Dated in the month, each to separate if its join was wrong.
+    corrected_amounts: list[CorrectedAmount]
 
 
 class CardReconciliation(BaseModel):
@@ -130,7 +155,11 @@ def _reconcile_card(
         if bank is None
         else bank[0] - bank[1] == unsettled,
         lines_without_movement=[LineWithoutMovement(**line) for line in lines],
-        movements_without_line=[MovementWithoutLine(**m) for m in movements],
+        # shortcut: a card's movement is never flagged nor joined by hand, as only an
+        # account's lines are offered; flag it by the card's file if the owner needs to.
+        movements_without_line=[
+            MovementWithoutLine(**m, flagged=False, lines_to_join=[]) for m in movements
+        ],
         **checks,
     )
 
@@ -192,6 +221,20 @@ def _reconcile(
         squared=all(checks.values()),
         missing_stretches=stretches,
         lines_without_movement=[LineWithoutMovement(**line) for line in lines],
-        movements_without_line=[MovementWithoutLine(**m) for m in movements],
+        movements_without_line=[
+            MovementWithoutLine(
+                **m,
+                flagged=uploaded_until is not None
+                and (date.fromisoformat(m["date"]) + timedelta(days=5)).isoformat()
+                <= str(uploaded_until),
+                lines_to_join=[
+                    LineToJoin(**line) for line in store.lines_to_join(m["id"])
+                ],
+            )
+            for m in movements
+        ],
+        corrected_amounts=[
+            CorrectedAmount(**m) for m in store.corrected_amounts(account_id, first[:7])
+        ],
         **checks,
     )

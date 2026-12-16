@@ -59,7 +59,8 @@ def test_another_amount_or_direction_does_not_join(
 ) -> None:
     capture(CARD_PURCHASE)
     refund = ("05/11/2026", "05/11/2026", LINE[2], "12,40", "1.012,40")
-    other = ("05/11/2026", "05/11/2026", LINE[2], "-12,41", "987,60")
+    # Another amount joins only on the purchase's own day (the line's is 04/11).
+    other = card_purchase_line("04/11/2026", "SUPERMERCADO EJEMPLO", "-12,41", "987,60")
 
     assert joined(api, refund, other) == 0
 

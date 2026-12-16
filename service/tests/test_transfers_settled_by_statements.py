@@ -138,6 +138,22 @@ def test_undoing_the_upload_gives_the_other_banks_movement_back_as_it_was(
     assert movement(api, arrived) == before
 
 
+def test_a_line_naming_the_owner_separated_from_a_wrong_join_is_a_transfer(
+    api: TestClient,
+) -> None:
+    entered = api.post(
+        "/api/movements",
+        json={"account": "Openbank", "amount_cents": -14150, "date": "2026-11-05"},
+    ).json()["id"]
+    assert openbank(api, sent_to_myself("-141,50"))["lines_joined"] == 1
+
+    separated = api.post(f"/api/movements/{entered}/unjoin").json()
+
+    line = movement(api, separated["movement_created"])
+    assert line["transfer"]["other_account"] == "Inversiones"
+    assert line["proposal"]["basis"] == "own_transfer"
+
+
 def test_without_the_owners_name_a_line_stays_an_expense(
     store_path: Path, ai: FakeAI, clock: Clock
 ) -> None:
