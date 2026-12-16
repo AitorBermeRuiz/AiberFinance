@@ -625,6 +625,8 @@ export interface components {
             lines_joined: number;
             /** Movements Created */
             movements_created: number[];
+            /** Warning */
+            warning: string | null;
         };
         /** Inbox */
         Inbox: {
