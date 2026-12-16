@@ -7,9 +7,10 @@ from importlib.resources import files
 from pathlib import Path
 
 SCHEMA_VERSION = 3
-# The SHA-256 of schema.sql at that version. A store keeps the schema it was created with,
-# so a changed schema.sql needs a new version; a test holds the two together.
-SCHEMA_SHA256 = "bb145efb95b7d69799c083f7d977f6c0aeefc2bfadd80dcaae6042d820fe9eee"
+# The SHA-256 of schema.sql followed by built_in.sql at that version. A store keeps the
+# schema and built-in rows it was created with, so a change to either needs a new version;
+# a test holds the two together.
+SCHEMA_SHA256 = "b2cb51782891f6fa977ea93c645339a4492b140ed41a5c72b61a1e3b3a0b51f7"
 
 
 class StoreBase:
@@ -33,12 +34,14 @@ class StoreBase:
                     f"{self._path} holds tables but no schema version: "
                     "it is not an AiberFinance store"
                 )
-            schema = files("aiberfinance").joinpath("schema.sql").read_text("utf-8")
+            package = files("aiberfinance")
+            schema = package.joinpath("schema.sql").read_text("utf-8")
+            built_in = package.joinpath("built_in.sql").read_text("utf-8")
             startup = startup_data.read_text("utf-8") if startup_data else ""
             # One transaction, so a crash never leaves a half-built store at version 0.
             # Newlines, so a file ending in a "--" comment cannot swallow the COMMIT.
             connection.executescript(
-                f"BEGIN;\n{schema}\n{startup}\n"
+                f"BEGIN;\n{schema}\n{built_in}\n{startup}\n"
                 f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
             )
 
