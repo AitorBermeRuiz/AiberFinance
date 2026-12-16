@@ -5,6 +5,7 @@ from aiberfinance.store.accounts import AccountsStore
 from aiberfinance.store.advance_notices import AdvanceNoticesStore
 from aiberfinance.store.assets import AssetsStore
 from aiberfinance.store.budget import BudgetStore
+from aiberfinance.store.built_in_rules import BuiltInRulesStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.movements import MovementsStore
@@ -25,6 +26,7 @@ class Store(
     AdvanceNoticesStore,
     AssetsStore,
     BudgetStore,
+    BuiltInRulesStore,
     ChangesStore,
     CorrectionsStore,
     MovementsStore,

@@ -32,3 +32,8 @@ INSERT INTO category (name, kind, description) VALUES
 
 -- The rented flat: the rent's income rule points to it.
 INSERT INTO asset (name) VALUES ('Piso Ejemplo');
+
+-- The built-in rules: what each does is code, and deleting its row turns it off.
+INSERT INTO rule (kind, built_in_code, created_at) VALUES
+  ('built_in', 'atm', '2026-11-01 00:00'),
+  ('built_in', 'category_in_memo', '2026-11-01 00:00');

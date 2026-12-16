@@ -20,6 +20,8 @@ class LineShape(NamedTuple):
     # A line that is no movement (ADR 0004): of the credit card's settlement or of the
     # virtual card's top-up.
     kind: Literal["settlement", "topup"] | None = None
+    bizum_sent: bool = False  # a Bizum the owner sent: its memo is the owner's words
+    cash: bool = False  # a cash machine withdrawal or deposit
 
 
 # Received, normal or immediate, and made, immediate.
@@ -49,6 +51,9 @@ _NO_MEMO = "Sin concepto"
 # The lines that bring no movement. The settlement is seen in a real file ("RECOBRO DE
 # LIQUIDACION ..."); no real top-up has been seen, so its wording is a guess: replace it
 # with the bank's when a file shows it. Any other wording is marked by hand.
+# Cash machine lines. The withdrawal's wording is from an earlier sample; the deposit's is
+# a guess, to replace with the bank's when a file shows it.
+_CASH = re.compile(r"(?:DISPOSICION|INGRESO) EN (?:CAJERO|EFECTIVO)\b.*")
 _NO_MOVEMENT: list[tuple[re.Pattern[str], Literal["settlement", "topup"]]] = [
     (
         re.compile(r"(?:RECOBRO DE )?LIQUIDACION DE LA TARJETA DE CREDITO\b.*"),
@@ -68,6 +73,8 @@ def read_line(text: str) -> LineShape | None:
     for wording, kind in _NO_MOVEMENT:
         if wording.fullmatch(text):
             return LineShape(kind=kind)
+    if _CASH.fullmatch(text):
+        return LineShape(cash=True)
     for shape in _SHAPES:
         if read := shape.fullmatch(text):
             found = read.groupdict()
@@ -80,6 +87,7 @@ def read_line(text: str) -> LineShape | None:
                 else trimmed(_without_tail(memo) if shape is _TRANSFER else memo),
                 day=_day(found.get("day")),
                 card_last4=found.get("card"),
+                bizum_sent=text.startswith("BIZUM A FAVOR DE "),
             )
     return None
 
