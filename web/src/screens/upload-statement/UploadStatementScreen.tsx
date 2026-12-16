@@ -1,8 +1,10 @@
 import { type ChangeEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, whileReadAgain, write } from "../../api/service.ts";
+import { formatCents } from "../../format/cents.ts";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
+type ImportedFile = components["schemas"]["ImportedFile"];
 
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
  * order, and reads what became of each; below, the files uploaded so far. */
@@ -53,6 +55,10 @@ export function UploadStatementScreen() {
               <span className="muted wide">
                 {file.outcome === "imported" ? file.summary : file.detail}
               </span>
+              {file.outcome === "imported" && file.warning && (
+                <span className="wide">{file.warning}</span>
+              )}
+              {file.outcome === "imported" && <BudgetChanges file={file} />}
             </li>
           ))}
         </ul>
@@ -72,6 +78,31 @@ export function UploadStatementScreen() {
         </>
       )}
     </section>
+  );
+}
+
+/** What the upload changed of what each expense category spent, per month: before and after,
+ * and how far past its cap it went, when it did. */
+function BudgetChanges({ file }: { file: ImportedFile }) {
+  if (file.categories_changed.length === 0) {
+    return <span className="muted wide">Nada cambia en el presupuesto.</span>;
+  }
+  return (
+    <ul className="rows wide" aria-label={`Presupuesto tras ${file.file_name}`}>
+      {file.categories_changed.map((changed) => (
+        <li key={changed.month + changed.category}>
+          <span className="merchant">
+            {changed.category} · {changed.month.split("-").reverse().join("/")}
+          </span>
+          <span className="amount">
+            {formatCents(changed.before_cents)} → {formatCents(changed.after_cents)}
+          </span>
+          {changed.over_cap_cents !== null && (
+            <span className="wide">Pasa su tope en {formatCents(changed.over_cap_cents)}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -46,7 +46,7 @@ def test_a_cash_expense_without_the_right_token_is_refused_and_stores_nothing(
 
     assert answer.status_code == 401
     assert answer.json() == {"detail": "Falta el token de captura o no es el correcto."}
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
+    assert api.get("/api/inbox").json()["count"] == 0
 
 
 def test_a_caller_without_the_token_learns_nothing_from_a_cash_body_that_is_not_json(

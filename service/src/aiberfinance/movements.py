@@ -68,6 +68,8 @@ class Movement(BaseModel):
     date: str
     time: str | None
     amount_cents: int
+    # The notice's amount, when joining its statement line corrected it to amount_cents.
+    notice_amount_cents: int | None
     merchant: str | None
     contact: str | None
     memo: str | None

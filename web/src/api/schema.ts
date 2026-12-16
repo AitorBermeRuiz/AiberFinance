@@ -223,6 +223,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move
+         * @description Move a movement to the account it belongs to.
+         */
+        put: operations["move_api_movements__movement_id__account_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/expected-refund": {
         parameters: {
             query?: never;
@@ -234,6 +254,46 @@ export interface paths {
         /** Expect */
         put: operations["expect_api_movements__movement_id__expected_refund_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join
+         * @description Join the movement with a statement line by hand.
+         */
+        post: operations["join_api_movements__movement_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/unjoin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unjoin
+         * @description Separate the movement from the statement line joined to it.
+         */
+        post: operations["unjoin_api_movements__movement_id__unjoin_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -402,6 +462,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reconciliation
+         * @description month defaults to last month on the service's clock: the one to square.
+         */
+        get: operations["get_reconciliation_api_reconciliation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -418,6 +498,37 @@ export interface components {
              * @enum {string}
              */
             kind: "bank" | "cash" | "investments";
+        };
+        /**
+         * AccountChoice
+         * @description The account a movement belongs to.
+         */
+        AccountChoice: {
+            /** Account */
+            account: string;
+        };
+        /** AccountReconciliation */
+        AccountReconciliation: {
+            /** Account */
+            account: string;
+            /** Squared */
+            squared: boolean;
+            /** No Line Missing */
+            no_line_missing: boolean;
+            /** Every Line Has Movement */
+            every_line_has_movement: boolean;
+            /** No Movement Without Line */
+            no_movement_without_line: boolean;
+            /** Uploads Reach The 5Th */
+            uploads_reach_the_5th: boolean;
+            /** Missing Stretches */
+            missing_stretches: components["schemas"]["MissingStretch"][];
+            /** Lines Without Movement */
+            lines_without_movement: components["schemas"]["LineWithoutMovement"][];
+            /** Movements Without Line */
+            movements_without_line: components["schemas"]["MovementWithoutLine"][];
+            /** Corrected Amounts */
+            corrected_amounts: components["schemas"]["CorrectedAmount"][];
         };
         /** Accounts */
         Accounts: {
@@ -515,6 +626,22 @@ export interface components {
             /** Description */
             description: string;
         };
+        /**
+         * CategoryChanged
+         * @description What an upload changed of what an expense category spent in a month.
+         */
+        CategoryChanged: {
+            /** Month */
+            month: string;
+            /** Category */
+            category: string;
+            /** Before Cents */
+            before_cents: number;
+            /** After Cents */
+            after_cents: number;
+            /** Over Cap Cents */
+            over_cap_cents: number | null;
+        };
         /** CategorySpent */
         CategorySpent: {
             /** Category */
@@ -533,6 +660,22 @@ export interface components {
             summary: string;
         };
         /**
+         * CorrectedAmount
+         * @description A movement whose statement line joined it with another amount, which it took.
+         */
+        CorrectedAmount: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Notice Amount Cents */
+            notice_amount_cents: number;
+        };
+        /**
          * ExpectedRefund
          * @description How much of an expense the owner expects back: a fraction of what it cost, or an
          *     amount. Neither clears the mark.
@@ -542,6 +685,16 @@ export interface components {
             fraction?: ("1/2" | "2/3" | "3/4") | null;
             /** Amount Cents */
             amount_cents?: number | null;
+        };
+        /**
+         * ExpenseGroup
+         * @description An expense with the incoming payments proposed for it. The expense may be
+         *     confirmed already: it is here for the payments that wait.
+         */
+        ExpenseGroup: {
+            expense: components["schemas"]["Movement"];
+            /** Payments */
+            payments: components["schemas"]["Movement"][];
         };
         /**
          * HandEntry
@@ -584,6 +737,12 @@ export interface components {
             lines_joined: number;
             /** Movements Created */
             movements_created: number[];
+            /** Lines Corrected */
+            lines_corrected: number;
+            /** Categories Changed */
+            categories_changed: components["schemas"]["CategoryChanged"][];
+            /** Warning */
+            warning: string | null;
         };
         /** Inbox */
         Inbox: {
@@ -593,6 +752,38 @@ export interface components {
             movements: components["schemas"]["Movement"][];
             /** Same As */
             same_as: components["schemas"]["SameAsQuestion"][];
+            /** By Expense */
+            by_expense: components["schemas"]["ExpenseGroup"][];
+            /** Others */
+            others: components["schemas"]["Movement"][];
+            month: components["schemas"]["MonthTotals"];
+        };
+        /** JoinByHand */
+        JoinByHand: {
+            /** Line Id */
+            line_id: number;
+        };
+        /** LineToJoin */
+        LineToJoin: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Movement Id */
+            movement_id: number | null;
+        };
+        /** LineWithoutMovement */
+        LineWithoutMovement: {
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
         };
         /** LoggedChange */
         LoggedChange: {
@@ -606,6 +797,25 @@ export interface components {
             undone: boolean;
             /** Is Undo */
             is_undo: boolean;
+        };
+        /** MissingStretch */
+        MissingStretch: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+        };
+        /**
+         * MonthTotals
+         * @description The month's personal expenses and income, pending movements counted as proposed.
+         */
+        MonthTotals: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
         };
         /** Movement */
         Movement: {
@@ -621,6 +831,8 @@ export interface components {
             time: string | null;
             /** Amount Cents */
             amount_cents: number;
+            /** Notice Amount Cents */
+            notice_amount_cents: number | null;
             /** Merchant */
             merchant: string | null;
             /** Contact */
@@ -658,6 +870,21 @@ export interface components {
             reason: string;
             /** Alternative */
             alternative: components["schemas"]["Alternative"] | components["schemas"]["SplitAlternative"] | null;
+        };
+        /** MovementWithoutLine */
+        MovementWithoutLine: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Flagged */
+            flagged: boolean;
+            /** Lines To Join */
+            lines_to_join: components["schemas"]["LineToJoin"][];
         };
         /** NewRule */
         NewRule: {
@@ -723,6 +950,13 @@ export interface components {
         RecentChanges: {
             /** Changes */
             changes: components["schemas"]["LoggedChange"][];
+        };
+        /** Reconciliation */
+        Reconciliation: {
+            /** Month */
+            month: string;
+            /** Accounts */
+            accounts: components["schemas"]["AccountReconciliation"][];
         };
         /** Refusal */
         Refusal: {
@@ -825,6 +1059,15 @@ export interface components {
         SameAsQuestion: {
             notice: components["schemas"]["Movement"];
             entered: components["schemas"]["Movement"];
+        };
+        /** Separated */
+        Separated: {
+            /** Change Id */
+            change_id: number;
+            /** Summary */
+            summary: string;
+            /** Movement Created */
+            movement_created: number;
         };
         /** Split */
         Split: {
@@ -1363,6 +1606,41 @@ export interface operations {
             };
         };
     };
+    move_api_movements__movement_id__account_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     expect_api_movements__movement_id__expected_refund_put: {
         parameters: {
             query?: never;
@@ -1385,6 +1663,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    join_api_movements__movement_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinByHand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    unjoin_api_movements__movement_id__unjoin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Separated"];
                 };
             };
             /** @description Unprocessable Content */
@@ -1753,6 +2097,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_reconciliation_api_reconciliation_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Unprocessable Content */

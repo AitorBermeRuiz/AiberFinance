@@ -26,11 +26,12 @@ _TRANSFER = re.compile(
 )
 _DAY = r"(?P<day>\d{4}-\d{2}-\d{2})"
 # Each shape on the raw text, before trimming: a card's number is read for its last
-# four digits, and a mandate reference marks where the creditor ends.
+# four digits, and a mandate reference marks where the creditor ends. A stored text,
+# trimmed, reads the same bar the card's number, which trimming took.
 _SHAPES = [
     # "Apple pay: COMPRA EN <merchant>, CON LA TARJETA : <card> EL <day>"
     re.compile(
-        r"(?:.*?: )?COMPRA EN (?P<merchant>.+?), CON LA TARJETA : ?\d*(?P<card>\d{4}) "
+        r"(?:.*?: )?COMPRA EN (?P<merchant>.+?), CON LA TARJETA : ?(?:\d*(?P<card>\d{4}))? "
         rf"EL {_DAY}"
     ),
     # "COMPRA BIZUM <merchant> <day> PEDIDO <order>"
@@ -46,8 +47,8 @@ _NO_MEMO = "Sin concepto"
 
 
 def read_line(text: str) -> LineShape | None:
-    """text: the line's text as the bank wrote it, before trimming; None for a shape
-    not known here."""
+    """text: the line's text as the bank wrote it, before trimming, or as stored; None
+    for a shape not known here."""
     text = " ".join(text.split())
     for shape in _SHAPES:
         if read := shape.fullmatch(text):

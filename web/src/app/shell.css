@@ -12,11 +12,13 @@ body {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
 
-h2 {
+h2,
+h3 {
   font-size: 1rem;
 }
 
@@ -53,6 +55,11 @@ h2 {
   color: var(--muted);
 }
 
+/* One bank account's checks under the next one's. */
+.account {
+  margin-top: calc(var(--gap) * 2);
+}
+
 .rows {
   list-style: none;
   margin: var(--gap) 0 0;
@@ -66,6 +73,45 @@ h2 {
   gap: 2px var(--gap);
   padding: var(--gap) 0;
   border-top: 1px solid var(--line);
+}
+
+/* A payment proposed for the expense above it. */
+.rows .under {
+  margin-left: calc(var(--gap) * 2);
+  border-top-style: dashed;
+}
+
+.views {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--gap);
+}
+
+/* The card is swiped sideways: vertical drags still scroll the page. */
+.swipe {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.views button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.rows .left {
+  padding-top: 2px;
+}
+
+.totals {
+  display: flex;
+  gap: calc(var(--gap) * 2);
+  margin: var(--gap) 0 0;
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-figures);
 }
 
 .rows .merchant {
@@ -105,11 +151,20 @@ nav {
   grid-column: 1 / -1;
 }
 
-.rows .actions {
+.rows .actions,
+.rows .actions form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
+}
+
+/* A group of choices, titled by its legend: no frame, and never wider than its row. */
+.rows fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 label {
@@ -144,4 +199,11 @@ nav [aria-current="page"],
   background: var(--accent);
   border-color: var(--accent);
   color: var(--bg);
+}
+
+/* Choices in a row: a long line's text never widens the row. */
+.rows fieldset label,
+.rows fieldset select {
+  min-width: 0;
+  max-width: 100%;
 }

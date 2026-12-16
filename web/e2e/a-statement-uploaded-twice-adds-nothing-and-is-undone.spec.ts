@@ -42,9 +42,17 @@ test("a statement uploaded twice adds nothing the second time, its line with no 
   await page.getByLabel("Ficheros del banco").setInputFiles(file);
   const first = `Subido ${name} a Openbank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.`;
   await expect(answered).toContainText(first);
+  // Its balance does not follow the demo statement's last one: lines between them are missing.
+  await expect(answered).toContainText("Falta un tramo del extracto entre el");
+  // The new movement, proposed in a category, adds its 1.111,07 € to what it spent this month.
+  await expect(answered.getByRole("list", { name: `Presupuesto tras ${name}` })).toContainText("→");
+  await page.screenshot({ path: screenshot(testInfo, "upload-summary"), fullPage: true });
+  // The answer shows before the list of files is read again, while the picker still waits.
+  await expect(page.getByLabel("Ficheros del banco")).toBeEnabled();
   await page.getByLabel("Ficheros del banco").setInputFiles(file);
   const again = `Subido ${name} a Openbank: 1 línea leída, 1 ya subida, 0 juntadas y 0 movimientos nuevos.`;
   await expect(answered).toContainText(again);
+  await expect(answered).toContainText("Nada cambia en el presupuesto.");
 
   await page
     .getByRole("navigation", { name: "Pantallas" })
