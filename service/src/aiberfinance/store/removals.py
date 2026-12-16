@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
+from aiberfinance.store.accounts import card_for_line
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _lines_joined_to, _log_change, _rows_of
 from aiberfinance.store.movements import create_other_side
@@ -33,6 +34,54 @@ class RemovalsStore(StoreBase):
             if before is None:
                 return None
             return _log_change(connection, "delete", summary, before, changed_at)
+
+    def mark_line(
+        self,
+        line_id: int,
+        kind: Literal["settlement", "topup"],
+        *,
+        summary: Callable[[dict[str, Any]], str],
+        changed_at: datetime,
+        redirect: Redirect,
+    ) -> tuple[int, str] | Literal["no_line", "not_normal", "no_card", "not_its_own"]:
+        """Mark a line as the settlement of the account's credit card or the top-up of
+        its virtual card, and delete the movement the line created, in one undoable
+        change; its id and its summary (summary says it from the line). Refused when
+        there is no such line, it is marked already, the account has no one card of
+        that kind, or it is joined to a movement it did not create."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            line = connection.execute(
+                "SELECT * FROM statement_line WHERE id = ?", (line_id,)
+            ).fetchone()
+            if line is None:
+                return "no_line"
+            if line["kind"] != "normal":
+                return "not_normal"
+            card = card_for_line(connection, line["account_id"], kind)
+            if card is None:
+                return "no_card"
+            before: dict[str, list[dict[str, Any]]] = {"statement_line": [dict(line)]}
+            if line["movement_id"] is not None:
+                source = connection.execute(
+                    "SELECT source FROM movement WHERE id = ?", (line["movement_id"],)
+                ).fetchone()[0]
+                if source != "statement":
+                    return "not_its_own"
+                before = (
+                    remove_movement(
+                        connection, line["movement_id"], changed_at, redirect
+                    )
+                    or before
+                )
+            connection.execute(
+                "UPDATE statement_line SET kind = ?, for_card_id = ?, "
+                "movement_id = NULL WHERE id = ?",
+                (kind, card, line_id),
+            )
+            said = summary(dict(line))
+            return _log_change(connection, "mark_line", said, before, changed_at), said
 
     def turn_into_transfer(
         self,

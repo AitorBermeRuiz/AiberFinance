@@ -4,7 +4,7 @@ for, and a direct debit's creditor (spec: Statements, bank-specific knowledge)."
 
 import re
 from datetime import date
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 from aiberfinance.trimming import trimmed
 
@@ -17,6 +17,9 @@ class LineShape(NamedTuple):
     memo: str | None = None
     day: date | None = None  # the real day, when the text carries it
     card_last4: str | None = None  # the card that paid, to tell which one it was
+    # A line that is no movement (ADR 0004): of the credit card's settlement or of the
+    # virtual card's top-up.
+    kind: Literal["settlement", "topup"] | None = None
 
 
 # Received, normal or immediate, and made, immediate.
@@ -44,12 +47,28 @@ _SHAPES = [
     re.compile(r"RECIBO (?P<merchant>.+?) N[º°] RECIBO\b.*"),
 ]
 _NO_MEMO = "Sin concepto"
+# The lines that bring no movement. The settlement is seen in a real file ("RECOBRO DE
+# LIQUIDACION ..."); no real top-up has been seen, so its wording is a guess: replace it
+# with the bank's when a file shows it. Any other wording is marked by hand.
+_NO_MOVEMENT: list[tuple[re.Pattern[str], Literal["settlement", "topup"]]] = [
+    (
+        re.compile(r"(?:RECOBRO DE )?LIQUIDACION DE LA TARJETA DE CREDITO\b.*"),
+        "settlement",
+    ),
+    (
+        re.compile(r"(?:CARGA|RECARGA|TRASPASO A) (?:DE )?(?:LA )?TARJETA VIRTUAL\b.*"),
+        "topup",
+    ),
+]
 
 
 def read_line(text: str) -> LineShape | None:
     """text: the line's text as the bank wrote it, before trimming, or as stored; None
     for a shape not known here."""
     text = " ".join(text.split())
+    for wording, kind in _NO_MOVEMENT:
+        if wording.fullmatch(text):
+            return LineShape(kind=kind)
     for shape in _SHAPES:
         if read := shape.fullmatch(text):
             found = read.groupdict()

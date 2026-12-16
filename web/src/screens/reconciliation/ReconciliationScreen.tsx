@@ -124,6 +124,30 @@ function AccountChecks({
                 <span className="merchant">{line.text}</span>
                 <span className="amount">{formatCents(line.amount_cents)}</span>
                 <span className="muted">{day(line.date)}</span>
+                {/* A wording the service does not know: the owner says what the line is. */}
+                {(["settlement", "topup"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      onChange(
+                        write(
+                          "PUT",
+                          `/api/statement-lines/${line.id}/kind`,
+                          "No se ha podido marcar.",
+                          {
+                            kind,
+                          },
+                        ),
+                      )
+                    }
+                  >
+                    {kind === "settlement"
+                      ? "Es una liquidación"
+                      : "Es una carga de la tarjeta virtual"}
+                  </button>
+                ))}
               </li>
             ))}
           </ul>

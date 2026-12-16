@@ -31,6 +31,7 @@ from aiberfinance.statement_formats import (
     StatementPreviews,
     propose_format,
 )
+from aiberfinance.statement_lines import NoSuchLine
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
@@ -233,6 +234,7 @@ def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str,
     card = shape.card_last4 and store.card_by_last4(bank, shape.card_last4)
     stored = {k: v for k, v in vars(line).items() if k != "raw_text"}
     return stored | {
+        "kind": shape.kind or "normal",  # a settlement or a top-up has no movement
         "day": day.isoformat(),
         "movement": {
             # The card only when it pays from this account: a guess could be another's.
@@ -283,10 +285,6 @@ class JoinByHand(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     line_id: Id
-
-
-class NoSuchLine(Exception):
-    pass
 
 
 _NOT_JOINED = {

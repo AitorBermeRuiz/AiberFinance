@@ -15,6 +15,7 @@ class MissingStretch(BaseModel):
 
 
 class LineWithoutMovement(BaseModel):
+    id: int  # to mark it by hand as a settlement or a top-up
     date: str
     text: str
     amount_cents: int

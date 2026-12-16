@@ -95,9 +95,9 @@ from aiberfinance.same_as import (
     same_as,
 )
 from aiberfinance.statement_formats import StatementPreviews
+from aiberfinance.statement_lines import CannotMark, LineKind, NoSuchLine, mark_line
 from aiberfinance.statements import (
     JoinByHand,
-    NoSuchLine,
     NotJoined,
     Separated,
     Statements,
@@ -124,6 +124,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchRule: 404,
     NoSuchPreview: 404,
     NoSuchLine: 404,
+    CannotMark: 409,
     CannotApprove: 409,
     NotPending: 409,
     NoQuestion: 409,
@@ -330,6 +331,12 @@ def create_app(
         """Save the template the AI proposed for a file, and upload it to the account
         chosen: the one suggested, created now, or an existing one."""
         return accept_format(store, previews, preview_id, chosen, now(), ai)
+
+    @app.put("/api/statement-lines/{line_id}/kind")
+    def mark_statement_line(line_id: Id, marked: LineKind) -> Change:
+        """Mark a line as the credit card's settlement or the virtual card's top-up:
+        the movement it created goes."""
+        return mark_line(store, line_id, marked, now(), ai)
 
     @app.get("/api/statements")
     def get_statements() -> Statements:
