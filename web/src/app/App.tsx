@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
+import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 
@@ -13,6 +14,7 @@ const screens = {
   budget: { text: "Presupuesto", label: undefined, show: BudgetScreen },
   rules: { text: "Reglas", label: undefined, show: RulesScreen },
   uploadStatement: { text: "Subir extracto", label: undefined, show: UploadStatementScreen },
+  reconciliation: { text: "Cuadre", label: undefined, show: ReconciliationScreen },
   newMovement: { text: "+", label: "Apuntar un movimiento", show: NewMovementScreen },
 } as const;
 type Screen = keyof typeof screens;
