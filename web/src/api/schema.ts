@@ -402,6 +402,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reconciliation
+         * @description month defaults to last month on the service's clock: the one to square.
+         */
+        get: operations["get_reconciliation_api_reconciliation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -418,6 +438,27 @@ export interface components {
              * @enum {string}
              */
             kind: "bank" | "cash" | "investments";
+        };
+        /** AccountReconciliation */
+        AccountReconciliation: {
+            /** Account */
+            account: string;
+            /** Squared */
+            squared: boolean;
+            /** No Line Missing */
+            no_line_missing: boolean;
+            /** Every Line Has Movement */
+            every_line_has_movement: boolean;
+            /** No Movement Without Line */
+            no_movement_without_line: boolean;
+            /** Uploads Reach The 5Th */
+            uploads_reach_the_5th: boolean;
+            /** Missing Stretches */
+            missing_stretches: components["schemas"]["MissingStretch"][];
+            /** Lines Without Movement */
+            lines_without_movement: components["schemas"]["LineWithoutMovement"][];
+            /** Movements Without Line */
+            movements_without_line: components["schemas"]["MovementWithoutLine"][];
         };
         /** Accounts */
         Accounts: {
@@ -594,6 +635,15 @@ export interface components {
             /** Same As */
             same_as: components["schemas"]["SameAsQuestion"][];
         };
+        /** LineWithoutMovement */
+        LineWithoutMovement: {
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
         /** LoggedChange */
         LoggedChange: {
             /** Id */
@@ -606,6 +656,13 @@ export interface components {
             undone: boolean;
             /** Is Undo */
             is_undo: boolean;
+        };
+        /** MissingStretch */
+        MissingStretch: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
         };
         /** Movement */
         Movement: {
@@ -658,6 +715,17 @@ export interface components {
             reason: string;
             /** Alternative */
             alternative: components["schemas"]["Alternative"] | components["schemas"]["SplitAlternative"] | null;
+        };
+        /** MovementWithoutLine */
+        MovementWithoutLine: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
         };
         /** NewRule */
         NewRule: {
@@ -723,6 +791,13 @@ export interface components {
         RecentChanges: {
             /** Changes */
             changes: components["schemas"]["LoggedChange"][];
+        };
+        /** Reconciliation */
+        Reconciliation: {
+            /** Month */
+            month: string;
+            /** Accounts */
+            accounts: components["schemas"]["AccountReconciliation"][];
         };
         /** Refusal */
         Refusal: {
@@ -1753,6 +1828,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_reconciliation_api_reconciliation_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Unprocessable Content */

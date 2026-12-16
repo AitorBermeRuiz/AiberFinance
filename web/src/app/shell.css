@@ -12,11 +12,13 @@ body {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
 
-h2 {
+h2,
+h3 {
   font-size: 1rem;
 }
 
@@ -51,6 +53,11 @@ h2 {
 
 .muted {
   color: var(--muted);
+}
+
+/* One bank account's checks under the next one's. */
+.account {
+  margin-top: calc(var(--gap) * 2);
 }
 
 .rows {

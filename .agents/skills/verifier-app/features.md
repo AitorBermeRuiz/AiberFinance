@@ -46,6 +46,12 @@ Code: `web/src/screens/upload-statement/`; the service's `statements.py`, `state
 
 The owner picks one or several files in «Ficheros del banco». The list «Subidos ahora» says, per file, «Subido … a Openbank: N líneas leídas, …, N juntadas y N movimientos nuevos.» or why it was refused; «Extractos subidos» lists every file with its account and «hasta el <día>». A line joins a captured purchase of the same amount within three days of the day its text carries; a line that joins nothing becomes a movement, source statement, classified as a notice's (merchant, Bizum contact and memo, transfer memo, direct debit creditor read from Openbank's text; an unknown shape keeps the whole text), pending in Bandeja unless a rule confirms it; the same file again adds no line and no movement. A made-up Openbank file is built in `an-openbank-statement-is-uploaded-and-joins-its-purchase`; an upload is undone from «Cambios recientes» in Bandeja, and one whose lines a later upload holds is refused (`a-statement-uploaded-twice-adds-nothing-and-is-undone`).
 
+## Cuadre
+
+Code: `web/src/screens/reconciliation/`; the service's `reconciliation.py` and `store/reconciliation.py`.
+
+The picker «Mes» starts at last month. Per bank account (not Efectivo, Inversiones nor cards), a status «Cuadrado» or «Sin cuadrar», the four checks with Sí or No, the missing stretches («Falta un tramo entre …») and the lists «Líneas sin movimiento» and «Movimientos sin línea». The demo store holds an Openbank statement of every debit card purchase of the complete months since the account started: last month is squared for Openbank unless another upload broke the balance chain, this month is not, and CaixaBank never is. Flow pinned by `a-month-that-is-not-squared-says-what-is-missing`.
+
 ## Apuntar un movimiento (the + button)
 
 Code: `web/src/screens/new-movement/`, `web/src/format/`; the service's `movements.py` and `store/movements.py`.
