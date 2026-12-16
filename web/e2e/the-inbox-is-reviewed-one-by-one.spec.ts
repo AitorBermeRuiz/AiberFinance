@@ -11,8 +11,11 @@ async function swipe(page: Page, dx: number | "past the edge") {
   if (!box) throw new Error("no card to swipe");
   const y = box.y + 40;
   const x = box.x + box.width / 2;
-  // Past the edge: released outside the card, as a long natural swipe is.
-  const across = dx === "past the edge" ? box.width / 2 + 20 : dx;
+  // Past the edge: released outside the card, as a long natural swipe is, yet on the screen:
+  // a release beyond the viewport reached the card on one CI run and not on the next.
+  const screenWidth = page.viewportSize()?.width ?? box.x + box.width + 20;
+  const across =
+    dx === "past the edge" ? Math.min(box.x + box.width + 12, screenWidth - 2) - x : dx;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + across / 2, y + 2, { steps: 6 });
