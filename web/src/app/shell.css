@@ -55,6 +55,11 @@ h3 {
   color: var(--muted);
 }
 
+/* One bank account's checks under the next one's. */
+.account {
+  margin-top: calc(var(--gap) * 2);
+}
+
 .rows {
   list-style: none;
   margin: var(--gap) 0 0;

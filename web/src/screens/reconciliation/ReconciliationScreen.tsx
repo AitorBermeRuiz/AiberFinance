@@ -53,7 +53,7 @@ function AccountChecks({ account }: { account: Account }) {
     ["Los extractos llegan al 5 del mes siguiente", account.uploads_reach_the_5th],
   ] as const;
   return (
-    <section aria-label={account.account}>
+    <section className="account" aria-label={account.account}>
       <h2>{account.account}</h2>
       <p role="status">{account.squared ? "Cuadrado" : "Sin cuadrar"}</p>
       <ul className="rows" aria-label={`Comprobaciones de ${account.account}`}>
