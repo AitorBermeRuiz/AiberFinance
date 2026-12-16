@@ -255,8 +255,7 @@ def _create(
     )
 
     made = row["movement"]
-    # Proposed before the upload when it could tell, so the AI is not asked while
-    # every other write waits.
+    # Proposed before the upload when the caller could.
     proposal = row.get("proposal") or propose(_Transaction(connection), row)
     movement_id = insert_movement(
         connection,

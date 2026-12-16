@@ -248,3 +248,24 @@ def test_undoing_an_upload_puts_back_a_payment_its_new_expenses_each_searched_ag
     assert api.post(f"/api/changes/{imported['change_id']}/undo").status_code == 200
 
     assert api.get(f"/api/movements/{payment}").json() == before
+
+
+def test_a_payment_line_can_pay_back_an_expense_line_of_the_same_file(
+    api: TestClient, ai: FakeAI
+) -> None:
+    # The AI takes every payment for the refund of the latest expense it is shown.
+    ai.propose_refund = lambda question: (  # type: ignore[method-assign]
+        [(question.expenses[0].id, question.amount_cents)] if question.expenses else []
+    )
+    bizum = (
+        "05/11/2026",
+        "05/11/2026",
+        "BIZUM DE LUIS M P CONCEPTO Mitad",
+        "3,61",
+        "4,47",
+    )
+    expense, payment = created(
+        api, bizum, line("CARGO POR SERVICIO EJEMPLO", "-7,25", "0,86")
+    )
+
+    assert [s["refund_of"] for s in payment["splits"]] == [expense["id"]]

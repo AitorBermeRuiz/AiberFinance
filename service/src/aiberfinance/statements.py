@@ -106,8 +106,12 @@ def _upload(
     account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
     bank = template["definition"]["bank"]
     lines = [_line(store, bank, account_id, line) for line in read.lines]
+    # An expense's proposal reads only what was confirmed before: it is made before the
+    # upload, so no write waits on the AI for it. A payment's reads the expenses
+    # before it, those of this file too: it is made in the upload, oldest first.
     for n in store.lines_to_create(account_id, lines):
-        lines[n]["proposal"] = _propose(store, lines[n], ai=ai)
+        if lines[n]["amount_cents"] < 0:
+            lines[n]["proposal"] = _propose(store, lines[n], ai=ai)
     change_id, counted = store.import_statement(
         account_id=account_id,
         template_id=template["id"],
