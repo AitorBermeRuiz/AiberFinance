@@ -147,6 +147,102 @@ def propose_transfer(
     return side, cursor.lastrowid
 
 
+def insert_movement(
+    connection: sqlite3.Connection,
+    *,
+    account_id: int,
+    card_id: int | None,
+    day: date,
+    time: str | None,
+    amount_cents: int,
+    source: str,
+    merchant: str | None = None,
+    contact: str | None = None,
+    memo: str | None = None,
+    category: str | None,
+    refund_of: int | None = None,
+    parts: list[tuple[int | None, int]] | None = None,
+    basis: str | None,
+    rule_id: int | None = None,
+    asset_id: int | None = None,
+    ai: str | None = None,
+    ai_parts: list[tuple[int | None, int]] | None = None,
+    other_account_id: int | None = None,
+    status: str,
+    created_at: datetime,
+) -> int:
+    """Store a movement with its one split: an expense in an expense category when
+    money goes out (amount_cents < 0), an income in an income category when it
+    comes in, or, given refund_of instead of a category, the refund of that
+    expense. parts, for money in, are its splits instead: (expense id, cents)
+    each, or (None, cents) of income in category. basis says why the code
+    proposed it, and the splits are logged as its proposal, with the rule that
+    classified it if any; None for history entered without one. asset_id is the
+    asset of its income, rent. The proposal is
+    the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
+    the code's proposal, and ai_parts the AI's parts of money in beside it, as
+    parts are, (None, cents) in Otros ingresos: each logged as proposals of their
+    own. other_account_id, given, makes it a proposed transfer with that account
+    instead: no splits, and its other side created."""
+    kind = "expense" if amount_cents < 0 else "income"
+    cursor = connection.execute(
+        "INSERT INTO movement (account_id, date, time, amount_cents, card_id, "
+        "source, merchant, contact, memo, status, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            account_id,
+            day.isoformat(),
+            time,
+            amount_cents,
+            card_id,
+            source,
+            merchant,
+            contact,
+            memo,
+            status,
+            created_at.strftime("%Y-%m-%d %H:%M"),
+        ),
+    )
+    movement_id = cursor.lastrowid
+    assert movement_id is not None
+    created = created_at.strftime("%Y-%m-%d %H:%M")
+    if other_account_id is not None:
+        assert basis is not None  # a proposed transfer always says why
+        propose_transfer(
+            connection,
+            movement_id,
+            other_account_id,
+            basis,
+            amount_cents,
+            created,
+        )
+    else:
+        split = write_splits(
+            connection,
+            movement_id,
+            kind,
+            category,
+            refund_of,
+            parts,
+            amount_cents,
+            asset_id,
+        )
+    if basis is not None and other_account_id is None:
+        author = "ai" if basis in AI_BASES else "code"
+        log_proposal(connection, movement_id, author, basis, rule_id, created)
+    if ai is not None:
+        connection.execute(
+            "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
+            "kind, category_id, created_at) "
+            "SELECT s.movement_id, 'ai', 'ai', s.amount_cents, s.kind, k.id, ? "
+            "FROM split s JOIN category k ON k.name = ? AND k.kind = s.kind "
+            "WHERE s.id = ?",
+            (created, ai, split.lastrowid),
+        )
+    log_alternative(connection, movement_id, ai_parts, created)
+    return movement_id
+
+
 class MovementsStore(StoreBase):
     def add_movement(
         self,
@@ -173,77 +269,33 @@ class MovementsStore(StoreBase):
         created_at: datetime,
         then: Callable[[sqlite3.Connection, int], object] | None = None,
     ) -> int:
-        """Store a movement with its one split: an expense in an expense category when
-        money goes out (amount_cents < 0), an income in an income category when it
-        comes in, or, given refund_of instead of a category, the refund of that
-        expense. parts, for money in, are its splits instead: (expense id, cents)
-        each, or (None, cents) of income in category. basis says why the code
-        proposed it, and the splits are logged as its proposal, with the rule that
-        classified it if any; None for history entered without one. asset_id is the
-        asset of its income, rent. The proposal is
-        the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
-        the code's proposal, and ai_parts the AI's parts of money in beside it, as
-        parts are, (None, cents) in Otros ingresos: each logged as proposals of their
-        own. other_account_id, given, makes it a proposed transfer with that account
-        instead: no splits, and its other side created. then, given, writes more on the connection with the movement's id, in
-        its transaction: kept with it or neither."""
-        kind = "expense" if amount_cents < 0 else "income"
-        with self._connect() as connection, connection:  # the second commits both rows
-            cursor = connection.execute(
-                "INSERT INTO movement (account_id, date, time, amount_cents, card_id, "
-                "source, merchant, contact, memo, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    account_id,
-                    day.isoformat(),
-                    time,
-                    amount_cents,
-                    card_id,
-                    source,
-                    merchant,
-                    contact,
-                    memo,
-                    status,
-                    created_at.strftime("%Y-%m-%d %H:%M"),
-                ),
+        """Store a movement as insert_movement does, in a transaction of its own. then,
+        given, writes more on the connection with the movement's id, in its
+        transaction: kept with it or neither."""
+        with self._connect() as connection, connection:  # the second commits all
+            movement_id = insert_movement(
+                connection,
+                account_id=account_id,
+                card_id=card_id,
+                day=day,
+                time=time,
+                amount_cents=amount_cents,
+                source=source,
+                merchant=merchant,
+                contact=contact,
+                memo=memo,
+                category=category,
+                refund_of=refund_of,
+                parts=parts,
+                basis=basis,
+                rule_id=rule_id,
+                asset_id=asset_id,
+                ai=ai,
+                ai_parts=ai_parts,
+                other_account_id=other_account_id,
+                status=status,
+                created_at=created_at,
             )
-            movement_id = cursor.lastrowid
-            assert movement_id is not None
-            created = created_at.strftime("%Y-%m-%d %H:%M")
-            if other_account_id is not None:
-                assert basis is not None  # a proposed transfer always says why
-                propose_transfer(
-                    connection,
-                    movement_id,
-                    other_account_id,
-                    basis,
-                    amount_cents,
-                    created,
-                )
-            else:
-                split = write_splits(
-                    connection,
-                    movement_id,
-                    kind,
-                    category,
-                    refund_of,
-                    parts,
-                    amount_cents,
-                    asset_id,
-                )
-            if basis is not None and other_account_id is None:
-                author = "ai" if basis in AI_BASES else "code"
-                log_proposal(connection, movement_id, author, basis, rule_id, created)
-            if ai is not None:
-                connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
-                    "kind, category_id, created_at) "
-                    "SELECT s.movement_id, 'ai', 'ai', s.amount_cents, s.kind, k.id, ? "
-                    "FROM split s JOIN category k ON k.name = ? AND k.kind = s.kind "
-                    "WHERE s.id = ?",
-                    (created, ai, split.lastrowid),
-                )
-            log_alternative(connection, movement_id, ai_parts, created)
             if then is not None:
                 then(connection, movement_id)
             return movement_id
