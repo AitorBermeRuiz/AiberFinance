@@ -199,7 +199,10 @@ def clock() -> Clock:
 
 
 def demo_app(
-    store_path: Path, ai: AI | None = None, clock: Clock | None = None
+    store_path: Path,
+    ai: AI | None = None,
+    clock: Clock | None = None,
+    owner_name: str = "",
 ) -> FastAPI:
     """The service every test drives: the demo's start-up data and a clock that moves
     only when the test moves it."""
@@ -210,6 +213,7 @@ def demo_app(
         startup_data=DEMO_STARTUP_DATA,
         now=lambda: moved.now,
         ai=ai,
+        owner_name=owner_name,
     )
 
 

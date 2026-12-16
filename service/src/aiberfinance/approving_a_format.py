@@ -65,6 +65,7 @@ def accept_format(
     chosen: ChosenAccount,
     now: datetime,
     ai: AI | None,
+    owner_name: str = "",
 ) -> UploadAnswer:
     """Save the template for the account, creating it when asked, and upload the file."""
     waiting = previews.get(preview_id)
@@ -112,4 +113,6 @@ def accept_format(
     file = StatementFile(
         name=waiting.file_name, content=base64.b64encode(waiting.content)
     )
-    return upload_statements(store, StatementUpload(files=[file]), now, ai, previews)
+    return upload_statements(
+        store, StatementUpload(files=[file]), now, ai, previews, owner_name
+    )

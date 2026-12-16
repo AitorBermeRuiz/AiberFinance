@@ -144,9 +144,11 @@ def create_app(
     startup_data: Path | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(MADRID),
     ai: AI | None = None,
+    owner_name: str = "",
 ) -> FastAPI:
     """startup_data fills a new store; now is the clock, replaced by tests; ai is the
-    external AI, none to propose without it."""
+    external AI, none to propose without it; owner_name is the owner's, to tell the
+    statement lines that name them."""
     store = Store(store_path)
     recent_notices = RecentNotices()
     previews = StatementPreviews()
@@ -301,13 +303,13 @@ def create_app(
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:
         """Each file's content in base64; each is answered on its own, in order."""
-        return upload_statements(store, files, now(), ai, previews)
+        return upload_statements(store, files, now(), ai, previews, owner_name)
 
     @app.post("/api/statements/previews/{preview_id}/accept")
     def accept_preview(preview_id: Id, chosen: ChosenAccount) -> UploadAnswer:
         """Save the template the AI proposed for a file, and upload it to the account
         chosen: the one suggested, created now, or an existing one."""
-        return accept_format(store, previews, preview_id, chosen, now(), ai)
+        return accept_format(store, previews, preview_id, chosen, now(), ai, owner_name)
 
     @app.put("/api/statement-lines/{line_id}/kind")
     def mark_statement_line(line_id: Id, marked: LineKind) -> Change:
@@ -352,7 +354,8 @@ def create_app(
 def app_from_env(*, ai: AI | None = None) -> FastAPI:
     """Entry point for `uvicorn --factory`. AIBERFINANCE_STORE is the store path,
     AIBERFINANCE_CAPTURE_TOKEN the capture token (required) and
-    AIBERFINANCE_STARTUP_DATA the start-up data for a new store (optional). ai is the
+    AIBERFINANCE_STARTUP_DATA the start-up data for a new store and AIBERFINANCE_OWNER_NAME
+    the owner's name as their bank writes it (both optional). ai is the
     external AI, for a factory that has one; else the configured one (ai_from_env)."""
     token = os.environ.get("AIBERFINANCE_CAPTURE_TOKEN", "")
     if not token:
@@ -365,4 +368,5 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
         capture_token=token,
         startup_data=Path(startup) if startup else None,
         ai=ai,
+        owner_name=os.environ.get("AIBERFINANCE_OWNER_NAME", ""),
     )

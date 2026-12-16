@@ -15,6 +15,7 @@ from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import propose_again
 from aiberfinance.openbank_lines import LineShape
+from aiberfinance.own_transfers import propose_own_transfer
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.statement_formats import (
     NeedsReviewFile,
@@ -82,11 +83,15 @@ def upload_statements(
     now: datetime,
     ai: AI | None = None,
     previews: StatementPreviews | None = None,
+    owner_name: str = "",
 ) -> UploadAnswer:
     """Each file on its own: one that cannot be taken leaves the others taken. A file of
-    no known format is put to the AI, and answers a preview to approve."""
+    no known format is put to the AI, and answers a preview to approve. owner_name: a
+    line that names the owner is a transfer, not an expense."""
     return UploadAnswer(
-        files=[_upload(store, file, now, ai, previews) for file in upload.files]
+        files=[
+            _upload(store, file, now, ai, previews, owner_name) for file in upload.files
+        ]
     )
 
 
@@ -106,6 +111,7 @@ def _upload(
     now: datetime,
     ai: AI | None,
     previews: StatementPreviews | None,
+    owner_name: str = "",
 ) -> ImportedFile | RefusedFile | NeedsReviewFile:
     file_name = trim(file.name) or "extracto"
 
@@ -155,7 +161,7 @@ def _upload(
         lines=lines,
         summary=lambda counted: _summary(file_name, account, counted),
         changed_at=now,
-        propose=partial(_propose, ai=answers),
+        propose=partial(_propose, ai=answers, owner_name=owner_name),
         propose_payment=partial(propose_again, ai=answers),
         names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
         card={"card_id": card_id, **(read.figures or {})} if card_id else None,
@@ -210,9 +216,14 @@ def _line(
     }
 
 
-def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
-    """As a notice's movement is proposed: an expense, or an incoming payment."""
+def _propose(
+    store: Store, line: dict[str, Any], *, ai: AI | None, owner_name: str = ""
+) -> Proposal:
+    """As a notice's movement is proposed: an expense, or an incoming payment, unless it
+    names the owner: then a transfer."""
     made = line["movement"]
+    if own := propose_own_transfer(store, line, owner_name):
+        return own
     if line["amount_cents"] < 0:
         return propose_expense(
             store,

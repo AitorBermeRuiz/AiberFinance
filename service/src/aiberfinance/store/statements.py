@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from aiberfinance.store.accounts import card_for_line
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _log_change
+from aiberfinance.store.changes import _log_change, _rows_of
 from aiberfinance.store.incoming_rules import Proposed
 from aiberfinance.store.movements import insert_movement
 from aiberfinance.store.rules import confirm_by_rule
@@ -24,6 +24,8 @@ class LineProposed(Proposed, Protocol):
 
     @property
     def ai(self) -> str | None: ...
+    @property
+    def pair_with(self) -> int | None: ...
 
 
 # Whether the line (its merchant and contact) names the movement (a row).
@@ -177,6 +179,7 @@ class StatementsStore(StoreBase):
                 )
                 for line_id, row in unjoined
             ]
+            _settle_transfers(connection, [m["id"] for m in joined] + created, searched)
             counted = LinesCounted(
                 read=len(lines),
                 already_uploaded=len(already),
@@ -344,7 +347,11 @@ def _create(
     connection.execute(
         "UPDATE statement_line SET movement_id = ? WHERE id = ?", (movement_id, line_id)
     )
-    if row["amount_cents"] < 0:
+    if proposal.pair_with is not None:
+        _pair_with_existing(connection, movement_id, proposal.pair_with, searched)
+    elif proposal.other_account_id is not None:  # a transfer expects and pays no refund
+        pass
+    elif row["amount_cents"] < 0:
         payments = waiting_payments(connection, movement_id)
         search_again(connection, payments, propose_payment, changed_at, searched)
     else:
@@ -354,11 +361,73 @@ def _create(
     return movement_id
 
 
+def _pair_with_existing(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    other_id: int,
+    taken: dict[str, list[dict[str, Any]]],
+) -> None:
+    """The line's movement, proposed as a transfer, and a movement of the other bank that
+    has its own line are the two sides of one transfer: the side created for the first
+    goes, the second stops being an expense or an income and both are confirmed (each has
+    its line). What the second was is logged in taken, for undo."""
+    for table, rows in _rows_of(connection, other_id).items():
+        taken[table] += rows
+    (side,) = connection.execute(
+        "SELECT pair_id FROM movement WHERE id = ?", (movement_id,)
+    ).fetchone()
+    connection.execute(
+        "UPDATE movement SET pair_id = NULL WHERE id = ?", (movement_id,)
+    )
+    connection.execute("DELETE FROM movement WHERE id = ?", (side,))
+    connection.execute("DELETE FROM split WHERE movement_id = ?", (other_id,))
+    connection.execute("DELETE FROM proposal WHERE movement_id = ?", (other_id,))
+    connection.execute(
+        "UPDATE movement SET pair_id = ?, status = 'confirmed' WHERE id = ?",
+        (other_id, movement_id),
+    )
+    connection.execute(
+        "UPDATE movement SET pair_id = ?, status = 'confirmed' WHERE id = ?",
+        (movement_id, other_id),
+    )
+
+
+def _settle_transfers(
+    connection: sqlite3.Connection,
+    movement_ids: list[int],
+    taken: dict[str, list[dict[str, Any]]],
+) -> None:
+    """Confirm the transfers of these movements whose two sides both have a line: the
+    statements settle what a notice cannot say. Each side as it was goes in taken."""
+    sides = connection.execute(
+        """
+        SELECT m.id, m.pair_id FROM movement m JOIN movement p ON p.id = m.pair_id
+         WHERE m.id IN (SELECT value FROM json_each(?))
+           AND 'pending' IN (m.status, p.status)
+           AND EXISTS (SELECT 1 FROM statement_line l WHERE l.movement_id = m.id)
+           AND EXISTS (SELECT 1 FROM statement_line l WHERE l.movement_id = p.id)
+        """,
+        (json.dumps(movement_ids),),
+    ).fetchall()
+    for pair in sides:
+        for side in pair:
+            taken["movement"].append(
+                dict(
+                    connection.execute(
+                        "SELECT * FROM movement WHERE id = ?", (side,)
+                    ).fetchone()
+                )
+            )
+            connection.execute(
+                "UPDATE movement SET status = 'confirmed' WHERE id = ?", (side,)
+            )
+
+
 def _pairs(connection: sqlite3.Connection, movement_ids: list[int]) -> list[tuple[int]]:
     """The other sides created for those of the movements proposed as transfers."""
     return connection.execute(
-        "SELECT pair_id FROM movement WHERE pair_id IS NOT NULL "
-        "AND id IN (SELECT value FROM json_each(?))",
+        "SELECT m.pair_id FROM movement m JOIN movement p ON p.id = m.pair_id "
+        "WHERE p.source = 'created' AND m.id IN (SELECT value FROM json_each(?))",
         (json.dumps(movement_ids),),
     ).fetchall()
 

@@ -8,6 +8,7 @@ from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.movements import MovementsStore
+from aiberfinance.store.own_transfers import OwnTransfersStore
 from aiberfinance.store.pay_back import PayBackStore
 from aiberfinance.store.reconciliation import ReconciliationStore
 from aiberfinance.store.removals import RemovalsStore
@@ -27,6 +28,7 @@ class Store(
     ChangesStore,
     CorrectionsStore,
     MovementsStore,
+    OwnTransfersStore,
     PayBackStore,
     ReconciliationStore,
     RemovalsStore,
