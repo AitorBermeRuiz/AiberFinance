@@ -128,6 +128,7 @@ button {
 
 nav {
   display: flex;
+  flex-wrap: wrap; /* five screens are wider than an iPhone */
   gap: 8px;
   margin-top: var(--gap);
 }

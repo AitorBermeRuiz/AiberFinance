@@ -85,6 +85,13 @@ from aiberfinance.same_as import (
     not_same,
     same_as,
 )
+from aiberfinance.statements import (
+    Statements,
+    StatementUpload,
+    UploadAnswer,
+    read_statements,
+    upload_statements,
+)
 from aiberfinance.store import Store
 
 # The public door: everything under it requires the token header, so a new capture
@@ -276,6 +283,15 @@ def create_app(
     @app.delete("/api/rules/{rule_id}")
     def remove_rule(rule_id: Id) -> Change:
         return delete_rule(store, rule_id, now())
+
+    @app.post("/api/statements")
+    def upload(files: StatementUpload) -> UploadAnswer:
+        """Each file's content in base64; each is answered on its own, in order."""
+        return upload_statements(store, files, now())
+
+    @app.get("/api/statements")
+    def get_statements() -> Statements:
+        return read_statements(store)
 
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:
