@@ -43,12 +43,16 @@ class RemovalsStore(StoreBase):
         summary: Callable[[dict[str, Any]], str],
         changed_at: datetime,
         redirect: Redirect,
-    ) -> tuple[int, str] | Literal["no_line", "not_normal", "no_card", "not_its_own"]:
+    ) -> (
+        tuple[int, str]
+        | Literal["no_line", "not_normal", "no_card", "not_its_own", "paired"]
+    ):
         """Mark a line as the settlement of the account's credit card or the top-up of
         its virtual card, and delete the movement the line created, in one undoable
         change; its id and its summary (summary says it from the line). Refused when
         there is no such line, it is marked already, the account has no one card of
-        that kind, or it is joined to a movement it did not create."""
+        that kind, or it is joined to a movement it did not create or to a transfer
+        with another bank's movement."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -69,6 +73,8 @@ class RemovalsStore(StoreBase):
                 ).fetchone()[0]
                 if source != "statement":
                     return "not_its_own"
+                if pairs_a_real_movement(connection, line["movement_id"]):
+                    return "paired"
                 before = (
                     remove_movement(
                         connection, line["movement_id"], changed_at, redirect
@@ -130,6 +136,19 @@ class RemovalsStore(StoreBase):
                 before["statement_line"] = _lines_joined_to(connection, pair["id"])
                 connection.execute("DELETE FROM movement WHERE id = ?", (pair["id"],))
             return _log_change(connection, "transfer", summary, before, changed_at)
+
+
+def pairs_a_real_movement(connection: sqlite3.Connection, movement_id: int) -> bool:
+    """Whether the movement is a transfer side whose other side is another bank's real
+    movement, not one created for it: removing it would take that one too."""
+    return (
+        connection.execute(
+            "SELECT 1 FROM movement m JOIN movement p ON p.id = m.pair_id "
+            "WHERE m.id = ? AND p.source <> 'created'",
+            (movement_id,),
+        ).fetchone()
+        is not None
+    )
 
 
 def remove_movement(

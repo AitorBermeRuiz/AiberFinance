@@ -312,6 +312,7 @@ class JoinByHand(BaseModel):
 _NOT_JOINED = {
     "has_line": "Ese movimiento ya está juntado con una línea del extracto.",
     "line_taken": "Esa línea del extracto ya está juntada con otro movimiento.",
+    "paired": "Esa línea es una transferencia con un movimiento de otro banco, que se borraría con ella.",
     "mismatch": "Esa línea del extracto es de otra cuenta o va en la otra dirección.",
     "amount": "Ese movimiento solo se junta con una línea de su mismo importe.",
 }

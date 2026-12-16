@@ -38,6 +38,7 @@ _NAMES = {
 _REFUSALS = {
     "not_normal": "Esa línea ya está marcada como liquidación o como carga.",
     "no_card": "La cuenta de esa línea no tiene una sola tarjeta de esa clase.",
+    "paired": "Esa línea es una transferencia con un movimiento de otro banco, que se borraría con ella.",
     "not_its_own": (
         "Esa línea está junta con un movimiento que no creó ella: sepárala antes."
     ),
