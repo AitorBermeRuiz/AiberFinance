@@ -1,9 +1,11 @@
 """Statement reading (ADR 0005): a file is read with a statement template, which says
 which column holds each datum and how dates and amounts are written. What comes after
 works on read lines and does not depend on the bank. Only tables are read: HTML tables
-and binary Excel sheets (.xls).
+binary Excel sheets (.xls) and CSV.
 """
 
+import csv
+import io
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -43,11 +45,7 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
     """The file read with the template; None when it is not of that template. Raises
     UnreadableLine, with a Spanish sentence, for a line that cannot be read: a file is
     taken whole or not at all."""
-    table = (
-        _html_table(content, template)
-        if template["table"] == "html"
-        else _xls_table(content, template)
-    )
+    table = _TABLES[template["table"]](content, template)
     if table is None:
         return None
     columns: dict[str, str] = template["columns"]
@@ -174,6 +172,62 @@ def _xls_text(cell: Any, datemode: int, template: dict[str, Any]) -> str:
     if cell.ctype == xlrd.XL_CELL_NUMBER:
         return f"{cell.value:.2f}".replace(".", template["decimal_mark"])
     return str(cell.value)
+
+
+def _csv_table(content: bytes, template: dict[str, Any]) -> _Table | None:
+    if b"\0" in content:  # a binary file is no text
+        return None
+    text = content.decode(template["encoding"], errors="replace")
+    reader = csv.reader(io.StringIO(text), delimiter=template["delimiter"])
+    return _Table(list(reader), "")
+
+
+_TABLES = {"html": _html_table, "xls": _xls_table, "csv": _csv_table}
+
+
+@dataclass(frozen=True)
+class Sample:
+    """What a file no template reads looks like: how a template would open it, and its
+    first rows as text."""
+
+    table: str  # 'html', 'xls' or 'csv'
+    encoding: str | None
+    delimiter: str | None
+    rows: list[list[str]]
+
+
+def sample(content: bytes, rows: int = 12) -> Sample | None:
+    """How the file opens as a table and its first rows; None when it is none: no
+    two rows of two columns. A date cell is written yyyy-mm-dd and a number with a
+    point."""
+    if content.startswith(_EXCEL):
+        found = _xls_table(content, {"date_format": "%Y-%m-%d", "decimal_mark": "."})
+        opened = Sample("xls", None, None, found.rows if found else [])
+    elif re.search(rb"<table", content, re.IGNORECASE):
+        encoding = _text_encoding(content)
+        opened = Sample(
+            "html", encoding, None, _html_table(content, {"encoding": encoding}).rows
+        )
+    elif b"\0" not in content:
+        encoding = _text_encoding(content)
+        head = content.decode(encoding, errors="replace").splitlines()[:10]
+        delimiter = max(";,\t", key=lambda mark: sum(line.count(mark) for line in head))
+        found = _csv_table(content, {"encoding": encoding, "delimiter": delimiter})
+        opened = Sample("csv", encoding, delimiter, found.rows if found else [])
+    else:
+        return None
+    opened.rows[:] = [[cell.strip() for cell in row] for row in opened.rows[:rows]]
+    nonempty = [row for row in opened.rows if sum(bool(cell) for cell in row) >= 2]
+    return opened if len(nonempty) >= 2 else None
+
+
+def _text_encoding(content: bytes) -> str:
+    """utf-8 when the text is, else iso-8859-1, which any bytes are."""
+    try:
+        content.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        return "iso-8859-1"
 
 
 class _HtmlTable(HTMLParser):

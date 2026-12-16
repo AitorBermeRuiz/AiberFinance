@@ -26,6 +26,11 @@ from aiberfinance.movements import (
 from aiberfinance.openbank_lines import LineShape
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.same_as import CannotJoin
+from aiberfinance.statement_formats import (
+    NeedsReviewFile,
+    StatementPreviews,
+    propose_format,
+)
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
@@ -84,7 +89,11 @@ class RefusedFile(BaseModel):
 
 
 class UploadAnswer(BaseModel):
-    files: list[Annotated[ImportedFile | RefusedFile, Field(discriminator="outcome")]]
+    files: list[
+        Annotated[
+            ImportedFile | RefusedFile | NeedsReviewFile, Field(discriminator="outcome")
+        ]
+    ]
 
 
 class UploadedStatement(BaseModel):
@@ -100,10 +109,17 @@ class Statements(BaseModel):
 
 
 def upload_statements(
-    store: Store, upload: StatementUpload, now: datetime, ai: AI | None = None
+    store: Store,
+    upload: StatementUpload,
+    now: datetime,
+    ai: AI | None = None,
+    previews: StatementPreviews | None = None,
 ) -> UploadAnswer:
-    """Each file on its own: one that cannot be taken leaves the others taken."""
-    return UploadAnswer(files=[_upload(store, file, now, ai) for file in upload.files])
+    """Each file on its own: one that cannot be taken leaves the others taken. A file of
+    no known format is put to the AI, and answers a preview to approve."""
+    return UploadAnswer(
+        files=[_upload(store, file, now, ai, previews) for file in upload.files]
+    )
 
 
 # The banks whose line shapes are read: each module's read_line and names_it.
@@ -117,8 +133,12 @@ def read_statements(store: Store) -> Statements:
 
 
 def _upload(
-    store: Store, file: StatementFile, now: datetime, ai: AI | None
-) -> ImportedFile | RefusedFile:
+    store: Store,
+    file: StatementFile,
+    now: datetime,
+    ai: AI | None,
+    previews: StatementPreviews | None,
+) -> ImportedFile | RefusedFile | NeedsReviewFile:
     file_name = trim(file.name) or "extracto"
 
     def refused(detail: str) -> RefusedFile:
@@ -132,6 +152,10 @@ def _upload(
         if read is not None:
             break
     else:
+        if previews is not None and (
+            preview := propose_format(file_name, file.content, ai, previews)
+        ):
+            return preview
         return refused(
             "No se reconoce este fichero como un extracto de un banco conocido."
         )
@@ -171,7 +195,9 @@ def _upload(
     )
     spent_before = _spent(store, months)
     change_id, counted = _answered_first(upload, answers, ai)
-    opened = _stretches(store, account_id) - missing_before
+    # A file with no new line changed nothing: what others wrote meanwhile is not its.
+    added = counted.read > counted.already_uploaded
+    opened = _stretches(store, account_id) - missing_before if added else Counter()
     return ImportedFile(
         file_name=file_name,
         outcome="imported",
@@ -182,7 +208,7 @@ def _upload(
         lines_joined=counted.joined,
         movements_created=counted.created,
         lines_corrected=counted.corrected,
-        categories_changed=_changed(store, months, spent_before),
+        categories_changed=_changed(store, months, spent_before) if added else [],
         warning=" ".join(
             f"Falta un tramo del extracto entre el {_written(after)} y el "
             f"{_written(before)}: sube el fichero que lo cubre."

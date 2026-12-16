@@ -18,7 +18,12 @@ from conftest import (
 )
 from fastapi.testclient import TestClient
 
-from aiberfinance.ai import ExpenseQuestion, RefundQuestion
+from aiberfinance.ai import (
+    ExpenseQuestion,
+    RefundQuestion,
+    TemplateProposal,
+    TemplateQuestion,
+)
 
 Capture = Callable[..., httpx2.Response]
 MERCHANT = "SUPERMERCADO EJEMPLO ES"
@@ -263,6 +268,12 @@ class SilentAI:
         return "Ocio"
 
     def propose_refund(self, question: RefundQuestion) -> list[tuple[int, int]] | None:
+        self.released.wait()
+        return None
+
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
         self.released.wait()
         return None
 
