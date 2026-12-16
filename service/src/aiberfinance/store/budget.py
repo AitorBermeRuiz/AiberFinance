@@ -40,3 +40,26 @@ class BudgetStore(StoreBase):
                 {"month": month},
             )
             return [dict(row) for row in rows]
+
+    def month_totals(self, month: str) -> tuple[int, int]:
+        """What the personal expenses dated in this month ('YYYY-MM') cost once their
+        refunds are taken off, and the income dated in it without rent: pending or
+        confirmed, both. A category pointing to an asset, or counting in nothing, is
+        left out, and a transfer has no splits. The asset's result is not added yet:
+        assets come in a later milestone."""
+        with self._connect() as connection:
+            [expenses, income] = connection.execute(
+                f"""
+                SELECT ifnull(sum(CASE WHEN s.kind = 'expense'
+                                       THEN s.amount_cents - {REFUNDED} END), 0),
+                       ifnull(sum(CASE WHEN s.kind = 'income' AND s.asset_id IS NULL
+                                       THEN s.amount_cents END), 0)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                """,
+                {"month": month},
+            ).fetchone()
+            return expenses, income

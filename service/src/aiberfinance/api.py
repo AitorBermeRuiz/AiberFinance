@@ -199,7 +199,7 @@ def create_app(
 
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
-        return read_inbox(store)
+        return read_inbox(store, now().strftime("%Y-%m"))
 
     @app.get("/api/movements/{movement_id}")
     def get_movement(movement_id: Id) -> Movement:
