@@ -87,10 +87,13 @@ from aiberfinance.same_as import (
     same_as,
 )
 from aiberfinance.statements import (
+    NotJoined,
+    Separated,
     Statements,
     StatementUpload,
     UploadAnswer,
     read_statements,
+    separate,
     upload_statements,
 )
 from aiberfinance.store import Store
@@ -110,6 +113,7 @@ REFUSALS: dict[type[Exception], int] = {
     NotPending: 409,
     NoQuestion: 409,
     CannotJoin: 409,
+    NotJoined: 409,
     CannotChoose: 409,
     CannotUndo: 409,
     CannotDelete: 409,
@@ -260,6 +264,11 @@ def create_app(
     @app.put("/api/movements/{movement_id}/expected-refund")
     def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
         return expect_refund(store, movement_id, expected, now())
+
+    @app.post("/api/movements/{movement_id}/unjoin")
+    def unjoin(movement_id: Id) -> Separated:
+        """Separate the movement from the statement line joined to it."""
+        return separate(store, movement_id, now(), ai)
 
     @app.get("/api/changes")
     def get_changes() -> RecentChanges:
