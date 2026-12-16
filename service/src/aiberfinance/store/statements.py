@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
+from aiberfinance.store.accounts import card_for_line
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 from aiberfinance.store.incoming_rules import Proposed
@@ -99,19 +100,30 @@ class StatementsStore(StoreBase):
             # Lines another upload brought: logged so that one is not undone under them.
             already: list[dict[str, Any]] = []
             for position, line in enumerate(lines, start=1):
+                kind = line.get("kind", "normal")
+                for_card = (
+                    card_for_line(connection, account_id, kind)
+                    if kind != "normal"
+                    else None
+                )
                 row = line | {
                     "statement_id": statement_id,
                     "account_id": account_id,
                     "card_id": None,
                     "position": position,
+                    # A settlement or top-up of no card the account has one of is a
+                    # line like any other: the owner marks it by hand.
+                    "kind": kind if for_card else "normal",
+                    "for_card_id": for_card,
                 }
                 # Not joined yet: a movement taken would make a new line look uploaded.
                 cursor = connection.execute(
                     "INSERT INTO statement_line (statement_id, account_id, card_id, "
                     "position, booking_date, value_date, time, text, detail, "
-                    "amount_cents, balance_cents, repeat_no) VALUES (:statement_id, "
-                    ":account_id, :card_id, :position, :booking_date, :value_date, "
-                    "NULL, :text, NULL, :amount_cents, :balance_cents, :repeat_no) "
+                    "amount_cents, balance_cents, repeat_no, kind, for_card_id) "
+                    "VALUES (:statement_id, :account_id, :card_id, :position, "
+                    ":booking_date, :value_date, NULL, :text, NULL, :amount_cents, "
+                    ":balance_cents, :repeat_no, :kind, :for_card_id) "
                     "ON CONFLICT DO NOTHING",
                     row,
                 )
@@ -126,6 +138,8 @@ class StatementsStore(StoreBase):
             unjoined: list[tuple[int, dict[str, Any]]] = []
             refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
             for line_id, row in new:  # all joins first: a created movement joins none
+                if row["kind"] != "normal":  # a settlement or top-up: no movement
+                    continue
                 movement = _join(connection, line_id, row, names_it)
                 if movement is None:
                     unjoined.append((line_id, row))

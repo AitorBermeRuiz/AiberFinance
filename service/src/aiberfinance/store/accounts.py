@@ -39,3 +39,17 @@ class AccountsStore(StoreBase):
                 (bank,),
             ).fetchall()
             return rows[0][0] if len(rows) == 1 else None
+
+
+def card_for_line(
+    connection: sqlite3.Connection, account_id: int, kind: str
+) -> int | None:
+    """The one card a settlement or a top-up line of this account is for: the credit
+    card of a settlement, the virtual card of a top-up. None when the account has none
+    or several, as guessing could settle the wrong card."""
+    card_kind = "credit" if kind == "settlement" else "virtual"
+    rows = connection.execute(
+        "SELECT id FROM card WHERE account_id = ? AND kind = ? LIMIT 2",
+        (account_id, card_kind),
+    ).fetchall()
+    return int(rows[0][0]) if len(rows) == 1 else None
