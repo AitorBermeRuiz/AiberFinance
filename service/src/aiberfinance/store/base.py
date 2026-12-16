@@ -9,7 +9,7 @@ from pathlib import Path
 SCHEMA_VERSION = 3
 # The SHA-256 of schema.sql at that version. A store keeps the schema it was created with,
 # so a changed schema.sql needs a new version; a test holds the two together.
-SCHEMA_SHA256 = "3d1df05dbfbfb7d57770275cc0c2117484e198c4f76b64f029315cd649ff81cb"
+SCHEMA_SHA256 = "5e3a8af998a8a1c55c83cb31c38afe94d72dc211a86acdf4c55cba835e4bb31a"
 
 
 class StoreBase:

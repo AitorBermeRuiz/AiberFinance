@@ -1,7 +1,7 @@
 """Statement reading (ADR 0005): a file is read with a statement template, which says
 which column holds each datum and how dates and amounts are written. What comes after
-works on read lines and does not depend on the bank. Only tables are read; today, HTML
-tables.
+works on read lines and does not depend on the bank. Only tables are read: HTML tables
+and binary Excel sheets (.xls).
 """
 
 import re
@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
 from typing import Any
+
+import xlrd  # type: ignore[import-untyped]
 
 from aiberfinance.bounds import MAX_CENTS
 from aiberfinance.trimming import trim
@@ -41,9 +43,13 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
     """The file read with the template; None when it is not of that template. Raises
     UnreadableLine, with a Spanish sentence, for a line that cannot be read: a file is
     taken whole or not at all."""
-    table = _HtmlTable()
-    table.feed(content.decode(template["encoding"], errors="replace"))
-    table.close()
+    table = (
+        _html_table(content, template)
+        if template["table"] == "html"
+        else _xls_table(content, template)
+    )
+    if table is None:
+        return None
     columns: dict[str, str] = template["columns"]
     header = next(
         (
@@ -62,6 +68,8 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
         cells = {d: row[i].strip() if i < len(row) else "" for d, i in where.items()}
         if not any(cells.values()):  # the bank's closing border row
             continue
+        if more := cells.pop("more_text", ""):  # a second text, kept on its own line
+            cells["text"] += f"\n{more}"
         try:
             lines.append((_line(cells, template), cells["text"]))
         except ValueError:
@@ -76,7 +84,9 @@ def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | 
 
 
 def _covers_until(text: str, template: dict[str, Any]) -> str | None:
-    found = re.search(template["covers_until"], text)
+    # A file may not say when it was downloaded: the upload's day then stands for it.
+    pattern = template.get("covers_until")
+    found = re.search(pattern, text) if pattern else None
     try:
         return _day(found.group(1), template) if found else None
     except ValueError:  # a day that does not exist: as if it were not written
@@ -122,6 +132,48 @@ def _cents(written: str, template: dict[str, Any]) -> int:
     if abs(cents) > MAX_CENTS:
         raise ValueError(f"too large: {written!r}")
     return cents
+
+
+_EXCEL = bytes.fromhex("d0cf11e0a1b11ae1")  # how a binary Excel file starts
+
+
+@dataclass(frozen=True)
+class _Table:
+    rows: list[list[str]]
+    text: str  # the whole file's text, for what is written outside the table
+
+
+def _html_table(content: bytes, template: dict[str, Any]) -> _Table:
+    parser = _HtmlTable()
+    parser.feed(content.decode(template["encoding"], errors="replace"))
+    parser.close()
+    return _Table(parser.rows, parser.text)
+
+
+def _xls_table(content: bytes, template: dict[str, Any]) -> _Table | None:
+    """The first sheet of a binary Excel as the text a bank's table would hold: a date
+    cell as the template writes a date, a number as an amount with its decimal mark.
+    None when the content is no Excel."""
+    if not content.startswith(_EXCEL):
+        return None
+    try:
+        book = xlrd.open_workbook(file_contents=content)
+    except Exception:  # the library raises whatever a damaged file makes it trip on
+        return None
+    rows = [
+        [_xls_text(cell, book.datemode, template) for cell in row]
+        for row in book.sheet_by_index(0).get_rows()
+    ]
+    return _Table(rows, "")
+
+
+def _xls_text(cell: Any, datemode: int, template: dict[str, Any]) -> str:
+    if cell.ctype == xlrd.XL_CELL_DATE:
+        day = xlrd.xldate_as_datetime(cell.value, datemode)
+        return str(day.strftime(template["date_format"]))
+    if cell.ctype == xlrd.XL_CELL_NUMBER:
+        return f"{cell.value:.2f}".replace(".", template["decimal_mark"])
+    return str(cell.value)
 
 
 class _HtmlTable(HTMLParser):
