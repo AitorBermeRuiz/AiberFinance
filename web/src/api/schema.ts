@@ -310,6 +310,27 @@ export interface paths {
         patch: operations["edit_rule_api_rules__rule_id__patch"];
         trace?: never;
     };
+    "/api/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Statements */
+        get: operations["get_statements_api_statements_get"];
+        put?: never;
+        /**
+         * Upload
+         * @description Each file's content in base64; each is answered on its own, in order.
+         */
+        post: operations["upload_api_statements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts": {
         parameters: {
             query?: never;
@@ -542,6 +563,28 @@ export interface components {
             /** Category */
             category?: string | null;
         };
+        /** ImportedFile */
+        ImportedFile: {
+            /** Change Id */
+            change_id: number;
+            /** Summary */
+            summary: string;
+            /** File Name */
+            file_name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "imported";
+            /** Lines Read */
+            lines_read: number;
+            /** Lines Already Uploaded */
+            lines_already_uploaded: number;
+            /** Lines Joined */
+            lines_joined: number;
+            /** Lines Without Movement */
+            lines_without_movement: number;
+        };
         /** Inbox */
         Inbox: {
             /** Count */
@@ -684,6 +727,18 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** RefusedFile */
+        RefusedFile: {
+            /** File Name */
+            file_name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "refused";
+            /** Detail */
+            detail: string;
+        };
         /** Rule */
         Rule: {
             /** Id */
@@ -801,6 +856,26 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** StatementFile */
+        StatementFile: {
+            /** Name */
+            name: string;
+            /**
+             * Content
+             * Format: base64
+             */
+            content: string;
+        };
+        /** StatementUpload */
+        StatementUpload: {
+            /** Files */
+            files: components["schemas"]["StatementFile"][];
+        };
+        /** Statements */
+        Statements: {
+            /** Statements */
+            statements: components["schemas"]["UploadedStatement"][];
+        };
         /** Transfer */
         Transfer: {
             /** Pair Id */
@@ -825,6 +900,24 @@ export interface components {
         TransferChoice: {
             /** Account */
             account: string;
+        };
+        /** UploadAnswer */
+        UploadAnswer: {
+            /** Files */
+            files: (components["schemas"]["ImportedFile"] | components["schemas"]["RefusedFile"])[];
+        };
+        /** UploadedStatement */
+        UploadedStatement: {
+            /** Id */
+            id: number;
+            /** File Name */
+            file_name: string;
+            /** Account */
+            account: string;
+            /** Covers Until */
+            covers_until: string;
+            /** Uploaded At */
+            uploaded_at: string;
         };
     };
     responses: never;
@@ -1478,6 +1571,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_statements_api_statements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statements"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    upload_api_statements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadAnswer"];
                 };
             };
             /** @description Unprocessable Content */
