@@ -8,6 +8,7 @@ from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.built_in_rules import BuiltInRulesStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.corrections import CorrectionsStore
+from aiberfinance.store.joining import JoiningStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.own_transfers import OwnTransfersStore
 from aiberfinance.store.pay_back import PayBackStore
@@ -16,6 +17,7 @@ from aiberfinance.store.removals import RemovalsStore
 from aiberfinance.store.rules import RulesStore
 from aiberfinance.store.same_as import SameAsStore
 from aiberfinance.store.searches import SearchesStore
+from aiberfinance.store.separating import SeparatingStore
 from aiberfinance.store.statement_formats import StatementFormatsStore
 from aiberfinance.store.statements import StatementsStore
 from aiberfinance.store.transfers import TransfersStore
@@ -29,6 +31,7 @@ class Store(
     BuiltInRulesStore,
     ChangesStore,
     CorrectionsStore,
+    JoiningStore,
     MovementsStore,
     OwnTransfersStore,
     PayBackStore,
@@ -37,6 +40,7 @@ class Store(
     RulesStore,
     SameAsStore,
     SearchesStore,
+    SeparatingStore,
     StatementFormatsStore,
     StatementsStore,
     TransfersStore,

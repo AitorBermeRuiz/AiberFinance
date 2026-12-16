@@ -30,7 +30,7 @@ class RemovalsStore(StoreBase):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
-            before = _delete_rows(connection, movement_id, changed_at, redirect)
+            before = remove_movement(connection, movement_id, changed_at, redirect)
             if before is None:
                 return None
             return _log_change(connection, "delete", summary, before, changed_at)
@@ -70,7 +70,9 @@ class RemovalsStore(StoreBase):
                 if source != "statement":
                     return "not_its_own"
                 before = (
-                    _delete_rows(connection, line["movement_id"], changed_at, redirect)
+                    remove_movement(
+                        connection, line["movement_id"], changed_at, redirect
+                    )
                     or before
                 )
             connection.execute(
@@ -130,14 +132,14 @@ class RemovalsStore(StoreBase):
             return _log_change(connection, "transfer", summary, before, changed_at)
 
 
-def _delete_rows(
+def remove_movement(
     connection: sqlite3.Connection,
     movement_id: int,
     changed_at: datetime,
     redirect: Redirect,
 ) -> dict[str, list[dict[str, Any]]] | None:
-    """Delete a movement with the other side of a transfer, redirecting its refunds;
-    the rows as they were, for the change log, or None when there is no such movement."""
+    """Delete a movement, with the other side of a transfer, and redirect its refunds;
+    the rows it touched, for undo, or None when there is no such movement."""
     before = _rows_of(connection, movement_id)
     if not before["movement"]:
         return None

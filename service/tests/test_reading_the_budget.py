@@ -23,7 +23,7 @@ def test_a_card_purchase_counts_as_spent_while_pending_and_once_confirmed(
 
     api.post(f"/api/movements/{movement_id}/confirm")
 
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
+    assert api.get("/api/inbox").json()["count"] == 0
     assert spent(api, "2026-11")["Otros"] == 1240
 
 

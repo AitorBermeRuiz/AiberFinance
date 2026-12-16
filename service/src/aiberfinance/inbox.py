@@ -25,10 +25,31 @@ from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
 
+class MonthTotals(BaseModel):
+    """The month's personal expenses and income, pending movements counted as proposed."""
+
+    month: str  # 'YYYY-MM'
+    expenses_cents: int
+    income_cents: int
+
+
+class ExpenseGroup(BaseModel):
+    """An expense with the incoming payments proposed for it. The expense may be
+    confirmed already: it is here for the payments that wait."""
+
+    expense: Movement
+    payments: list[Movement]
+
+
 class Inbox(BaseModel):
     count: int  # things to do: the pending movements and the cards that are not one
-    movements: list[Movement]
+    movements: list[Movement]  # every pending movement, oldest first
     same_as: list[SameAsQuestion]  # its two movements are not in movements
+    # The view by expense: the pending movements again, grouped. A payment split among
+    # several expenses waits under each; the others are what no expense holds.
+    by_expense: list[ExpenseGroup]
+    others: list[Movement]
+    month: MonthTotals
 
 
 class NotPending(Exception):
@@ -99,6 +120,14 @@ class PaymentSplit(BaseModel):
     candidates: list[Candidate]
     parts: list[Part]
     split_cents: int  # what the parts sum
+
+
+class AccountChoice(BaseModel):
+    """The account a movement belongs to."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    account: str
 
 
 class TransferChoice(BaseModel):
@@ -172,7 +201,7 @@ def propose_split(
     )
 
 
-def read_inbox(store: Store) -> Inbox:
+def read_inbox(store: Store, month: str) -> Inbox:
     same_as = same_as_questions(store)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
@@ -180,8 +209,30 @@ def read_inbox(store: Store) -> Inbox:
         for m in store.pending_movements()
         if m["id"] not in asked
     ]
+    expenses = {m.id: m for m in movements if m.refunded_cents is not None}
+    payments: dict[int, list[Movement]] = {id: [] for id in expenses}
+    others = []
+    for movement in movements:
+        paid = {s.refund_of for s in movement.splits if s.refund_of is not None}
+        for expense_id in paid:
+            if expense_id not in expenses:  # confirmed: shown for this payment
+                expenses[expense_id] = read_movement(store, expense_id)
+            payments.setdefault(expense_id, []).append(movement)
+        if not paid and movement.id not in expenses:
+            others.append(movement)
+    expenses_cents, income_cents = store.month_totals(month)
     return Inbox(
-        count=len(movements) + len(same_as), movements=movements, same_as=same_as
+        count=len(movements) + len(same_as),
+        movements=movements,
+        same_as=same_as,
+        by_expense=[
+            ExpenseGroup(expense=e, payments=payments[e.id])
+            for e in sorted(expenses.values(), key=lambda e: (e.date, e.time or ""))
+        ],
+        others=others,
+        month=MonthTotals(
+            month=month, expenses_cents=expenses_cents, income_cents=income_cents
+        ),
     )
 
 
@@ -289,6 +340,32 @@ def choose_split(
         f"{euros(expense['remaining_cents'])} por devolver: no cabe un reembolso de "
         f"{euros(part.amount_cents)}."
     )
+
+
+def move_to_account(
+    store: Store, movement_id: int, choice: AccountChoice, now: datetime
+) -> Change:
+    """For a movement no line of its account joins because it is another account's:
+    it moves as it is, as the owner has no other way to edit an account."""
+    movement = read_movement(store, movement_id)
+    account = next((a for a in store.accounts() if a["name"] == choice.account), None)
+    if account is None:
+        raise InvalidChoice(f"No hay ninguna cuenta «{choice.account}».")
+    if account["name"] == movement.account:
+        raise InvalidChoice(f"Ese movimiento ya es de {movement.account}.")
+    summary = f"Movido a {choice.account} {describe(movement)}."
+    outcome = store.move_to_account(
+        movement_id, account_id=account["id"], summary=summary, changed_at=now
+    )
+    if outcome == "no_movement":  # deleted between the read and the move
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if outcome == "transfer":
+        raise CannotChoose(
+            "Un lado de un traspaso no se mueve: deshaz el traspaso antes."
+        )
+    if outcome == "joined":
+        raise CannotChoose("Una línea del extracto de su cuenta ya lo ha juntado.")
+    return Change(change_id=outcome, summary=summary)
 
 
 def turn_into_transfer(
