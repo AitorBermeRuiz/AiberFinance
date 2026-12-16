@@ -380,6 +380,8 @@ class MovementsStore(StoreBase):
                                             AND x.kind = 'expense')
                             THEN {REFUNDED} END AS refunded_cents,
                        m.expected_refund_cents, {OWED} AS owed_cents,
+                       EXISTS (SELECT 1 FROM statement_line l
+                                WHERE l.movement_id = m.id) AS reconciled,
                        (SELECT json_object(
                                  'pair_id', o.id, 'other_account', oa.name,
                                  'direction', CASE WHEN m.amount_cents < 0

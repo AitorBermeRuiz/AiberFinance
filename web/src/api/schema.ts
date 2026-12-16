@@ -727,6 +727,8 @@ export interface components {
             expected_refund_cents: number | null;
             /** Owed Cents */
             owed_cents: number | null;
+            /** Reconciled */
+            reconciled: boolean;
         };
         /**
          * MovementProposal

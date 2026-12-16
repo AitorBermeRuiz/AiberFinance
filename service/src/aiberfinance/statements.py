@@ -13,7 +13,7 @@ from aiberfinance.ai import AI, AnsweredBefore
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import propose_again
-from aiberfinance.openbank_lines import LineShape, read_line
+from aiberfinance.openbank_lines import LineShape, names_it, read_line
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
@@ -122,6 +122,7 @@ def _upload(
         changed_at=now,
         propose=partial(_propose, ai=answers),
         propose_payment=partial(propose_again, ai=answers),
+        names_it=names_it if bank == "openbank" else lambda *_: False,
     )
     if ai is not None:
         upload(dry_run=True)

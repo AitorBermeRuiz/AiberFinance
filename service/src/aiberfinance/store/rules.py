@@ -28,6 +28,47 @@ _MOST_SPECIFIC = """
 """
 
 
+def confirm_by_rule(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    text: str,
+    moment: str,
+    before: dict[str, list[dict[str, Any]]],
+) -> bool:
+    """Confirm a pending expense in the category of the most specific expense rule
+    its bank text matches, logging its splits and the rule's proposal in before;
+    False, touching nothing, when no rule matches or it has no expense split (a
+    transfer side)."""
+    splits = connection.execute(
+        "SELECT * FROM split WHERE movement_id = ? AND kind = 'expense'", (movement_id,)
+    ).fetchall()
+    (amount,) = connection.execute(
+        "SELECT amount_cents FROM movement WHERE id = ?", (movement_id,)
+    ).fetchone()
+    best = connection.execute(
+        _MOST_SPECIFIC, {"merchant": text, "cost": -amount}
+    ).fetchone()
+    if best is None or not splits:
+        return False
+    connection.execute(
+        "UPDATE movement SET status = 'confirmed' WHERE id = ?", (movement_id,)
+    )
+    for split in splits:
+        before["split"].append(dict(split))
+        connection.execute(
+            "UPDATE split SET category_id = ? WHERE id = ?",
+            (best["category_id"], split["id"]),
+        )
+        proposal = connection.execute(
+            "INSERT INTO proposal (movement_id, author, basis, rule_id, amount_cents, "
+            "kind, category_id, created_at) SELECT movement_id, 'code', 'rule', ?, "
+            "amount_cents, kind, category_id, ? FROM split WHERE id = ?",
+            (best["id"], moment, split["id"]),
+        )
+        before["proposal"].append({"id": proposal.lastrowid})
+    return True
+
+
 class RulesStore(StoreBase):
     def rules(self) -> list[dict[str, Any]]:
         """The owner's rules, by the name the owner reads."""
@@ -171,9 +212,7 @@ class RulesStore(StoreBase):
             }
             matched = connection.execute(
                 """
-                SELECT m.*, s.id AS split_id
-                  FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                SELECT m.* FROM movement m
                  WHERE :kind = 'expense' AND m.status = 'pending'
                    AND instr(casefold(m.merchant), casefold(:text)) > 0
                    AND (:amount IS NULL OR :amount = -m.amount_cents)
@@ -182,39 +221,10 @@ class RulesStore(StoreBase):
                 {"kind": kind, "text": match_text, "amount": amount_cents},
             ).fetchall()
             for row in matched:
-                movement = dict(row)
-                split_id = movement.pop("split_id")
-                best = connection.execute(
-                    _MOST_SPECIFIC,
-                    {
-                        "merchant": movement["merchant"],
-                        "cost": -movement["amount_cents"],
-                    },
-                ).fetchone()
-                before["movement"].append(movement)
-                before["split"].append(
-                    dict(
-                        connection.execute(
-                            "SELECT * FROM split WHERE id = ?", (split_id,)
-                        ).fetchone()
-                    )
-                )
-                connection.execute(
-                    "UPDATE split SET category_id = ? WHERE id = ?",
-                    (best["category_id"], split_id),
-                )
-                connection.execute(
-                    "UPDATE movement SET status = 'confirmed' WHERE id = ?",
-                    (movement["id"],),
-                )
-                proposal = connection.execute(
-                    "INSERT INTO proposal (movement_id, author, basis, rule_id, "
-                    "amount_cents, kind, category_id, created_at) "
-                    "SELECT movement_id, 'code', 'rule', ?, amount_cents, kind, "
-                    "category_id, ? FROM split WHERE id = ?",
-                    (best["id"], moment, split_id),
-                )
-                before["proposal"].append({"id": proposal.lastrowid})
+                if confirm_by_rule(
+                    connection, row["id"], row["merchant"], moment, before
+                ):
+                    before["movement"].append(dict(row))
             confirmed = [m["id"] for m in before["movement"]]
             if kind != "expense":
                 confirmed += give_pending_payments(

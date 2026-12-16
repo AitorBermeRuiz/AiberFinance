@@ -4,13 +4,14 @@ import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 from aiberfinance.store.incoming_rules import Proposed
 from aiberfinance.store.movements import insert_movement
+from aiberfinance.store.rules import confirm_by_rule
 
 if TYPE_CHECKING:
     from aiberfinance.store import Store
@@ -22,6 +23,10 @@ class LineProposed(Proposed, Protocol):
 
     @property
     def ai(self) -> str | None: ...
+
+
+# Whether the line (its merchant and contact) names the movement (a row).
+type NamesIt = Callable[[dict[str, Any], dict[str, Any]], bool]
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,7 @@ class StatementsStore(StoreBase):
         changed_at: datetime,
         propose: "Callable[[Store, dict[str, Any]], LineProposed]",
         propose_payment: "Search",
+        names_it: "NamesIt",
         dry_run: bool = False,
     ) -> tuple[int, LinesCounted]:
         """Store a statement and those of its lines not uploaded before, join each new
@@ -76,7 +82,9 @@ class StatementsStore(StoreBase):
         day it joins around (its real day) and, under 'movement', what a movement
         made from it holds: card_id, day, merchant, contact and memo. As a notice's
         movement does, each new one has the pending payments it may concern searched
-        again with propose_payment. dry_run: all of it is rolled back, to learn what
+        again with propose_payment. A joined movement takes from its line what
+        _refresh says; of several to join, names_it tells one whose texts the line
+        names. dry_run: all of it is rolled back, to learn what
         propose and propose_payment are asked."""
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
@@ -116,12 +124,14 @@ class StatementsStore(StoreBase):
                     already.append(stored)
             joined: list[dict[str, Any]] = []
             unjoined: list[tuple[int, dict[str, Any]]] = []
+            refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
             for line_id, row in new:  # all joins first: a created movement joins none
-                movement = _join(connection, line_id, row)
+                movement = _join(connection, line_id, row, names_it)
                 if movement is None:
                     unjoined.append((line_id, row))
                 else:
                     joined.append(dict(movement))
+                    _refresh(connection, dict(movement), row, moment, refreshed)
             searched: dict[str, list[dict[str, Any]]] = {
                 "movement": [],
                 "split": [],
@@ -154,6 +164,7 @@ class StatementsStore(StoreBase):
                     "statement": [{"id": statement_id}],
                     "movement": [{"id": m} for m in created + created_sides] + joined,
                 },
+                refreshed,
                 # What the searches changed in other movements, put back on undo.
                 {
                     table: [r for r in rows if r.get("movement_id") not in created]
@@ -184,24 +195,16 @@ def _uploaded_before(
 
 
 def _join(
-    connection: sqlite3.Connection, line_id: int, row: dict[str, Any]
+    connection: sqlite3.Connection,
+    line_id: int,
+    row: dict[str, Any],
+    names_it: "NamesIt",
 ) -> sqlite3.Row | None:
-    """Join the line with the movement _to_join finds. The movement as it was, or None
-    when none qualifies."""
-    movement = _to_join(connection, row)
-    if movement is not None:
-        connection.execute(
-            "UPDATE statement_line SET movement_id = ? WHERE id = ?",
-            (movement["id"], line_id),
-        )
-    return movement
-
-
-def _to_join(connection: sqlite3.Connection, row: dict[str, Any]) -> sqlite3.Row | None:
-    """The movement of the line's account and card, same direction and exact amount,
-    dated within three days of its day and joined to no other line; the nearest date
-    first."""
-    movement: sqlite3.Row | None = connection.execute(
+    """Join the line with the movement of its account and card, same direction and
+    exact amount, dated within three days of its day and joined to no other line: the
+    nearest date, then one whose text the line names (names_it), then the first
+    recorded. The movement as it was, or None when none qualifies."""
+    candidates = connection.execute(
         """
         SELECT m.* FROM movement m
          WHERE m.account_id = :account_id
@@ -214,11 +217,55 @@ def _to_join(connection: sqlite3.Connection, row: dict[str, Any]) -> sqlite3.Row
            AND abs(julianday(m.date) - julianday(:day)) <= 3
            AND NOT EXISTS (SELECT 1 FROM statement_line l WHERE l.movement_id = m.id)
          ORDER BY abs(julianday(m.date) - julianday(:day)), m.id
-         LIMIT 1
         """,
         row,
-    ).fetchone()
+    ).fetchall()
+    if not candidates:
+        return None
+    nearest = [
+        m
+        for m in candidates
+        if _days_apart(m["date"], row["day"])
+        == _days_apart(candidates[0]["date"], row["day"])
+    ]
+    movement: sqlite3.Row = next(
+        (m for m in nearest if names_it(dict(m), row["movement"])), nearest[0]
+    )
+    connection.execute(
+        "UPDATE statement_line SET movement_id = ? WHERE id = ?",
+        (movement["id"], line_id),
+    )
     return movement
+
+
+def _days_apart(day: str, other: str) -> int:
+    return abs((date.fromisoformat(day) - date.fromisoformat(other)).days)
+
+
+def _refresh(
+    connection: sqlite3.Connection,
+    movement: dict[str, Any],
+    row: dict[str, Any],
+    moment: str,
+    before: dict[str, list[dict[str, Any]]],
+) -> None:
+    """The joined movement as its line tells it: its date worked out again, the line's
+    texts where it has none, and, still pending, the owner's expense rule for the
+    line's text confirming it. What it changes beyond the movement goes into before."""
+    made = row["movement"]
+    # A card's notice writes its day and time, which come before the line's day; any
+    # other movement's date was its arrival, typed by the owner, or its pair's.
+    # shortcut: an Openbank transfer-made notice writes its day too and takes the
+    # line's (its value date, the same day as a rule); store where a date came from
+    # if they ever differ.
+    day = movement["date"] if movement["card_id"] is not None else row["day"]
+    connection.execute(
+        "UPDATE movement SET date = ?, merchant = coalesce(merchant, ?), "
+        "contact = coalesce(contact, ?), memo = coalesce(memo, ?) WHERE id = ?",
+        (day, made["merchant"], made["contact"], made["memo"], movement["id"]),
+    )
+    if movement["status"] == "pending" and movement["amount_cents"] < 0:
+        confirm_by_rule(connection, movement["id"], row["text"], moment, before)
 
 
 def _create(

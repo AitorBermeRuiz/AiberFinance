@@ -83,6 +83,7 @@ class Movement(BaseModel):
     # and what of it is still owed.
     expected_refund_cents: int | None
     owed_cents: int | None
+    reconciled: bool  # a statement line has joined it
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":
