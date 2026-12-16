@@ -138,9 +138,8 @@ def _upload_statement(
         balance -= cost
         text = f"Apple pay: COMPRA EN {merchant}, CON LA TARJETA : 4000123456780000 EL {day.isoformat()}"
         rows.append((day.strftime("%d/%m/%Y"), text, _euros(-cost), _euros(balance)))
-    cells = lambda *values: "".join(f"<td>{v}</td><td/>" for v in values)  # noqa: E731
     table = "".join(
-        f"<tr><td/>{cells(day, day, text.ljust(100), amount, after)}</tr>"
+        f"<tr><td/>{_cells(day, day, text.ljust(100), amount, after)}</tr>"
         for day, text, amount, after in reversed(rows)
     )
     header = "".join(
@@ -161,6 +160,11 @@ def _upload_statement(
         ]
     )
     upload_statements(store, upload, datetime.combine(today, time(12), tzinfo=MADRID))
+
+
+def _cells(*values: str) -> str:
+    """Each value in a cell, then the empty cell Openbank leaves after it."""
+    return "".join(f"<td>{value}</td><td/>" for value in values)
 
 
 def _euros(cents: int) -> str:

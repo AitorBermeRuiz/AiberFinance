@@ -2,8 +2,6 @@
 A month is squared when all four checks pass; it is computed on every read, so it is lost
 the moment something in the month changes."""
 
-from datetime import date, timedelta
-
 from pydantic import BaseModel
 
 from aiberfinance.store import Store
@@ -45,8 +43,10 @@ class Reconciliation(BaseModel):
 
 
 def read_reconciliation(store: Store, month: str) -> Reconciliation:
-    first = date.fromisoformat(f"{month}-01")
-    next_month = (first + timedelta(days=31)).replace(day=1)
+    # Days as 'YYYY-MM-DD' text, not dates: the API accepts any four-digit year.
+    year, number = int(month[:4]), int(month[5:])
+    first = f"{month}-01"
+    next_month = f"{year + (number == 12):04d}-{number % 12 + 1:02d}"
     return Reconciliation(
         month=month,
         accounts=[
@@ -57,7 +57,7 @@ def read_reconciliation(store: Store, month: str) -> Reconciliation:
 
 
 def _reconcile(
-    store: Store, account: dict[str, object], first: date, next_month: date
+    store: Store, account: dict[str, object], first: str, next_month: str
 ) -> AccountReconciliation:
     account_id = int(str(account["id"]))
     uploaded_until = account["uploaded_until"]
@@ -65,18 +65,18 @@ def _reconcile(
         MissingStretch(**s)
         for s in store.missing_stretches(account_id)
         # The gap lies between two days; it touches the month when they straddle it.
-        if s["after"] < next_month.isoformat() and s["before"] >= first.isoformat()
+        if s["after"] < f"{next_month}-01" and s["before"] >= first
     ]
-    lines = store.lines_without_movement(account_id, first.isoformat()[:7])
+    lines = store.lines_without_movement(account_id, first[:7])
     movements = store.movements_without_line(
-        account_id, str(account["start_date"]), next_month.isoformat()
+        account_id, str(account["start_date"]), f"{next_month}-01"
     )
     checks = {
         "no_line_missing": not stretches,
         "every_line_has_movement": not lines,
         "no_movement_without_line": not movements,
         "uploads_reach_the_5th": uploaded_until is not None
-        and str(uploaded_until) >= next_month.replace(day=5).isoformat(),
+        and str(uploaded_until) >= f"{next_month}-05",
     }
     return AccountReconciliation(
         account=str(account["name"]),
