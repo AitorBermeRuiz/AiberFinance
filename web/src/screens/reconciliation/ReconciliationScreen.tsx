@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader } from "../../api/service.ts";
+import { type Read, reader, useWriting, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 
 type Reconciliation = components["schemas"]["Reconciliation"];
@@ -11,6 +11,8 @@ type Account = Reconciliation["accounts"][number];
 export function ReconciliationScreen() {
   const [chosen, setChosen] = useState("");
   const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
+  const [reads, setReads] = useState(0); // a change asks for the month to be read again
+  const [refused, setRefused] = useState("");
   useEffect(() => {
     // A late answer for a month no longer chosen is dropped.
     let current = true;
@@ -23,7 +25,21 @@ export function ReconciliationScreen() {
     return () => {
       current = false;
     };
-  }, [chosen]);
+  }, [chosen, reads]);
+
+  async function mark(id: number, kind: "settlement" | "topup") {
+    const answer = await write(
+      "PUT",
+      `/api/statement-lines/${id}/kind`,
+      "No se ha podido marcar.",
+      {
+        kind,
+      },
+    );
+    if (answer === null) return;
+    setRefused("refused" in answer ? answer.refused : "");
+    setReads(reads + 1);
+  }
 
   return (
     <section className="card" aria-busy={reconciliation.state === "reading"}>
@@ -37,15 +53,23 @@ export function ReconciliationScreen() {
         />
       </label>
       {reconciliation.state === "failed" && <p role="status">{reconciliation.why}</p>}
+      {refused !== "" && <p role="status">{refused}</p>}
       {reconciliation.state === "read" &&
         reconciliation.data.accounts.map((account) => (
-          <AccountChecks key={account.account} account={account} />
+          <AccountChecks key={account.account} account={account} mark={mark} />
         ))}
     </section>
   );
 }
 
-function AccountChecks({ account }: { account: Account }) {
+function AccountChecks({
+  account,
+  mark,
+}: {
+  account: Account;
+  mark: (id: number, kind: "settlement" | "topup") => void;
+}) {
+  const writing = useWriting();
   const checks = [
     ["No falta ninguna línea", account.no_line_missing],
     ["Toda línea tiene su movimiento", account.every_line_has_movement],
@@ -85,6 +109,17 @@ function AccountChecks({ account }: { account: Account }) {
                 <span className="merchant">{line.text}</span>
                 <span className="amount">{formatCents(line.amount_cents)}</span>
                 <span className="muted">{day(line.date)}</span>
+                {/* A wording the service does not know: the owner says what the line is. */}
+                <button
+                  type="button"
+                  disabled={writing}
+                  onClick={() => mark(line.id, "settlement")}
+                >
+                  Es una liquidación
+                </button>
+                <button type="button" disabled={writing} onClick={() => mark(line.id, "topup")}>
+                  Es una carga de la tarjeta virtual
+                </button>
               </li>
             ))}
           </ul>

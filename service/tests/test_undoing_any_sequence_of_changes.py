@@ -317,6 +317,15 @@ class Changes(RuleBasedStateMachine):
         return {"preview_id": preview}, {"account": "Openbank"}
 
     @operation(
+        "PUT",
+        "/api/statement-lines/{line_id}/kind",
+        line=st.integers(min_value=1, max_value=3),
+        kind=st.sampled_from(["settlement", "topup"]),
+    )
+    def mark_a_line(self, line: int, kind: str) -> Request:
+        return {"line_id": line}, {"kind": kind}
+
+    @operation(
         "POST",
         "/api/statements",
         lines=st.lists(

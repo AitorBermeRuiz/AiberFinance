@@ -65,6 +65,7 @@ def test_deleting_a_movement_of_the_month_leaves_its_line_alone_and_not_squared(
     assert account["every_line_has_movement"] is False
     assert account["lines_without_movement"] == [
         {
+            "id": account["lines_without_movement"][0]["id"],
             "date": "2026-11-05",
             "text": account["lines_without_movement"][0]["text"],
             "amount_cents": -1240,

@@ -352,6 +352,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/statement-lines/{line_id}/kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Statement Line
+         * @description Mark a line as the credit card's settlement or the virtual card's top-up:
+         *     the movement it created goes.
+         */
+        put: operations["mark_statement_line_api_statement_lines__line_id__kind_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts": {
         parameters: {
             query?: never;
@@ -666,8 +687,22 @@ export interface components {
             /** Same As */
             same_as: components["schemas"]["SameAsQuestion"][];
         };
+        /**
+         * LineKind
+         * @description What the line is: the settlement of the credit card or the top-up of the virtual
+         *     card.
+         */
+        LineKind: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "settlement" | "topup";
+        };
         /** LineWithoutMovement */
         LineWithoutMovement: {
+            /** Id */
+            id: number;
             /** Date */
             date: string;
             /** Text */
@@ -1831,6 +1866,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mark_statement_line_api_statement_lines__line_id__kind_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineKind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

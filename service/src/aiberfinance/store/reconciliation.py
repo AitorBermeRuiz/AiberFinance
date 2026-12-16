@@ -52,7 +52,7 @@ class ReconciliationStore(StoreBase):
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                "SELECT booking_date AS date, text, amount_cents FROM statement_line "
+                "SELECT id, booking_date AS date, text, amount_cents FROM statement_line "
                 "WHERE account_id = ? AND card_id IS NULL AND kind = 'normal' "
                 "AND movement_id IS NULL AND substr(booking_date, 1, 7) = ? "
                 "ORDER BY booking_date, statement_id, position",
