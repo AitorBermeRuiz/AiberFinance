@@ -1,6 +1,7 @@
 """A line that joins no recorded movement creates one, source statement, classified as a
 notice would be. The Openbank account's line shapes are read by code for that bank."""
 
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,8 @@ from fastapi.testclient import TestClient
 from test_capturing_a_notice import assert_nowhere
 from test_managing_expense_rules import add_rule
 from test_proposing_an_incoming_payment import Capture
+
+from aiberfinance.ai import ExpenseQuestion, RefundQuestion
 
 # Lines dated 04/11/2026, made up in the shapes Openbank writes them.
 DIRECT_DEBIT = (
@@ -269,3 +272,41 @@ def test_a_payment_line_can_pay_back_an_expense_line_of_the_same_file(
     )
 
     assert [s["refund_of"] for s in payment["splits"]] == [expense["id"]]
+
+
+def test_the_ai_is_never_waited_for_while_the_upload_holds_the_store(
+    api: TestClient, ai: FakeAI, store_path: Path
+) -> None:
+    # Whenever the AI is asked, a capture could write: it is not refused as locked.
+    free: list[bool] = []
+
+    def store_free() -> None:
+        other = sqlite3.connect(store_path, timeout=0)
+        try:
+            other.execute("BEGIN IMMEDIATE")  # what a capture's write does first
+            free.append(True)
+        except sqlite3.OperationalError:
+            free.append(False)
+        finally:
+            other.close()
+
+    def classify(question: ExpenseQuestion) -> str:
+        store_free()
+        return "Hogar"
+
+    def refund(question: RefundQuestion) -> list[tuple[int, int]]:
+        store_free()
+        return []
+
+    ai.classify_expense = classify  # type: ignore[method-assign]
+    ai.propose_refund = refund  # type: ignore[method-assign]
+
+    debit, bizum = created(
+        api,
+        line(BIZUM_RECEIVED, "21,40", "1.002,47"),
+        line(DIRECT_DEBIT, "-48,37", "981,07"),
+    )
+
+    assert free == [True, True]  # asked once for each new line, the store free
+    assert debit["splits"][0]["category"] == "Hogar"
+    assert bizum["proposal"]["basis"] == "ai"

@@ -55,24 +55,6 @@ class StatementsStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
-    def lines_to_create(
-        self, account_id: int, lines: list[dict[str, Any]]
-    ) -> list[int]:
-        """The indexes of the lines neither uploaded before nor with a movement to
-        join: those an upload would now create a movement for, to propose before it.
-        lines: as import_statement takes them."""
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = (
-                line | {"account_id": account_id, "card_id": None} for line in lines
-            )
-            return [
-                n
-                for n, row in enumerate(rows)
-                if _uploaded_before(connection, row) is None
-                and _to_join(connection, row) is None
-            ]
-
     def import_statement(
         self,
         *,
@@ -85,6 +67,7 @@ class StatementsStore(StoreBase):
         changed_at: datetime,
         propose: "Callable[[Store, dict[str, Any]], LineProposed]",
         propose_payment: "Search",
+        dry_run: bool = False,
     ) -> tuple[int, LinesCounted]:
         """Store a statement and those of its lines not uploaded before, join each new
         line with a movement or else create one, source 'statement', as propose
@@ -93,7 +76,8 @@ class StatementsStore(StoreBase):
         day it joins around (its real day) and, under 'movement', what a movement
         made from it holds: card_id, day, merchant, contact and memo. As a notice's
         movement does, each new one has the pending payments it may concern searched
-        again with propose_payment."""
+        again with propose_payment. dry_run: all of it is rolled back, to learn what
+        propose and propose_payment are asked."""
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -179,6 +163,8 @@ class StatementsStore(StoreBase):
             change_id = _log_change(
                 connection, "upload", summary(counted), before, changed_at
             )
+            if dry_run:
+                connection.rollback()
             return change_id, counted
 
 
@@ -255,8 +241,7 @@ def _create(
     )
 
     made = row["movement"]
-    # Proposed before the upload when the caller could.
-    proposal = row.get("proposal") or propose(_Transaction(connection), row)
+    proposal = propose(_Transaction(connection), row)
     movement_id = insert_movement(
         connection,
         account_id=row["account_id"],
