@@ -5,7 +5,12 @@ from datetime import datetime
 from typing import Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import Claims, _log_change, _rows_of
+from aiberfinance.store.changes import (
+    Claims,
+    _lines_joined_to,
+    _log_change,
+    _rows_of,
+)
 from aiberfinance.store.searches import CONFIRMED_BESIDES
 
 
@@ -77,6 +82,9 @@ class CorrectionsStore(StoreBase):
             before = _rows_of(connection, movement_id)
             if pair is not None:
                 before["movement"] += _rows_of(connection, found["pair_id"])["movement"]
+                before["statement_line"] = _lines_joined_to(
+                    connection, found["pair_id"]
+                )
                 connection.execute(
                     "UPDATE movement SET pair_id = NULL WHERE id = ?", (movement_id,)
                 )

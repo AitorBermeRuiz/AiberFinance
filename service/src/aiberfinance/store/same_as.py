@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _log_change, _rows_of
+from aiberfinance.store.changes import _lines_joined_to, _log_change, _rows_of
 from aiberfinance.store.movements import REFUNDED
 
 THEY_ARE_TWO = "they_are_two"
@@ -79,9 +79,15 @@ class SameAsStore(StoreBase):
                 """,
                 {"notice": notice_id, "entered": entered_id},
             )
-            # shortcut: a notice joined to a statement line cannot be deleted (its
-            # foreign key refuses, nothing changes); re-point or exclude it once
-            # statements are uploaded (milestone 3).
+            # The notice's line joins the entry it becomes, unless the entry has a line
+            # of its own: then deleting the notice leaves its line without a movement.
+            before["statement_line"] = _lines_joined_to(connection, notice_id)
+            connection.execute(
+                "UPDATE statement_line SET movement_id = :entered "
+                "WHERE movement_id = :notice AND NOT EXISTS "
+                "(SELECT 1 FROM statement_line WHERE movement_id = :entered)",
+                {"notice": notice_id, "entered": entered_id},
+            )
             connection.execute("DELETE FROM movement WHERE id = ?", (notice_id,))
             if connection.execute(
                 "SELECT 1 FROM movement m WHERE m.id = ? AND m.amount_cents < 0 "

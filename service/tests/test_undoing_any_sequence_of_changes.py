@@ -11,13 +11,22 @@ cannot land without meeting them.
 
 import sqlite3
 import tempfile
+from base64 import b64encode
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
 from typing import Any
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, CARD_REFUND, demo_app
+from conftest import (
+    BIZUM_RECEIVED,
+    CAPTURE_TOKEN,
+    CARD_PURCHASE,
+    CARD_REFUND,
+    card_purchase_line,
+    demo_app,
+    openbank_account_file,
+)
 from fastapi.testclient import TestClient
 from hypothesis import settings
 from hypothesis import strategies as st
@@ -131,6 +140,8 @@ class Changes(RuleBasedStateMachine):
                 assert answer.status_code == (409 if known else 404)
             return
         told = answer.json()
+        if "files" in told:  # an upload: one file, a change unless it was refused
+            told = told["files"][0]
         if (method, path) == UNDO:
             change = path_values["change_id"]
             # An undo, or a change already undone, is never undone (PR #44).
@@ -284,6 +295,24 @@ class Changes(RuleBasedStateMachine):
     @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
     def delete_a_rule(self, rule: int) -> Request:
         return {"rule_id": rule}, None
+
+    @operation(
+        "POST",
+        "/api/statements",
+        amounts=st.lists(cents, max_size=3),
+        money_in=st.booleans(),
+    )
+    def upload_a_statement(self, amounts: list[int], money_in: bool) -> Request:
+        """Lines of the amounts drawn for the notices and hand entries, so they join."""
+        sign = "" if money_in else "-"
+        lines = [
+            card_purchase_line("03/11/2026", "SUPERMERCADO", sign + written(a), "1,37")
+            for a in amounts
+        ]
+        content = openbank_account_file(*lines)
+        return {}, {
+            "files": [{"name": "extracto.xls", "content": b64encode(content).decode()}]
+        }
 
     @operation(*UNDO, change=nth)
     def undo(self, change: int) -> Request:

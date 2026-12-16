@@ -1,0 +1,160 @@
+"""Statement reading (ADR 0005): a file is read with a statement template, which says
+which column holds each datum and how dates and amounts are written. What comes after
+works on read lines and does not depend on the bank. Only tables are read; today, HTML
+tables.
+"""
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime
+from html.parser import HTMLParser
+from typing import Any
+
+from aiberfinance.bounds import MAX_CENTS
+from aiberfinance.trimming import trim
+
+
+@dataclass(frozen=True)
+class ReadLine:
+    booking_date: str
+    value_date: str | None
+    text: str  # trimmed (ADR 0009)
+    amount_cents: int
+    balance_cents: int | None
+    repeat_no: int  # 1, 2, 3... among identical lines of the file
+
+
+@dataclass(frozen=True)
+class ReadStatement:
+    covers_until: str | None  # the day the file says it was downloaded, if it says
+    lines: list[ReadLine]  # oldest first
+
+
+class UnreadableLine(Exception):
+    """The file is of the template, but one of its lines cannot be read."""
+
+
+def read_statement(content: bytes, template: dict[str, Any]) -> ReadStatement | None:
+    """The file read with the template; None when it is not of that template. Raises
+    UnreadableLine, with a Spanish sentence, for a line that cannot be read: a file is
+    taken whole or not at all."""
+    table = _HtmlTable()
+    table.feed(content.decode(template["encoding"], errors="replace"))
+    table.close()
+    columns: dict[str, str] = template["columns"]
+    header = next(
+        (
+            n
+            for n, row in enumerate(table.rows)
+            if set(columns.values()) <= {cell.strip() for cell in row}
+        ),
+        None,
+    )
+    if header is None:
+        return None
+    names = [cell.strip() for cell in table.rows[header]]
+    where = {datum: names.index(name) for datum, name in columns.items()}
+    lines = []
+    for n, row in enumerate(table.rows[header + 1 :], start=1):
+        cells = {d: row[i].strip() if i < len(row) else "" for d, i in where.items()}
+        if not any(cells.values()):  # the bank's closing border row
+            continue
+        try:
+            lines.append(_line(cells, template))
+        except ValueError:
+            raise UnreadableLine(
+                f"No se ha podido leer la línea {n} del fichero."
+            ) from None
+    if template["newest_first"]:
+        lines.reverse()
+    return ReadStatement(
+        covers_until=_covers_until(table.text, template), lines=_numbered(lines)
+    )
+
+
+def _covers_until(text: str, template: dict[str, Any]) -> str | None:
+    found = re.search(template["covers_until"], text)
+    try:
+        return _day(found.group(1), template) if found else None
+    except ValueError:  # a day that does not exist: as if it were not written
+        return None
+
+
+def _line(cells: dict[str, str], template: dict[str, Any]) -> dict[str, Any]:
+    value_date = cells.get("value_date")
+    balance = cells.get("balance")
+    return {
+        "booking_date": _day(cells["booking_date"], template),
+        "value_date": _day(value_date, template) if value_date else None,
+        "text": trim(cells["text"]),
+        "amount_cents": _cents(cells["amount"], template),
+        "balance_cents": _cents(balance, template) if balance else None,
+    }
+
+
+def _numbered(lines: list[dict[str, Any]]) -> list[ReadLine]:
+    """Each line with its repetition number among the identical ones before it."""
+    seen: Counter[tuple[Any, ...]] = Counter()
+    numbered = []
+    for line in lines:
+        key = tuple(line.values())
+        seen[key] += 1
+        numbered.append(ReadLine(**line, repeat_no=seen[key]))
+    return numbered
+
+
+def _day(written: str, template: dict[str, Any]) -> str:
+    return datetime.strptime(written, template["date_format"]).date().isoformat()
+
+
+def _cents(written: str, template: dict[str, Any]) -> int:
+    """'-1.087,30' as -108730, with the template's decimal mark; ValueError otherwise."""
+    decimal = template["decimal_mark"]
+    thousands = "." if decimal == "," else ","
+    pattern = rf"-?\d{{1,3}}(\{thousands}?\d{{3}})*\{decimal}\d{{2}}"
+    if not re.fullmatch(pattern, written):
+        raise ValueError(f"not an amount: {written!r}")
+    cents = int(re.sub(r"\D", "", written)) * (-1 if written.startswith("-") else 1)
+    if abs(cents) > MAX_CENTS:
+        raise ValueError(f"too large: {written!r}")
+    return cents
+
+
+class _HtmlTable(HTMLParser):
+    """Every row of every table as its cells' text, and the whole text of the page.
+    Lenient, as banks write it: a self-closed cell is an empty one, and tags between
+    a row and its cells are ignored."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self._cell: list[str] | None = None
+        self._text: list[str] = []
+
+    @property
+    def text(self) -> str:
+        return " ".join(self._text)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "tr":
+            self.rows.append([])
+        elif tag in ("td", "th"):
+            self._end_cell()
+            self._cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th", "tr"):
+            self._end_cell()
+
+    def handle_data(self, data: str) -> None:
+        self._text.append(data)
+        if self._cell is not None:
+            self._cell.append(data)
+
+    def _end_cell(self) -> None:
+        if self._cell is not None:
+            if not self.rows:
+                self.rows.append([])
+            self.rows[-1].append("".join(self._cell))
+            self._cell = None

@@ -61,6 +61,10 @@ def undo_change(store: Store, change_id: int, now: datetime) -> Change:
         raise CannotUndo(
             "No se puede deshacer: la regla ha cambiado después de ese cambio."
         )
+    if outcome == "lines_used_after":
+        raise CannotUndo(
+            "No se puede deshacer: un cambio posterior usa líneas de ese extracto."
+        )
     if outcome == "rules_collide":
         raise CannotUndo("No se puede deshacer: ya hay otra regla igual.")
     if outcome == "refund_gone":

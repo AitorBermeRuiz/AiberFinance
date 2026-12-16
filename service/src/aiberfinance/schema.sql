@@ -176,9 +176,31 @@ CREATE TABLE statement_template (
   approved_at  TEXT           -- when the owner approved it (empty for built-in ones)
 ) STRICT;
 
+-- The built-in templates. definition: the bank whose account the file belongs to; the
+-- table it is (today, 'html') and its encoding; the header of each column read; how
+-- dates and amounts are written; whether the newest line comes first; and where the
+-- day it covers up to is written (a pattern with the date as its group).
+INSERT INTO statement_template (name, built_in, definition) VALUES
+  ('Openbank, cuenta', 1, '{
+    "bank": "openbank",
+    "table": "html",
+    "encoding": "iso-8859-1",
+    "columns": {
+      "booking_date": "Fecha Operación",
+      "value_date": "Fecha Valor",
+      "text": "Concepto",
+      "amount": "Importe",
+      "balance": "Saldo"
+    },
+    "date_format": "%d/%m/%Y",
+    "decimal_mark": ",",
+    "newest_first": true,
+    "covers_until": "Fecha de descarga:\\s*(\\d{2}/\\d{2}/\\d{4})"
+  }');
+
 -- Statement (glossary: extracto): one uploaded file.
 CREATE TABLE statement (
-  id               INTEGER PRIMARY KEY,
+  id               INTEGER PRIMARY KEY AUTOINCREMENT, -- undo deletes an upload by id
   account_id       INTEGER NOT NULL REFERENCES account(id),
   card_id          INTEGER REFERENCES card(id), -- empty: the account's; otherwise that credit card's
   template_id      INTEGER NOT NULL REFERENCES statement_template(id),
@@ -193,7 +215,7 @@ CREATE TABLE statement (
 
 -- Statement line (glossary: línea): one row of a statement. All are kept.
 CREATE TABLE statement_line (
-  id             INTEGER PRIMARY KEY,
+  id             INTEGER PRIMARY KEY AUTOINCREMENT, -- undo deletes an upload's lines by id
   statement_id   INTEGER NOT NULL REFERENCES statement(id),
   account_id     INTEGER NOT NULL REFERENCES account(id), -- repeated from the statement on purpose:
   card_id        INTEGER REFERENCES card(id),              -- needed to recognise a line already uploaded
@@ -209,7 +231,9 @@ CREATE TABLE statement_line (
   -- 'settlement' (card settlement) and 'topup' (virtual card top-up) are the
   -- two line kinds without a movement (ADR 0004).
   kind           TEXT NOT NULL DEFAULT 'normal' CHECK (kind IN ('normal', 'settlement', 'topup')),
-  movement_id    INTEGER REFERENCES movement(id), -- the movement it is joined to (glossary: juntar)
+  -- The movement it is joined to (glossary: juntar). Deleting the movement leaves the
+  -- line without one: the bank still wrote it.
+  movement_id    INTEGER REFERENCES movement(id) ON DELETE SET NULL,
   -- Settlement or top-up: the card it settles or tops up.
   for_card_id    INTEGER REFERENCES card(id),
   CHECK (kind = 'normal' OR movement_id IS NULL),
