@@ -8,7 +8,13 @@ import logging
 import os
 from typing import Any, Protocol
 
-from aiberfinance.ai import AI, ExpenseQuestion, RefundQuestion
+from aiberfinance.ai import (
+    AI,
+    ExpenseQuestion,
+    RefundQuestion,
+    TemplateProposal,
+    TemplateQuestion,
+)
 from aiberfinance.ai_providers.anthropic import AnthropicProvider
 
 INSTRUCTIONS = (
@@ -21,6 +27,15 @@ REFUND_INSTRUCTIONS = (
     "each, following any amounts written in the memo, never more than an expense's "
     "remaining_cents nor, in all, more than the payment. Answer an empty list when it "
     "is not a refund, or null when the data is not enough to tell."
+)
+TEMPLATE_INSTRUCTIONS = (
+    "These are the first rows of a bank statement file (a table of a bank in Spain; long "
+    "numbers are masked as ####). Describe how it is laid out. Answer the bank's name "
+    "and, for each of booking_date, text and amount, and when the file has them "
+    "value_date, more_text and balance, the exact text of that column's header cell. "
+    "Answer date_format as Python strptime writes the dates of the lines, decimal_mark "
+    "as the mark the amounts use, and newest_first true when the lines run from the "
+    "newest to the oldest. Answer null when this is not a statement."
 )
 # Each provider's name in AIBERFINANCE_AI_PROVIDER: its key's variable and its adapter.
 PROVIDERS = {"anthropic": ("AIBERFINANCE_ANTHROPIC_API_KEY", AnthropicProvider)}
@@ -102,6 +117,81 @@ class ModelAI:
         if parts is None:
             return None
         return [(part["expense"], part["amount_cents"]) for part in parts]
+
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
+        text = self._provider.answer(
+            TEMPLATE_INSTRUCTIONS,
+            json.dumps(dataclasses.asdict(question), ensure_ascii=False),
+            _template_schema(),
+        )
+        found = json.loads(text)["template"]
+        if found is None:
+            return None
+        columns = {
+            datum: found[datum]
+            for datum in (
+                "booking_date",
+                "value_date",
+                "text",
+                "more_text",
+                "amount",
+                "balance",
+            )
+            if found[datum]
+        }
+        return TemplateProposal(
+            bank_name=found["bank_name"],
+            columns=columns,
+            date_format=found["date_format"],
+            decimal_mark=found["decimal_mark"],
+            newest_first=found["newest_first"],
+        )
+
+
+def _template_schema() -> dict[str, Any]:
+    text = {"type": "string"}
+    return {
+        "type": "object",
+        "properties": {
+            "template": {
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "bank_name": text,
+                            "booking_date": text,
+                            "value_date": {"type": ["string", "null"]},
+                            "text": text,
+                            "more_text": {"type": ["string", "null"]},
+                            "amount": text,
+                            "balance": {"type": ["string", "null"]},
+                            "date_format": text,
+                            "decimal_mark": {"enum": [",", "."]},
+                            "newest_first": {"type": "boolean"},
+                        },
+                        "required": [
+                            "bank_name",
+                            "booking_date",
+                            "value_date",
+                            "text",
+                            "more_text",
+                            "amount",
+                            "balance",
+                            "date_format",
+                            "decimal_mark",
+                            "newest_first",
+                        ],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ]
+            }
+        },
+        "required": ["template"],
+        "additionalProperties": False,
+    }
 
 
 def ai_from_env() -> AI | None:

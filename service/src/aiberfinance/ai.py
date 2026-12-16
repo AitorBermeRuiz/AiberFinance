@@ -8,7 +8,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
-from typing import NoReturn, Protocol
+from typing import Literal, NoReturn, Protocol
 
 # How long capture waits for an answer before it falls back.
 DEADLINE_SECONDS = 5.0
@@ -55,7 +55,37 @@ class RefundQuestion:
     expenses: tuple[CandidateExpense, ...]
 
 
+@dataclass(frozen=True)
+class TemplateQuestion:
+    """What the AI is told of a file no statement template reads: its first rows, a
+    table's cells as text (a date cell written yyyy-mm-dd, a number with a point), and
+    what kind of file it is. The numbers of a row's text are masked on the way out."""
+
+    kind: Literal["csv", "xls", "html"]
+    rows: tuple[tuple[str, ...], ...]
+
+
+@dataclass(frozen=True)
+class TemplateProposal:
+    """How the AI says the file is laid out: the bank it is from, the header of the
+    column of each datum (booking_date, value_date, text, more_text, amount, balance;
+    only booking_date, text and amount are needed), how dates and decimals are written
+    (strptime's form; the decimal mark) and whether the newest line comes first."""
+
+    bank_name: str
+    columns: dict[str, str]
+    date_format: str
+    decimal_mark: Literal[",", "."]
+    newest_first: bool
+
+
 class AI(Protocol):
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
+        """The template of the file, or None when it cannot tell."""
+        ...
+
     def classify_expense(self, question: ExpenseQuestion) -> str | None:
         """The name of one of the question's categories, or None."""
         ...
@@ -88,6 +118,11 @@ class AnsweredBefore:
 
     def propose_refund(self, question: RefundQuestion) -> list[tuple[int, int]] | None:
         return self._answer(question)  # type: ignore[return-value]
+
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
+        return None  # asked with no lock held, never under one
 
     def ask(self, ai: AI, *, refunds: bool = True) -> None:
         """Ask the real AI each question noted since; without refunds, forget the
@@ -176,6 +211,22 @@ def ask_refund(ai: AI | None, question: RefundQuestion) -> list[tuple[int, int]]
     ):
         return answer
     _failed(use, "parts that do not fit the payment and its expenses")
+
+
+def ask_statement_template(
+    ai: AI | None, question: TemplateQuestion
+) -> TemplateProposal | None:
+    """The AI's template for the file; None when there is no AI or it does not know.
+    Raises AIUnavailable, after a warning in the log, when it fails or does not answer
+    in time. Every cell is masked first: no account number, card number or other long
+    number of the file leaves the service."""
+    if ai is None:
+        return None
+    asked = dataclasses.replace(
+        question,
+        rows=tuple(tuple(_masked(cell) or "" for cell in row) for row in question.rows),
+    )
+    return _ask("propose a statement template", ai.propose_statement_template, asked)
 
 
 def _ask[Q, A](use: str, call: Callable[[Q], A], question: Q) -> A:

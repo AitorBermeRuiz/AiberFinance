@@ -13,7 +13,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import settings
 
-from aiberfinance.ai import AI, ExpenseQuestion, RefundQuestion
+from aiberfinance.ai import (
+    AI,
+    ExpenseQuestion,
+    RefundQuestion,
+    TemplateProposal,
+    TemplateQuestion,
+)
 from aiberfinance.api import create_app
 
 # The generated tests run inside `make check`, so by default they try the same examples on
@@ -139,13 +145,15 @@ def store_path(tmp_path: Path) -> Path:
 
 class FakeAI:
     """The external AI behind its port: records every question and answers `answer`
-    for an expense and `refund` for an incoming payment, None when it does not know;
+    for an expense, `refund` for an incoming payment and `template` for a statement, None when it does not know;
     with `fails` it raises, as a timed-out call would."""
 
     def __init__(self) -> None:
         self.answer: str | None = None
         self.refund: list[tuple[int, int]] | None = None
+        self.template: TemplateProposal | None = None
         self.fails = False
+        self.template_questions: list[TemplateQuestion] = []
         self.questions: list[ExpenseQuestion] = []
         self.refund_questions: list[RefundQuestion] = []
 
@@ -160,6 +168,14 @@ class FakeAI:
         if self.fails:
             raise TimeoutError("the fake AI does not answer")
         return self.refund
+
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
+        self.template_questions.append(question)
+        if self.fails:
+            raise TimeoutError("the fake AI does not answer")
+        return self.template
 
 
 @pytest.fixture

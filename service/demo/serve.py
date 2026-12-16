@@ -6,7 +6,12 @@ uv run uvicorn --factory --app-dir demo serve:app
 
 from fastapi import FastAPI
 
-from aiberfinance.ai import ExpenseQuestion, RefundQuestion
+from aiberfinance.ai import (
+    ExpenseQuestion,
+    RefundQuestion,
+    TemplateProposal,
+    TemplateQuestion,
+)
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.api import app_from_env
 
@@ -35,6 +40,35 @@ class DemoAI:
             None,
         )
         return [(bar.id, question.amount_cents)] if bar else None
+
+    def propose_statement_template(
+        self, question: TemplateQuestion
+    ) -> TemplateProposal | None:
+        """Reads the invented banks of the end-to-end suite: a semicolon CSV whose first
+        cell is the bank's name and whose header cells start with Fecha, Concepto, Importe
+        and Saldo."""
+        wanted = {
+            "booking_date": "Fecha",
+            "text": "Concepto",
+            "amount": "Importe",
+            "balance": "Saldo",
+        }
+        for row in question.rows:
+            columns = {
+                datum: cell
+                for datum, start in wanted.items()
+                for cell in row
+                if cell.startswith(start)
+            }
+            if len(columns) == len(wanted):
+                return TemplateProposal(
+                    bank_name=question.rows[0][0],
+                    columns=columns,
+                    date_format="%d/%m/%Y",
+                    decimal_mark=",",
+                    newest_first=True,
+                )
+        return None
 
 
 def app() -> FastAPI:
