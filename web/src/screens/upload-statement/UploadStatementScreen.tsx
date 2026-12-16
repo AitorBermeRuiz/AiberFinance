@@ -53,6 +53,9 @@ export function UploadStatementScreen() {
               <span className="muted wide">
                 {file.outcome === "imported" ? file.summary : file.detail}
               </span>
+              {file.outcome === "imported" && file.warning && (
+                <span className="wide">{file.warning}</span>
+              )}
             </li>
           ))}
         </ul>
