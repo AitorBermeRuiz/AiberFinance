@@ -70,6 +70,50 @@ class AIUnavailable(Exception):
     """The AI failed: it raised, did not answer in time or answered nonsense."""
 
 
+_NOT_ASKED = object()
+
+
+class AnsweredBefore:
+    """An AI that never keeps its caller waiting, for work that holds the store's write
+    lock: it answers what the real AI was asked beforehand (ask) and takes any other
+    question as one it does not know, noting it for the next ask. A dry run of the work
+    notes its questions, ask puts them to the real AI with no lock held, and the work
+    runs again on the answers."""
+
+    def __init__(self) -> None:
+        self._answers: dict[ExpenseQuestion | RefundQuestion, object] = {}
+
+    def classify_expense(self, question: ExpenseQuestion) -> str | None:
+        return self._answer(question)  # type: ignore[return-value]
+
+    def propose_refund(self, question: RefundQuestion) -> list[tuple[int, int]] | None:
+        return self._answer(question)  # type: ignore[return-value]
+
+    def ask(self, ai: AI, *, refunds: bool = True) -> None:
+        """Ask the real AI each question noted since; without refunds, forget the
+        refund questions instead: they name expenses the AI has not classified yet."""
+        for question, answer in list(self._answers.items()):
+            if answer is not _NOT_ASKED:
+                continue
+            if isinstance(question, ExpenseQuestion):
+                use, call = "classify an expense", ai.classify_expense
+            elif refunds:
+                use, call = "propose a refund", ai.propose_refund  # type: ignore[assignment]
+            else:
+                del self._answers[question]
+                continue
+            try:
+                self._answers[question] = _ask(use, call, question)  # type: ignore[arg-type]
+            except AIUnavailable as failed:
+                self._answers[question] = failed
+
+    def _answer(self, question: ExpenseQuestion | RefundQuestion) -> object:
+        answer = self._answers.setdefault(question, _NOT_ASKED)
+        if isinstance(answer, AIUnavailable):
+            raise answer
+        return None if answer is _NOT_ASKED else answer
+
+
 # Groups of four digits in a row (a card number, an IBAN) and any other run of four or
 # more digits, but a lone year, 1900 to 2099.
 # shortcut: a lone four-digit group that looks like a year leaves (a card's last four

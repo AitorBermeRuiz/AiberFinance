@@ -1,0 +1,82 @@
+"""What Openbank writes in an account statement line's text: the real day of a card or
+Bizum purchase, the merchant, who a Bizum or a transfer went to or came from and what
+for, and a direct debit's creditor (spec: Statements, bank-specific knowledge)."""
+
+import re
+from datetime import date
+from typing import NamedTuple
+
+from aiberfinance.trimming import trimmed
+
+
+class LineShape(NamedTuple):
+    """What a line says, trimmed (ADR 0009); None for what it does not say."""
+
+    merchant: str | None = None
+    contact: str | None = None
+    memo: str | None = None
+    day: date | None = None  # the real day, when the text carries it
+    card_last4: str | None = None  # the card that paid, to tell which one it was
+
+
+# Received, normal or immediate, and made, immediate.
+_TRANSFER = re.compile(
+    r"TRANSFERENCIA (?:INMEDIATA )?(?:A FAVOR )?DE (?P<contact>.+?),? "
+    r"CONCEPTO (?P<memo>.*)"
+)
+_DAY = r"(?P<day>\d{4}-\d{2}-\d{2})"
+# Each shape on the raw text, before trimming: a card's number is read for its last
+# four digits, and a mandate reference marks where the creditor ends.
+_SHAPES = [
+    # "Apple pay: COMPRA EN <merchant>, CON LA TARJETA : <card> EL <day>"
+    re.compile(
+        r"(?:.*?: )?COMPRA EN (?P<merchant>.+?), CON LA TARJETA : ?\d*(?P<card>\d{4}) "
+        rf"EL {_DAY}"
+    ),
+    # "COMPRA BIZUM <merchant> <day> PEDIDO <order>"
+    re.compile(rf"COMPRA BIZUM (?P<merchant>.+?) {_DAY} PEDIDO\b.*"),
+    # Sent: "BIZUM A FAVOR DE <name> <initials> CONCEPTO: <memo>"; received the same
+    # without "A FAVOR" nor the colon, and "Sin concepto" when the memo was empty.
+    re.compile(r"BIZUM (?:A FAVOR )?DE (?P<contact>.+?) CONCEPTO:? ?(?P<memo>.*)"),
+    _TRANSFER,
+    # "RECIBO <creditor> Nº RECIBO <number> REF. MANDATO <reference>"
+    re.compile(r"RECIBO (?P<merchant>.+?) N[º°] RECIBO\b.*"),
+]
+_NO_MEMO = "Sin concepto"
+
+
+def read_line(text: str) -> LineShape | None:
+    """text: the line's text as the bank wrote it, before trimming; None for a shape
+    not known here."""
+    text = " ".join(text.split())
+    for shape in _SHAPES:
+        if read := shape.fullmatch(text):
+            found = read.groupdict()
+            memo = found.get("memo")
+            return LineShape(
+                merchant=trimmed(found.get("merchant")),
+                contact=trimmed(found.get("contact")),
+                memo=None
+                if memo == _NO_MEMO
+                else trimmed(_without_tail(memo) if shape is _TRANSFER else memo),
+                day=_day(found.get("day")),
+                card_last4=found.get("card"),
+            )
+    return None
+
+
+def _without_tail(memo: str | None) -> str | None:
+    """A received transfer's memo ends with its first three or four letters again
+    ("Pago IBI Pag"): that tail goes."""
+    words = (memo or "").split()
+    tail = words[-1].lower() if len(words) > 1 else ""
+    if len(tail) in (3, 4) and words[0].lower().startswith(tail):
+        return " ".join(words[:-1])
+    return memo
+
+
+def _day(written: str | None) -> date | None:
+    try:
+        return date.fromisoformat(written) if written else None
+    except ValueError:  # a day that does not exist: as if it were not written
+        return None

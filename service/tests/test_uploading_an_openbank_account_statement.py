@@ -37,7 +37,7 @@ NOVEMBER = openbank_account_file(BIZUM, DIRECT_DEBIT, PURCHASE)
 FILE_NAME = "Movimientos_Cuentas_OpenBank.xls"
 SUMMARY = (
     "Subido Movimientos_Cuentas_OpenBank.xls a Openbank: 3 líneas leídas, "
-    "0 juntadas y 3 sin movimiento."
+    "0 juntadas y 3 movimientos nuevos."
 )
 
 
@@ -56,8 +56,9 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "lines_read": 3,
         "lines_already_uploaded": 0,
         "lines_joined": 0,
-        "lines_without_movement": 3,
+        "movements_created": imported["movements_created"],
     }
+    assert len(imported["movements_created"]) == 3
     assert api.get("/api/changes").json()["changes"][0]["summary"] == SUMMARY
 
 
@@ -92,7 +93,7 @@ def test_uploading_the_same_file_again_adds_no_line(api: TestClient) -> None:
 
     assert again["summary"] == (
         "Subido Movimientos_Cuentas_OpenBank.xls a Openbank: 3 líneas leídas, "
-        "3 ya subidas, 0 juntadas y 0 sin movimiento."
+        "3 ya subidas, 0 juntadas y 0 movimientos nuevos."
     )
     assert counts(again) == (3, 3, 0, 0)
 
@@ -222,8 +223,8 @@ def test_no_long_number_of_the_file_is_stored_or_answered(
 
 
 def counts(imported: dict[str, object]) -> tuple[object, ...]:
-    """Lines read, already uploaded, joined and left without a movement."""
-    return tuple(
-        imported[f"lines_{n}"]
-        for n in ("read", "already_uploaded", "joined", "without_movement")
+    """Lines read, already uploaded and joined, and movements created."""
+    return (
+        *(imported[f"lines_{n}"] for n in ("read", "already_uploaded", "joined")),
+        len(imported["movements_created"]),  # type: ignore[arg-type]
     )

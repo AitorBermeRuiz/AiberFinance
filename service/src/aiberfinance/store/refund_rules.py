@@ -38,18 +38,13 @@ def _decision(rows: Rows) -> list[dict[str, Any]]:
     ]
 
 
-def pay_back_waiting(
-    connection: sqlite3.Connection,
-    expense_id: int,
-    *,
-    propose: Search,
-    expense: str,
-    changed_at: datetime,
-) -> int | None:
-    """Revisit the 30-day window, matching rules first, then oldest first. Only a
-    matching refund rule can reach forward from a payment to a later expense."""
+def waiting_payments(
+    connection: sqlite3.Connection, expense_id: int
+) -> list[sqlite3.Row]:
+    """The pending payments an expense just arrived may pay back, to search again:
+    within 30 days, matching refund rules first, then oldest first."""
     connection.row_factory = sqlite3.Row
-    waiting = connection.execute(
+    return connection.execute(
         """
         SELECT p.id, p.account_id, p.source, p.date, p.time, p.amount_cents,
                p.merchant, p.memo, p.contact
@@ -65,6 +60,19 @@ def pay_back_waiting(
         """,
         (expense_id,),
     ).fetchall()
+
+
+def pay_back_waiting(
+    connection: sqlite3.Connection,
+    expense_id: int,
+    *,
+    propose: Search,
+    expense: str,
+    changed_at: datetime,
+) -> int | None:
+    """Revisit the 30-day window, matching rules first, then oldest first. Only a
+    matching refund rule can reach forward from a payment to a later expense."""
+    waiting = waiting_payments(connection, expense_id)
     before: Rows = {"movement": [], "split": [], "proposal": []}
     only_rules = search_again(connection, waiting, propose, changed_at, before)
     if not before["movement"]:
