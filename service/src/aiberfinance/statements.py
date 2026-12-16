@@ -9,11 +9,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
+from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai import AI, AnsweredBefore
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import propose_again
-from aiberfinance.openbank_lines import LineShape, names_it, read_line
+from aiberfinance.openbank_lines import LineShape
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
@@ -73,6 +74,10 @@ def upload_statements(
     return UploadAnswer(files=[_upload(store, file, now, ai) for file in upload.files])
 
 
+# The banks whose line shapes are read: each module's read_line and names_it.
+_BANKS = {"openbank": openbank_lines, "caixabank": caixabank_lines}
+
+
 def read_statements(store: Store) -> Statements:
     return Statements(
         statements=[UploadedStatement.model_validate(s) for s in store.statements()]
@@ -122,7 +127,7 @@ def _upload(
         changed_at=now,
         propose=partial(_propose, ai=answers),
         propose_payment=partial(propose_again, ai=answers),
-        names_it=names_it if bank == "openbank" else lambda *_: False,
+        names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
     )
     if ai is not None:
         upload(dry_run=True)
@@ -144,9 +149,9 @@ def _upload(
 
 def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str, Any]:
     """What the store keeps of a line, the day it joins around and, under 'movement',
-    what a movement made from it holds. Only Openbank's line shapes are known; any
-    other line is its whole text, dated by the statement."""
-    shape = read_line(line.raw_text) if bank == "openbank" else None
+    what a movement made from it holds. Only the line shapes of the banks in _BANKS
+    are known; any other line is its whole text, dated by the statement."""
+    shape = _BANKS[bank].read_line(line.raw_text) if bank in _BANKS else None
     if shape is None:  # the text names a merchant when money goes out, else says why
         shape = (
             LineShape(merchant=line.text)

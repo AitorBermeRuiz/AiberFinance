@@ -3,8 +3,12 @@
 import os
 import subprocess
 import sys
+from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).parents[1] / "service" / "tests"))
+from caixabank_files import caixabank_account_file  # type: ignore[import-not-found]  # noqa: E402
 
 CHECK = Path(__file__).with_name("private_check.py")
 NOTICES = (
@@ -56,6 +60,13 @@ def test_it_counts_what_the_reader_and_the_trimming_do_and_prints_no_sample(
     (samples / "notices.txt").write_text(NOTICES, encoding="utf-8")
     write_email(samples / "made.eml", CAIXABANK_EMAIL.format(kind="CARGO"))
     write_email(samples / "received.eml", CAIXABANK_EMAIL.format(kind="ABONO"))
+    (samples / "caixa.xls").write_bytes(
+        caixabank_account_file(
+            (date(2026, 11, 3), "RECIBO UNICO EJEMPLO", "CUOTA 01-11-2026", -9.5, 90.5),
+            (date(2026, 11, 2), "DISNEY PLUS", "", -5.0, 100.0),
+            (date(2026, 11, 1), "ahorro", "Ana", -20.0, 105.0),
+        )
+    )
 
     output = run_check(tmp_path).stdout
 
@@ -65,9 +76,14 @@ def test_it_counts_what_the_reader_and_the_trimming_do_and_prints_no_sample(
         "  read as a received Bizum: 1",
         "  read as nothing: 2, 1 of them holding an amount",
         "CaixaBank emails: 2, 1 of them read as a transfer made",
-        "Texts: 17",
+        "Texts: 36",
         "  keep a run of 10 or more digits after trim: 0",
         "  change when trimmed twice: 0",
+        "Statements: 1 files",
+        "  file 1: CaixaBank, cuenta, 3 lines",
+        "    known shape: 2",
+        "    writing their own day: 1",
+        "    keep a run of 10 or more digits: 0",
     ]
 
 
