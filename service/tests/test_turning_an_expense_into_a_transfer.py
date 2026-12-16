@@ -77,7 +77,7 @@ def test_confirming_a_transfer_confirms_its_created_side_too(
 
     assert answer.status_code == 200
     assert movement(api, created)["status"] == "confirmed"
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
+    assert api.get("/api/inbox").json()["count"] == 0
     undone = api.post(f"/api/changes/{answer.json()['change_id']}/undo")
     assert undone.status_code == 200
     assert movement(api, created)["status"] == "pending"

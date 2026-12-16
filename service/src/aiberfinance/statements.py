@@ -3,7 +3,9 @@ Each file is read with the statement template that recognises it (ADR 0005), its
 are kept once, and each new one joins its movement or else brings one, classified as a
 notice's would be."""
 
-from datetime import date, datetime
+from collections import Counter
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any, Literal
 
@@ -11,16 +13,25 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai import AI, AnsweredBefore
+from aiberfinance.bounds import Id
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import propose_again
+from aiberfinance.movements import (
+    NoSuchMovement,
+    describe,
+    on_removal,
+    propose_again,
+    read_movement,
+)
 from aiberfinance.openbank_lines import LineShape
 from aiberfinance.proposals import Proposal, propose_expense
+from aiberfinance.same_as import CannotJoin
 from aiberfinance.statement_formats import (
     NeedsReviewFile,
     StatementPreviews,
     propose_format,
 )
+from aiberfinance.statement_lines import NoSuchLine
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
@@ -41,6 +52,16 @@ class StatementUpload(BaseModel):
     files: list[StatementFile] = Field(min_length=1, max_length=24)
 
 
+class CategoryChanged(BaseModel):
+    """What an upload changed of what an expense category spent in a month."""
+
+    month: str  # 'YYYY-MM'
+    category: str
+    before_cents: int
+    after_cents: int
+    over_cap_cents: int | None  # by how much the upload pushed it past its cap
+
+
 class ImportedFile(Change):
     file_name: str
     outcome: Literal["imported"]
@@ -48,6 +69,18 @@ class ImportedFile(Change):
     lines_already_uploaded: int  # by an earlier upload: kept once
     lines_joined: int
     movements_created: list[int]  # from the lines that joined none
+    lines_corrected: int  # of the joined, those whose movement took the line's amount
+    categories_changed: list[CategoryChanged]  # by month, then category
+    # The stretches this upload left missing, where its balances do not chain.
+    warning: str | None
+
+
+class Separated(Change):
+    movement_created: int  # the line's own, classified as a notice's
+
+
+class NotJoined(Exception):
+    pass
 
 
 class RefusedFile(BaseModel):
@@ -135,10 +168,6 @@ def _upload(
     account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
     bank = template["definition"]["bank"]
     lines = [_line(store, bank, account_id, line) for line in read.lines]
-    # The upload holds the store's write lock: a notice captured meanwhile would be
-    # refused if the AI were awaited in it. Dry runs learn its questions, the AI is
-    # asked with no lock held, and the upload runs on the answers. Expenses first: a
-    # payment's question names the expenses it may pay back, with their categories.
     answers = AnsweredBefore()
     upload = partial(
         store.import_statement,
@@ -153,12 +182,23 @@ def _upload(
         propose_payment=partial(propose_again, ai=answers),
         names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
     )
-    if ai is not None:
-        upload(dry_run=True)
-        answers.ask(ai, refunds=False)
-        upload(dry_run=True)
-        answers.ask(ai)
-    change_id, counted = upload()
+    # Only the gaps this upload opens: an older one was warned of then.
+    missing_before = _stretches(store, account_id)
+    # A line joins a movement up to three days from its day, which may be another month.
+    # shortcut: an older expense a new payment pays back may be in a month not read
+    # here; read the months of the expenses it pays back if the summary must say so.
+    months = sorted(
+        {
+            (date.fromisoformat(line["day"]) + timedelta(days=shift)).isoformat()[:7]
+            for line in lines
+            for shift in (-3, 0, 3)
+        }
+    )
+    spent_before = _spent(store, months)
+    change_id, counted = _answered_first(upload, answers, ai)
+    # A file with no new line changed nothing: what others wrote meanwhile is not its.
+    added = counted.read > counted.already_uploaded
+    opened = _stretches(store, account_id) - missing_before if added else Counter()
     return ImportedFile(
         file_name=file_name,
         outcome="imported",
@@ -168,6 +208,14 @@ def _upload(
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
         movements_created=counted.created,
+        lines_corrected=counted.corrected,
+        categories_changed=_changed(store, months, spent_before) if added else [],
+        warning=" ".join(
+            f"Falta un tramo del extracto entre el {_written(after)} y el "
+            f"{_written(before)}: sube el fichero que lo cubre."
+            for after, before in sorted(opened.elements())
+        )
+        or None,
     )
 
 
@@ -199,6 +247,115 @@ def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str,
     }
 
 
+def separate(store: Store, movement_id: int, now: datetime, ai: AI | None) -> Separated:
+    """Separate a wrong join: the movement as it was before its line joined it, with
+    its notice's amount, and the line a movement of its own, classified as an
+    upload's."""
+    movement = read_movement(store, movement_id)
+    line = store.joined_line(movement_id)
+    if line is None:
+        raise NotJoined(
+            "Ese movimiento no está juntado con ninguna línea del extracto."
+        )
+    row = _stored(store, line)
+    answers = AnsweredBefore()
+    summary = f"Separada la línea del extracto de {describe(movement)}."
+    separated = _answered_first(
+        partial(
+            store.separate,
+            movement_id,
+            row,
+            summary=summary,
+            changed_at=now,
+            propose=partial(_propose, ai=answers),
+            propose_payment=partial(propose_again, ai=answers),
+        ),
+        answers,
+        ai,
+    )
+    if separated is None:  # separated or deleted between the read and the write
+        raise NotJoined(
+            "Ese movimiento no está juntado con ninguna línea del extracto."
+        )
+    change_id, created = separated
+    return Separated(change_id=change_id, summary=summary, movement_created=created)
+
+
+class JoinByHand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line_id: Id
+
+
+_NOT_JOINED = {
+    "has_line": "Ese movimiento ya está juntado con una línea del extracto.",
+    "line_taken": "Esa línea del extracto ya está juntada con otro movimiento.",
+    "mismatch": "Esa línea del extracto es de otra cuenta o va en la otra dirección.",
+    "amount": "Ese movimiento solo se junta con una línea de su mismo importe.",
+}
+
+
+def join_by_hand(
+    store: Store, movement_id: int, choice: JoinByHand, now: datetime, ai: AI | None
+) -> Change:
+    """Join the movement with the line the owner chose, as an upload joins them; the
+    movement the line brought, if it did, is deleted."""
+    movement = read_movement(store, movement_id)
+    line = store.statement_line(choice.line_id)
+    if line is None:
+        raise NoSuchLine("Esa línea del extracto no existe.")
+    answers = AnsweredBefore()
+    summary = f"Juntado {describe(movement)} con su línea del extracto."
+    joined = _answered_first(
+        partial(
+            store.join_by_hand,
+            movement_id,
+            _stored(store, line),
+            summary=summary,
+            changed_at=now,
+            redirect=on_removal(answers),
+        ),
+        answers,
+        ai,
+    )
+    if joined == "no_movement":  # deleted between the read and the write
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if joined == "no_line":
+        raise NoSuchLine("Esa línea del extracto no existe.")
+    if isinstance(joined, str):
+        raise CannotJoin(_NOT_JOINED[joined])
+    return Change(change_id=joined, summary=summary)
+
+
+def _stored(store: Store, line: dict[str, Any]) -> dict[str, Any]:
+    """A stored line as an upload takes it, with its id. Stored, the text is trimmed:
+    it is read as the bank wrote it, bar a card's number."""
+    read = ReadLine(
+        **{k: line[k] for k in ReadLine.__dataclass_fields__ if k != "raw_text"},
+        raw_text=line["text"],
+    )
+    return _line(store, line["bank"], line["account_id"], read) | {
+        "id": line["id"],
+        "account_id": line["account_id"],
+    }
+
+
+def _answered_first[T](
+    run: Callable[..., T], answers: AnsweredBefore, ai: AI | None
+) -> T:
+    """run, a write that holds the store's lock, with the AI's answers to what it asks
+    learnt before: awaited under the lock, the AI would have a notice captured meanwhile
+    refused. Dry runs learn its questions, the AI is asked with no lock held, and run
+    runs on the answers. Expenses first: a payment's question names the expenses it may
+    pay back, with their categories."""
+    if ai is not None:
+        run(dry_run=True)
+        answers.ask(ai, refunds=False)
+        run(dry_run=True)
+        answers.ask(ai)
+    return run()
+
+
 def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
     """As a notice's movement is proposed: an expense, or an incoming payment."""
     made = line["movement"]
@@ -222,6 +379,52 @@ def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
     )
 
 
+def _spent(store: Store, months: list[str]) -> dict[tuple[str, str], int]:
+    """What each expense category spent in each of the months."""
+    return {
+        (month, spent["category"]): spent["spent_cents"]
+        for month in months
+        for spent in store.spent_by_category(month)
+    }
+
+
+def _changed(
+    store: Store, months: list[str], before: dict[tuple[str, str], int]
+) -> list[CategoryChanged]:
+    """What changed since before, and the caps it went past."""
+    changed = []
+    for (month, category), after in sorted(_spent(store, months).items()):
+        was = before.get((month, category), 0)
+        if after == was:
+            continue
+        cap = store.caps(month).get(category)
+        changed.append(
+            CategoryChanged(
+                month=month,
+                category=category,
+                before_cents=was,
+                after_cents=after,
+                over_cap_cents=after - cap
+                if cap is not None and was <= cap < after
+                else None,
+            )
+        )
+    return changed
+
+
+def _stretches(store: Store, account_id: int) -> Counter[tuple[str, str]]:
+    """The account's missing stretches as (after, before) days, counted: two gaps can
+    share their days."""
+    return Counter(
+        (s["after"], s["before"]) for s in store.missing_stretches(account_id)
+    )
+
+
+def _written(day: str) -> str:
+    """'2026-11-04' as the owner reads it: '04/11/2026'."""
+    return date.fromisoformat(day).strftime("%d/%m/%Y")
+
+
 def _summary(file_name: str, account: str, counted: LinesCounted) -> str:
     def count(n: int, one: str, many: str) -> str:
         return f"{n} {one if n == 1 else many}"
@@ -231,6 +434,8 @@ def _summary(file_name: str, account: str, counted: LinesCounted) -> str:
         f"Subido {file_name} a {account}: "
         f"{count(counted.read, 'línea leída', 'líneas leídas')}, "
         f"{count(already, 'ya subida', 'ya subidas') + ', ' if already else ''}"
-        f"{count(counted.joined, 'juntada', 'juntadas')} y "
+        f"{count(counted.joined, 'juntada', 'juntadas')}"
+        f"{f' ({counted.corrected} con el importe corregido)' if counted.corrected else ''}"
+        " y "
         f"{count(len(counted.created), 'movimiento nuevo', 'movimientos nuevos')}."
     )
