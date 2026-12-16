@@ -331,6 +331,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/statements/previews/{preview_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Preview
+         * @description Save the template the AI proposed for a file, and upload it to the account
+         *     chosen: the one suggested, created now, or an existing one.
+         */
+        post: operations["accept_preview_api_statements_previews__preview_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts": {
         parameters: {
             query?: never;
@@ -533,6 +554,16 @@ export interface components {
             summary: string;
         };
         /**
+         * ChosenAccount
+         * @description Where the file goes: the account suggested (new_account, as the owner left it) or
+         *     the name of one that exists; one of the two.
+         */
+        ChosenAccount: {
+            new_account?: components["schemas"]["NewAccount"] | null;
+            /** Account */
+            account?: string | null;
+        };
+        /**
          * ExpectedRefund
          * @description How much of an expense the owner expects back: a fraction of what it cost, or an
          *     amount. Neither clears the mark.
@@ -659,6 +690,41 @@ export interface components {
             /** Alternative */
             alternative: components["schemas"]["Alternative"] | components["schemas"]["SplitAlternative"] | null;
         };
+        /** NeedsReviewFile */
+        NeedsReviewFile: {
+            /** File Name */
+            file_name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "needs_review";
+            /** Preview Id */
+            preview_id: number;
+            /** Lines Read */
+            lines_read: number;
+            /** Lines */
+            lines: components["schemas"]["PreviewLine"][];
+            suggested_account: components["schemas"]["SuggestedAccount"];
+        };
+        /**
+         * NewAccount
+         * @description The minimal account: its name, the day it starts and the balance before it.
+         */
+        NewAccount: {
+            /** Name */
+            name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
+        };
         /** NewRule */
         NewRule: {
             /**
@@ -718,6 +784,17 @@ export interface components {
             parts: components["schemas"]["Part"][];
             /** Split Cents */
             split_cents: number;
+        };
+        /** PreviewLine */
+        PreviewLine: {
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Balance Cents */
+            balance_cents: number | null;
         };
         /** RecentChanges */
         RecentChanges: {
@@ -878,6 +955,15 @@ export interface components {
             /** Statements */
             statements: components["schemas"]["UploadedStatement"][];
         };
+        /** SuggestedAccount */
+        SuggestedAccount: {
+            /** Name */
+            name: string;
+            /** Start Date */
+            start_date: string;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+        };
         /** Transfer */
         Transfer: {
             /** Pair Id */
@@ -906,7 +992,7 @@ export interface components {
         /** UploadAnswer */
         UploadAnswer: {
             /** Files */
-            files: (components["schemas"]["ImportedFile"] | components["schemas"]["RefusedFile"])[];
+            files: (components["schemas"]["ImportedFile"] | components["schemas"]["RefusedFile"] | components["schemas"]["NeedsReviewFile"])[];
         };
         /** UploadedStatement */
         UploadedStatement: {
@@ -1625,6 +1711,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StatementUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    accept_preview_api_statements_previews__preview_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preview_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenAccount"];
             };
         };
         responses: {

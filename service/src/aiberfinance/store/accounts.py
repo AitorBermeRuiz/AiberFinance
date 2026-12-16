@@ -8,10 +8,13 @@ from aiberfinance.store.base import StoreBase
 
 class AccountsStore(StoreBase):
     def accounts(self) -> list[dict[str, Any]]:
-        """Every account: id, name and kind."""
+        """Every account: id, name, kind and the bank it is of (None for cash and
+        investments)."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
-            rows = connection.execute("SELECT id, name, kind FROM account ORDER BY id")
+            rows = connection.execute(
+                "SELECT id, name, kind, bank FROM account ORDER BY id"
+            )
             return [dict(row) for row in rows]
 
     def card_by_last4(self, bank: str, last4: str) -> tuple[int, int] | None:

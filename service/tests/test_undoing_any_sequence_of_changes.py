@@ -306,6 +306,18 @@ class Changes(RuleBasedStateMachine):
 
     @operation(
         "POST",
+        "/api/statements/previews/{preview_id}/accept",
+        # Approving saves a template and may create an account, which undo does not take
+        # back (it undoes the upload); with no AI here no file awaits approval, so this
+        # only holds that a refused approval leaves every table as it was.
+        then_undo=st.just(False),
+        preview=st.integers(min_value=1, max_value=3),
+    )
+    def approve_a_format(self, preview: int) -> Request:
+        return {"preview_id": preview}, {"account": "Openbank"}
+
+    @operation(
+        "POST",
         "/api/statements",
         lines=st.lists(
             st.tuples(cents, st.booleans(), st.sampled_from(LINE_TEXTS)), max_size=3

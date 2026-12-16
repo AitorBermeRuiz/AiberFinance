@@ -16,6 +16,12 @@ from pydantic import BaseModel, StringConstraints
 from aiberfinance.accounts import Accounts, read_accounts
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
+from aiberfinance.approving_a_format import (
+    CannotApprove,
+    ChosenAccount,
+    NoSuchPreview,
+    accept_format,
+)
 from aiberfinance.assets import Assets, read_assets
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
@@ -85,6 +91,7 @@ from aiberfinance.same_as import (
     not_same,
     same_as,
 )
+from aiberfinance.statement_formats import StatementPreviews
 from aiberfinance.statements import (
     Statements,
     StatementUpload,
@@ -106,6 +113,8 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
     NoSuchChange: 404,
     NoSuchRule: 404,
+    NoSuchPreview: 404,
+    CannotApprove: 409,
     NotPending: 409,
     NoQuestion: 409,
     CannotJoin: 409,
@@ -136,6 +145,7 @@ def create_app(
     external AI, none to propose without it."""
     store = Store(store_path)
     recent_notices = RecentNotices()
+    previews = StatementPreviews()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -287,7 +297,13 @@ def create_app(
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:
         """Each file's content in base64; each is answered on its own, in order."""
-        return upload_statements(store, files, now(), ai)
+        return upload_statements(store, files, now(), ai, previews)
+
+    @app.post("/api/statements/previews/{preview_id}/accept")
+    def accept_preview(preview_id: Id, chosen: ChosenAccount) -> UploadAnswer:
+        """Save the template the AI proposed for a file, and upload it to the account
+        chosen: the one suggested, created now, or an existing one."""
+        return accept_format(store, previews, preview_id, chosen, now(), ai)
 
     @app.get("/api/statements")
     def get_statements() -> Statements:

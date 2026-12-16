@@ -1,6 +1,7 @@
 import { type ChangeEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, whileReadAgain, write } from "../../api/service.ts";
+import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 
@@ -46,15 +47,27 @@ export function UploadStatementScreen() {
       <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
       {answered.length > 0 && (
         <ul className="rows" aria-label="Subidos ahora">
-          {answered.map((file, index) => (
-            // Two files may share a name; the answer keeps the order they were sent in.
-            <li key={index}>
-              <span className="merchant wide">{file.file_name}</span>
-              <span className="muted wide">
-                {file.outcome === "imported" ? file.summary : file.detail}
-              </span>
-            </li>
-          ))}
+          {answered.map((file, index) =>
+            file.outcome === "needs_review" ? (
+              <ReviewNewFormat
+                // Two files may share a name; the answer keeps the order they were sent in.
+                key={index}
+                file={file}
+                onAnswered={async (files) => {
+                  // The approved file's own answer takes the place of its preview.
+                  setAnswered(answered.flatMap((one, i) => (i === index ? files : [one])));
+                  await whileReadAgain(readStatements());
+                }}
+              />
+            ) : (
+              <li key={index}>
+                <span className="merchant wide">{file.file_name}</span>
+                <span className="muted wide">
+                  {file.outcome === "imported" ? file.summary : file.detail}
+                </span>
+              </li>
+            ),
+          )}
         </ul>
       )}
       {statements.state === "read" && statements.data.statements.length > 0 && (
