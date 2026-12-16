@@ -33,7 +33,7 @@ test("a statement of a format nobody knows is previewed, approved for an existin
   await page.getByLabel("Ficheros del banco").setInputFiles({
     name: `banco-${size}.csv`,
     mimeType: "text/csv",
-    buffer: file(bank, merchant, amount, "1002,50"),
+    buffer: file(bank, merchant, amount, "1003,70"),
   });
 
   const preview = page.getByRole("list", { name: `Vista previa de banco-${size}.csv` });
