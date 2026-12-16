@@ -6,15 +6,17 @@ import { capturePurchase, today } from "./service.ts";
 // merchants of its own, at times that keep them in order, and skips whatever else waits before them, so it needs no empty inbox.
 
 /** Drags the card the way a finger would: across it, by dx pixels. */
-async function swipe(page: Page, dx: number) {
+async function swipe(page: Page, dx: number | "past the edge") {
   const box = await page.getByRole("region", { name: "Una a una" }).boundingBox();
   if (!box) throw new Error("no card to swipe");
   const y = box.y + 40;
   const x = box.x + box.width / 2;
+  // Past the edge: released outside the card, as a long natural swipe is.
+  const across = dx === "past the edge" ? box.width / 2 + 20 : dx;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + dx / 2, y + 2, { steps: 5 });
-  await page.mouse.move(x + dx, y + 2, { steps: 5 });
+  await page.mouse.move(x + across / 2, y + 2, { steps: 6 });
+  await page.mouse.move(x + across, y + 2, { steps: 6 });
   await page.mouse.up();
 }
 
@@ -88,6 +90,26 @@ test("the one-by-one card has a button for each gesture", async ({ page, request
   }
 
   await card.getByRole("button", { name: "Confirmar" }).click();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: `Confirmado ${merchant}` }),
+  ).toBeVisible();
+});
+
+test("a swipe released beyond the card's edge still confirms", async ({
+  page,
+  request,
+}, testInfo) => {
+  const merchant = `UNA A UNA BORDE ${testInfo.project.name.toUpperCase()}`;
+  await capturePurchase(request, merchant, "6,55", "00:04");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Una a una" }).click();
+  const card = page.getByRole("region", { name: "Una a una" });
+  for (let tries = 0; tries < 60 && !(await card.getByText(merchant).count()); tries++) {
+    await card.getByRole("button", { name: "Saltar" }).click();
+  }
+
+  await swipe(page, "past the edge");
 
   await expect(
     page.getByRole("status").filter({ hasText: `Confirmado ${merchant}` }),

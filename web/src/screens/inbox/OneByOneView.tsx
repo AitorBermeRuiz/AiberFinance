@@ -60,6 +60,8 @@ export function OneByOneView({
       onPointerDown={(event) => {
         // A button or a field is for tapping and typing, not for swiping.
         if ((event.target as Element).closest("button, input, select, textarea")) return;
+        // Captured, so the release reaches the card even beyond its edge.
+        event.currentTarget.setPointerCapture(event.pointerId);
         setFrom({ x: event.clientX, y: event.clientY });
       }}
       onPointerUp={release}
