@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader } from "../../api/service.ts";
+import { type Read, reader, useWriting, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 
 type Reconciliation = components["schemas"]["Reconciliation"];
 type Account = Reconciliation["accounts"][number];
 
 /** Reconciliation: per bank account, the four checks that square a month, what is missing
- * when it is not squared, and the month to look at (the service starts at last month). */
+ * when it is not squared, the amounts a statement line corrected, each to separate if its
+ * join was wrong, and the month to look at (the service starts at last month). */
 export function ReconciliationScreen() {
   const [chosen, setChosen] = useState("");
   const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
+  // Bumped after a change, to read the month again.
+  const [changes, setChanges] = useState(0);
+  // The summary of the last change, or why it could not be done.
+  const [outcome, setOutcome] = useState("");
+  const busy = useWriting();
   useEffect(() => {
     // A late answer for a month no longer chosen is dropped.
     let current = true;
@@ -23,7 +29,14 @@ export function ReconciliationScreen() {
     return () => {
       current = false;
     };
-  }, [chosen]);
+  }, [chosen, changes]);
+
+  async function separate(id: number) {
+    const answer = await write("POST", `/api/movements/${id}/unjoin`, "No se ha podido separar.");
+    if (answer === null) return;
+    setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setChanges((n) => n + 1);
+  }
 
   return (
     <section className="card" aria-busy={reconciliation.state === "reading"}>
@@ -36,16 +49,29 @@ export function ReconciliationScreen() {
           onChange={(event) => setChosen(event.currentTarget.value)}
         />
       </label>
-      {reconciliation.state === "failed" && <p role="status">{reconciliation.why}</p>}
+      <p role="status">{reconciliation.state === "failed" ? reconciliation.why : outcome}</p>
       {reconciliation.state === "read" &&
         reconciliation.data.accounts.map((account) => (
-          <AccountChecks key={account.account} account={account} />
+          <AccountChecks
+            key={account.account}
+            account={account}
+            busy={busy}
+            onSeparate={separate}
+          />
         ))}
     </section>
   );
 }
 
-function AccountChecks({ account }: { account: Account }) {
+function AccountChecks({
+  account,
+  busy,
+  onSeparate,
+}: {
+  account: Account;
+  busy: boolean;
+  onSeparate: (id: number) => void;
+}) {
   const checks = [
     ["No falta ninguna línea", account.no_line_missing],
     ["Toda línea tiene su movimiento", account.every_line_has_movement],
@@ -99,6 +125,26 @@ function AccountChecks({ account }: { account: Account }) {
                 <span className="merchant">{movement.text}</span>
                 <span className="amount">{formatCents(movement.amount_cents)}</span>
                 <span className="muted">{day(movement.date)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {account.corrected_amounts.length > 0 && (
+        <>
+          <h3>Importes corregidos</h3>
+          <ul className="rows" aria-label={`Importes corregidos de ${account.account}`}>
+            {account.corrected_amounts.map((movement) => (
+              <li key={movement.id}>
+                <span className="merchant">{movement.text}</span>
+                <span className="amount">{formatCents(movement.amount_cents)}</span>
+                <span className="muted wide">
+                  {day(movement.date)}: importe corregido, el aviso decía{" "}
+                  {formatCents(movement.notice_amount_cents)}
+                </span>
+                <button type="button" disabled={busy} onClick={() => onSeparate(movement.id)}>
+                  Separar
+                </button>
               </li>
             ))}
           </ul>

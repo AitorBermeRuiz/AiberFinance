@@ -4,6 +4,7 @@ are kept once, and each new one joins its movement or else brings one, classifie
 notice's would be."""
 
 from collections import Counter
+from collections.abc import Callable
 from datetime import date, datetime
 from functools import partial
 from typing import Annotated, Any, Literal
@@ -13,7 +14,7 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 from aiberfinance.ai import AI, AnsweredBefore
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import propose_again
+from aiberfinance.movements import describe, propose_again, read_movement
 from aiberfinance.openbank_lines import LineShape, names_it, read_line
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
@@ -45,6 +46,14 @@ class ImportedFile(Change):
     movements_created: list[int]  # from the lines that joined none
     # The stretches this upload left missing, where its balances do not chain.
     warning: str | None
+
+
+class Separated(Change):
+    movement_created: int  # the line's own, classified as a notice's
+
+
+class NotJoined(Exception):
+    pass
 
 
 class RefusedFile(BaseModel):
@@ -109,10 +118,6 @@ def _upload(
     account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
     bank = template["definition"]["bank"]
     lines = [_line(store, bank, account_id, line) for line in read.lines]
-    # The upload holds the store's write lock: a notice captured meanwhile would be
-    # refused if the AI were awaited in it. Dry runs learn its questions, the AI is
-    # asked with no lock held, and the upload runs on the answers. Expenses first: a
-    # payment's question names the expenses it may pay back, with their categories.
     answers = AnsweredBefore()
     upload = partial(
         store.import_statement,
@@ -127,14 +132,9 @@ def _upload(
         propose_payment=partial(propose_again, ai=answers),
         names_it=names_it if bank == "openbank" else lambda *_: False,
     )
-    if ai is not None:
-        upload(dry_run=True)
-        answers.ask(ai, refunds=False)
-        upload(dry_run=True)
-        answers.ask(ai)
     # Only the gaps this upload opens: an older one was warned of then.
     missing_before = _stretches(store, account_id)
-    change_id, counted = upload()
+    change_id, counted = _answered_first(upload, answers, ai)
     opened = _stretches(store, account_id) - missing_before
     return ImportedFile(
         file_name=file_name,
@@ -179,6 +179,64 @@ def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str,
             "memo": shape.memo,
         },
     }
+
+
+def separate(store: Store, movement_id: int, now: datetime, ai: AI | None) -> Separated:
+    """Separate a wrong join: the movement as it was before its line joined it, with
+    its notice's amount, and the line a movement of its own, classified as an
+    upload's."""
+    movement = read_movement(store, movement_id)
+    line = store.joined_line(movement_id)
+    if line is None:
+        raise NotJoined(
+            "Ese movimiento no está juntado con ninguna línea del extracto."
+        )
+    # Stored, the text is trimmed: it is read as the bank wrote it, bar a card's number.
+    read = ReadLine(
+        **{k: line[k] for k in ReadLine.__dataclass_fields__ if k != "raw_text"},
+        raw_text=line["text"],
+    )
+    row = _line(store, line["bank"], line["account_id"], read) | {
+        "id": line["id"],
+        "account_id": line["account_id"],
+    }
+    answers = AnsweredBefore()
+    summary = f"Separada la línea del extracto de {describe(movement)}."
+    separated = _answered_first(
+        partial(
+            store.separate,
+            movement_id,
+            row,
+            summary=summary,
+            changed_at=now,
+            propose=partial(_propose, ai=answers),
+            propose_payment=partial(propose_again, ai=answers),
+        ),
+        answers,
+        ai,
+    )
+    if separated is None:  # separated or deleted between the read and the write
+        raise NotJoined(
+            "Ese movimiento no está juntado con ninguna línea del extracto."
+        )
+    change_id, created = separated
+    return Separated(change_id=change_id, summary=summary, movement_created=created)
+
+
+def _answered_first[T](
+    run: Callable[..., T], answers: AnsweredBefore, ai: AI | None
+) -> T:
+    """run, a write that holds the store's lock, with the AI's answers to what it asks
+    learnt before: awaited under the lock, the AI would have a notice captured meanwhile
+    refused. Dry runs learn its questions, the AI is asked with no lock held, and run
+    runs on the answers. Expenses first: a payment's question names the expenses it may
+    pay back, with their categories."""
+    if ai is not None:
+        run(dry_run=True)
+        answers.ask(ai, refunds=False)
+        run(dry_run=True)
+        answers.ask(ai)
+    return run()
 
 
 def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
