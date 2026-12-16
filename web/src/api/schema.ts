@@ -585,6 +585,16 @@ export interface components {
             amount_cents?: number | null;
         };
         /**
+         * ExpenseGroup
+         * @description An expense with the incoming payments proposed for it. The expense may be
+         *     confirmed already: it is here for the payments that wait.
+         */
+        ExpenseGroup: {
+            expense: components["schemas"]["Movement"];
+            /** Payments */
+            payments: components["schemas"]["Movement"][];
+        };
+        /**
          * HandEntry
          * @description What the owner types with "+". A chosen category confirms it; without one it
          *     waits in the inbox with a proposal.
@@ -636,6 +646,11 @@ export interface components {
             movements: components["schemas"]["Movement"][];
             /** Same As */
             same_as: components["schemas"]["SameAsQuestion"][];
+            /** By Expense */
+            by_expense: components["schemas"]["ExpenseGroup"][];
+            /** Others */
+            others: components["schemas"]["Movement"][];
+            month: components["schemas"]["MonthTotals"];
         };
         /** LineWithoutMovement */
         LineWithoutMovement: {
@@ -665,6 +680,18 @@ export interface components {
             after: string;
             /** Before */
             before: string;
+        };
+        /**
+         * MonthTotals
+         * @description The month's personal expenses and income, pending movements counted as proposed.
+         */
+        MonthTotals: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
         };
         /** Movement */
         Movement: {
