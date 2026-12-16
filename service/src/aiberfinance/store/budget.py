@@ -19,6 +19,23 @@ class BudgetStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
+    def caps(self, month: str) -> dict[str, int]:
+        """The cap of each expense category that has one in this month ('YYYY-MM'): its
+        row with the latest from_month not after it, while it is not retired."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT c.name, (SELECT p.amount_cents FROM cap p
+                                 WHERE p.category_id = c.id AND p.from_month <= :month
+                                 ORDER BY p.from_month DESC LIMIT 1)
+                  FROM category c
+                 WHERE c.kind = 'expense'
+                   AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
+                """,
+                {"month": month},
+            )
+            return {name: cap for name, cap in rows if cap is not None}
+
     def spent_by_category(self, month: str) -> list[dict[str, Any]]:
         """Every expense category with what its expenses dated in this month
         ('YYYY-MM') cost once their refunds are taken off, whenever those arrive;

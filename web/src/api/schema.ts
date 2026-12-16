@@ -626,6 +626,22 @@ export interface components {
             /** Description */
             description: string;
         };
+        /**
+         * CategoryChanged
+         * @description What an upload changed of what an expense category spent in a month.
+         */
+        CategoryChanged: {
+            /** Month */
+            month: string;
+            /** Category */
+            category: string;
+            /** Before Cents */
+            before_cents: number;
+            /** After Cents */
+            after_cents: number;
+            /** Over Cap Cents */
+            over_cap_cents: number | null;
+        };
         /** CategorySpent */
         CategorySpent: {
             /** Category */
@@ -711,6 +727,10 @@ export interface components {
             lines_joined: number;
             /** Movements Created */
             movements_created: number[];
+            /** Lines Corrected */
+            lines_corrected: number;
+            /** Categories Changed */
+            categories_changed: components["schemas"]["CategoryChanged"][];
             /** Warning */
             warning: string | null;
         };

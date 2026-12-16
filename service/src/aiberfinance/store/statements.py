@@ -35,6 +35,7 @@ class LinesCounted:
     already_uploaded: int
     joined: int
     created: list[int]  # the movements created from lines that joined none
+    corrected: int = 0  # of the joined, those that took the line's amount
 
 
 class StatementsStore(StoreBase):
@@ -125,6 +126,7 @@ class StatementsStore(StoreBase):
             joined: list[dict[str, Any]] = []
             refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
             unjoined = new
+            corrected = 0
             # All joins first, as a created movement joins none; exact amounts before
             # corrected ones, so a tip never takes the movement another line is.
             for join in (_join, _join_corrected):
@@ -135,6 +137,7 @@ class StatementsStore(StoreBase):
                         left.append((line_id, row))
                     else:
                         joined.append(dict(movement))
+                        corrected += join is _join_corrected
                         _refresh(connection, dict(movement), row, moment, refreshed)
                 unjoined = left
             searched: dict[str, list[dict[str, Any]]] = {
@@ -159,6 +162,7 @@ class StatementsStore(StoreBase):
                 already_uploaded=len(already),
                 joined=len(joined),
                 created=created,
+                corrected=corrected,
             )
             # What the change created goes first: undo deletes it, and of a row logged
             # again only the first entry counts, as it was before the upload.
