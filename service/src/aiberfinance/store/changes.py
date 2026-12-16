@@ -113,12 +113,14 @@ class ChangesStore(StoreBase):
             "refund_gone",
             "rules_collide",
             "lines_used_after",
+            "refunded_after",
         ]
     ):
         """Put back the rows a change touched, as they were, and log the undo as a
         change of its own; its id. Refused when the change was already undone, when
         a later change touched one of its movements, rules or statement lines (a later
-        upload holding them too), so newer work is kept,
+        upload holding them too) or a later payment pays back a movement it created,
+        so newer work is kept,
         when it is an undo itself: the owner redoes the change instead, when a refund
         it puts back would point at an expense deleted since or pay back more than
         the expense cost, as other refunds took its place, or when a rule it puts
@@ -140,6 +142,7 @@ class ChangesStore(StoreBase):
             "changed_after",
             "rule_changed_after",
             "lines_used_after",
+            "refunded_after",
             "is_an_undo",
         ]
     ):
@@ -176,6 +179,19 @@ class ChangesStore(StoreBase):
                 return "lines_used_after"
             if action == "undo":
                 return "is_an_undo"
+            if connection.execute(
+                """
+                WITH created AS (
+                    SELECT m.value ->> '$.id' AS id FROM json_each(:before, '$.movement') m
+                     WHERE (SELECT count(*) FROM json_each(m.value)) = 1)
+                SELECT 1 FROM split s
+                 WHERE s.refund_of_id IN created AND s.movement_id NOT IN created
+                   AND s.id NOT IN (SELECT value ->> '$.id'
+                                      FROM json_each(:before, '$.split'))
+                """,
+                {"before": before_json},
+            ).fetchone():
+                return "refunded_after"
             if connection.execute(
                 """
                 SELECT 1 FROM json_each(?, '$.split') logged

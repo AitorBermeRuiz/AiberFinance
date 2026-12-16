@@ -1,21 +1,24 @@
 """Statements: uploading the files the owner downloads from the bank, and listing them.
 Each file is read with the statement template that recognises it (ADR 0005), its lines
-are kept once and each new one joins its movement."""
+are kept once, and each new one joins its movement or else brings one, classified as a
+notice's would be."""
 
-import re
 from datetime import date, datetime
-from typing import Annotated, Literal
+from functools import partial
+from typing import Annotated, Any, Literal
 
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
+from aiberfinance.ai import AI, AnsweredBefore
 from aiberfinance.changes import Change
+from aiberfinance.incoming_payments import propose_incoming_payment
+from aiberfinance.movements import propose_again
+from aiberfinance.openbank_lines import LineShape, read_line
+from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
 from aiberfinance.trimming import trim
-
-# Openbank writes a card purchase's real day in its text: "... EL 2026-11-03".
-_DAY_IN_TEXT = re.compile(r"\bEL (\d{4}-\d{2}-\d{2})\b")
 
 
 class StatementFile(BaseModel):
@@ -38,7 +41,7 @@ class ImportedFile(Change):
     lines_read: int
     lines_already_uploaded: int  # by an earlier upload: kept once
     lines_joined: int
-    lines_without_movement: int
+    movements_created: list[int]  # from the lines that joined none
 
 
 class RefusedFile(BaseModel):
@@ -64,10 +67,10 @@ class Statements(BaseModel):
 
 
 def upload_statements(
-    store: Store, upload: StatementUpload, now: datetime
+    store: Store, upload: StatementUpload, now: datetime, ai: AI | None = None
 ) -> UploadAnswer:
     """Each file on its own: one that cannot be taken leaves the others taken."""
-    return UploadAnswer(files=[_upload(store, file, now) for file in upload.files])
+    return UploadAnswer(files=[_upload(store, file, now, ai) for file in upload.files])
 
 
 def read_statements(store: Store) -> Statements:
@@ -77,7 +80,7 @@ def read_statements(store: Store) -> Statements:
 
 
 def _upload(
-    store: Store, file: StatementFile, now: datetime
+    store: Store, file: StatementFile, now: datetime, ai: AI | None
 ) -> ImportedFile | RefusedFile:
     file_name = trim(file.name) or "extracto"
 
@@ -101,15 +104,31 @@ def _upload(
             "No hay una sola cuenta del banco de este extracto a la que subirlo."
         )
     account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
-    change_id, counted = store.import_statement(
+    bank = template["definition"]["bank"]
+    lines = [_line(store, bank, account_id, line) for line in read.lines]
+    # The upload holds the store's write lock: a notice captured meanwhile would be
+    # refused if the AI were awaited in it. Dry runs learn its questions, the AI is
+    # asked with no lock held, and the upload runs on the answers. Expenses first: a
+    # payment's question names the expenses it may pay back, with their categories.
+    answers = AnsweredBefore()
+    upload = partial(
+        store.import_statement,
         account_id=account_id,
         template_id=template["id"],
         file_name=file_name,
         covers_until=read.covers_until or now.date().isoformat(),
-        lines=[vars(line) | {"day": _day(line)} for line in read.lines],
+        lines=lines,
         summary=lambda counted: _summary(file_name, account, counted),
         changed_at=now,
+        propose=partial(_propose, ai=answers),
+        propose_payment=partial(propose_again, ai=answers),
     )
+    if ai is not None:
+        upload(dry_run=True)
+        answers.ask(ai, refunds=False)
+        upload(dry_run=True)
+        answers.ask(ai)
+    change_id, counted = upload()
     return ImportedFile(
         file_name=file_name,
         outcome="imported",
@@ -118,30 +137,69 @@ def _upload(
         lines_read=counted.read,
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
-        lines_without_movement=counted.without_movement,
+        movements_created=counted.created,
     )
 
 
-def _day(line: ReadLine) -> str:
-    """The line's real day: the one its text carries, else its value date, else the
-    bank's operation date."""
-    if found := _DAY_IN_TEXT.search(line.text):
-        try:
-            return date.fromisoformat(found.group(1)).isoformat()
-        except ValueError:
-            pass
-    return line.value_date or line.booking_date
+def _line(store: Store, bank: str, account_id: int, line: ReadLine) -> dict[str, Any]:
+    """What the store keeps of a line, the day it joins around and, under 'movement',
+    what a movement made from it holds. Only Openbank's line shapes are known; any
+    other line is its whole text, dated by the statement."""
+    shape = read_line(line.raw_text) if bank == "openbank" else None
+    if shape is None:  # the text names a merchant when money goes out, else says why
+        shape = (
+            LineShape(merchant=line.text)
+            if line.amount_cents < 0
+            else LineShape(memo=line.text)
+        )
+    day = shape.day or date.fromisoformat(line.value_date or line.booking_date)
+    card = shape.card_last4 and store.card_by_last4(bank, shape.card_last4)
+    stored = {k: v for k, v in vars(line).items() if k != "raw_text"}
+    return stored | {
+        "day": day.isoformat(),
+        "movement": {
+            # The card only when it pays from this account: a guess could be another's.
+            "card_id": card[0] if card and card[1] == account_id else None,
+            "day": day,
+            "merchant": shape.merchant,
+            "contact": shape.contact,
+            "memo": shape.memo,
+        },
+    }
+
+
+def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
+    """As a notice's movement is proposed: an expense, or an incoming payment."""
+    made = line["movement"]
+    if line["amount_cents"] < 0:
+        return propose_expense(
+            store,
+            merchant=made["merchant"],
+            memo=made["memo"],
+            cost_cents=-line["amount_cents"],
+            day=made["day"],
+            contact=made["contact"],
+            ai=ai,
+        )
+    return propose_incoming_payment(
+        store,
+        day=made["day"],
+        amount_cents=line["amount_cents"],
+        memo=made["memo"],
+        contact=made["contact"],
+        ai=ai,
+    )
 
 
 def _summary(file_name: str, account: str, counted: LinesCounted) -> str:
-    def lines(count: int, one: str, many: str) -> str:
-        return f"{count} {one if count == 1 else many}"
+    def count(n: int, one: str, many: str) -> str:
+        return f"{n} {one if n == 1 else many}"
 
     already = counted.already_uploaded
     return (
         f"Subido {file_name} a {account}: "
-        f"{lines(counted.read, 'línea leída', 'líneas leídas')}, "
-        f"{lines(already, 'ya subida', 'ya subidas') + ', ' if already else ''}"
-        f"{lines(counted.joined, 'juntada', 'juntadas')} y "
-        f"{counted.without_movement} sin movimiento."
+        f"{count(counted.read, 'línea leída', 'líneas leídas')}, "
+        f"{count(already, 'ya subida', 'ya subidas') + ', ' if already else ''}"
+        f"{count(counted.joined, 'juntada', 'juntadas')} y "
+        f"{count(len(counted.created), 'movimiento nuevo', 'movimientos nuevos')}."
     )

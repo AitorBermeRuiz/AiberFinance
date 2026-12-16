@@ -60,7 +60,7 @@ test("an Openbank statement is uploaded, its line joins the captured purchase, a
 
   const answered = page.getByRole("list", { name: "Subidos ahora" }).getByRole("listitem");
   await expect(answered.filter({ hasText: `extracto-${size}.xls` })).toContainText(
-    `Subido extracto-${size}.xls a Openbank: 1 línea leída, 1 juntada y 0 sin movimiento.`,
+    `Subido extracto-${size}.xls a Openbank: 1 línea leída, 1 juntada y 0 movimientos nuevos.`,
   );
   await expect(answered.filter({ hasText: `notas-${size}.txt` })).toContainText(
     "No se reconoce este fichero como un extracto de un banco conocido.",

@@ -5,10 +5,23 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
+from aiberfinance.store.incoming_rules import Proposed
+from aiberfinance.store.movements import insert_movement
+
+if TYPE_CHECKING:
+    from aiberfinance.store import Store
+    from aiberfinance.store.refund_rules import Search
+
+
+class LineProposed(Proposed, Protocol):
+    """What the code proposes for a line's new movement, as the domain's Proposal."""
+
+    @property
+    def ai(self) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -16,10 +29,7 @@ class LinesCounted:
     read: int
     already_uploaded: int
     joined: int
-
-    @property
-    def without_movement(self) -> int:
-        return self.read - self.already_uploaded - self.joined
+    created: list[int]  # the movements created from lines that joined none
 
 
 class StatementsStore(StoreBase):
@@ -55,11 +65,19 @@ class StatementsStore(StoreBase):
         lines: list[dict[str, Any]],
         summary: Callable[[LinesCounted], str],
         changed_at: datetime,
+        propose: "Callable[[Store, dict[str, Any]], LineProposed]",
+        propose_payment: "Search",
+        dry_run: bool = False,
     ) -> tuple[int, LinesCounted]:
         """Store a statement and those of its lines not uploaded before, join each new
-        line with a movement, and log it all as one undoable change; its id and the
-        lines counted. lines: oldest first, each with what statement_line keeps of it
-        and the day it joins around (its real day)."""
+        line with a movement or else create one, source 'statement', as propose
+        classifies it, and log it all as one undoable change; its id and the lines
+        counted. lines: oldest first, each with what statement_line keeps of it, the
+        day it joins around (its real day) and, under 'movement', what a movement
+        made from it holds: card_id, day, merchant, contact and memo. As a notice's
+        movement does, each new one has the pending payments it may concern searched
+        again with propose_payment. dry_run: all of it is rolled back, to learn what
+        propose and propose_payment are asked."""
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -93,48 +111,96 @@ class StatementsStore(StoreBase):
                     assert cursor.lastrowid is not None
                     new.append((cursor.lastrowid, row))
                 else:
-                    already.append(_uploaded_before(connection, row))
-            joined = [
-                dict(movement)
-                for line_id, row in new
-                if (movement := _join(connection, line_id, row)) is not None
+                    stored = _uploaded_before(connection, row)
+                    assert stored is not None  # the line the insert collided with
+                    already.append(stored)
+            joined: list[dict[str, Any]] = []
+            unjoined: list[tuple[int, dict[str, Any]]] = []
+            for line_id, row in new:  # all joins first: a created movement joins none
+                movement = _join(connection, line_id, row)
+                if movement is None:
+                    unjoined.append((line_id, row))
+                else:
+                    joined.append(dict(movement))
+            searched: dict[str, list[dict[str, Any]]] = {
+                "movement": [],
+                "split": [],
+                "proposal": [],
+            }
+            created = [
+                _create(
+                    connection,
+                    line_id,
+                    row,
+                    propose,
+                    propose_payment,
+                    searched,
+                    changed_at,
+                )
+                for line_id, row in unjoined
             ]
             counted = LinesCounted(
-                read=len(lines), already_uploaded=len(already), joined=len(joined)
+                read=len(lines),
+                already_uploaded=len(already),
+                joined=len(joined),
+                created=created,
             )
-            before = {
-                "statement_line": [{"id": line_id} for line_id, _ in new] + already,
-                "statement": [{"id": statement_id}],
-                "movement": joined,
-            }
+            # What the change created goes first: undo deletes it, and of a row logged
+            # again only the first entry counts, as it was before the upload.
+            created_sides = [m for (m,) in _pairs(connection, created)]
+            before = _first_of_each(
+                {
+                    "statement_line": [{"id": line_id} for line_id, _ in new] + already,
+                    "statement": [{"id": statement_id}],
+                    "movement": [{"id": m} for m in created + created_sides] + joined,
+                },
+                # What the searches changed in other movements, put back on undo.
+                {
+                    table: [r for r in rows if r.get("movement_id") not in created]
+                    for table, rows in searched.items()
+                },
+            )
             change_id = _log_change(
                 connection, "upload", summary(counted), before, changed_at
             )
+            if dry_run:
+                connection.rollback()
             return change_id, counted
 
 
 def _uploaded_before(
     connection: sqlite3.Connection, row: dict[str, Any]
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """The line already stored that row is, as the index line_already_uploaded tells."""
-    return dict(
-        connection.execute(
-            "SELECT * FROM statement_line WHERE account_id = :account_id "
-            "AND card_id IS :card_id AND booking_date = :booking_date "
-            "AND value_date IS :value_date AND time IS NULL AND text = :text "
-            "AND detail IS NULL AND amount_cents = :amount_cents "
-            "AND balance_cents IS :balance_cents AND repeat_no = :repeat_no",
-            row,
-        ).fetchone()
-    )
+    stored = connection.execute(
+        "SELECT * FROM statement_line WHERE account_id = :account_id "
+        "AND card_id IS :card_id AND booking_date = :booking_date "
+        "AND value_date IS :value_date AND time IS NULL AND text = :text "
+        "AND detail IS NULL AND amount_cents = :amount_cents "
+        "AND balance_cents IS :balance_cents AND repeat_no = :repeat_no",
+        row,
+    ).fetchone()
+    return None if stored is None else dict(stored)
 
 
 def _join(
     connection: sqlite3.Connection, line_id: int, row: dict[str, Any]
 ) -> sqlite3.Row | None:
-    """Join the line with the movement of its account and card, same direction and
-    exact amount, dated within three days of its day and joined to no other line; the
-    nearest date first. The movement as it was, or None when none qualifies."""
+    """Join the line with the movement _to_join finds. The movement as it was, or None
+    when none qualifies."""
+    movement = _to_join(connection, row)
+    if movement is not None:
+        connection.execute(
+            "UPDATE statement_line SET movement_id = ? WHERE id = ?",
+            (movement["id"], line_id),
+        )
+    return movement
+
+
+def _to_join(connection: sqlite3.Connection, row: dict[str, Any]) -> sqlite3.Row | None:
+    """The movement of the line's account and card, same direction and exact amount,
+    dated within three days of its day and joined to no other line; the nearest date
+    first."""
     movement: sqlite3.Row | None = connection.execute(
         """
         SELECT m.* FROM movement m
@@ -152,9 +218,82 @@ def _join(
         """,
         row,
     ).fetchone()
-    if movement is not None:
-        connection.execute(
-            "UPDATE statement_line SET movement_id = ? WHERE id = ?",
-            (movement["id"], line_id),
-        )
     return movement
+
+
+def _create(
+    connection: sqlite3.Connection,
+    line_id: int,
+    row: dict[str, Any],
+    propose: "Callable[[Store, dict[str, Any]], LineProposed]",
+    propose_payment: "Search",
+    searched: dict[str, list[dict[str, Any]]],
+    changed_at: datetime,
+) -> int:
+    """The movement a line that joined none brings, classified as a notice's, joined
+    to it; the pending payments it may concern searched again into searched."""
+    # Here, not above: refund_rules reads the Store this module is part of.
+    from aiberfinance.store.refund_rules import (
+        _Transaction,
+        revisit_claims,
+        search_again,
+        waiting_payments,
+    )
+
+    made = row["movement"]
+    proposal = propose(_Transaction(connection), row)
+    movement_id = insert_movement(
+        connection,
+        account_id=row["account_id"],
+        card_id=made["card_id"],
+        day=made["day"],
+        time=None,
+        amount_cents=row["amount_cents"],
+        source="statement",
+        merchant=made["merchant"],
+        contact=made["contact"],
+        memo=made["memo"],
+        category=proposal.category,
+        refund_of=proposal.refund_of,
+        parts=proposal.parts,
+        basis=proposal.basis,
+        rule_id=proposal.rule_id,
+        asset_id=proposal.asset_id,
+        ai=proposal.ai,
+        ai_parts=proposal.ai_parts,
+        other_account_id=proposal.other_account_id,
+        # A rule's proposal that is not 'rule' still needs the owner: it waits.
+        status="confirmed" if proposal.basis == "rule" else "pending",
+        created_at=changed_at,
+    )
+    connection.execute(
+        "UPDATE statement_line SET movement_id = ? WHERE id = ?", (movement_id, line_id)
+    )
+    if row["amount_cents"] < 0:
+        payments = waiting_payments(connection, movement_id)
+        search_again(connection, payments, propose_payment, changed_at, searched)
+    else:
+        revisit_claims(
+            connection, [movement_id], changed_at, searched, propose=propose_payment
+        )
+    return movement_id
+
+
+def _pairs(connection: sqlite3.Connection, movement_ids: list[int]) -> list[tuple[int]]:
+    """The other sides created for those of the movements proposed as transfers."""
+    return connection.execute(
+        "SELECT pair_id FROM movement WHERE pair_id IS NOT NULL "
+        "AND id IN (SELECT value FROM json_each(?))",
+        (json.dumps(movement_ids),),
+    ).fetchall()
+
+
+def _first_of_each(*logs: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """The logs as one, each row's first entry only: a pending payment two new expenses
+    searched again is logged twice, and only its first entry is as it was."""
+    merged: dict[str, dict[int, dict[str, Any]]] = {}
+    for log in logs:
+        for table, rows in log.items():
+            for row in rows:
+                merged.setdefault(table, {}).setdefault(row["id"], row)
+    return {table: list(rows.values()) for table, rows in merged.items()}

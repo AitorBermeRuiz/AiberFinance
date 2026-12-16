@@ -10,7 +10,9 @@ from fastapi.testclient import TestClient
 Capture = Callable[..., httpx2.Response]
 LINE = card_purchase_line("03/11/2026", "SUPERMERCADO EJEMPLO", "-12,40", "987,60")
 FILE = ("extracto.xls", openbank_account_file(LINE))
-SUMMARY = "Subido extracto.xls a Openbank: 1 línea leída, 1 juntada y 0 sin movimiento."
+SUMMARY = (
+    "Subido extracto.xls a Openbank: 1 línea leída, 1 juntada y 0 movimientos nuevos."
+)
 
 
 def uploaded(api: TestClient) -> dict[str, object]:
@@ -77,3 +79,28 @@ def test_a_joined_movement_is_deleted_and_its_delete_undone(
     assert api.get(f"/api/movements/{movement_id}").status_code == 200
     # The delete touched the upload's line, so the upload is not undone under it.
     assert api.post(f"/api/changes/{upload_id}/undo").status_code == 409
+
+
+def test_an_upload_whose_new_movement_a_later_payment_pays_back_is_not_undone(
+    api: TestClient,
+) -> None:
+    debit = ("05/11/2026", "04/11/2026", "CARGO POR SERVICIO EJEMPLO", "-7,25", "9,00")
+    (imported,) = upload(api, ("extracto.xls", openbank_account_file(debit))).json()[
+        "files"
+    ]
+    (created,) = imported["movements_created"]
+    # Money in by hand the next day, with no category: the code takes it for a refund.
+    paying = api.post(
+        "/api/movements",
+        json={"account": "Efectivo", "amount_cents": 55, "date": "2026-11-04"},
+    ).json()["splits"]
+    assert [s["refund_of"] for s in paying] == [created]
+
+    answer = api.post(f"/api/changes/{imported['change_id']}/undo")
+
+    assert answer.status_code == 409
+    assert answer.json()["detail"] == (
+        "No se puede deshacer: un pago posterior es el reembolso de un movimiento "
+        "de ese cambio."
+    )
+    assert api.get(f"/api/movements/{created}").status_code == 200

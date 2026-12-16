@@ -227,7 +227,8 @@ def capture(api: TestClient, clock: Clock) -> Callable[..., httpx2.Response]:
 # longer style block. The account number and the card's are long numbers that no
 # amount or date here holds, so the privacy test can look for them.
 OPENBANK_ACCOUNT_NUMBER = "0000 1111 22 3456789012"
-OPENBANK_CARD_NUMBER = "4000123456789010"
+# The card number ends like the demo debit card, **0000, as a purchase line names it.
+OPENBANK_CARD_NUMBER = "4000123456780000"
 _OPENBANK_HEAD = """
 \t<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="es" lang="es"><head><STYLE type="text/css">
