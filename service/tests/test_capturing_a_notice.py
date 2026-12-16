@@ -71,6 +71,7 @@ def test_a_card_purchase_notice_becomes_a_pending_expense_in_otros(
                 "expected_refund_cents": None,
                 "owed_cents": None,
                 "reconciled": False,
+                "notice_amount_cents": None,
             }
         ],
         "same_as": [],
@@ -111,6 +112,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
             "expected_refund_cents": None,
             "owed_cents": None,
             "reconciled": False,
+            "notice_amount_cents": None,
         }
     ]
 
@@ -140,6 +142,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "expected_refund_cents": None,
                 "owed_cents": None,
                 "reconciled": False,
+                "notice_amount_cents": None,
             },
         ),
         (
@@ -164,6 +167,7 @@ def test_a_received_bizum_becomes_a_pending_income_in_otros_ingresos(
                 "expected_refund_cents": None,
                 "owed_cents": None,
                 "reconciled": False,
+                "notice_amount_cents": None,
             },
         ),
     ],
@@ -224,6 +228,7 @@ def test_a_caixabank_transfer_alert_becomes_a_pending_expense_in_the_caixabank_a
         "expected_refund_cents": None,
         "owed_cents": None,
         "reconciled": False,
+        "notice_amount_cents": None,
     }
 
 
