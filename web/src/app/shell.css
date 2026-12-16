@@ -68,6 +68,27 @@ h2 {
   border-top: 1px solid var(--line);
 }
 
+/* A payment proposed for the expense above it. */
+.rows .under {
+  margin-left: calc(var(--gap) * 2);
+  border-top-style: dashed;
+}
+
+.rows .left {
+  padding-top: 2px;
+}
+
+.totals {
+  display: flex;
+  gap: calc(var(--gap) * 2);
+  margin: var(--gap) 0 0;
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-figures);
+}
+
 .rows .merchant {
   overflow-wrap: anywhere;
 }

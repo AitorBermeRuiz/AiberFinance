@@ -16,6 +16,7 @@ const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
 export function MovementRow({
   movement,
+  under,
   categories,
   accounts,
   onConfirm,
@@ -26,6 +27,8 @@ export function MovementRow({
   onAddRule,
 }: {
   movement: Movement;
+  /** It sits below the expense it is proposed to pay back. */
+  under: boolean;
   /** Every category, of which the row offers those of the movement's direction; null until
    * they arrive, and the row then offers no change of category. */
   categories: Category[] | null;
@@ -86,7 +89,7 @@ export function MovementRow({
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
   return (
-    <li>
+    <li className={under ? "under" : undefined}>
       <span className="merchant">{who}</span>
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
