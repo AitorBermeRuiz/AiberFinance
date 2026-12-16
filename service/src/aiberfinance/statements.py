@@ -12,11 +12,19 @@ from typing import Annotated, Any, Literal
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from aiberfinance.ai import AI, AnsweredBefore
+from aiberfinance.bounds import Id
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import describe, propose_again, read_movement
+from aiberfinance.movements import (
+    NoSuchMovement,
+    describe,
+    on_removal,
+    propose_again,
+    read_movement,
+)
 from aiberfinance.openbank_lines import LineShape, names_it, read_line
 from aiberfinance.proposals import Proposal, propose_expense
+from aiberfinance.same_as import CannotJoin
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
@@ -191,15 +199,7 @@ def separate(store: Store, movement_id: int, now: datetime, ai: AI | None) -> Se
         raise NotJoined(
             "Ese movimiento no está juntado con ninguna línea del extracto."
         )
-    # Stored, the text is trimmed: it is read as the bank wrote it, bar a card's number.
-    read = ReadLine(
-        **{k: line[k] for k in ReadLine.__dataclass_fields__ if k != "raw_text"},
-        raw_text=line["text"],
-    )
-    row = _line(store, line["bank"], line["account_id"], read) | {
-        "id": line["id"],
-        "account_id": line["account_id"],
-    }
+    row = _stored(store, line)
     answers = AnsweredBefore()
     summary = f"Separada la línea del extracto de {describe(movement)}."
     separated = _answered_first(
@@ -221,6 +221,69 @@ def separate(store: Store, movement_id: int, now: datetime, ai: AI | None) -> Se
         )
     change_id, created = separated
     return Separated(change_id=change_id, summary=summary, movement_created=created)
+
+
+class JoinByHand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line_id: Id
+
+
+class NoSuchLine(Exception):
+    pass
+
+
+_NOT_JOINED = {
+    "has_line": "Ese movimiento ya está juntado con una línea del extracto.",
+    "line_taken": "Esa línea del extracto ya está juntada con otro movimiento.",
+    "mismatch": "Esa línea del extracto es de otra cuenta o va en la otra dirección.",
+    "amount": "Ese movimiento solo se junta con una línea de su mismo importe.",
+}
+
+
+def join_by_hand(
+    store: Store, movement_id: int, choice: JoinByHand, now: datetime, ai: AI | None
+) -> Change:
+    """Join the movement with the line the owner chose, as an upload joins them; the
+    movement the line brought, if it did, is deleted."""
+    movement = read_movement(store, movement_id)
+    line = store.statement_line(choice.line_id)
+    if line is None:
+        raise NoSuchLine("Esa línea del extracto no existe.")
+    answers = AnsweredBefore()
+    summary = f"Juntado {describe(movement)} con su línea del extracto."
+    joined = _answered_first(
+        partial(
+            store.join_by_hand,
+            movement_id,
+            _stored(store, line),
+            summary=summary,
+            changed_at=now,
+            redirect=on_removal(answers),
+        ),
+        answers,
+        ai,
+    )
+    if joined == "no_movement":  # deleted between the read and the write
+        raise NoSuchMovement("Ese movimiento no existe.")
+    if joined == "no_line":
+        raise NoSuchLine("Esa línea del extracto no existe.")
+    if isinstance(joined, str):
+        raise CannotJoin(_NOT_JOINED[joined])
+    return Change(change_id=joined, summary=summary)
+
+
+def _stored(store: Store, line: dict[str, Any]) -> dict[str, Any]:
+    """A stored line as an upload takes it, with its id. Stored, the text is trimmed:
+    it is read as the bank wrote it, bar a card's number."""
+    read = ReadLine(
+        **{k: line[k] for k in ReadLine.__dataclass_fields__ if k != "raw_text"},
+        raw_text=line["text"],
+    )
+    return _line(store, line["bank"], line["account_id"], read) | {
+        "id": line["id"],
+        "account_id": line["account_id"],
+    }
 
 
 def _answered_first[T](

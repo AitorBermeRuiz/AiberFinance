@@ -151,11 +151,20 @@ nav {
   grid-column: 1 / -1;
 }
 
-.rows .actions {
+.rows .actions,
+.rows .actions form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
+}
+
+/* A group of choices, titled by its legend: no frame, and never wider than its row. */
+.rows fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 label {
@@ -190,4 +199,11 @@ nav [aria-current="page"],
   background: var(--accent);
   border-color: var(--accent);
   color: var(--bg);
+}
+
+/* Choices in a row: a long line's text never widens the row. */
+.rows fieldset label,
+.rows fieldset select {
+  min-width: 0;
+  max-width: 100%;
 }

@@ -36,6 +36,7 @@ from aiberfinance.changes import (
     undo_change,
 )
 from aiberfinance.inbox import (
+    AccountChoice,
     CannotChoose,
     ExpectedRefund,
     Inbox,
@@ -47,6 +48,7 @@ from aiberfinance.inbox import (
     choose_split,
     confirm_movement,
     expect_refund,
+    move_to_account,
     propose_split,
     read_inbox,
     turn_into_transfer,
@@ -87,11 +89,14 @@ from aiberfinance.same_as import (
     same_as,
 )
 from aiberfinance.statements import (
+    JoinByHand,
+    NoSuchLine,
     NotJoined,
     Separated,
     Statements,
     StatementUpload,
     UploadAnswer,
+    join_by_hand,
     read_statements,
     separate,
     upload_statements,
@@ -110,6 +115,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
     NoSuchChange: 404,
     NoSuchRule: 404,
+    NoSuchLine: 404,
     NotPending: 409,
     NoQuestion: 409,
     CannotJoin: 409,
@@ -261,9 +267,19 @@ def create_app(
     def make_transfer(movement_id: Id, choice: TransferChoice) -> Change:
         return turn_into_transfer(store, movement_id, choice, now(), ai)
 
+    @app.put("/api/movements/{movement_id}/account")
+    def move(movement_id: Id, choice: AccountChoice) -> Change:
+        """Move a movement to the account it belongs to."""
+        return move_to_account(store, movement_id, choice, now())
+
     @app.put("/api/movements/{movement_id}/expected-refund")
     def expect(movement_id: Id, expected: ExpectedRefund) -> Change:
         return expect_refund(store, movement_id, expected, now())
+
+    @app.post("/api/movements/{movement_id}/join")
+    def join(movement_id: Id, choice: JoinByHand) -> Change:
+        """Join the movement with a statement line by hand."""
+        return join_by_hand(store, movement_id, choice, now(), ai)
 
     @app.post("/api/movements/{movement_id}/unjoin")
     def unjoin(movement_id: Id) -> Separated:
