@@ -57,6 +57,8 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "lines_already_uploaded": 0,
         "lines_joined": 0,
         "movements_created": imported["movements_created"],
+        "lines_corrected": 0,
+        "categories_changed": imported["categories_changed"],
         "warning": None,
     }
     assert len(imported["movements_created"]) == 3
