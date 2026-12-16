@@ -159,6 +159,11 @@ class Changes(RuleBasedStateMachine):
             self.changes.append(told["change_id"])
         elif "change_id" in told:
             self.changes.append(told["change_id"])
+            # What an upload or a separation created can be separated, deleted...
+            self.movements += told.get("movements_created", [])
+            self.movements += (
+                [told["movement_created"]] if "movement_created" in told else []
+            )
             if then_undo:
                 undo = self.request("POST", f"/api/changes/{told['change_id']}/undo")
                 assert undo.status_code == 200, undo.text
@@ -327,6 +332,10 @@ class Changes(RuleBasedStateMachine):
         return {}, {
             "files": [{"name": "extracto.xls", "content": b64encode(content).decode()}]
         }
+
+    @operation("POST", "/api/movements/{movement_id}/unjoin", movement=nth)
+    def separate(self, movement: int) -> Request:
+        return {"movement_id": self.movement(movement)}, None
 
     @operation(*UNDO, change=nth)
     def undo(self, change: int) -> Request:
