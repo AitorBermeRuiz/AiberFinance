@@ -5,7 +5,14 @@ import { screenshot } from "../e2e/screenshot.ts";
 // Eyes rather than a test of features: each screen as the owner opens it, anything the browser
 // reported on the way, and the screen's roles and names as text beside its screenshot, to write
 // flows from. Each button is named like its screen's heading.
-const screens = ["Bandeja", "Presupuesto", "Reglas", "Subir extracto", "Apuntar un movimiento"];
+const screens = [
+  "Bandeja",
+  "Presupuesto",
+  "Reglas",
+  "Subir extracto",
+  "Cuadre",
+  "Apuntar un movimiento",
+];
 
 test("every screen shows without a browser error or a failed request", async ({
   page,

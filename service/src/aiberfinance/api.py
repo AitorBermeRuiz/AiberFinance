@@ -4,7 +4,7 @@ import hmac
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -62,6 +62,7 @@ from aiberfinance.movements import (
     read_movement,
 )
 from aiberfinance.notice_reader import MADRID
+from aiberfinance.reconciliation import Reconciliation, read_reconciliation
 from aiberfinance.rules import (
     InvalidRule,
     NewRule,
@@ -198,7 +199,7 @@ def create_app(
 
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
-        return read_inbox(store)
+        return read_inbox(store, now().strftime("%Y-%m"))
 
     @app.get("/api/movements/{movement_id}")
     def get_movement(movement_id: Id) -> Movement:
@@ -311,6 +312,14 @@ def create_app(
     ) -> Budget:
         """month defaults to this month on the service's clock."""
         return read_budget(store, month or now().strftime("%Y-%m"))
+
+    @app.get("/api/reconciliation")
+    def get_reconciliation(
+        month: Annotated[str | None, Query(pattern=MONTH)] = None,
+    ) -> Reconciliation:
+        """month defaults to last month on the service's clock: the one to square."""
+        last_month = (now().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        return read_reconciliation(store, month or last_month)
 
     return app
 

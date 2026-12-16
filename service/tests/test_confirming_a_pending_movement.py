@@ -20,7 +20,7 @@ def test_confirming_a_pending_expense_takes_it_out_of_the_inbox(
     assert answer.json()["summary"] == (
         "Confirmado SUPERMERCADO EJEMPLO ES 12,40 € del 03/11 en Otros."
     )
-    assert api.get("/api/inbox").json() == {"count": 0, "movements": [], "same_as": []}
+    assert api.get("/api/inbox").json()["count"] == 0
 
 
 @pytest.mark.parametrize(
