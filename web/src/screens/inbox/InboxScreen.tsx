@@ -10,11 +10,13 @@ import {
 } from "../../api/service.ts";
 import { ByExpenseView } from "./ByExpenseView.tsx";
 import { MonthTotals } from "./MonthTotals.tsx";
-import { MovementRow } from "./MovementRow.tsx";
+import { type Form, MovementRow } from "./MovementRow.tsx";
+import { OneByOneView } from "./OneByOneView.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
 import { SameAsCard } from "./SameAsCard.tsx";
 
 type Inbox = components["schemas"]["Inbox"];
+type Movement = components["schemas"]["Movement"];
 type Change = components["schemas"]["Change"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type Part = components["schemas"]["Part"];
@@ -32,6 +34,8 @@ export function InboxScreen() {
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
   const busy = useWriting();
+  // The view by expense opens by default.
+  const [view, setView] = useState<"expense" | "one">("expense");
 
   // undoable: whether the change made can itself be undone (an undo cannot). Whether the
   // service made the change.
@@ -106,6 +110,25 @@ export function InboxScreen() {
   const undo = (changeId: number) =>
     change(false, write("POST", `/api/changes/${changeId}/undo`, "No se ha podido deshacer."));
 
+  const row = (movement: Movement, under: boolean, startOpen: Form | null) => (
+    <MovementRow
+      key={movement.id}
+      under={under}
+      startOpen={startOpen}
+      movement={movement}
+      categories={categories.state === "read" ? categories.data.categories : null}
+      onConfirm={() => confirm(movement.id)}
+      onChoose={(category, note) => choose(movement.id, category, note)}
+      accounts={
+        accounts.state === "read" ? accounts.data.accounts.map((account) => account.name) : null
+      }
+      onExpect={(expected) => expect(movement.id, expected)}
+      onTransfer={(account) => transfer(movement.id, account)}
+      onSplit={(parts) => split(movement.id, parts)}
+      onAddRule={addRule}
+    />
+  );
+
   const lastChangeId = outcome.undo;
   return (
     <>
@@ -140,28 +163,31 @@ export function InboxScreen() {
           </ul>
         )}
         {inbox.state === "read" && <MonthTotals totals={inbox.data.month} />}
-        {inbox.state === "read" && inbox.data.movements.length > 0 && (
+        {inbox.state === "read" && (
+          <div className="views">
+            {(["expense", "one"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={view === name}
+                onClick={() => setView(name)}
+              >
+                {name === "expense" ? "Por gasto" : "Una a una"}
+              </button>
+            ))}
+          </div>
+        )}
+        {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
           <ByExpenseView
             inbox={inbox.data}
-            renderRow={(movement, under) => (
-              <MovementRow
-                key={movement.id}
-                under={under}
-                movement={movement}
-                categories={categories.state === "read" ? categories.data.categories : null}
-                onConfirm={() => confirm(movement.id)}
-                onChoose={(category, note) => choose(movement.id, category, note)}
-                accounts={
-                  accounts.state === "read"
-                    ? accounts.data.accounts.map((account) => account.name)
-                    : null
-                }
-                onExpect={(expected) => expect(movement.id, expected)}
-                onTransfer={(account) => transfer(movement.id, account)}
-                onSplit={(parts) => split(movement.id, parts)}
-                onAddRule={addRule}
-              />
-            )}
+            renderRow={(movement, under) => row(movement, under, null)}
+          />
+        )}
+        {inbox.state === "read" && view === "one" && (
+          <OneByOneView
+            movements={inbox.data.movements}
+            onConfirm={(movement) => confirm(movement.id)}
+            renderRow={(movement, startOpen) => row(movement, false, startOpen)}
           />
         )}
       </section>
