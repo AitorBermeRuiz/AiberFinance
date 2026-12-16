@@ -74,6 +74,24 @@ h2 {
   border-top-style: dashed;
 }
 
+.views {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--gap);
+}
+
+/* The card is swiped sideways: vertical drags still scroll the page. */
+.swipe {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.views button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
 .rows .left {
   padding-top: 2px;
 }
