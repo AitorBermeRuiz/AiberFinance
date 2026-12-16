@@ -44,7 +44,7 @@ Code: `web/src/screens/rules/`; the service's `rules.py`, `store/rules.py`, `sto
 
 Code: `web/src/screens/upload-statement/`; the service's `statements.py`, `statement_reader.py`, `store/statements.py` and the built-in templates in `schema.sql`.
 
-The owner picks one or several files in «Ficheros del banco». The list «Subidos ahora» says, per file, «Subido … a Openbank: N líneas leídas, …, N juntadas y N sin movimiento.» or why it was refused; «Extractos subidos» lists every file with its account and «hasta el <día>». A line joins a captured purchase of the same amount within three days of the day its text carries; the same file again adds no line. A made-up Openbank file is built in `an-openbank-statement-is-uploaded-and-joins-its-purchase`; undo it from «Cambios recientes» in Bandeja.
+The owner picks one or several files in «Ficheros del banco». The list «Subidos ahora» says, per file, «Subido … a Openbank: N líneas leídas, …, N juntadas y N sin movimiento.» or why it was refused; «Extractos subidos» lists every file with its account and «hasta el <día>». A line joins a captured purchase of the same amount within three days of the day its text carries; the same file again adds no line. A made-up Openbank file is built in `an-openbank-statement-is-uploaded-and-joins-its-purchase`; an upload is undone from «Cambios recientes» in Bandeja, and one whose lines a later upload holds is refused (`a-statement-uploaded-twice-adds-nothing-and-is-undone`).
 
 ## Apuntar un movimiento (the + button)
 
