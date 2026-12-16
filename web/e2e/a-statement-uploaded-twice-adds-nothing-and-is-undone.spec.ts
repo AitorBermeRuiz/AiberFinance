@@ -20,11 +20,11 @@ function openbankAccountFile(text: string, amount: string): Buffer {
   );
 }
 
-test("a statement uploaded twice adds nothing the second time, and the second upload is undone from the inbox", async ({
+test("a statement uploaded twice adds nothing the second time, its line with no movement is one in the inbox, and the second upload is undone from there", async ({
   page,
 }, testInfo) => {
   // Both screen sizes share one store and may run at once: each uploads a line of its own, for an
-  // amount no demo movement has, so it joins nothing.
+  // amount no demo movement has, so it joins nothing and becomes a movement.
   const size = testInfo.project.name;
   const name = `dos-veces-${size}.xls`;
   const file = {
@@ -40,16 +40,24 @@ test("a statement uploaded twice adds nothing the second time, and the second up
   const answered = page.getByRole("list", { name: "Subidos ahora" });
 
   await page.getByLabel("Ficheros del banco").setInputFiles(file);
-  const first = `Subido ${name} a Openbank: 1 línea leída, 0 juntadas y 1 sin movimiento.`;
+  const first = `Subido ${name} a Openbank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.`;
   await expect(answered).toContainText(first);
   await page.getByLabel("Ficheros del banco").setInputFiles(file);
-  const again = `Subido ${name} a Openbank: 1 línea leída, 1 ya subida, 0 juntadas y 0 sin movimiento.`;
+  const again = `Subido ${name} a Openbank: 1 línea leída, 1 ya subida, 0 juntadas y 0 movimientos nuevos.`;
   await expect(answered).toContainText(again);
 
   await page
     .getByRole("navigation", { name: "Pantallas" })
     .getByRole("button", { name: "Bandeja" })
     .click();
+  // The Bizum sent, read from the line: pending, with its contact and memo, created once.
+  const created = page
+    .getByRole("list", { name: "Por revisar" })
+    .getByRole("listitem")
+    .filter({ hasText: `Dos veces ${size}` });
+  await expect(created).toHaveCount(1);
+  await expect(created).toContainText("ANA L G");
+  await expect(created).toContainText("-1.111,07");
   const changes = page.getByRole("list", { name: "Cambios recientes" }).getByRole("listitem");
   await changes.filter({ hasText: again }).getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByRole("status").filter({ hasText: `Deshecho: ${again}` })).toBeVisible();
