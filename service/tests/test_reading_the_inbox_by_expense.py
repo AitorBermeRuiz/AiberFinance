@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import Any
 
 import httpx2
 from conftest import BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 Capture = Callable[..., httpx2.Response]
 
 
-def ids(movements: list[dict]) -> list[int]:
+def ids(movements: list[dict[str, Any]]) -> list[int]:
     return [m["id"] for m in movements]
 
 

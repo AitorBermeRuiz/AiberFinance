@@ -8,6 +8,8 @@ import {
   whileReadAgain,
   write,
 } from "../../api/service.ts";
+import { ByExpenseView } from "./ByExpenseView.tsx";
+import { MonthTotals } from "./MonthTotals.tsx";
 import { MovementRow } from "./MovementRow.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
 import { SameAsCard } from "./SameAsCard.tsx";
@@ -137,11 +139,14 @@ export function InboxScreen() {
             ))}
           </ul>
         )}
+        {inbox.state === "read" && <MonthTotals totals={inbox.data.month} />}
         {inbox.state === "read" && inbox.data.movements.length > 0 && (
-          <ul className="rows" aria-label="Por revisar">
-            {inbox.data.movements.map((movement) => (
+          <ByExpenseView
+            inbox={inbox.data}
+            renderRow={(movement, under) => (
               <MovementRow
                 key={movement.id}
+                under={under}
                 movement={movement}
                 categories={categories.state === "read" ? categories.data.categories : null}
                 onConfirm={() => confirm(movement.id)}
@@ -156,8 +161,8 @@ export function InboxScreen() {
                 onSplit={(parts) => split(movement.id, parts)}
                 onAddRule={addRule}
               />
-            ))}
-          </ul>
+            )}
+          />
         )}
       </section>
       <RecentChanges changes={changes} onUndo={undo} />
