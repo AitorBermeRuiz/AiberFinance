@@ -3,6 +3,7 @@ Each file is read with the statement template that recognises it (ADR 0005), its
 are kept once, and each new one joins its movement or else brings one, classified as a
 notice's would be."""
 
+from collections import Counter
 from datetime import date, datetime
 from functools import partial
 from typing import Annotated, Any, Literal
@@ -42,6 +43,8 @@ class ImportedFile(Change):
     lines_already_uploaded: int  # by an earlier upload: kept once
     lines_joined: int
     movements_created: list[int]  # from the lines that joined none
+    # The stretches this upload left missing, where its balances do not chain.
+    warning: str | None
 
 
 class RefusedFile(BaseModel):
@@ -129,7 +132,10 @@ def _upload(
         answers.ask(ai, refunds=False)
         upload(dry_run=True)
         answers.ask(ai)
+    # Only the gaps this upload opens: an older one was warned of then.
+    missing_before = _stretches(store, account_id)
     change_id, counted = upload()
+    opened = _stretches(store, account_id) - missing_before
     return ImportedFile(
         file_name=file_name,
         outcome="imported",
@@ -139,6 +145,12 @@ def _upload(
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
         movements_created=counted.created,
+        warning=" ".join(
+            f"Falta un tramo del extracto entre el {_written(after)} y el "
+            f"{_written(before)}: sube el fichero que lo cubre."
+            for after, before in sorted(opened.elements())
+        )
+        or None,
     )
 
 
@@ -190,6 +202,19 @@ def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
         contact=made["contact"],
         ai=ai,
     )
+
+
+def _stretches(store: Store, account_id: int) -> Counter[tuple[str, str]]:
+    """The account's missing stretches as (after, before) days, counted: two gaps can
+    share their days."""
+    return Counter(
+        (s["after"], s["before"]) for s in store.missing_stretches(account_id)
+    )
+
+
+def _written(day: str) -> str:
+    """'2026-11-04' as the owner reads it: '04/11/2026'."""
+    return date.fromisoformat(day).strftime("%d/%m/%Y")
 
 
 def _summary(file_name: str, account: str, counted: LinesCounted) -> str:

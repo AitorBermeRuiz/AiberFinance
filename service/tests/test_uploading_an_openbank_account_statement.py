@@ -57,6 +57,7 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "lines_already_uploaded": 0,
         "lines_joined": 0,
         "movements_created": imported["movements_created"],
+        "warning": None,
     }
     assert len(imported["movements_created"]) == 3
     assert api.get("/api/changes").json()["changes"][0]["summary"] == SUMMARY
@@ -228,3 +229,85 @@ def counts(imported: dict[str, object]) -> tuple[object, ...]:
         *(imported[f"lines_{n}"] for n in ("read", "already_uploaded", "joined")),
         len(imported["movements_created"]),  # type: ignore[arg-type]
     )
+
+
+def test_an_upload_that_leaves_a_stretch_missing_says_between_which_days(
+    api: TestClient,
+) -> None:
+    upload(api, (FILE_NAME, NOVEMBER))
+    # Its balance before the line is not the last one (1.175,30): lines are missing.
+    later = (
+        "20/11/2026",
+        "20/11/2026",
+        "CARGO POR SERVICIO EJEMPLO",
+        "-10,13",
+        "701,17",
+    )
+
+    (imported,) = upload(api, ("later.xls", openbank_account_file(later))).json()[
+        "files"
+    ]
+
+    assert imported["warning"] == (
+        "Falta un tramo del extracto entre el 04/11/2026 y el 20/11/2026: sube el "
+        "fichero que lo cubre."
+    )
+
+
+def test_an_upload_that_follows_the_last_one_warns_nothing(api: TestClient) -> None:
+    upload(api, (FILE_NAME, NOVEMBER))
+    later = (
+        "20/11/2026",
+        "20/11/2026",
+        "CARGO POR SERVICIO EJEMPLO",
+        "-10,13",
+        "1.165,17",
+    )
+
+    (imported,) = upload(api, ("later.xls", openbank_account_file(later))).json()[
+        "files"
+    ]
+
+    assert imported["warning"] is None
+
+
+def test_a_stretch_missing_before_the_last_upload_is_not_warned_again(
+    api: TestClient,
+) -> None:
+    upload(api, (FILE_NAME, NOVEMBER))
+    gap = ("20/11/2026", "20/11/2026", "CARGO POR SERVICIO EJEMPLO", "-10,13", "701,17")
+    upload(api, ("later.xls", openbank_account_file(gap)))
+    chained = (
+        "23/11/2026",
+        "23/11/2026",
+        "CARGO POR SERVICIO EJEMPLO",
+        "-3,09",
+        "698,08",
+    )
+
+    (imported,) = upload(api, ("last.xls", openbank_account_file(chained))).json()[
+        "files"
+    ]
+
+    assert imported["warning"] is None
+
+
+def test_a_file_that_chains_with_one_uploaded_the_same_day_warns_nothing(
+    api: TestClient,
+) -> None:
+    upload(api, (FILE_NAME, NOVEMBER))
+    gap = ("20/11/2026", "20/11/2026", "CARGO POR SERVICIO EJEMPLO", "-10,13", "701,17")
+    upload(api, ("later.xls", openbank_account_file(gap)))
+    chained = (
+        "20/11/2026",
+        "20/11/2026",
+        "CARGO POR SERVICIO EJEMPLO",
+        "-3,09",
+        "698,08",
+    )
+
+    (imported,) = upload(api, ("same-day.xls", openbank_account_file(chained))).json()[
+        "files"
+    ]
+
+    assert imported["warning"] is None
