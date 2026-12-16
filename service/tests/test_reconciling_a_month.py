@@ -50,6 +50,7 @@ def test_a_month_with_every_line_joined_and_an_upload_past_the_5th_is_squared(
         "missing_stretches": [],
         "lines_without_movement": [],
         "movements_without_line": [],
+        "corrected_amounts": [],
     }
 
 
@@ -170,3 +171,28 @@ def test_an_account_with_no_upload_is_not_squared(api: TestClient) -> None:
 
 def test_the_month_is_last_month_when_none_is_given(api: TestClient) -> None:
     assert api.get("/api/reconciliation").json()["month"] == "2026-10"
+
+
+def test_a_purchase_its_line_corrected_is_listed_until_it_is_separated(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase = int(capture(CARD_PURCHASE).json()["movement_id"])
+    tipped = card_purchase_line(
+        "03/11/2026", "SUPERMERCADO EJEMPLO", "-14,47", "985,53"
+    )
+    upload(api, ("a.xls", openbank_account_file(tipped, downloaded=REACHES_THE_5TH)))
+
+    assert openbank(api)["corrected_amounts"] == [
+        {
+            "id": purchase,
+            "date": "2026-11-03",
+            "text": "SUPERMERCADO EJEMPLO ES",
+            "amount_cents": -1447,
+            "notice_amount_cents": -1240,
+        }
+    ]
+    assert openbank(api, "2026-12")["corrected_amounts"] == []
+
+    api.post(f"/api/movements/{purchase}/unjoin")
+
+    assert openbank(api)["corrected_amounts"] == []

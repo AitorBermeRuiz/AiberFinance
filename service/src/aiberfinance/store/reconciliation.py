@@ -60,6 +60,20 @@ class ReconciliationStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
+    def corrected_amounts(self, account_id: int, month: str) -> list[dict[str, Any]]:
+        """The account's movements dated in the month ('YYYY-MM') whose statement line
+        corrected their amount."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT id, date, coalesce(merchant, contact, memo, '') AS text, "
+                "amount_cents, notice_amount_cents FROM movement "
+                "WHERE account_id = ? AND substr(date, 1, 7) = ? "
+                "AND notice_amount_cents IS NOT NULL ORDER BY date, id",
+                (account_id, month),
+            )
+            return [dict(row) for row in rows]
+
     def movements_without_line(
         self, account_id: int, start_date: str, until: str
     ) -> list[dict[str, Any]]:

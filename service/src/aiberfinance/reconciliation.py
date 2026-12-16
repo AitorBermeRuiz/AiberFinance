@@ -25,6 +25,16 @@ class MovementWithoutLine(BaseModel):
     amount_cents: int
 
 
+class CorrectedAmount(BaseModel):
+    """A movement whose statement line joined it with another amount, which it took."""
+
+    id: int
+    date: str
+    text: str
+    amount_cents: int  # the statement's
+    notice_amount_cents: int
+
+
 class AccountReconciliation(BaseModel):
     account: str
     squared: bool
@@ -35,6 +45,8 @@ class AccountReconciliation(BaseModel):
     missing_stretches: list[MissingStretch]  # those that touch the month
     lines_without_movement: list[LineWithoutMovement]
     movements_without_line: list[MovementWithoutLine]
+    # Dated in the month, each to separate if its join was wrong.
+    corrected_amounts: list[CorrectedAmount]
 
 
 class Reconciliation(BaseModel):
@@ -84,5 +96,8 @@ def _reconcile(
         missing_stretches=stretches,
         lines_without_movement=[LineWithoutMovement(**line) for line in lines],
         movements_without_line=[MovementWithoutLine(**m) for m in movements],
+        corrected_amounts=[
+            CorrectedAmount(**m) for m in store.corrected_amounts(account_id, first[:7])
+        ],
         **checks,
     )

@@ -240,6 +240,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/unjoin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unjoin
+         * @description Separate the movement from the statement line joined to it.
+         */
+        post: operations["unjoin_api_movements__movement_id__unjoin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/changes": {
         parameters: {
             query?: never;
@@ -459,6 +479,8 @@ export interface components {
             lines_without_movement: components["schemas"]["LineWithoutMovement"][];
             /** Movements Without Line */
             movements_without_line: components["schemas"]["MovementWithoutLine"][];
+            /** Corrected Amounts */
+            corrected_amounts: components["schemas"]["CorrectedAmount"][];
         };
         /** Accounts */
         Accounts: {
@@ -574,6 +596,22 @@ export interface components {
             summary: string;
         };
         /**
+         * CorrectedAmount
+         * @description A movement whose statement line joined it with another amount, which it took.
+         */
+        CorrectedAmount: {
+            /** Id */
+            id: number;
+            /** Date */
+            date: string;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Notice Amount Cents */
+            notice_amount_cents: number;
+        };
+        /**
          * ExpectedRefund
          * @description How much of an expense the owner expects back: a fraction of what it cost, or an
          *     amount. Neither clears the mark.
@@ -680,6 +718,8 @@ export interface components {
             time: string | null;
             /** Amount Cents */
             amount_cents: number;
+            /** Notice Amount Cents */
+            notice_amount_cents: number | null;
             /** Merchant */
             merchant: string | null;
             /** Contact */
@@ -902,6 +942,15 @@ export interface components {
         SameAsQuestion: {
             notice: components["schemas"]["Movement"];
             entered: components["schemas"]["Movement"];
+        };
+        /** Separated */
+        Separated: {
+            /** Change Id */
+            change_id: number;
+            /** Summary */
+            summary: string;
+            /** Movement Created */
+            movement_created: number;
         };
         /** Split */
         Split: {
@@ -1462,6 +1511,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    unjoin_api_movements__movement_id__unjoin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Separated"];
                 };
             };
             /** @description Unprocessable Content */
