@@ -5,7 +5,7 @@ notice's would be."""
 
 from collections import Counter
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any, Literal
 
@@ -45,6 +45,16 @@ class StatementUpload(BaseModel):
     files: list[StatementFile] = Field(min_length=1, max_length=24)
 
 
+class CategoryChanged(BaseModel):
+    """What an upload changed of what an expense category spent in a month."""
+
+    month: str  # 'YYYY-MM'
+    category: str
+    before_cents: int
+    after_cents: int
+    over_cap_cents: int | None  # by how much the upload pushed it past its cap
+
+
 class ImportedFile(Change):
     file_name: str
     outcome: Literal["imported"]
@@ -52,6 +62,8 @@ class ImportedFile(Change):
     lines_already_uploaded: int  # by an earlier upload: kept once
     lines_joined: int
     movements_created: list[int]  # from the lines that joined none
+    lines_corrected: int  # of the joined, those whose movement took the line's amount
+    categories_changed: list[CategoryChanged]  # by month, then category
     # The stretches this upload left missing, where its balances do not chain.
     warning: str | None
 
@@ -142,6 +154,17 @@ def _upload(
     )
     # Only the gaps this upload opens: an older one was warned of then.
     missing_before = _stretches(store, account_id)
+    # A line joins a movement up to three days from its day, which may be another month.
+    # shortcut: an older expense a new payment pays back may be in a month not read
+    # here; read the months of the expenses it pays back if the summary must say so.
+    months = sorted(
+        {
+            (date.fromisoformat(line["day"]) + timedelta(days=shift)).isoformat()[:7]
+            for line in lines
+            for shift in (-3, 0, 3)
+        }
+    )
+    spent_before = _spent(store, months)
     change_id, counted = _answered_first(upload, answers, ai)
     opened = _stretches(store, account_id) - missing_before
     return ImportedFile(
@@ -153,6 +176,8 @@ def _upload(
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
         movements_created=counted.created,
+        lines_corrected=counted.corrected,
+        categories_changed=_changed(store, months, spent_before),
         warning=" ".join(
             f"Falta un tramo del extracto entre el {_written(after)} y el "
             f"{_written(before)}: sube el fichero que lo cubre."
@@ -325,6 +350,39 @@ def _propose(store: Store, line: dict[str, Any], *, ai: AI | None) -> Proposal:
     )
 
 
+def _spent(store: Store, months: list[str]) -> dict[tuple[str, str], int]:
+    """What each expense category spent in each of the months."""
+    return {
+        (month, spent["category"]): spent["spent_cents"]
+        for month in months
+        for spent in store.spent_by_category(month)
+    }
+
+
+def _changed(
+    store: Store, months: list[str], before: dict[tuple[str, str], int]
+) -> list[CategoryChanged]:
+    """What changed since before, and the caps it went past."""
+    changed = []
+    for (month, category), after in sorted(_spent(store, months).items()):
+        was = before.get((month, category), 0)
+        if after == was:
+            continue
+        cap = store.caps(month).get(category)
+        changed.append(
+            CategoryChanged(
+                month=month,
+                category=category,
+                before_cents=was,
+                after_cents=after,
+                over_cap_cents=after - cap
+                if cap is not None and was <= cap < after
+                else None,
+            )
+        )
+    return changed
+
+
 def _stretches(store: Store, account_id: int) -> Counter[tuple[str, str]]:
     """The account's missing stretches as (after, before) days, counted: two gaps can
     share their days."""
@@ -347,6 +405,8 @@ def _summary(file_name: str, account: str, counted: LinesCounted) -> str:
         f"Subido {file_name} a {account}: "
         f"{count(counted.read, 'línea leída', 'líneas leídas')}, "
         f"{count(already, 'ya subida', 'ya subidas') + ', ' if already else ''}"
-        f"{count(counted.joined, 'juntada', 'juntadas')} y "
+        f"{count(counted.joined, 'juntada', 'juntadas')}"
+        f"{f' ({counted.corrected} con el importe corregido)' if counted.corrected else ''}"
+        " y "
         f"{count(len(counted.created), 'movimiento nuevo', 'movimientos nuevos')}."
     )
