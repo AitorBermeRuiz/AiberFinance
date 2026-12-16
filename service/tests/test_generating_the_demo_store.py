@@ -113,6 +113,22 @@ def test_every_purchase_but_the_most_recent_ones_is_confirmed(demo_path: Path) -
     assert statuses == ["confirmed"] * (len(statuses) - 8) + ["pending"] * 8
 
 
+def test_the_demo_has_a_squared_month_and_one_that_is_not(tmp_path: Path) -> None:
+    # A month after the account started, so one complete month has gone by.
+    path = tmp_path / "later.db"
+    assert generate(path, "--today", "2026-12-16").returncode == 0
+    app = create_app(path, capture_token=CAPTURE_TOKEN, now=lambda: NOW)
+
+    with TestClient(app) as client:
+
+        def squared(month: str) -> dict[str, bool]:
+            answer = client.get("/api/reconciliation", params={"month": month}).json()
+            return {a["account"]: a["squared"] for a in answer["accounts"]}
+
+        assert squared("2026-11") == {"Openbank": True, "CaixaBank": False}
+        assert squared("2026-12") == {"Openbank": False, "CaixaBank": False}
+
+
 def dump(path: Path) -> list[str]:
     with closing(sqlite3.connect(path)) as connection:
         return list(connection.iterdump())

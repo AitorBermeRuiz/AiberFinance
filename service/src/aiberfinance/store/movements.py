@@ -320,7 +320,8 @@ class MovementsStore(StoreBase):
             rows = connection.execute(
                 f"""
                 SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.merchant, m.contact, m.memo, m.status, m.note,
+                       m.amount_cents, m.notice_amount_cents, m.merchant, m.contact,
+                       m.memo, m.status, m.note,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
                                  'category', k.name, 'refund_of', s.refund_of_id))

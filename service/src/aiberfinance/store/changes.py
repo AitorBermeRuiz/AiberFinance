@@ -77,6 +77,31 @@ class ChangesStore(StoreBase):
             before = {"movement": [dict(row)]}
             return _log_change(connection, "expect_refund", summary, before, changed_at)
 
+    def move_to_account(
+        self, movement_id: int, *, account_id: int, summary: str, changed_at: datetime
+    ) -> int | Literal["no_movement", "transfer", "joined"]:
+        """Move a movement to another account as it is, without its card, which is the
+        first account's, and log the change for undo. A transfer side, or one a
+        statement line of its account joined, stays."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM movement WHERE id = ?", (movement_id,)
+            ).fetchone()
+            if row is None:
+                return "no_movement"
+            if row["pair_id"] is not None:
+                return "transfer"
+            if _lines_joined_to(connection, movement_id):
+                return "joined"
+            connection.execute(
+                "UPDATE movement SET account_id = ?, card_id = NULL WHERE id = ?",
+                (account_id, movement_id),
+            )
+            before = {"movement": [dict(row)]}
+            return _log_change(connection, "move", summary, before, changed_at)
+
     def change(self, change_id: int) -> dict[str, Any] | None:
         """One change log entry without its rows; None when there is no such change."""
         with self._connect() as connection:

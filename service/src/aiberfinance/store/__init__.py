@@ -7,12 +7,15 @@ from aiberfinance.store.assets import AssetsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.changes import ChangesStore
 from aiberfinance.store.corrections import CorrectionsStore
+from aiberfinance.store.joining import JoiningStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.pay_back import PayBackStore
+from aiberfinance.store.reconciliation import ReconciliationStore
 from aiberfinance.store.removals import RemovalsStore
 from aiberfinance.store.rules import RulesStore
 from aiberfinance.store.same_as import SameAsStore
 from aiberfinance.store.searches import SearchesStore
+from aiberfinance.store.separating import SeparatingStore
 from aiberfinance.store.statement_formats import StatementFormatsStore
 from aiberfinance.store.statements import StatementsStore
 from aiberfinance.store.transfers import TransfersStore
@@ -25,12 +28,15 @@ class Store(
     BudgetStore,
     ChangesStore,
     CorrectionsStore,
+    JoiningStore,
     MovementsStore,
     PayBackStore,
+    ReconciliationStore,
     RemovalsStore,
     RulesStore,
     SameAsStore,
     SearchesStore,
+    SeparatingStore,
     StatementFormatsStore,
     StatementsStore,
     TransfersStore,

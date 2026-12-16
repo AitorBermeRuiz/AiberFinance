@@ -29,27 +29,9 @@ class RemovalsStore(StoreBase):
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
-            before = _rows_of(connection, movement_id)
-            if not before["movement"]:
+            before = remove_movement(connection, movement_id, changed_at, redirect)
+            if before is None:
                 return None
-            pair_id = before["movement"][0]["pair_id"]
-            if pair_id is not None:
-                for table, rows in _rows_of(connection, pair_id).items():
-                    before[table] += rows
-            if before["movement"][0]["amount_cents"] < 0:
-                # The search must no longer see this expense, even before its
-                # refunds have moved and the foreign key allows deletion.
-                connection.execute(
-                    "DELETE FROM split WHERE movement_id = ?", (movement_id,)
-                )
-            redirect(connection, movement_id, changed_at, before)
-            before["statement_line"] = _lines_joined_to(
-                connection, movement_id, pair_id
-            )
-            # One statement: each side's pair_id points at the other.
-            connection.execute(
-                "DELETE FROM movement WHERE id IN (?, ?)", (movement_id, pair_id)
-            )
             return _log_change(connection, "delete", summary, before, changed_at)
 
     def turn_into_transfer(
@@ -99,3 +81,31 @@ class RemovalsStore(StoreBase):
                 before["statement_line"] = _lines_joined_to(connection, pair["id"])
                 connection.execute("DELETE FROM movement WHERE id = ?", (pair["id"],))
             return _log_change(connection, "transfer", summary, before, changed_at)
+
+
+def remove_movement(
+    connection: sqlite3.Connection,
+    movement_id: int,
+    changed_at: datetime,
+    redirect: Redirect,
+) -> dict[str, list[dict[str, Any]]] | None:
+    """Delete a movement, with the other side of a transfer, and redirect its refunds;
+    the rows it touched, for undo, or None when there is no such movement."""
+    before = _rows_of(connection, movement_id)
+    if not before["movement"]:
+        return None
+    pair_id = before["movement"][0]["pair_id"]
+    if pair_id is not None:
+        for table, rows in _rows_of(connection, pair_id).items():
+            before[table] += rows
+    if before["movement"][0]["amount_cents"] < 0:
+        # The search must no longer see this expense, even before its
+        # refunds have moved and the foreign key allows deletion.
+        connection.execute("DELETE FROM split WHERE movement_id = ?", (movement_id,))
+    redirect(connection, movement_id, changed_at, before)
+    before["statement_line"] = _lines_joined_to(connection, movement_id, pair_id)
+    # One statement: each side's pair_id points at the other.
+    connection.execute(
+        "DELETE FROM movement WHERE id IN (?, ?)", (movement_id, pair_id)
+    )
+    return before
