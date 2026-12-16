@@ -75,6 +75,45 @@ h3 {
   border-top: 1px solid var(--line);
 }
 
+/* A payment proposed for the expense above it. */
+.rows .under {
+  margin-left: calc(var(--gap) * 2);
+  border-top-style: dashed;
+}
+
+.views {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--gap);
+}
+
+/* The card is swiped sideways: vertical drags still scroll the page. */
+.swipe {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.views button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.rows .left {
+  padding-top: 2px;
+}
+
+.totals {
+  display: flex;
+  gap: calc(var(--gap) * 2);
+  margin: var(--gap) 0 0;
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-figures);
+}
+
 .rows .merchant {
   overflow-wrap: anywhere;
 }

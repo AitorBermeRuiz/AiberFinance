@@ -25,10 +25,31 @@ from aiberfinance.store import Store
 from aiberfinance.trimming import trimmed
 
 
+class MonthTotals(BaseModel):
+    """The month's personal expenses and income, pending movements counted as proposed."""
+
+    month: str  # 'YYYY-MM'
+    expenses_cents: int
+    income_cents: int
+
+
+class ExpenseGroup(BaseModel):
+    """An expense with the incoming payments proposed for it. The expense may be
+    confirmed already: it is here for the payments that wait."""
+
+    expense: Movement
+    payments: list[Movement]
+
+
 class Inbox(BaseModel):
     count: int  # things to do: the pending movements and the cards that are not one
-    movements: list[Movement]
+    movements: list[Movement]  # every pending movement, oldest first
     same_as: list[SameAsQuestion]  # its two movements are not in movements
+    # The view by expense: the pending movements again, grouped. A payment split among
+    # several expenses waits under each; the others are what no expense holds.
+    by_expense: list[ExpenseGroup]
+    others: list[Movement]
+    month: MonthTotals
 
 
 class NotPending(Exception):
@@ -172,7 +193,7 @@ def propose_split(
     )
 
 
-def read_inbox(store: Store) -> Inbox:
+def read_inbox(store: Store, month: str) -> Inbox:
     same_as = same_as_questions(store)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
@@ -180,8 +201,30 @@ def read_inbox(store: Store) -> Inbox:
         for m in store.pending_movements()
         if m["id"] not in asked
     ]
+    expenses = {m.id: m for m in movements if m.refunded_cents is not None}
+    payments: dict[int, list[Movement]] = {id: [] for id in expenses}
+    others = []
+    for movement in movements:
+        paid = {s.refund_of for s in movement.splits if s.refund_of is not None}
+        for expense_id in paid:
+            if expense_id not in expenses:  # confirmed: shown for this payment
+                expenses[expense_id] = read_movement(store, expense_id)
+            payments.setdefault(expense_id, []).append(movement)
+        if not paid and movement.id not in expenses:
+            others.append(movement)
+    expenses_cents, income_cents = store.month_totals(month)
     return Inbox(
-        count=len(movements) + len(same_as), movements=movements, same_as=same_as
+        count=len(movements) + len(same_as),
+        movements=movements,
+        same_as=same_as,
+        by_expense=[
+            ExpenseGroup(expense=e, payments=payments[e.id])
+            for e in sorted(expenses.values(), key=lambda e: (e.date, e.time or ""))
+        ],
+        others=others,
+        month=MonthTotals(
+            month=month, expenses_cents=expenses_cents, income_cents=income_cents
+        ),
     )
 
 
