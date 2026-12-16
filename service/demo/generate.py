@@ -1,18 +1,22 @@
 """Generates the demo store.
 
 The made-up start-up data plus about three years of made-up card purchases, the most
-recent ones still pending.
+recent ones still pending, and one Openbank statement that covers the debit card's
+purchases of the complete months since the account started: last month is squared, this
+one is not and neither is CaixaBank's.
 
     uv run python demo/generate.py [--seed N] PATH
 """
 
 import argparse
+import base64
 import random
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.proposals import propose_expense
+from aiberfinance.statements import StatementFile, StatementUpload, upload_statements
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")
@@ -75,6 +79,10 @@ def generate(path: Path, seed: int, today: date) -> None:
         for _ in range(rng.choice((0, 1, 1, 2, 2, 3)))
     )
     first_pending = len(moments) - PENDING
+    debit_card, openbank = _card(store, "openbank", "0000")
+    (start,) = [a["start_date"] for a in store.bank_accounts() if a["id"] == openbank]
+    month_start = today.replace(day=1)
+    on_statement: list[tuple[date, str, int]] = []  # day, merchant, cost
     for position, moment in enumerate(moments):
         card_id, account_id = rng.choices(cards, card_weights)[0]
         category, merchant, cheapest, dearest, _ = rng.choices(
@@ -108,6 +116,57 @@ def generate(path: Path, seed: int, today: date) -> None:
             status="pending" if pending else "confirmed",
             created_at=moment,  # its notice arrives as it is paid
         )
+        if (
+            card_id == debit_card
+            and start <= moment.date().isoformat() < month_start.isoformat()
+        ):
+            on_statement.append((moment.date(), merchant, cost))
+    if on_statement:
+        _upload_statement(
+            store, on_statement, downloaded=month_start.replace(day=6), today=today
+        )
+
+
+def _upload_statement(
+    store: Store, purchases: list[tuple[date, str, int]], downloaded: date, today: date
+) -> None:
+    """Uploads the debit card's purchases as one Openbank file downloaded on 'downloaded'
+    (the 6th: it reaches the 5th of the month), each booked the day it was paid."""
+    balance = 1_000_000
+    rows = []
+    for day, merchant, cost in purchases:  # oldest first, then written newest first
+        balance -= cost
+        text = f"Apple pay: COMPRA EN {merchant}, CON LA TARJETA : 4000123456780000 EL {day.isoformat()}"
+        rows.append((day.strftime("%d/%m/%Y"), text, _euros(-cost), _euros(balance)))
+    cells = lambda *values: "".join(f"<td>{v}</td><td/>" for v in values)  # noqa: E731
+    table = "".join(
+        f"<tr><td/>{cells(day, day, text.ljust(100), amount, after)}</tr>"
+        for day, text, amount, after in reversed(rows)
+    )
+    header = "".join(
+        f"<td/><td><b>{name}</b></td>"
+        for name in ("Fecha Operación", "Fecha Valor", "Concepto", "Importe", "Saldo")
+    )
+    page = (
+        '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />'
+        f"</head><body><table><tr><td/><td>Fecha de descarga: <b>{downloaded:%d/%m/%Y} 9:30h</b></td></tr>"
+        f"<tr>{header}</tr>{table}</table></body></html>"
+    )
+    upload = StatementUpload(
+        files=[
+            StatementFile(
+                name="Movimientos_Cuentas_OpenBank.xls",
+                content=base64.b64encode(page.encode("iso-8859-1")),
+            )
+        ]
+    )
+    upload_statements(store, upload, datetime.combine(today, time(12), tzinfo=MADRID))
+
+
+def _euros(cents: int) -> str:
+    """'-1.087,30' as the bank writes an amount."""
+    whole, decimals = divmod(abs(cents), 100)
+    return f"{'-' if cents < 0 else ''}{whole:,}".replace(",", ".") + f",{decimals:02d}"
 
 
 def _card(store: Store, bank: str, last4: str) -> tuple[int, int]:
