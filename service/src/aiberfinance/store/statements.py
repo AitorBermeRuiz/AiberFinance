@@ -175,8 +175,10 @@ class StatementsStore(StoreBase):
                 "split": [],
                 "proposal": [],
             }
-            created = [
-                _create(
+            # A day's money out is created before its money in: a line that cancels an
+            # expense finds it recorded, whatever the file's order. Reported in file order.
+            made = {
+                line_id: _create(
                     connection,
                     line_id,
                     row,
@@ -185,8 +187,12 @@ class StatementsStore(StoreBase):
                     searched,
                     changed_at,
                 )
-                for line_id, row in unjoined
-            ]
+                for line_id, row in sorted(
+                    unjoined,
+                    key=lambda t: (t[1]["booking_date"], t[1]["amount_cents"] > 0),
+                )
+            }
+            created = [made[line_id] for line_id, _ in unjoined]
             _settle_transfers(connection, [m["id"] for m in joined] + created, searched)
             counted = LinesCounted(
                 read=len(lines),
@@ -403,12 +409,21 @@ def _create(
         ai_parts=proposal.ai_parts,
         other_account_id=proposal.other_account_id,
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
-        status="confirmed" if proposal.basis == "rule" else "pending",
+        status="confirmed" if proposal.basis in ("rule", "built_in") else "pending",
         created_at=changed_at,
     )
     connection.execute(
         "UPDATE statement_line SET movement_id = ? WHERE id = ?", (movement_id, line_id)
     )
+    if proposal.basis == "built_in" and proposal.refund_of is not None:
+        # The expense it cancels is settled too: no one has to look at either.
+        expense = connection.execute(
+            "SELECT * FROM movement WHERE id = ?", (proposal.refund_of,)
+        ).fetchone()
+        searched["movement"].append(dict(expense))
+        connection.execute(
+            "UPDATE movement SET status = 'confirmed' WHERE id = ?", (expense["id"],)
+        )
     if proposal.pair_with is not None:
         _pair_with_existing(connection, movement_id, proposal.pair_with, searched)
     elif proposal.other_account_id is not None:  # a transfer expects and pays no refund

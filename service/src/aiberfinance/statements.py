@@ -14,6 +14,7 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai import AI, AnsweredBefore
 from aiberfinance.bounds import Id
+from aiberfinance.built_in_rules import propose_built_in
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import (
@@ -260,6 +261,8 @@ def _line(
             "merchant": shape.merchant,
             "contact": shape.contact,
             "memo": shape.memo,
+            "bizum_sent": shape.bizum_sent,
+            "cash": shape.cash,
         },
     }
 
@@ -383,6 +386,8 @@ def _propose(
     made = line["movement"]
     if own := propose_own_transfer(store, line, owner_name):
         return own
+    if built_in := propose_built_in(store, line):
+        return built_in
     if line["amount_cents"] < 0:
         return propose_expense(
             store,

@@ -102,6 +102,10 @@ def reason(
             "Una transferencia recibida sin remitente se propone como traspaso desde "
             f"{other_account}."
         )
+    if basis == "built_in" and other_account:
+        return f"Es un movimiento del cajero: se confirma como traspaso con {other_account}."
+    if basis == "built_in" and category:
+        return f"El concepto de tu Bizum nombra la categoría {category}."
     if basis == "own_transfer":
         return (
             f"El extracto lo nombra a ti: se propone como traspaso con {other_account}."
@@ -165,6 +169,7 @@ _WHY_THAT_EXPENSE = {
     "search": "el gasto más reciente de los últimos 30 días donde cabe",
     "ai": "lo propone la IA",
     "rule": "una regla tuya lo devuelve a ese comercio",
+    "built_in": "las dos líneas del mismo comercio y día se anulan",
 }
 
 
