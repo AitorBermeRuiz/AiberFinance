@@ -1,0 +1,20 @@
+# Bandeja
+
+Code: `web/src/screens/inbox/`; the service's `inbox.py`, `proposals.py`, `same_as.py`, `splitting.py`, `incoming_payments.py`, `changes.py` and their `store/` modules.
+
+A row per pending movement in the list «Por revisar»: merchant, amount, date, the proposed category and its reason. The heading counts them («N por revisar»).
+
+| Flow | Works when | Spec |
+| --- | --- | --- |
+| `Confirmar` | the status says «Confirmado …», the row leaves, Presupuesto counts it | `a-confirmed-card-purchase-counts-in-the-budget` |
+| `Deshacer el último cambio` | the movement is pending again and the budget as before | `a-confirm-can-be-undone-from-the-inbox` |
+| `Cambiar categoría` | no category can be chosen until they arrive; confirmed in the chosen one, which the next purchase there is proposed | `a-category-is-corrected-from-the-inbox`, `a-category-is-offered-only-once-the-categories-arrive` |
+| The AI's alternative | shown when the AI disagrees with memory; one tap confirms in the AI's category | `the-ais-alternative-is-confirmed-from-the-inbox` |
+| `Es un traspaso` | a transfer to the chosen account, shown once | `a-transfer-made-is-turned-into-a-transfer-from-the-inbox` |
+| `Por cobrar` | says what is owed until a payment of that amount pays it back | `an-expense-is-marked-expected-refund` |
+| `Añadir regla` | the rule confirms every pending match; undo takes it back | `a-rule-is-added-from-the-inbox` |
+| A received Bizum | pending with contact, memo and proposal; confirmed as a refund it lowers its category, also when the AI proposed it | `a-received-bizum-shows-in-the-inbox`, `a-confirmed-refund-lowers-the-budget`, `the-ais-refund-is-confirmed-from-the-inbox` |
+| `Repartir en partes` | the parts the service computes, each editable, then confirmed | `splitting-a-bizum-between-a-dinner-and-the-drinks` |
+| «¿Es el que apuntaste?», in the list «Preguntas» | `Es el mismo` joins the notice with the hand entry, `Son dos` keeps both, and each undoes | `a-notice-is-joined-with-the-movement-entered-by-hand` |
+| A second tap on `Confirmar` | sends nothing more | `a-second-tap-sends-no-second-change` |
+| «Cambios recientes» | lists the changes made, each with its own `Deshacer` | none |
