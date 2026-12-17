@@ -747,7 +747,8 @@ export interface components {
             /** Month */
             month: string;
             /** Categories */
-            categories: components["schemas"]["CategorySpent"][];
+            categories: components["schemas"]["CategoryBudget"][];
+            personal: components["schemas"]["PersonalBlock"];
         };
         /**
          * Candidate
@@ -866,6 +867,25 @@ export interface components {
             kind: "expense" | "income";
             /** Description */
             description: string;
+        };
+        /** CategoryBudget */
+        CategoryBudget: {
+            /** Category */
+            category: string;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Description */
+            description: string;
+            /** Cap Cents */
+            cap_cents: number | null;
+            /** Net To Review Cents */
+            net_to_review_cents: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Year To Date Spent Cents */
+            year_to_date_spent_cents: number;
+            /** Year To Date Cap Cents */
+            year_to_date_cap_cents: number;
         };
         /**
          * CategoryChanged
@@ -1287,6 +1307,17 @@ export interface components {
             parts: components["schemas"]["Part"][];
             /** Split Cents */
             split_cents: number;
+        };
+        /** PersonalBlock */
+        PersonalBlock: {
+            /** Spent Cents */
+            spent_cents: number;
+            /** Budget Cents */
+            budget_cents: number;
+            /** Net To Review Cents */
+            net_to_review_cents: number;
+            /** Squared */
+            squared: boolean;
         };
         /** PreviewLine */
         PreviewLine: {
