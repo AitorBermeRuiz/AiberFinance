@@ -170,3 +170,21 @@ def test_the_demo_has_recurring_payments_in_each_state(demo: TestClient) -> None
     assert [(p["display_name"], p["month"]) for p in recurring["yearly"]] == [
         ("Seguro", 3)
     ]
+
+
+def test_every_expense_category_has_a_cap_and_ocio_changed_part_way(
+    demo: TestClient,
+) -> None:
+    now = demo.get("/api/budget", params={"month": "2026-10"}).json()["categories"]
+    assert all(row["cap_cents"] is not None for row in now)
+    ocio = {
+        month: next(
+            r["cap_cents"]
+            for r in demo.get("/api/budget", params={"month": month}).json()[
+                "categories"
+            ]
+            if r["category"] == "Ocio"
+        )
+        for month in ("2025-01", "2026-10")
+    }
+    assert ocio == {"2025-01": 18340, "2026-10": 24175}

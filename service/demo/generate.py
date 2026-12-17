@@ -85,6 +85,7 @@ def generate(path: Path, seed: int, today: date) -> None:
             STARTUP_DATA.read_text("utf-8") + FLAT_DATA.read_text("utf-8"), "utf-8"
         )
         store.open(startup)
+    _raise_a_cap(store, today)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]
     merchant_weights = [weight for *_, weight in MERCHANTS]
@@ -202,6 +203,12 @@ def _recurring_history(
             None,
         )
     return charged
+
+
+def _raise_a_cap(store: Store, today: date) -> None:
+    """Ocio's cap changes a year ago, so past months visibly keep their own."""
+    month = (today.replace(day=1) - timedelta(days=365)).strftime("%Y-%m")
+    store.set_cap("Ocio", month, 24175)
 
 
 def _upload_statement(

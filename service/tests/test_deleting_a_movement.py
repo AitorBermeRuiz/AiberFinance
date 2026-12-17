@@ -31,7 +31,7 @@ def test_a_deleted_movement_is_gone_and_stops_counting(
     assert api.get(f"/api/movements/{movement_id}").status_code == 404
     assert api.get("/api/inbox").json()["count"] == 0
     spent = api.get("/api/budget", params={"month": "2026-11"}).json()["categories"]
-    assert {"category": "Otros", "spent_cents": 0} in spent
+    assert ("Otros", 0) in [(c["category"], c["spent_cents"]) for c in spent]
     assert api.get("/api/changes").json()["changes"][0]["summary"] == SUMMARY
 
 

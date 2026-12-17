@@ -51,6 +51,6 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   // The demo store spends nothing in Otros, so what it shows is this purchase. The other
   // screen size may have spent too, so the exact figure is the API tests' job.
   await expect(otros).toContainText(/\d,\d{2}\s€/);
-  await expect(otros).not.toContainText("0,00 €");
+  await expect(otros.locator(".amount")).not.toHaveText(/^0,00\s€/);
   await page.screenshot({ path: screenshot(testInfo, "budget"), fullPage: true });
 });

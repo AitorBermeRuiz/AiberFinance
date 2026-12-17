@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
-from aiberfinance.budget import CategorySpent, read_budget
+from aiberfinance.budget import CategorySpent
 from aiberfinance.store import Store
 
 
@@ -50,5 +50,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
                 partial=m == this_month,
             )
         )
-    categories = read_budget(store, month).categories
+    categories = [
+        CategorySpent.model_validate(c) for c in store.spent_by_category(month)
+    ]
     return Summary(month=month, categories=categories, days=days, year=year)

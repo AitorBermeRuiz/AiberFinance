@@ -30,5 +30,19 @@ INSERT INTO category (name, kind, description) VALUES
   ('Nómina', 'income', 'El sueldo.'),
   ('Rentas', 'income', 'El alquiler que se cobra.');
 
+-- A cap for every expense category, from before any month the demo holds (amounts in cents).
+INSERT INTO cap (category_id, from_month, amount_cents)
+SELECT id, '2020-01', CASE name
+  WHEN 'Alimentación' THEN 32000
+  WHEN 'Transporte' THEN 12000
+  WHEN 'Ocio' THEN 18340
+  WHEN 'Hogar' THEN 15000
+  WHEN 'Ropa' THEN 9000
+  WHEN 'Formación' THEN 6000
+  WHEN 'Suscripciones' THEN 4000
+  WHEN 'Cuidado personal' THEN 7000
+  ELSE 20000 -- Otros
+END FROM category WHERE kind = 'expense';
+
 -- The rented flat: the rent's income rule points to it.
 INSERT INTO asset (name) VALUES ('Piso Ejemplo');
