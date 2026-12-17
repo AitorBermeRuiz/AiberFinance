@@ -41,10 +41,9 @@ def test_a_month_keeps_the_cap_in_force_when_it_was_set(
 def test_a_category_without_a_cap_that_month_shows_none_not_zero(
     api: TestClient, store_path: Path
 ) -> None:
-    set_cap(store_path, "Ocio", "2026-06", 24175)
-
-    assert row(api, "2026-03", "Ocio")["cap_cents"] is None
-    assert row(api, "2026-03", "Ocio")["year_to_date_cap_cents"] == 0
+    # The demo's caps all start in 2020.
+    assert row(api, "2019-12", "Ocio")["cap_cents"] is None
+    assert row(api, "2019-12", "Ocio")["year_to_date_cap_cents"] == 0
 
 
 def test_the_net_still_to_review_is_part_of_spent_and_counted_once(
@@ -105,10 +104,12 @@ def test_the_description_comes_with_the_category(api: TestClient) -> None:
 def test_the_personal_block_adds_the_caps_of_the_listed_categories(
     api: TestClient, store_path: Path
 ) -> None:
-    set_cap(store_path, "Ocio", "2026-01", 18340)
-    set_cap(store_path, "Ropa", "2026-01", 5000)
+    startup_total = 123340  # the nine caps of the demo's start-up data
+    assert budget(api, "2026-11")["personal"]["budget_cents"] == startup_total
 
-    assert budget(api, "2026-11")["personal"]["budget_cents"] == 23340
+    set_cap(store_path, "Ocio", "2026-06", 24175)  # replaces 183,40
+
+    assert budget(api, "2026-11")["personal"]["budget_cents"] == startup_total + 5835
 
 
 def test_the_month_is_squared_only_when_the_reconciliation_says_so(
