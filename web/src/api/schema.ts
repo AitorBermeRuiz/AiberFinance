@@ -1551,6 +1551,8 @@ export interface components {
             status: ("expected" | "arrived") | null;
             /** Arrival Day */
             arrival_day: number | null;
+            /** Previous Amount Cents */
+            previous_amount_cents?: number | null;
         };
         /**
          * Refund
@@ -1762,6 +1764,13 @@ export interface components {
             days: components["schemas"]["DaySpent"][];
             /** Year */
             year: components["schemas"]["MonthSummary"][];
+            /** Squared */
+            squared: boolean;
+            /** Statements Until */
+            statements_until: string | null;
+            reconciliation: components["schemas"]["Reconciliation"];
+            /** Balance Equations */
+            balance_equations: components["schemas"]["BalanceEquation"][];
         };
         /** Totals */
         Totals: {
