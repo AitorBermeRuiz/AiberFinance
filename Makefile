@@ -18,7 +18,7 @@ OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api impo
 API_TYPES = web/src/api/schema.ts
 GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
-.PHONY: check service-check web-check contract-check e2e api-types dev fix
+.PHONY: check service-check web-check contract-check e2e api-types dev fix schema-hash merge-main
 
 check: hooks hooks-check service-check web-check contract-check e2e
 
@@ -51,6 +51,7 @@ e2e: $(WEB_DEPS)
 .PHONY: hooks hooks-check
 hooks:
 	git config core.hooksPath .githooks
+	git config rerere.enabled true  # a conflict resolved once is resolved again by itself
 
 hooks-check:
 	$(SERVICE) ruff check ../scripts
@@ -152,6 +153,15 @@ verify-down:
 	if $(call VERIFY_ANSWERS,$(VERIFY_SERVICE_PORT)) || $(call VERIFY_ANSWERS,$(VERIFY_WEB_PORT)); then \
 	  echo "Port $(VERIFY_SERVICE_PORT) or $(VERIFY_WEB_PORT) still answers: stop it by hand; .verify/ is kept." >&2; exit 1; fi
 	rm -rf $(VERIFY_DIR)
+
+# After bumping SCHEMA_VERSION: records the hash of schema.sql and built_in.sql in store/base.py.
+schema-hash:
+	$(SCRIPTS)/record_schema_hash.py
+
+# Merges origin/main into this branch and mends the generated conflicts (API types, schema
+# hash); any other conflict it lists and leaves to you. Commits, never pushes.
+merge-main:
+	$(SCRIPTS)/merge_main.py
 
 # Through a temp file, so a failed generation never leaves schema.ts empty.
 api-types: $(WEB_DEPS)
