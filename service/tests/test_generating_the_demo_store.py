@@ -156,3 +156,17 @@ def test_a_store_that_already_exists_is_left_as_it_is(
     assert refused.returncode != 0
     assert "already exists" in refused.stderr
     assert existing.read_bytes() == demo_path.read_bytes()
+
+
+def test_the_demo_has_recurring_payments_in_each_state(demo: TestClient) -> None:
+    recurring = demo.get("/api/recurring", params={"month": "2026-11"}).json()
+
+    # The direct debit only arrives with the CaixaBank statement; the others are charged by
+    # the debit card, so which have arrived depends on the day the store is made.
+    states = {p["display_name"]: p["status"] for p in recurring["payments"]}
+    assert list(states) == ["Streaming", "Comunidad", "Luz"]
+    assert states["Luz"] == "expected"
+    assert [p["flat"] for p in recurring["payments"]] == [False, True, False]
+    assert [(p["display_name"], p["month"]) for p in recurring["yearly"]] == [
+        ("Seguro", 3)
+    ]
