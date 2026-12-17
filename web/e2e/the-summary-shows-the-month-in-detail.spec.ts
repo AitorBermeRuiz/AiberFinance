@@ -67,6 +67,7 @@ test("a month with nothing spent yet says so, and a month whose flat lost money 
         ],
         squared: false,
         statements_until: null,
+        balance_equations: [],
         reconciliation: { month: "2026-03", accounts: [], cards: [], balance_equations: [] },
       },
     }),

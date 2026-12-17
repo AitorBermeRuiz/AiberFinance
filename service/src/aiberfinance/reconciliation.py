@@ -187,33 +187,45 @@ def _reconcile_card(
 
 
 def _equations(store: Store) -> list[BalanceEquation]:
+    """Of the accounts that have cards: what the Reconciliation screen explains."""
     cards = store.cards()
-    equations = []
-    for account in store.bank_accounts():
-        mine = [c for c in cards if c["account_id"] == account["id"]]
-        if not mine:
-            continue
-        unsettled = sum(_unsettled(store, c) for c in mine if c["kind"] == "credit")
-        flows = [store.card_flows(c["id"]) for c in mine if c["kind"] == "virtual"]
-        loaded = sum(f["loaded"] for f in flows)
-        spent = sum(f["spent"] for f in flows)
-        left = sum(c["opening_cents"] for c in mine if c["kind"] == "virtual")
-        left += loaded - spent
-        balances = store.balances(account["id"])
-        bank, system = balances["bank"], int(balances["system"] or 0)
-        equations.append(
-            BalanceEquation(
-                account=str(account["name"]),
-                bank_balance_cents=bank,
-                unsettled_cents=unsettled,
-                loaded_cents=loaded,
-                spent_cents=spent,
-                left_cents=left,
-                system_balance_cents=system,
-                holds=bank is not None and bank - unsettled + left == system,
-            )
-        )
-    return equations
+    return [
+        _equation(store, account, mine)
+        for account in store.bank_accounts()
+        if (mine := [c for c in cards if c["account_id"] == account["id"]])
+    ]
+
+
+def bank_balances(store: Store) -> list[BalanceEquation]:
+    """The same equation for every bank account, cards or none: what the Summary shows."""
+    cards = store.cards()
+    return [
+        _equation(store, a, [c for c in cards if c["account_id"] == a["id"]])
+        for a in store.bank_accounts()
+    ]
+
+
+def _equation(
+    store: Store, account: dict[str, Any], mine: list[dict[str, Any]]
+) -> BalanceEquation:
+    unsettled = sum(_unsettled(store, c) for c in mine if c["kind"] == "credit")
+    flows = [store.card_flows(c["id"]) for c in mine if c["kind"] == "virtual"]
+    loaded = sum(f["loaded"] for f in flows)
+    spent = sum(f["spent"] for f in flows)
+    left = sum(c["opening_cents"] for c in mine if c["kind"] == "virtual")
+    left += loaded - spent
+    balances = store.balances(account["id"])
+    bank, system = balances["bank"], int(balances["system"] or 0)
+    return BalanceEquation(
+        account=str(account["name"]),
+        bank_balance_cents=bank,
+        unsettled_cents=unsettled,
+        loaded_cents=loaded,
+        spent_cents=spent,
+        left_cents=left,
+        system_balance_cents=system,
+        holds=bank is not None and bank - unsettled + left == system,
+    )
 
 
 def _reconcile(

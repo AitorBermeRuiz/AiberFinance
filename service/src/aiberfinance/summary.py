@@ -6,7 +6,9 @@ from pydantic import BaseModel
 
 from aiberfinance.budget import CategorySpent
 from aiberfinance.reconciliation import (
+    BalanceEquation,
     Reconciliation,
+    bank_balances,
     is_squared,
     read_reconciliation,
     statements_until,
@@ -35,6 +37,7 @@ class Summary(BaseModel):
     squared: bool
     statements_until: str | None  # 'YYYY-MM-DD'
     reconciliation: Reconciliation  # the Reconciliation screen's own figures
+    balance_equations: list[BalanceEquation]  # every bank account, cards or none
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:
@@ -72,4 +75,5 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),
         reconciliation=reconciliation,
+        balance_equations=bank_balances(store),
     )

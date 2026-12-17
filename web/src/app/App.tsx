@@ -48,11 +48,13 @@ type Screen = keyof typeof screens | "newMovement";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("summary");
+  // The Summary is drawn in place below: a component made here would be a new one on every
+  // render, and the inbox count's read would remount it.
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
       : screen === "summary"
-        ? () => <SummaryScreen onOpenReconciliation={() => open("reconciliation")} />
+        ? null
         : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
   // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.
@@ -109,7 +111,11 @@ export function App() {
         </nav>
       </header>
       <main>
-        <Shown />
+        {Shown === null ? (
+          <SummaryScreen onOpenReconciliation={() => open("reconciliation")} />
+        ) : (
+          <Shown />
+        )}
       </main>
     </div>
   );

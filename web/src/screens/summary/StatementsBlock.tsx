@@ -36,7 +36,7 @@ export function StatementsBlock({
   ];
   return (
     <>
-      {reconciliation.balance_equations
+      {summary.balance_equations
         .filter((equation) => equation.bank_balance_cents !== null)
         .map((equation) => (
           <section

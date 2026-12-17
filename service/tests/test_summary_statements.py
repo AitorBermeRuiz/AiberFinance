@@ -2,9 +2,11 @@
 squared and how far the statements reach, apart from what is left to review."""
 
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 import httpx2
+from caixabank_files import Line, caixabank_account_file
 from conftest import CARD_PURCHASE, openbank_account_file, upload
 from fastapi.testclient import TestClient
 from test_reconciling_a_month import (
@@ -15,6 +17,13 @@ from test_reconciling_a_month import (
 )
 
 Capture = Callable[..., httpx2.Response]
+# Newest first, as the bank writes them: a day, two texts, an amount and the balance after.
+SAVINGS: Line = (date(2026, 11, 5), "ahorro casa", "Aitor OpenBank", -260.0, 1240.0)
+
+
+def imported(api: TestClient, *lines: Line) -> None:
+    (file,) = upload(api, ("caixa.xls", caixabank_account_file(*lines))).json()["files"]
+    assert file["outcome"] == "imported", file
 
 
 def summary(api: TestClient, month: str = "2026-11") -> dict[str, Any]:
@@ -63,6 +72,21 @@ def test_without_any_statement_nothing_is_squared_and_nothing_reaches(
 
     assert body["squared"] is False
     assert body["statements_until"] is None
+
+
+def test_an_account_without_cards_shows_its_bank_balance_but_not_in_the_reconciliation(
+    api: TestClient,
+) -> None:
+    imported(api, SAVINGS)
+
+    equations = {e["account"]: e for e in summary(api)["balance_equations"]}
+
+    assert equations["CaixaBank"]["bank_balance_cents"] == 124000
+    assert equations["CaixaBank"]["unsettled_cents"] == 0
+    reconciliation = api.get("/api/reconciliation", params={"month": "2026-11"}).json()
+    assert "CaixaBank" not in [
+        e["account"] for e in reconciliation["balance_equations"]
+    ]
 
 
 def test_pending_movements_do_not_change_the_squared_state(

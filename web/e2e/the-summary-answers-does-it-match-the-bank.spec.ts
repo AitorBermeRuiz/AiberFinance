@@ -10,21 +10,18 @@ async function withBank(page: import("@playwright/test").Page, until: string, sq
         ...real,
         squared,
         statements_until: until,
-        reconciliation: {
-          ...real.reconciliation,
-          balance_equations: [
-            {
-              account: "Openbank",
-              bank_balance_cents: 2361,
-              unsettled_cents: 41208,
-              loaded_cents: 0,
-              spent_cents: 0,
-              left_cents: 340,
-              system_balance_cents: -38507,
-              holds: false,
-            },
-          ],
-        },
+        balance_equations: [
+          {
+            account: "Openbank",
+            bank_balance_cents: 2361,
+            unsettled_cents: 41208,
+            loaded_cents: 0,
+            spent_cents: 0,
+            left_cents: 340,
+            system_balance_cents: -38507,
+            holds: false,
+          },
+        ],
       },
     });
   });
