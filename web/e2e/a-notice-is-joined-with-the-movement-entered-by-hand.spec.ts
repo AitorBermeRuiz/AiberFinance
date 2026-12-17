@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, type TestInfo, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, todayAt } from "./service.ts";
+import { capturePurchase, openInbox, todayAt } from "./service.ts";
 
 // Every spec and screen size shares one store: each question has amounts no other spec uses
 // around today, so the hand entry and the notice form exactly this one question.
@@ -31,7 +31,7 @@ async function ask(
   expect(answer.ok()).toBe(true);
   await capturePurchase(request, merchant, paid);
 
-  await page.goto("/");
+  await openInbox(page);
   return page.getByRole("listitem", { name: `¿Es el que apuntaste? ${merchant}` });
 }
 

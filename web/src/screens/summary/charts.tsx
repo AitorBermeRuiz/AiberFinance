@@ -1,0 +1,236 @@
+import type { components } from "../../api/schema.ts";
+import { formatCents } from "../../format/cents.ts";
+
+type Summary = components["schemas"]["Summary"];
+
+// Axis labels in whole euros: "1.500 €".
+const euros = new Intl.NumberFormat("es-ES", {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+  useGrouping: "always",
+});
+const axis = (cents: number) => euros.format(cents / 100);
+const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
+// Noon, so no time zone moves a date into the day before.
+const dayOf = (date: string) => dayAndMonth.format(new Date(`${date}T12:00`));
+
+/** A round step for three grid lines that reach past `largest`: 1, 2, 2.5 or 5 times a power
+ * of ten, in cents. */
+export function gridStep(largest: number): number {
+  const wanted = Math.max(largest, 30_000) / 3;
+  const power = 10 ** Math.floor(Math.log10(wanted));
+  return ([1, 2, 2.5, 5, 10].find((f) => f * power >= wanted) ?? 10) * power;
+}
+
+/** Name of a month of the year ("Dic"), with * while it is in progress. */
+export const monthLabel = (month: { month: string; partial: boolean }) =>
+  `${MONTHS[Number(month.month.slice(5, 7)) - 1]}${month.partial ? "*" : ""}`;
+
+/** A chart's figures as a table, closed until asked for. */
+export function Figures({
+  caption,
+  head,
+  rows,
+}: {
+  caption: string;
+  head: string[];
+  rows: string[][];
+}) {
+  return (
+    <details>
+      <summary>Ver cifras</summary>
+      <table>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            {head.map((name) => (
+              <th key={name} scope="col">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([first, ...rest]) => (
+            <tr key={first}>
+              <th scope="row">{first}</th>
+              {rest.map((cell, i) => (
+                <td key={head[i + 1]}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+/** Grid lines with their labels: `below` steps under 0 at `bottom`, three steps over it at
+ * `top`. */
+function Grid({
+  step,
+  below = 0,
+  left,
+  right,
+  bottom,
+  top,
+}: {
+  step: number;
+  below?: number;
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+}) {
+  return Array.from({ length: below + 4 }, (_, n) => {
+    const y = bottom - (n * (bottom - top)) / (below + 3);
+    return (
+      <g key={n}>
+        <line className="gridline" x1={left} x2={right} y1={y} y2={y} />
+        <text x={left - 9} y={y + 4} textAnchor="end">
+          {axis((n - below) * step)}
+        </text>
+      </g>
+    );
+  });
+}
+
+/** The month's net spending added up day by day, up to today while the month is in progress. */
+export function DailyLine({ summary, partial }: { summary: Summary; partial: boolean }) {
+  // Day 0 of the next month is this month's last day.
+  const daysInMonth = new Date(
+    Number(summary.month.slice(0, 4)),
+    Number(summary.month.slice(5, 7)),
+    0,
+  ).getDate();
+  const last = summary.days.at(-1);
+  const step = gridStep(last?.spent_cents ?? 0);
+  const [left, right, bottom, top] = [62, 646, 162, 20];
+  const x = (date: string) =>
+    left + ((Number(date.slice(8)) - 1) * (right - left)) / (daysInMonth - 1);
+  const y = (cents: number) => bottom - (cents * (bottom - top)) / (3 * step);
+  const points = summary.days.map((day) => `${x(day.date)},${y(day.spent_cents)}`).join(" ");
+  const ticks = [1, 8, 15, 22, daysInMonth].map(
+    (d) => `${summary.month}-${String(d).padStart(2, "0")}`,
+  );
+  return (
+    <>
+      {last && (
+        <p className="chart-metric">
+          <strong>{formatCents(last.spent_cents)}</strong>
+          <span>registrados hasta el {dayOf(last.date)}</span>
+        </p>
+      )}
+      <svg
+        className="linechart"
+        viewBox="0 0 670 205"
+        role="img"
+        aria-label={`Gasto neto acumulado por día${last ? `, hasta ${formatCents(last.spent_cents)} el ${dayOf(last.date)}` : ""}. Las cifras están en la tabla.`}
+      >
+        <Grid step={step} left={left} right={right} bottom={bottom} top={top} />
+        {partial && last && (
+          <>
+            <rect
+              className="to-come"
+              x={x(last.date)}
+              y={top}
+              width={right - x(last.date)}
+              height={bottom - top}
+            />
+            {/* Only where it fits, even at the phone's larger text: not in the month's last days. */}
+            {right - x(last.date) >= 240 && (
+              <text x={(x(last.date) + right) / 2} y={(top + bottom) / 2} textAnchor="middle">
+                Mes por completar
+              </text>
+            )}
+          </>
+        )}
+        <polyline className="line" points={points} />
+        {ticks.map((date) => (
+          <text key={date} x={x(date)} y={190} textAnchor="middle">
+            {dayOf(date)}
+          </text>
+        ))}
+      </svg>
+      <div className="chart-foot">
+        <span>Por fecha del gasto, descontando sus reembolsos.</span>
+        <Figures
+          caption="Gasto neto acumulado"
+          head={["Día", "Acumulado"]}
+          rows={summary.days.map((day) => [dayOf(day.date), formatCents(day.spent_cents)])}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Income and expenses of each month of the year, side by side. */
+export function YearBars({ summary }: { summary: Summary }) {
+  const figures = summary.year.flatMap((m) => [m.income_cents, m.expenses_cents]);
+  // Income is below zero in a month whose flat lost more than the rest brought in (ADR 0006):
+  // its bar goes down from zero, with as many grid steps under zero as it needs.
+  const lowest = Math.min(0, ...figures);
+  const step = gridStep(Math.max(...figures, -lowest));
+  const below = Math.ceil(-lowest / step);
+  const [left, right, bottom, top] = [90, 830, 210, 20];
+  const unit = (bottom - top) / ((below + 3) * step);
+  const zero = bottom - below * step * unit;
+  const bar = (cents: number) => ({
+    y: cents > 0 ? zero - cents * unit : zero,
+    height: Math.abs(cents) * unit,
+  });
+  const slot = (right - left) / 12;
+  return (
+    <>
+      <p className="chart-key">
+        <span>
+          <i className="income-key" />
+          Ingresos del mes
+        </span>
+        <span>
+          <i className="expense-key" />
+          Gastos del mes
+        </span>
+      </p>
+      <div className="chart-scroll">
+        <svg
+          className="barchart"
+          viewBox="0 0 850 250"
+          role="img"
+          aria-label={`Ingresos y gastos de cada mes de ${summary.month.slice(0, 4)}. Las cifras están en la tabla.`}
+        >
+          <Grid step={step} below={below} left={left} right={right} bottom={bottom} top={top} />
+          {summary.year.map((m, i) => {
+            const x = left + i * slot + 17;
+            return (
+              <g key={m.month}>
+                <rect className="income" x={x} {...bar(m.income_cents)} width={13} rx={3} />
+                <rect className="expense" x={x + 17} {...bar(m.expenses_cents)} width={13} rx={3} />
+                <text x={x + 15} y={235} textAnchor="middle">
+                  {monthLabel(m)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="chart-foot">
+        {summary.year.some((m) => m.partial) && (
+          <span>* Mes en curso: no se compara como un mes cerrado.</span>
+        )}
+        <Figures
+          caption={summary.month.slice(0, 4)}
+          head={["Mes", "Ingresos", "Gastos", "Diferencia"]}
+          rows={summary.year.map((m) => [
+            monthLabel(m),
+            formatCents(m.income_cents),
+            formatCents(m.expenses_cents),
+            formatCents(m.income_cents - m.expenses_cents),
+          ])}
+        />
+      </div>
+    </>
+  );
+}

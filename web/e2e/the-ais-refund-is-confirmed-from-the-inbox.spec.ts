@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, capturePurchase, todayAt } from "./service.ts";
+import { captureNotice, capturePurchase, openInbox, todayAt } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once. Each size's bar and grill are
 // its own and cost less than the 25,00 € Bizum of another spec, so it never lands on them; no
@@ -29,7 +29,7 @@ test("the AI's refund, beside the code's proposal, confirms the Bizum with one t
     todayAt("00:01"),
   );
 
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

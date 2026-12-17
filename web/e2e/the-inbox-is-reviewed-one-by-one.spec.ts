@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, today } from "./service.ts";
+import { capturePurchase, openInbox, today } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once: this one buys at merchants of
 // its own, at times that keep them in order, and skips whatever else waits before them, so it
@@ -11,7 +11,7 @@ const CONFIRMED_IN_TIME = { timeout: 15_000 };
 /** Opens the one-by-one view and waits until its card is settled: the categories have arrived,
  * so the row no longer changes under the finger. */
 async function openOneByOne(page: Page) {
-  await page.goto("/");
+  await openInbox(page);
   await page.getByRole("button", { name: "Una a una" }).click();
   const card = page.getByRole("region", { name: "Una a una" });
   await expect(

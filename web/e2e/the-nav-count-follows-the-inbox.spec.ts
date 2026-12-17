@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { capturePurchase } from "./service.ts";
+import { capturePurchase, openInbox } from "./service.ts";
 
 test("the count beside Bandeja is read again on the way back, after a notice arrived on another screen", async ({
   page,
   request,
 }, testInfo) => {
-  await page.goto("/");
+  await openInbox(page);
   const nav = page.getByRole("navigation", { name: "Pantallas" });
   const pending = page.getByRole("status").first();
   await expect(pending).toHaveText(/por revisar/);

@@ -8,10 +8,16 @@ import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
+import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
+  summary: {
+    text: "Resumen",
+    icon: "M3 11l9-8 9 8 M5 10v10h14V10 M10 20v-6h4v6",
+    show: SummaryScreen,
+  },
   inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
   budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
   rules: { text: "Reglas", icon: "M4 7h16 M4 17h16 M9 4v6 M16 14v6", show: RulesScreen },
@@ -29,7 +35,7 @@ const screens = {
 type Screen = keyof typeof screens | "newMovement";
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>("inbox");
+  const [screen, setScreen] = useState<Screen>("summary");
   const Shown = screen === "newMovement" ? NewMovementScreen : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
   // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.

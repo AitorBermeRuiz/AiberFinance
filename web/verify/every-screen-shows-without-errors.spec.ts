@@ -6,6 +6,7 @@ import { screenshot } from "../e2e/screenshot.ts";
 // reported on the way, and the screen's roles and names as text beside its screenshot, to write
 // flows from. Each button is named like its screen's heading.
 const screens = [
+  "Resumen",
   "Bandeja",
   "Presupuesto",
   "Reglas",

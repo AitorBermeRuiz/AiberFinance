@@ -22,12 +22,12 @@ Verification is what the running app was seen doing, captured; the suites are CI
 ```ts
 import { expect, test } from "@playwright/test";
 import { screenshot } from "../../e2e/screenshot.ts";
-import { capturePurchase, today } from "../../e2e/service.ts";
+import { capturePurchase, openInbox, today } from "../../e2e/service.ts";
 
 test("a captured purchase is confirmed from the inbox", async ({ page, request }, testInfo) => {
   const merchant = `PAPELERIA VERIFY ${testInfo.project.name.toUpperCase()}`;
   await capturePurchase(request, merchant, "7,35");
-  await page.goto("/");
+  await openInbox(page); // the app opens on the Resumen
   const list = page.getByRole("list", { name: "Por revisar" });
   await list.getByRole("listitem").filter({ hasText: merchant }).getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByRole("status").filter({ hasText: `Confirmado ${merchant} 7,35 € del ${today}` })).toBeVisible();

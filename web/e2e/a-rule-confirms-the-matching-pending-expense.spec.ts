@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase } from "./service.ts";
+import { capturePurchase, openInbox } from "./service.ts";
 
 test("a rule confirms the matching pending expense, and is edited and deleted", async ({
   page,
@@ -11,7 +11,7 @@ test("a rule confirms the matching pending expense, and is edited and deleted", 
   const text = `REGLA ${testInfo.project.name.toUpperCase()}`;
   const merchant = `${text} EJEMPLO ES`;
   await capturePurchase(request, merchant, "6,30");
-  await page.goto("/");
+  await openInbox(page);
   const pending = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")
