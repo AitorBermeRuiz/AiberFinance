@@ -153,9 +153,10 @@ def generate(path: Path, seed: int, today: date) -> None:
 def _recurring_history(
     store: Store, today: date, until: date, card_id: int, account_id: int, start: str
 ) -> list[tuple[date, str, int]]:
-    """Each recurring payment the debit card pays, charged on its day of every month (or
-    year) of the history before until (the pending purchases stay the latest), and then the recurring payments themselves, expected from this
-    month; the card's charges of complete months, for the statement."""
+    """Charge each recurring payment the debit card pays on its day of every month (or
+    year) of the history before until (the pending purchases stay the latest), then add
+    the recurring payments themselves, expected from this month. Answers the card's
+    charges of complete months, for the statement."""
     charged = []
     for text, _, category, cost, day, month, account in RECURRING:
         if account != "Openbank":
