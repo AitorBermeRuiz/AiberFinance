@@ -1,0 +1,9 @@
+#!/bin/sh
+# A new clone or worktree has no CodeGraph index (.codegraph/ is git-ignored), and an agent
+# without it reads whole files instead: build it now, about 7 s once per checkout. A machine
+# without codegraph (CI) skips it, and a failed build never fails the checkout.
+if [ ! -d .codegraph ] && command -v codegraph >/dev/null 2>&1; then
+  echo "post-checkout: building the CodeGraph index in .codegraph/" >&2
+  codegraph init -y >/dev/null 2>&1 || echo "post-checkout: codegraph init failed; run it by hand" >&2
+fi
+exit 0

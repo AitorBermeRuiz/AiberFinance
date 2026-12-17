@@ -35,6 +35,7 @@ web/verify/scratch/
 *.sqlite3
 
 # Agent tooling
+odd/
 .codegraph/
 .claude/settings.local.json
 .claude/worktrees/

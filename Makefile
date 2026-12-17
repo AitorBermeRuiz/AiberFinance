@@ -10,6 +10,7 @@ WEB = npm --prefix web run
 PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning \
   -W ignore::EncodingWarning:schemathesis.config._validator
 WEB_DEPS = web/node_modules/.package-lock.json
+SCRIPTS = uv run --quiet --locked --project service python scripts
 
 # The web's API types are generated from the service's OpenAPI document. The store path is
 # never opened: the document needs no running service.
@@ -17,7 +18,7 @@ OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api impo
 API_TYPES = web/src/api/schema.ts
 GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
-.PHONY: check service-check web-check contract-check e2e api-types dev fix
+.PHONY: check service-check web-check contract-check e2e api-types dev fix hunt schema-hash merge-main
 
 check: hooks hooks-check service-check web-check contract-check e2e
 
@@ -37,9 +38,16 @@ contract-check: $(WEB_DEPS)
 	$(GENERATE_API_TYPES) | diff -u $(API_TYPES) -
 
 # The browser lives outside node_modules, so it is checked on every run; installed, it is a no-op.
+# The suite's ports are fixed, so it runs under a lock in the git folder every worktree shares:
+# the suites of two worktrees take turns.
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
-	$(WEB) e2e
+	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
+
+# The undo property test with 2,000 sequences instead of the few every run tries: 3 to 5
+# minutes. Run it after changing what a change records or undoes.
+hunt:
+	HYPOTHESIS_PROFILE=hunt $(PYTEST) tests/test_undoing_any_sequence_of_changes.py
 
 # The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
 # so no clone that has been checked commits without them. The path
@@ -48,6 +56,7 @@ e2e: $(WEB_DEPS)
 .PHONY: hooks hooks-check
 hooks:
 	git config core.hooksPath .githooks
+	git config rerere.enabled true  # a conflict resolved once is resolved again by itself
 
 hooks-check:
 	$(SERVICE) ruff check ../scripts
@@ -63,10 +72,14 @@ private-check:
 
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
+# Then it runs what the pre-commit hook would refuse over the working tree, so an oversized
+# file or a value from a private sample shows now and not at the commit.
 fix: $(WEB_DEPS)
 	$(SERVICE) ruff check --fix --exit-zero . ../scripts
 	$(SERVICE) ruff format . ../scripts
 	$(WEB) fix
+	$(SCRIPTS)/check_file_size.py --worktree
+	$(SCRIPTS)/check_private_values.py --worktree
 
 # Service and web together on the demo store (demo.db, git-ignored), generated anew on every
 # start so its purchases always end yesterday; Ctrl+C stops both.
@@ -145,6 +158,15 @@ verify-down:
 	if $(call VERIFY_ANSWERS,$(VERIFY_SERVICE_PORT)) || $(call VERIFY_ANSWERS,$(VERIFY_WEB_PORT)); then \
 	  echo "Port $(VERIFY_SERVICE_PORT) or $(VERIFY_WEB_PORT) still answers: stop it by hand; .verify/ is kept." >&2; exit 1; fi
 	rm -rf $(VERIFY_DIR)
+
+# After bumping SCHEMA_VERSION: records the hash of schema.sql and built_in.sql in store/base.py.
+schema-hash:
+	$(SCRIPTS)/record_schema_hash.py
+
+# Merges origin/main into this branch and mends the generated conflicts (API types, schema
+# hash); any other conflict it lists and leaves to you. Commits, never pushes.
+merge-main:
+	$(SCRIPTS)/merge_main.py
 
 # Through a temp file, so a failed generation never leaves schema.ts empty.
 api-types: $(WEB_DEPS)

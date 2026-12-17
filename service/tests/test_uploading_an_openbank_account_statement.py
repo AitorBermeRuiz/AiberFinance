@@ -13,7 +13,7 @@ from conftest import (
     upload,
 )
 from fastapi.testclient import TestClient
-from test_capturing_a_notice import assert_nowhere
+from stored_text import assert_nowhere
 
 from aiberfinance.api import create_app
 

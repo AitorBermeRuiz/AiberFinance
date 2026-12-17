@@ -208,3 +208,24 @@ def test_a_worktree_is_checked_against_the_samples_of_the_main_checkout(
     stage(worktree, "notes.md", "pago por 31,07 EUR\n")
 
     assert run_check().returncode == 1
+
+
+@pytest.mark.usefixtures("samples")
+def test_the_working_tree_mode_checks_unstaged_lines_and_new_files(repo: Path) -> None:
+    """`make fix` runs it, so a sample value shows before the commit refuses it."""
+    stage(repo, "notes.md", "nothing yet\n")
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        + ["commit", "-qm", "x"],
+        cwd=repo,
+        check=True,
+    )
+    (repo / "notes.md").write_text("nothing yet\npago por 31,07 EUR\n", "utf-8")
+    (repo / "new.md").write_text("recibo 123456789\n", "utf-8")
+
+    result = run_check("--worktree")
+
+    assert result.returncode == 1
+    assert "notes.md:2:" in result.stderr
+    assert "new.md:1:" in result.stderr
+    assert ".scratch" not in result.stderr  # the ignored samples are not checked

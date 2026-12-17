@@ -18,7 +18,7 @@ from caixabank_files import (
 )
 from conftest import CAIXABANK_TRANSFER, upload
 from fastapi.testclient import TestClient
-from test_capturing_a_notice import assert_nowhere
+from stored_text import assert_nowhere
 
 Capture = Callable[..., httpx2.Response]
 FILE_NAME = "Movimientos_cuenta_caixa.xls"

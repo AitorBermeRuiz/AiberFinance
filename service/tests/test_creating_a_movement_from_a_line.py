@@ -13,7 +13,7 @@ from conftest import (
     upload,
 )
 from fastapi.testclient import TestClient
-from test_capturing_a_notice import assert_nowhere
+from stored_text import assert_nowhere
 from test_managing_expense_rules import add_rule
 from test_proposing_an_incoming_payment import Capture
 

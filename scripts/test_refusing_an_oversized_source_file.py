@@ -31,9 +31,21 @@ def stage(repo: Path, name: str, content: str) -> None:
     subprocess.run(["git", "add", name], cwd=repo, check=True)
 
 
-def run_check() -> subprocess.CompletedProcess[str]:
+def commit(repo: Path) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        + ["commit", "-qm", "x"],
+        cwd=repo,
+        check=True,
+    )
+
+
+def run_check(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(CHECK)], capture_output=True, encoding="utf-8", check=False
+        [sys.executable, str(CHECK), *arguments],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
     )
 
 
@@ -55,7 +67,7 @@ def test_an_oversized_source_file_is_refused_by_name_and_size(repo: Path) -> Non
     [
         "GLOSSARY.md",
         "docs/adr/0001-almacen-e-interfaz-propios.md",
-        "service/tests/test_capturing_a_notice.py",
+        "service/tests/test_capturing_a_notice_as_a_pending_movement.py",
         "scripts/test_refusing_an_oversized_source_file.py",
         "web/e2e/a-confirmed-card-purchase-counts-in-the-budget.spec.ts",
         "web/src/format/cents.test.ts",
@@ -63,9 +75,10 @@ def test_an_oversized_source_file_is_refused_by_name_and_size(repo: Path) -> Non
         "service/uv.lock",
         "web/package-lock.json",
         "web/src/api/schema.ts",
+        "service/src/aiberfinance/schema.sql",
     ],
 )
-def test_docs_tests_lock_files_and_generated_code_are_exempt(
+def test_docs_tests_lock_files_generated_code_and_sql_are_exempt(
     repo: Path, name: str
 ) -> None:
     stage(repo, name, OVER_LIMIT)
@@ -92,3 +105,22 @@ def test_a_file_at_the_limit_passes(repo: Path) -> None:
     stage(repo, "service/src/aiberfinance/fits.py", AT_LIMIT)
 
     assert run_check().returncode == 0
+
+
+def test_the_working_tree_mode_measures_changed_and_new_files_unstaged(
+    repo: Path,
+) -> None:
+    """`make fix` runs it, so an oversized file shows before the commit refuses it."""
+    stage(repo, "service/src/aiberfinance/grows.py", "small\n")
+    commit(repo)
+    (repo / "service/src/aiberfinance/grows.py").write_text(
+        OVER_LIMIT, encoding="utf-8"
+    )
+    (repo / "web").mkdir()
+    (repo / "web/New.tsx").write_text(OVER_LIMIT, encoding="utf-8")
+
+    result = run_check("--worktree")
+
+    assert result.returncode == 1
+    assert "service/src/aiberfinance/grows.py: 20,004 bytes" in result.stderr
+    assert "web/New.tsx: 20,004 bytes" in result.stderr

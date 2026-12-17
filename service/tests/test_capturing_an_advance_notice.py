@@ -1,6 +1,6 @@
 """The advance notice of a direct debit is stored without creating a movement. Made-up
 notices in Openbank's real shape; the card settlement's is ignored with the other notices
-that are no movement, in test_capturing_a_notice.py."""
+that are no movement, in test_ignoring_a_notice_that_is_no_movement.py."""
 
 import sqlite3
 from pathlib import Path

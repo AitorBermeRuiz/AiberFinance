@@ -5,6 +5,8 @@ sample stays in history for good. The real values are every amount and every num
 six or more digits in any sample, and the merchant and the contact of each notice.
 
     check_private_values.py            the lines the staged changes add (pre-commit)
+    check_private_values.py --worktree the lines the working tree adds, and new files
+                                       (make fix)
     check_private_values.py FILE...    those files whole (commit-msg; a PR body)
     check_private_values.py --all      every tracked file
 
@@ -17,6 +19,7 @@ import sys
 from collections.abc import Iterator
 from datetime import datetime
 from fnmatch import fnmatch
+from itertools import chain
 from pathlib import Path
 
 from check_file_size import git
@@ -67,9 +70,9 @@ def real_values() -> tuple[set[str], set[str]]:
     return real_numbers, names
 
 
-def staged_lines() -> Iterator[Line]:
-    """Each line the staged changes add."""
-    diff = git("diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff")
+def added_lines(*compared: str) -> Iterator[Line]:
+    """Each line `git diff <compared>` adds: "--cached" for the staged changes."""
+    diff = git("diff", *compared, "--unified=0", "--no-color", "--no-ext-diff")
     path, number = "", 0
     for line in diff.decode("utf-8", errors="replace").splitlines():
         if line.startswith("+++ "):
@@ -92,15 +95,23 @@ def tracked_paths() -> list[str]:
     return [path for path in git("ls-files", "-z").decode().split("\0") if path]
 
 
+def new_paths() -> list[str]:
+    """The files git does not track nor ignore."""
+    output = git("ls-files", "--others", "--exclude-standard", "-z")
+    return [path for path in output.decode().split("\0") if path]
+
+
 def main(arguments: list[str]) -> int:
     if not FOLDER.is_dir():
         return 0
     if arguments == ["--all"]:
         lines = file_lines(tracked_paths())
+    elif arguments == ["--worktree"]:
+        lines = chain(added_lines("HEAD"), file_lines(new_paths()))
     elif arguments:
         lines = file_lines(arguments)
     else:
-        lines = staged_lines()
+        lines = added_lines("--cached")
     real_numbers, names = real_values()
     found = False
     for path, number, line in lines:
