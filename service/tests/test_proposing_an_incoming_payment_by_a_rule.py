@@ -53,8 +53,9 @@ def bizum(capture: Capture, amount: str, contact: str = TENANT) -> int:
 
 
 def movement(api: TestClient, movement_id: int) -> dict[str, Any]:
+    """As a list of movements gives it: without what only the detail adds."""
     answer: dict[str, Any] = api.get(f"/api/movements/{movement_id}").json()
-    return answer
+    return {k: v for k, v in answer.items() if k not in ("statement_line", "refunds")}
 
 
 def inbox(api: TestClient) -> list[int]:

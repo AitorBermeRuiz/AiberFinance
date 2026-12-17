@@ -55,6 +55,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Movements
+         * @description Newest first; every filter given narrows the list, none lists all. text
+         *     searches the merchant, contact, memo and display name.
+         */
+        get: operations["get_movements_api_movements_get"];
+        put?: never;
+        /** Enter */
+        post: operations["enter_api_movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}": {
         parameters: {
             query?: never;
@@ -68,23 +90,6 @@ export interface paths {
         post?: never;
         /** Delete */
         delete: operations["delete_api_movements__movement_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Enter */
-        post: operations["enter_api_movements_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1228,6 +1233,56 @@ export interface components {
             reconciled: boolean;
             /** Recurring */
             recurring: boolean;
+            /** Display Name */
+            display_name: string | null;
+        };
+        /** MovementDetail */
+        MovementDetail: {
+            /** Id */
+            id: number;
+            /** Account */
+            account: string;
+            /** Card */
+            card: string | null;
+            /** Date */
+            date: string;
+            /** Time */
+            time: string | null;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Notice Amount Cents */
+            notice_amount_cents: number | null;
+            /** Merchant */
+            merchant: string | null;
+            /** Contact */
+            contact: string | null;
+            /** Memo */
+            memo: string | null;
+            /** Status */
+            status: string;
+            /** Note */
+            note: string | null;
+            /** Splits */
+            splits: components["schemas"]["Split"][];
+            transfer: components["schemas"]["Transfer"] | null;
+            proposal: components["schemas"]["MovementProposal"] | null;
+            /** Refunded Cents */
+            refunded_cents: number | null;
+            /** Remaining Cents */
+            remaining_cents: number | null;
+            /** Expected Refund Cents */
+            expected_refund_cents: number | null;
+            /** Owed Cents */
+            owed_cents: number | null;
+            /** Reconciled */
+            reconciled: boolean;
+            /** Recurring */
+            recurring: boolean;
+            /** Display Name */
+            display_name: string | null;
+            statement_line: components["schemas"]["StatementLineRef"] | null;
+            /** Refunds */
+            refunds: components["schemas"]["Refund"][];
         };
         /**
          * MovementProposal
@@ -1497,6 +1552,20 @@ export interface components {
             /** Arrival Day */
             arrival_day: number | null;
         };
+        /**
+         * Refund
+         * @description A payment received that pays back part of an expense.
+         */
+        Refund: {
+            /** Movement Id */
+            movement_id: number;
+            /** Date */
+            date: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Who */
+            who: string | null;
+        };
         /** Refusal */
         Refusal: {
             /** Detail */
@@ -1651,6 +1720,18 @@ export interface components {
              * Format: base64
              */
             content: string;
+        };
+        /**
+         * StatementLineRef
+         * @description The line of the bank's statement joined to a movement.
+         */
+        StatementLineRef: {
+            /** Text */
+            text: string;
+            /** Booking Date */
+            booking_date: string;
+            /** Value Date */
+            value_date: string | null;
         };
         /** StatementUpload */
         StatementUpload: {
@@ -1840,13 +1921,17 @@ export interface operations {
             };
         };
     };
-    get_movement_api_movements__movement_id__get: {
+    get_movements_api_movements_get: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
+            query?: {
+                month?: string | null;
+                account?: string | null;
+                category?: string | null;
+                status?: ("pending" | "confirmed") | null;
+                text?: string | null;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -1857,38 +1942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Movement"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    delete_api_movements__movement_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Change"];
+                    "application/json": components["schemas"]["Movement"][];
                 };
             };
             /** @description Unprocessable Content */
@@ -1922,6 +1976,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Movement"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_movement_api_movements__movement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    delete_api_movements__movement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

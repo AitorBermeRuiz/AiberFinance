@@ -1,13 +1,10 @@
 """Movements with their splits and proposals: writing one, reading them."""
 
-import json
 import sqlite3
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import Any
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.recurring import IS_RECURRING
 
 # What the refunds pointing at expense m pay back, pending ones too. A fragment of SQL.
 REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
@@ -300,113 +297,3 @@ class MovementsStore(StoreBase):
             if then is not None:
                 then(connection, movement_id)
             return movement_id
-
-    def pending_movements(self) -> list[dict[str, Any]]:
-        """Pending movements, oldest first, each with its splits; a transfer once, by
-        the side that came first: the created side waits with its pair, and keeps
-        waiting so once its real side has joined it."""
-        return self._movements(
-            "m.status = 'pending' AND (m.pair_id IS NULL OR m.id < m.pair_id)", ()
-        )
-
-    def movement(self, movement_id: int) -> dict[str, Any] | None:
-        """One movement with its splits, as pending_movements gives them; None when
-        there is no such movement."""
-        found = self._movements("m.id = ?", (movement_id,))
-        return found[0] if found else None
-
-    def _movements(self, where: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
-        with self._connect() as connection:
-            connection.row_factory = sqlite3.Row
-            rows = connection.execute(
-                f"""
-                SELECT m.id, a.name AS account, c.name AS card, m.date, m.time,
-                       m.amount_cents, m.notice_amount_cents, m.merchant, m.contact,
-                       m.memo, m.status, m.note,
-                       (SELECT json_group_array(json_object(
-                                 'amount_cents', s.amount_cents, 'kind', s.kind,
-                                 'category', k.name, 'refund_of', s.refund_of_id))
-                          FROM split s LEFT JOIN category k ON k.id = s.category_id
-                         WHERE s.movement_id = m.id) AS splits,
-                       (SELECT json_object(
-                                 'basis', p.basis, 'category', k.name,
-                                 -- the AI's category when it is not the code's
-                                 'alternative', CASE WHEN p.author = 'code'
-                                                      AND m.amount_cents < 0 THEN
-                                   (SELECT nullif(ka.name, k.name)
-                                      FROM proposal a
-                                      JOIN category ka ON ka.id = a.category_id
-                                     WHERE a.movement_id = m.id
-                                       AND a.author = 'ai'
-                                     ORDER BY a.id DESC LIMIT 1) END,
-                                 -- the AI's parts of money in, logged only when
-                                 -- they are not the code's
-                                 'ai_parts', CASE WHEN p.author = 'code'
-                                                   AND m.amount_cents > 0
-                                                   -- none once an expense of it
-                                                   -- is deleted: the rest would
-                                                   -- not sum the payment
-                                                   AND NOT EXISTS (
-                                     SELECT 1 FROM proposal d
-                                      WHERE d.movement_id = m.id
-                                        AND d.author = 'ai'
-                                        AND d.kind = 'refund'
-                                        AND d.refund_of_id IS NULL) THEN
-                                   (SELECT json_group_array(json_object(
-                                             'amount_cents', a.amount_cents,
-                                             'refund_of', a.refund_of_id,
-                                             'category', ka.name))
-                                      FROM proposal a
-                                      LEFT JOIN category ka ON ka.id = a.category_id
-                                     WHERE a.movement_id = m.id
-                                       AND a.author = 'ai') END,
-                                 -- a refund's expense, as its reason names it
-                                 'refund_of', (SELECT json_object(
-                                     'who', coalesce(e.merchant, e.contact, e.memo),
-                                     'date', e.date)
-                                   FROM movement e WHERE e.id = p.refund_of_id),
-                                 -- a waiting refund rule's merchant, as its
-                                 -- reason names it
-                                 'refund_merchant', (SELECT r.refund_merchant
-                                   FROM rule r WHERE r.id = p.rule_id),
-                                 -- a proposed transfer's other account
-                                 'other_account', (SELECT o.name FROM account o
-                                                    WHERE o.id = p.account_id))
-                          FROM proposal p LEFT JOIN category k ON k.id = p.category_id
-                         -- the code's latest, else the AI's
-                         WHERE p.movement_id = m.id
-                         ORDER BY p.author = 'code' DESC, p.id DESC
-                         LIMIT 1) AS proposal,
-                       CASE WHEN EXISTS (SELECT 1 FROM split x
-                                          WHERE x.movement_id = m.id
-                                            AND x.kind = 'expense')
-                            THEN {REFUNDED} END AS refunded_cents,
-                       m.expected_refund_cents, {OWED} AS owed_cents,
-                       EXISTS (SELECT 1 FROM statement_line l
-                                WHERE l.movement_id = m.id) AS reconciled,
-                       {IS_RECURRING} AS recurring,
-                       (SELECT json_object(
-                                 'pair_id', o.id, 'other_account', oa.name,
-                                 'direction', CASE WHEN m.amount_cents < 0
-                                                   THEN 'out' ELSE 'in' END,
-                                 'side', CASE WHEN m.source = 'created'
-                                              THEN 'created' ELSE 'captured' END)
-                          FROM movement o JOIN account oa ON oa.id = o.account_id
-                         WHERE o.id = m.pair_id) AS transfer
-                  FROM movement m
-                  JOIN account a ON a.id = m.account_id
-                  LEFT JOIN card c ON c.id = m.card_id
-                 WHERE {where}
-                 ORDER BY m.date, m.time, m.id
-                """,  # where is always a literal from this class, never input
-                params,
-            )
-            return [
-                dict(row)
-                | {
-                    "splits": json.loads(row["splits"]),
-                    "proposal": row["proposal"] and json.loads(row["proposal"]),
-                    "transfer": row["transfer"] and json.loads(row["transfer"]),
-                }
-                for row in rows
-            ]
