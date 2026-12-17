@@ -84,7 +84,9 @@ def read_budget(store: Store, month: str) -> Budget:
             spent_cents=sum(c.spent_cents for c in categories),
             budget_cents=sum(c.cap_cents or 0 for c in categories),
             net_to_review_cents=sum(c.net_to_review_cents for c in categories),
-            squared=all(a.squared for a in reconciliation.accounts)
+            # No account or card at all is nothing squared, not a squared nothing.
+            squared=bool(reconciliation.accounts or reconciliation.cards)
+            and all(a.squared for a in reconciliation.accounts)
             and all(c.squared for c in reconciliation.cards),
         ),
     )

@@ -7,6 +7,8 @@ import httpx2
 from conftest import BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
 from fastapi.testclient import TestClient
 
+from aiberfinance.api import create_app
+
 Capture = Callable[..., httpx2.Response]
 
 
@@ -117,3 +119,9 @@ def test_the_month_is_squared_only_when_the_reconciliation_says_so(
 ) -> None:
     # No statement at all: no account is squared.
     assert budget(api, "2026-10")["personal"]["squared"] is False
+
+
+def test_a_store_with_no_bank_account_or_card_is_not_squared(tmp_path: Path) -> None:
+    empty = tmp_path / "empty.db"
+    with TestClient(create_app(empty, capture_token="token")) as client:
+        assert budget(client, "2026-10")["personal"]["squared"] is False
