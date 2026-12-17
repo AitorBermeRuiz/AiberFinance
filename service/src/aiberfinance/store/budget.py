@@ -36,9 +36,12 @@ class BudgetStore(StoreBase):
             )
             return {name: cap for name, cap in rows if cap is not None}
 
-    def spent_by_category(self, month: str) -> list[dict[str, Any]]:
+    def spent_by_category(
+        self, month: str, since: str | None = None
+    ) -> list[dict[str, Any]]:
         """Every personal expense category with what its expenses dated in this month
-        ('YYYY-MM') cost once their refunds are taken off, whenever those arrive;
+        ('YYYY-MM'), or from the month 'since' to it, cost once their refunds are taken
+        off, whenever those arrive;
         pending or confirmed, both. Otros last. Like month_totals, a category pointing
         to an asset or counting in nothing is left out, so they add up to its expenses."""
         with self._connect() as connection:
@@ -50,15 +53,35 @@ class BudgetStore(StoreBase):
                        (SELECT ifnull(sum(s.amount_cents - {REFUNDED}), 0)
                           FROM split s JOIN movement m ON m.id = s.movement_id
                          WHERE s.category_id = c.id AND s.kind = 'expense'
-                           AND substr(m.date, 1, 7) = :month) AS spent_cents
+                           AND substr(m.date, 1, 7) BETWEEN :since AND :month
+                       ) AS spent_cents
                   FROM category c
                  WHERE c.kind = 'expense'
                    AND c.counts_in_totals = 1 AND c.asset_id IS NULL
                  ORDER BY c.permanent, c.name
                 """,
-                {"month": month},
+                {"month": month, "since": since or month},
             )
             return [dict(row) for row in rows]
+
+    def to_review(self, month: str) -> dict[str, tuple[int, int]]:
+        """Per category, what is left of its pending expenses dated in this month
+        ('YYYY-MM') once their refunds (pending too) are taken off, and how many they
+        are. Only categories with a pending expense appear."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT c.name, sum(s.amount_cents - {REFUNDED}), count(*)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND m.status = 'pending'
+                   AND substr(m.date, 1, 7) = :month
+                 GROUP BY c.name
+                """,
+                {"month": month},
+            )
+            return {name: (net, count) for name, net, count in rows}
 
     def spent_by_day(self, month: str) -> dict[str, int]:
         """What the personal expenses of each day of this month ('YYYY-MM') with any
