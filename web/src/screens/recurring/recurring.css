@@ -1,0 +1,15 @@
+/* Each recurring payment by day, and the month's totals under them. */
+.recurring li {
+  padding: 18px 0;
+}
+
+.totals {
+  display: flex;
+  gap: 24px;
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals b {
+  color: var(--accent);
+}

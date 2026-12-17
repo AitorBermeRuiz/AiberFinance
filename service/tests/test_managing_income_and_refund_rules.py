@@ -47,6 +47,7 @@ def test_income_and_refund_rules_come_with_their_kind_and_sentence(
             "category": "Rentas",
             "asset": "Piso Ejemplo",
             "refund_merchant": None,
+            "frequency": None,
             "sentence": RENT_SENTENCE,
         },
         {
@@ -58,6 +59,7 @@ def test_income_and_refund_rules_come_with_their_kind_and_sentence(
             "category": None,
             "asset": None,
             "refund_merchant": "PLATAFORMA EJEMPLO",
+            "frequency": None,
             "sentence": PAYBACK_SENTENCE.replace("Ana López G.", "ana lópez g."),
         },
         {
@@ -69,6 +71,7 @@ def test_income_and_refund_rules_come_with_their_kind_and_sentence(
             "category": "Ocio",
             "asset": None,
             "refund_merchant": None,
+            "frequency": None,
             "sentence": "Todo gasto en BAR EJEMPLO es Ocio",
         },
         {
@@ -80,6 +83,7 @@ def test_income_and_refund_rules_come_with_their_kind_and_sentence(
             "category": "Nómina",
             "asset": None,
             "refund_merchant": None,
+            "frequency": None,
             "sentence": "Todo pago de 1.800,00 € de La empresa es Nómina",
         },
     ]
@@ -186,6 +190,7 @@ def test_changing_an_income_rule_keeps_its_kind_and_what_it_does_not_name(
         "category": "Rentas",
         "asset": "Piso Ejemplo",
         "refund_merchant": None,
+        "frequency": None,
         "sentence": "Todo pago de 650,00 € de Ana López G. es Rentas de Piso Ejemplo",
     }
     assert answer.json()["summary"].startswith("Cambiada la regla «Todo pago de 650")

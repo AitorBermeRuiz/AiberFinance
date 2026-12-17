@@ -9,6 +9,7 @@ const screens = [
   "Resumen",
   "Bandeja",
   "Presupuesto",
+  "Recurrentes",
   "Reglas",
   "Subir extracto",
   "Cuadre",
