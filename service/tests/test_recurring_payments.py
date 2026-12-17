@@ -1,5 +1,6 @@
 """Recurring payments: marked from an expense or added by hand, expected month by month."""
 
+import sqlite3
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -288,3 +289,52 @@ def test_a_yearly_payment_needs_its_month(api: TestClient) -> None:
     )
 
     assert answer.status_code == 422
+
+
+def test_a_charge_another_more_specific_rule_classified_is_not_this_payments(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, match_text="GIMNASIO", display_name="Gimnasio")
+    api.post("/api/rules", json={"match_text": "GIMNASIO EJEMPLO", "category": "Hogar"})
+
+    charge = purchase(capture, "04/11", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+
+    assert api.get(f"/api/movements/{charge}").json()["recurring"] is False
+    (payment,) = recurring(api, "2026-11")["payments"]
+    assert payment["status"] == "expected"
+
+
+def test_marking_again_keeps_the_month_the_payment_started(
+    api: TestClient, capture: Capture
+) -> None:
+    mark(api, purchase(capture, "03/11", "SUSCRIPCION EJEMPLO ES", "12,47"))
+    earlier = purchase(capture, "02/10", "SUSCRIPCION EJEMPLO ES", "12,47")
+
+    mark(api, earlier)
+
+    assert recurring(api, "2026-10")["payments"] == []
+
+
+def test_editing_a_payment_keeps_the_month_it_stopped(
+    api: TestClient, store_path: Path
+) -> None:
+    payment_id = add(api)["rule"]["id"]
+    with sqlite3.connect(store_path) as connection:
+        connection.execute("UPDATE rule SET until_month = '2026-12'")
+
+    api.patch(f"/api/recurring/{payment_id}", json={"day": 12})
+
+    assert recurring(api, "2026-12")["payments"] == []
+
+
+def test_an_expense_without_its_split_is_no_charge_and_has_no_mark(
+    api: TestClient, capture: Capture, store_path: Path
+) -> None:
+    add(api)
+    charge = purchase(capture, "04/11", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+    with sqlite3.connect(store_path) as connection:
+        connection.execute("DELETE FROM split WHERE movement_id = ?", (charge,))
+
+    assert api.get(f"/api/movements/{charge}").json()["recurring"] is False
+    (payment,) = recurring(api, "2026-11")["payments"]
+    assert payment["status"] == "expected"

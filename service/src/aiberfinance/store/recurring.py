@@ -6,11 +6,22 @@ from typing import Any
 
 from aiberfinance.store.base import StoreBase
 
-# A fragment of SQL: expense m is a charge of recurring rule r. Same reading as the rule
-# that classifies it: the merchant contains the text, and the amount is the rule's, if it has one.
+# A fragment of SQL: expense m is a charge of recurring rule r, which is the rule that
+# classifies it: it matches (the merchant contains the text, and the amount is the
+# rule's, if it has one) and no other expense rule is more specific (an amount before
+# none, then the longer text, then the older rule), as the store's _MOST_SPECIFIC reads.
 CHARGE_OF = """m.amount_cents < 0 AND m.pair_id IS NULL
+               AND EXISTS (SELECT 1 FROM split x
+                            WHERE x.movement_id = m.id AND x.kind = 'expense')
                AND instr(casefold(m.merchant), casefold(r.match_text)) > 0
-               AND (r.amount_cents IS NULL OR r.amount_cents = -m.amount_cents)"""
+               AND (r.amount_cents IS NULL OR r.amount_cents = -m.amount_cents)
+               AND NOT EXISTS (
+                 SELECT 1 FROM rule o
+                  WHERE o.kind = 'expense' AND o.id <> r.id
+                    AND instr(casefold(m.merchant), casefold(o.match_text)) > 0
+                    AND (o.amount_cents IS NULL OR o.amount_cents = -m.amount_cents)
+                    AND (o.amount_cents IS NOT NULL, length(o.match_text), -o.id)
+                      > (r.amount_cents IS NOT NULL, length(r.match_text), -r.id))"""
 # Whether movement m is one: a fragment of SQL.
 IS_RECURRING = f"""EXISTS (SELECT 1 FROM rule r
                              WHERE r.frequency IS NOT NULL AND {CHARGE_OF})"""
@@ -50,8 +61,6 @@ class RecurringStore(StoreBase):
                   JOIN movement m ON {CHARGE_OF}
                   JOIN account a ON a.id = m.account_id
                  WHERE r.frequency IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM split s
-                                WHERE s.movement_id = m.id AND s.kind = 'expense')
                  ORDER BY m.date, m.time, m.id
                 """
             )

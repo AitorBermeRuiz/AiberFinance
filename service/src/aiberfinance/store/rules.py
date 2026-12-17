@@ -234,7 +234,9 @@ class RulesStore(StoreBase):
                 connection.execute(
                     "UPDATE rule SET frequency = ?, month = ?, day = ?, "
                     "recurring_amount_cents = ?, account_id = ?, "
-                    "from_month = coalesce(?, from_month), until_month = NULL "
+                    "from_month = coalesce(?, from_month), "
+                    # Creating or marking starts it again; an edit leaves a stop alone.
+                    "until_month = CASE WHEN ? IS NULL THEN until_month END "
                     "WHERE id = ?",
                     (
                         recurrence.frequency,
@@ -242,6 +244,7 @@ class RulesStore(StoreBase):
                         recurrence.day,
                         recurrence.amount_cents,
                         written and written["id"],
+                        recurrence.from_month,
                         recurrence.from_month,
                         rule_id,
                     ),

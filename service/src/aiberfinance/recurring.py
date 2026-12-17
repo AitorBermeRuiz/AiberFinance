@@ -135,9 +135,10 @@ def mark_recurring(
     assert movement.merchant is not None  # suggest_rule refused otherwise
     cost = -movement.amount_cents
     found = store.expense_rule(movement.merchant, cost)
+    rule = read_rule(store, found[0]) if found else None
     fields = (
-        read_rule(store, found[0]).model_dump()
-        if found
+        rule.model_dump()
+        if rule
         else NewRule(
             match_text=suggestion.match_text, category=suggestion.category
         ).model_dump()
@@ -155,7 +156,8 @@ def mark_recurring(
             int(movement.date[8:]),
             cost,
             movement.account,
-            movement.date[:7],
+            # Already recurring: it keeps the month it started, and any stop.
+            None if rule and rule.frequency else movement.date[:7],
         ),
     )
 
