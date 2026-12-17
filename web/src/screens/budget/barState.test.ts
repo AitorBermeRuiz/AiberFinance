@@ -17,6 +17,11 @@ describe("barState", () => {
 
   it("reads over when anything is spent against a cap of nothing", () => {
     expect(barState(1, 0)).toBe("over");
-    expect(barState(0, 0)).toBe("warning");
+  });
+
+  it("reads normal when nothing is spent or refunds left it below zero", () => {
+    expect(barState(0, 0)).toBe("normal");
+    expect(barState(-500, 0)).toBe("normal");
+    expect(barState(-500, 10000)).toBe("normal");
   });
 });
