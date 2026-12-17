@@ -29,7 +29,7 @@ test("the Reconciliation screen says what a month is missing, and a month with i
 
   // This month: the purchase has no line, so the month is not squared.
   await page.getByLabel("Mes").fill(thisMonth);
-  const openbank = page.getByRole("region", { name: "Openbank" });
+  const openbank = page.getByRole("region", { name: "Openbank", exact: true });
   await expect(openbank.getByRole("status")).toHaveText("Sin cuadrar");
   await expect(
     openbank

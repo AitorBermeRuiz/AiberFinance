@@ -75,6 +75,7 @@ class StatementsStore(StoreBase):
         propose: "Callable[[Store, dict[str, Any]], LineProposed]",
         propose_payment: "Search",
         names_it: "NamesIt",
+        card: dict[str, int] | None = None,
         dry_run: bool = False,
     ) -> tuple[int, LinesCounted]:
         """Store a statement and those of its lines not uploaded before, join each new
@@ -87,15 +88,28 @@ class StatementsStore(StoreBase):
         again with propose_payment. A joined movement takes from its line what
         _refresh says; of several to join, names_it tells one whose texts the line
         names. dry_run: all of it is rolled back, to learn what
-        propose and propose_payment are asked."""
+        propose and propose_payment are asked. card: a credit card file's card_id,
+        total, limit and available; its lines are the card's."""
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
+            figures = card or {}
             statement_id = connection.execute(
-                "INSERT INTO statement (account_id, template_id, file_name, "
-                "covers_until, uploaded_at) VALUES (?, ?, ?, ?, ?)",
-                (account_id, template_id, file_name, covers_until, moment),
+                "INSERT INTO statement (account_id, card_id, template_id, file_name, "
+                "covers_until, uploaded_at, total_cents, limit_cents, available_cents) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    account_id,
+                    figures.get("card_id"),
+                    template_id,
+                    file_name,
+                    covers_until,
+                    moment,
+                    figures.get("total"),
+                    figures.get("limit"),
+                    figures.get("available"),
+                ),
             ).lastrowid
             new: list[tuple[int, dict[str, Any]]] = []
             # Lines another upload brought: logged so that one is not undone under them.
@@ -110,7 +124,7 @@ class StatementsStore(StoreBase):
                 row = line | {
                     "statement_id": statement_id,
                     "account_id": account_id,
-                    "card_id": None,
+                    "card_id": figures.get("card_id"),
                     "position": position,
                     # A settlement or top-up of no card the account has one of is a
                     # line like any other: the owner marks it by hand.
@@ -123,7 +137,7 @@ class StatementsStore(StoreBase):
                     "position, booking_date, value_date, time, text, detail, "
                     "amount_cents, balance_cents, repeat_no, kind, for_card_id) "
                     "VALUES (:statement_id, :account_id, :card_id, :position, "
-                    ":booking_date, :value_date, NULL, :text, NULL, :amount_cents, "
+                    ":booking_date, :value_date, :time, :text, NULL, :amount_cents, "
                     ":balance_cents, :repeat_no, :kind, :for_card_id) "
                     "ON CONFLICT DO NOTHING",
                     row,
@@ -208,7 +222,7 @@ def _uploaded_before(
     stored = connection.execute(
         "SELECT * FROM statement_line WHERE account_id = :account_id "
         "AND card_id IS :card_id AND booking_date = :booking_date "
-        "AND value_date IS :value_date AND time IS NULL AND text = :text "
+        "AND value_date IS :value_date AND time IS :time AND text = :text "
         "AND detail IS NULL AND amount_cents = :amount_cents "
         "AND balance_cents IS :balance_cents AND repeat_no = :repeat_no",
         row,

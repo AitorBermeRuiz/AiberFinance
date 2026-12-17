@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useRead, useWriting, type Written, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { BalanceEquationBlock, CardChecks } from "./CardBlocks.tsx";
 
 type Reconciliation = components["schemas"]["Reconciliation"];
 type Account = Reconciliation["accounts"][number];
@@ -12,7 +13,8 @@ type Sent = Promise<Written<Change> | null>;
 /** Reconciliation: per bank account, the four checks that square a month, what is missing
  * when it is not squared, the amounts a statement line corrected, each to separate if its
  * join was wrong, the choices for a movement still without a line five days after the
- * statement reached it, and the month to look at (the service starts at last month). */
+ * statement reached it, each credit card's checks, the balance equation of each account with
+ * such cards, and the month to look at (the service starts at last month). */
 export function ReconciliationScreen() {
   const [chosen, setChosen] = useState("");
   const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
@@ -69,6 +71,12 @@ export function ReconciliationScreen() {
             busy={busy}
             onChange={change}
           />
+        ))}
+      {reconciliation.state === "read" &&
+        reconciliation.data.cards.map((card) => <CardChecks key={card.card} card={card} />)}
+      {reconciliation.state === "read" &&
+        reconciliation.data.balance_equations.map((equation) => (
+          <BalanceEquationBlock key={equation.account} equation={equation} />
         ))}
     </section>
   );

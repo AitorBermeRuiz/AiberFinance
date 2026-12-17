@@ -30,6 +30,12 @@ class AccountsStore(StoreBase):
             ).fetchall()
             return (rows[0][0], rows[0][1]) if len(rows) == 1 else None
 
+    def one_card(self, account_id: int, kind: str) -> int | None:
+        """The id of the one card of this kind of the account; None when none or several
+        are."""
+        with self._connect() as connection:
+            return card_of_kind(connection, account_id, kind)
+
     def bank_account(self, bank: str) -> int | None:
         """The id of the one bank account of this bank; None when none or several are,
         as guessing could book a movement to the wrong account."""
@@ -41,15 +47,23 @@ class AccountsStore(StoreBase):
             return rows[0][0] if len(rows) == 1 else None
 
 
+def card_of_kind(
+    connection: sqlite3.Connection, account_id: int, kind: str
+) -> int | None:
+    """The one card of this kind of the account; None when it has none or several, as
+    guessing could book to the wrong card."""
+    rows = connection.execute(
+        "SELECT id FROM card WHERE account_id = ? AND kind = ? LIMIT 2",
+        (account_id, kind),
+    ).fetchall()
+    return int(rows[0][0]) if len(rows) == 1 else None
+
+
 def card_for_line(
     connection: sqlite3.Connection, account_id: int, kind: str
 ) -> int | None:
-    """The one card a settlement or a top-up line of this account is for: the credit
-    card of a settlement, the virtual card of a top-up. None when the account has none
-    or several, as guessing could settle the wrong card."""
-    card_kind = "credit" if kind == "settlement" else "virtual"
-    rows = connection.execute(
-        "SELECT id FROM card WHERE account_id = ? AND kind = ? LIMIT 2",
-        (account_id, card_kind),
-    ).fetchall()
-    return int(rows[0][0]) if len(rows) == 1 else None
+    """The card a settlement or a top-up line of this account is for: the credit card of
+    a settlement, the virtual card of a top-up."""
+    return card_of_kind(
+        connection, account_id, "credit" if kind == "settlement" else "virtual"
+    )

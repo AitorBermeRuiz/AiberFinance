@@ -45,18 +45,19 @@ class ReconciliationStore(StoreBase):
             return [dict(row) for row in rows]
 
     def lines_without_movement(
-        self, account_id: int, month: str
+        self, account_id: int, month: str, card_id: int | None = None
     ) -> list[dict[str, Any]]:
-        """The account's lines operated in the month ('YYYY-MM') that are joined to no
-        movement, bar settlements and top-ups, which have none."""
+        """The account's lines (or the credit card's, with card_id) operated in the
+        month ('YYYY-MM') that are joined to no movement, bar settlements and top-ups,
+        which have none."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 "SELECT id, booking_date AS date, text, amount_cents FROM statement_line "
-                "WHERE account_id = ? AND card_id IS NULL AND kind = 'normal' "
+                "WHERE account_id = ? AND card_id IS ? AND kind = 'normal' "
                 "AND movement_id IS NULL AND substr(booking_date, 1, 7) = ? "
                 "ORDER BY booking_date, statement_id, position",
-                (account_id, month),
+                (account_id, card_id, month),
             )
             return [dict(row) for row in rows]
 
@@ -121,3 +122,102 @@ class ReconciliationStore(StoreBase):
                 (account_id, start_date, until),
             )
             return [dict(row) for row in rows]
+
+    def cards(self) -> list[dict[str, Any]]:
+        """The credit and virtual cards, oldest first, each with its account and what
+        it started with; a credit card with the day its latest file covers up to."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT c.id, c.account_id, c.kind, c.name, c.start_date, "
+                "c.opening_cents, (SELECT max(covers_until) FROM statement s "
+                "WHERE s.card_id = c.id) AS uploaded_until FROM card c "
+                "WHERE c.kind IN ('credit', 'virtual') ORDER BY c.id"
+            )
+            return [dict(row) for row in rows]
+
+    def card_flows(self, card_id: int) -> dict[str, int]:
+        """What the card's purchases since its start date add up to (spent, a refund
+        lowers it) and what its settlements and top-ups add up to (settled, loaded),
+        all as positive amounts of money leaving the account."""
+        with self._connect() as connection:
+            spent, settled, loaded = connection.execute(
+                """
+                SELECT
+                  -coalesce((SELECT sum(m.amount_cents) FROM movement m
+                              JOIN card c ON c.id = m.card_id
+                             WHERE m.card_id = :card AND m.date >= c.start_date), 0),
+                  -coalesce((SELECT sum(amount_cents) FROM statement_line
+                              WHERE for_card_id = :card AND kind = 'settlement'), 0),
+                  -coalesce((SELECT sum(amount_cents) FROM statement_line
+                              WHERE for_card_id = :card AND kind = 'topup'), 0)
+                """,
+                {"card": card_id},
+            ).fetchone()
+            return {"spent": spent, "settled": settled, "loaded": loaded}
+
+    def card_statement_sums(self, card_id: int, month: str) -> tuple[int, int] | None:
+        """The lines' sum and the total of the card's newest file that has a line
+        operated in the month; None when no file does. A file uploaded again holds no
+        line of its own, so only files with lines count."""
+        with self._connect() as connection:
+            return connection.execute(  # type: ignore[no-any-return]
+                """
+                SELECT (SELECT sum(amount_cents) FROM statement_line
+                         WHERE statement_id = s.id), s.total_cents
+                  FROM statement s
+                 WHERE s.card_id = ? AND EXISTS (
+                         SELECT 1 FROM statement_line l WHERE l.statement_id = s.id
+                            AND substr(l.booking_date, 1, 7) = ?)
+                 ORDER BY s.id DESC LIMIT 1
+                """,
+                (card_id, month),
+            ).fetchone()
+
+    def card_figures_of_the_bank(self, card_id: int) -> tuple[int, int] | None:
+        """The limit and the available of the card's newest file; None without one."""
+        with self._connect() as connection:
+            return connection.execute(  # type: ignore[no-any-return]
+                "SELECT limit_cents, available_cents FROM statement "
+                "WHERE card_id = ? AND limit_cents IS NOT NULL ORDER BY id DESC LIMIT 1",
+                (card_id,),
+            ).fetchone()
+
+    def card_movements_without_line(
+        self, card_id: int, start_date: str, until: str
+    ) -> list[dict[str, Any]]:
+        """The card's movements dated from start_date up to the day before until that
+        no line is joined to."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                """
+                SELECT m.id, m.date, coalesce(m.merchant, m.contact, m.memo, '') AS text,
+                       m.amount_cents
+                  FROM movement m
+                 WHERE m.card_id = ? AND m.date >= ? AND m.date < ?
+                   AND NOT EXISTS (SELECT 1 FROM statement_line l
+                                    WHERE l.movement_id = m.id)
+                 ORDER BY m.date, m.id
+                """,
+                (card_id, start_date, until),
+            )
+            return [dict(row) for row in rows]
+
+    def balances(self, account_id: int) -> dict[str, int | None]:
+        """The bank's balance (the newest line's, None when no line has one) and the
+        system's: the opening balance plus the movements since the start date."""
+        with self._connect() as connection:
+            bank = connection.execute(
+                "SELECT balance_cents FROM statement_line WHERE account_id = ? "
+                "AND card_id IS NULL AND balance_cents IS NOT NULL "
+                "ORDER BY booking_date DESC, statement_id DESC, position DESC LIMIT 1",
+                (account_id,),
+            ).fetchone()
+            (system,) = connection.execute(
+                "SELECT a.opening_balance_cents + coalesce((SELECT sum(amount_cents) "
+                "FROM movement m WHERE m.account_id = a.id AND m.date >= a.start_date), 0) "
+                "FROM account a WHERE a.id = ?",
+                (account_id,),
+            ).fetchone()
+            return {"bank": bank[0] if bank else None, "system": system}

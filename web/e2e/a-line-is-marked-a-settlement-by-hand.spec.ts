@@ -57,7 +57,7 @@ test("a line the owner marks as a settlement by hand leaves the Reconciliation l
     .click();
   await page.getByLabel("Mes").fill(isoDay.slice(0, 7));
   const lines = page
-    .getByRole("region", { name: "Openbank" })
+    .getByRole("region", { name: "Openbank", exact: true })
     .getByRole("list", { name: "Líneas sin movimiento de Openbank" });
   const row = lines.getByRole("listitem").filter({ hasText: text });
   await expect(row).toBeVisible();

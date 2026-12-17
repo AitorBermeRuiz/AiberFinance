@@ -3,6 +3,7 @@ A month is squared when all four checks pass; it is computed on every read, so i
 the moment something in the month changes."""
 
 from datetime import date, timedelta
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -64,9 +65,43 @@ class AccountReconciliation(BaseModel):
     corrected_amounts: list[CorrectedAmount]
 
 
+class CardReconciliation(BaseModel):
+    """A credit card, squared by the same four checks but the balance chain: its lines
+    sum its file's total instead."""
+
+    card: str
+    squared: bool
+    lines_sum_the_file_total: bool
+    every_line_has_movement: bool  # settlements and top-ups are lines of the account
+    no_movement_without_line: bool
+    uploads_reach_the_5th: bool
+    unsettled_cents: int  # opening figure plus purchases minus settlements
+    unsettled_matches_the_file: (
+        bool | None
+    )  # limit minus available; None without a file
+    lines_without_movement: list[LineWithoutMovement]
+    movements_without_line: list[MovementWithoutLine]
+
+
+class BalanceEquation(BaseModel):
+    """Why the system's balance is not the bank's: bank balance - unsettled + what is
+    left on the virtual card = system balance (ADR 0004)."""
+
+    account: str
+    bank_balance_cents: int | None  # None while no line says it
+    unsettled_cents: int
+    loaded_cents: int  # onto the virtual card, by top-ups
+    spent_cents: int  # with the virtual card
+    left_cents: int  # its opening figure plus what was loaded minus what was spent
+    system_balance_cents: int
+    holds: bool
+
+
 class Reconciliation(BaseModel):
     month: str  # 'YYYY-MM'
-    accounts: list[AccountReconciliation]  # bank accounts; credit cards come later
+    accounts: list[AccountReconciliation]  # bank accounts
+    cards: list[CardReconciliation]  # credit cards
+    balance_equations: list[BalanceEquation]  # accounts that have such cards
 
 
 def read_reconciliation(store: Store, month: str) -> Reconciliation:
@@ -80,7 +115,83 @@ def read_reconciliation(store: Store, month: str) -> Reconciliation:
             _reconcile(store, account, first, next_month)
             for account in store.bank_accounts()
         ],
+        cards=[
+            _reconcile_card(store, card, first, next_month)
+            for card in store.cards()
+            if card["kind"] == "credit"
+        ],
+        balance_equations=_equations(store),
     )
+
+
+def _unsettled(store: Store, card: dict[str, Any]) -> int:
+    flows = store.card_flows(card["id"])
+    return int(card["opening_cents"]) + flows["spent"] - flows["settled"]
+
+
+def _reconcile_card(
+    store: Store, card: dict[str, Any], first: str, next_month: str
+) -> CardReconciliation:
+    sums = store.card_statement_sums(card["id"], first[:7])
+    lines = store.lines_without_movement(card["account_id"], first[:7], card["id"])
+    movements = store.card_movements_without_line(
+        card["id"], card["start_date"], f"{next_month}-01"
+    )
+    uploaded_until = card["uploaded_until"]
+    checks = {
+        "lines_sum_the_file_total": sums is not None and sums[0] == sums[1],
+        "every_line_has_movement": not lines,
+        "no_movement_without_line": not movements,
+        "uploads_reach_the_5th": uploaded_until is not None
+        and str(uploaded_until) >= f"{next_month}-05",
+    }
+    unsettled = _unsettled(store, card)
+    bank = store.card_figures_of_the_bank(card["id"])
+    return CardReconciliation(
+        card=card["name"],
+        squared=all(checks.values()),
+        unsettled_cents=unsettled,
+        unsettled_matches_the_file=None
+        if bank is None
+        else bank[0] - bank[1] == unsettled,
+        lines_without_movement=[LineWithoutMovement(**line) for line in lines],
+        # shortcut: a card's movement is never flagged nor joined by hand, as only an
+        # account's lines are offered; flag it by the card's file if the owner needs to.
+        movements_without_line=[
+            MovementWithoutLine(**m, flagged=False, lines_to_join=[]) for m in movements
+        ],
+        **checks,
+    )
+
+
+def _equations(store: Store) -> list[BalanceEquation]:
+    cards = store.cards()
+    equations = []
+    for account in store.bank_accounts():
+        mine = [c for c in cards if c["account_id"] == account["id"]]
+        if not mine:
+            continue
+        unsettled = sum(_unsettled(store, c) for c in mine if c["kind"] == "credit")
+        flows = [store.card_flows(c["id"]) for c in mine if c["kind"] == "virtual"]
+        loaded = sum(f["loaded"] for f in flows)
+        spent = sum(f["spent"] for f in flows)
+        left = sum(c["opening_cents"] for c in mine if c["kind"] == "virtual")
+        left += loaded - spent
+        balances = store.balances(account["id"])
+        bank, system = balances["bank"], int(balances["system"] or 0)
+        equations.append(
+            BalanceEquation(
+                account=str(account["name"]),
+                bank_balance_cents=bank,
+                unsettled_cents=unsettled,
+                loaded_cents=loaded,
+                spent_cents=spent,
+                left_cents=left,
+                system_balance_cents=system,
+                holds=bank is not None and bank - unsettled + left == system,
+            )
+        )
+    return equations
 
 
 def _reconcile(

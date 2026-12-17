@@ -70,6 +70,11 @@ def statements() -> None:
             print(
                 f"    writing their own day: {sum(bool(s and s.day) for s in shapes)}"
             )
+        if read.figures:
+            summed = (
+                sum(line.amount_cents for line in read.lines) == read.figures["total"]
+            )
+            print(f"    lines sum the file's total: {summed}")
         print(f"    keep a run of 10 or more digits: {long}")
 
 
