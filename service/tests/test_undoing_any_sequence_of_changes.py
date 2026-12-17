@@ -311,6 +311,54 @@ class Changes(RuleBasedStateMachine):
 
     @operation(
         "POST",
+        "/api/movements/{movement_id}/recurring",
+        movement=nth,
+        frequency=st.sampled_from(["monthly", "yearly"]),
+    )
+    def mark_as_recurring(self, movement: int, frequency: str) -> Request:
+        return {"movement_id": self.movement(movement)}, {"frequency": frequency}
+
+    @operation(
+        "POST",
+        "/api/recurring",
+        text=st.sampled_from(RULE_TEXTS),
+        frequency=st.sampled_from(["monthly", "yearly"]),
+        month=st.none() | st.integers(min_value=1, max_value=12),
+        account=st.sampled_from(ACCOUNTS),
+    )
+    def add_a_recurring_payment(
+        self, text: str, frequency: str, month: int | None, account: str
+    ) -> Request:
+        return {}, {
+            "match_text": text,
+            "amount_cents": 1000,
+            "frequency": frequency,
+            "month": month,
+            "day": 5,
+            "category": "Otros",
+            "account": account,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/recurring/{rule_id}",
+        rule=rule_id,
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "day": st.integers(min_value=1, max_value=31),
+                "frequency": st.sampled_from(["monthly", "yearly"]),
+                "month": st.none() | st.integers(min_value=1, max_value=12),
+                "account": st.sampled_from(ACCOUNTS),
+                "category": st.sampled_from(EXPENSE_CATEGORIES),
+            },
+        ),
+    )
+    def change_a_recurring_payment(self, rule: int, changes: dict[str, Any]) -> Request:
+        return {"rule_id": rule}, changes
+
+    @operation(
+        "POST",
         "/api/statements/previews/{preview_id}/accept",
         # Approving saves a template and may create an account, which undo does not take
         # back (it undoes the upload); with no AI here no file awaits approval, so this

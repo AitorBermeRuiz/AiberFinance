@@ -300,6 +300,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark As Recurring
+         * @description Make the expense a recurring payment: its rule gains the frequency.
+         */
+        post: operations["mark_as_recurring_api_movements__movement_id__recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/changes": {
         parameters: {
             query?: never;
@@ -368,6 +388,44 @@ export interface paths {
         head?: never;
         /** Edit Rule */
         patch: operations["edit_rule_api_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recurring
+         * @description month defaults to this month on the service's clock.
+         */
+        get: operations["get_recurring_api_recurring_get"];
+        put?: never;
+        /** Add Recurring Payment */
+        post: operations["add_recurring_payment_api_recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Recurring Payment */
+        patch: operations["edit_recurring_payment_api_recurring__rule_id__patch"];
         trace?: never;
     };
     "/api/statements": {
@@ -941,6 +999,14 @@ export interface components {
             /** Is Undo */
             is_undo: boolean;
         };
+        /** Marked */
+        Marked: {
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+        };
         /** MissingStretch */
         MissingStretch: {
             /** After */
@@ -1011,6 +1077,8 @@ export interface components {
             owed_cents: number | null;
             /** Reconciled */
             reconciled: boolean;
+            /** Recurring */
+            recurring: boolean;
         };
         /**
          * MovementProposal
@@ -1074,6 +1142,31 @@ export interface components {
              * @default 0
              */
             opening_balance_cents: number;
+        };
+        /**
+         * NewRecurring
+         * @description A payment the system has not seen yet: expected from the month it is added.
+         */
+        NewRecurring: {
+            /** Match Text */
+            match_text: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+            /** Month */
+            month?: number | null;
+            /** Day */
+            day: number;
+            /** Category */
+            category: string;
+            /** Account */
+            account: string;
         };
         /** NewRule */
         NewRule: {
@@ -1162,6 +1255,64 @@ export interface components {
             /** Balance Equations */
             balance_equations: components["schemas"]["BalanceEquation"][];
         };
+        /** Recurring */
+        Recurring: {
+            /** Month */
+            month: string;
+            /** Payments */
+            payments: components["schemas"]["RecurringPayment"][];
+            /** Yearly */
+            yearly: components["schemas"]["RecurringPayment"][];
+            totals: components["schemas"]["Totals"];
+        };
+        /**
+         * RecurringPatch
+         * @description What changes; what it leaves out stays. A null display name clears it.
+         */
+        RecurringPatch: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /** Day */
+            day?: number | null;
+            /** Frequency */
+            frequency?: ("monthly" | "yearly") | null;
+            /** Month */
+            month?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Account */
+            account?: string | null;
+        };
+        /** RecurringPayment */
+        RecurringPayment: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+            /** Month */
+            month: number | null;
+            /** Day */
+            day: number;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Category */
+            category: string;
+            /** Account */
+            account: string | null;
+            /** Flat */
+            flat: boolean;
+            /** Status */
+            status: ("expected" | "arrived") | null;
+            /** Arrival Day */
+            arrival_day: number | null;
+        };
         /** Refusal */
         Refusal: {
             /** Detail */
@@ -1200,6 +1351,8 @@ export interface components {
             asset: string | null;
             /** Refund Merchant */
             refund_merchant: string | null;
+            /** Frequency */
+            frequency: ("monthly" | "yearly") | null;
             /** Sentence */
             sentence: string;
         };
@@ -1344,6 +1497,13 @@ export interface components {
             days: components["schemas"]["DaySpent"][];
             /** Year */
             year: components["schemas"]["MonthSummary"][];
+        };
+        /** Totals */
+        Totals: {
+            /** Personal Cents */
+            personal_cents: number;
+            /** Flat Cents */
+            flat_cents: number;
         };
         /** Transfer */
         Transfer: {
@@ -1966,6 +2126,41 @@ export interface operations {
             };
         };
     };
+    mark_as_recurring_api_movements__movement_id__recurring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Marked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     get_changes_api_changes_get: {
         parameters: {
             query?: never;
@@ -2131,6 +2326,105 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_recurring_api_recurring_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recurring"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    add_recurring_payment_api_recurring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecurring"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    edit_recurring_payment_api_recurring__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPatch"];
             };
         };
         responses: {

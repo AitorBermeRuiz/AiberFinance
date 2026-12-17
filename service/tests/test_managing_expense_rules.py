@@ -72,6 +72,7 @@ def test_the_rules_come_by_name_each_with_its_sentence(api: TestClient) -> None:
                 "category": "Ocio",
                 "asset": None,
                 "refund_merchant": None,
+                "frequency": None,
                 "sentence": "Todo gasto de 2,50 € en BAR EJEMPLO es Ocio",
             },
             {
@@ -83,6 +84,7 @@ def test_the_rules_come_by_name_each_with_its_sentence(api: TestClient) -> None:
                 "category": "Alimentación",
                 "asset": None,
                 "refund_merchant": None,
+                "frequency": None,
                 "sentence": SENTENCE,
             },
         ]
@@ -121,6 +123,7 @@ def test_creating_a_rule_confirms_the_pending_expenses_it_matches_and_answers_th
             "category": "Alimentación",
             "asset": None,
             "refund_merchant": None,
+            "frequency": None,
             "sentence": SENTENCE,
         },
         "confirmed": [movement(api, matching)],
@@ -177,6 +180,7 @@ def test_changing_a_rule_confirms_the_pending_expenses_it_now_matches(
             "category": "Hogar",
             "asset": None,
             "refund_merchant": None,
+            "frequency": None,
             "sentence": "Todo gasto en Bar Ejemplo es Hogar",
         },
         "confirmed": [movement(api, pending)],
@@ -208,6 +212,7 @@ def test_changing_a_rule_keeps_what_the_change_does_not_name(
         "category": "Ocio",
         "asset": None,
         "refund_merchant": None,
+        "frequency": None,
         "sentence": "Todo gasto de 12,40 € en supermercado es Ocio",
     }
     assert [m["id"] for m in answer.json()["confirmed"]] == [pending]

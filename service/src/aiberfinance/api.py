@@ -71,6 +71,16 @@ from aiberfinance.movements import (
 )
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
+from aiberfinance.recurring import (
+    Marked,
+    NewRecurring,
+    Recurring,
+    RecurringPatch,
+    add_recurring,
+    change_recurring,
+    mark_recurring,
+    read_recurring,
+)
 from aiberfinance.rules import (
     InvalidRule,
     NewRule,
@@ -301,6 +311,11 @@ def create_app(
         """Separate the movement from the statement line joined to it."""
         return separate(store, movement_id, now(), ai, owner_name)
 
+    @app.post("/api/movements/{movement_id}/recurring")
+    def mark_as_recurring(movement_id: Id, marked: Marked) -> RuleChange:
+        """Make the expense a recurring payment: its rule gains the frequency."""
+        return mark_recurring(store, movement_id, marked, now(), ai)
+
     @app.get("/api/changes")
     def get_changes() -> RecentChanges:
         return read_recent_changes(store)
@@ -324,6 +339,21 @@ def create_app(
     @app.delete("/api/rules/{rule_id}")
     def remove_rule(rule_id: Id) -> Change:
         return delete_rule(store, rule_id, now())
+
+    @app.get("/api/recurring")
+    def get_recurring(
+        month: Annotated[str | None, Query(pattern=DATED_MONTH)] = None,
+    ) -> Recurring:
+        """month defaults to this month on the service's clock."""
+        return read_recurring(store, month or now().strftime("%Y-%m"))
+
+    @app.post("/api/recurring")
+    def add_recurring_payment(new: NewRecurring) -> RuleChange:
+        return add_recurring(store, new, now(), ai)
+
+    @app.patch("/api/recurring/{rule_id}")
+    def edit_recurring_payment(rule_id: Id, patch: RecurringPatch) -> RuleChange:
+        return change_recurring(store, rule_id, patch, now(), ai)
 
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:

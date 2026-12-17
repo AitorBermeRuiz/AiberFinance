@@ -7,6 +7,7 @@ from datetime import date, datetime
 from typing import Any
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.recurring import IS_RECURRING
 
 # What the refunds pointing at expense m pay back, pending ones too. A fragment of SQL.
 REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
@@ -383,6 +384,7 @@ class MovementsStore(StoreBase):
                        m.expected_refund_cents, {OWED} AS owed_cents,
                        EXISTS (SELECT 1 FROM statement_line l
                                 WHERE l.movement_id = m.id) AS reconciled,
+                       {IS_RECURRING} AS recurring,
                        (SELECT json_object(
                                  'pair_id', o.id, 'other_account', oa.name,
                                  'direction', CASE WHEN m.amount_cents < 0
