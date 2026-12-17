@@ -1,0 +1,10 @@
+/* Each rule read as its sentence. */
+.rules li {
+  padding: 24px 0;
+}
+
+.rules .merchant {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+}

@@ -152,7 +152,9 @@ main {
   margin-top: 20px;
 }
 
-.splitview .card:first-child {
+.splitview > .card,
+.splitview .card:first-child,
+.card > :first-child {
   margin-top: 0;
 }
 
@@ -288,12 +290,18 @@ main {
   border: 0;
 }
 
-/* The "+" form: one field under another, as wide as a phone. */
+/* A form: one field under another. */
 .entry {
   display: grid;
   gap: 16px;
-  max-width: 28rem;
   margin-top: 20px;
+}
+
+/* Fields two by two; one under another on phones. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .entry button {
@@ -306,6 +314,12 @@ main {
 .entry input {
   width: 100%;
   min-width: 0;
+}
+
+/* A choice beside its text, at its own size. */
+.entry input[type="radio"] {
+  width: auto;
+  min-height: 0;
 }
 
 /* Choices in a row: a long line's text never widens the row. */
@@ -467,8 +481,13 @@ main {
     margin-bottom: 23px;
   }
 
-  .page-heading > .views {
+  .page-heading > .views,
+  .page-heading > label {
     margin-top: 15px;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lede {

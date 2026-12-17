@@ -1,3 +1,4 @@
+import "./budget.css";
 import type { components } from "../../api/schema.ts";
 import { type Read, useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
@@ -12,21 +13,35 @@ export function BudgetScreen() {
   const [budget] = useRead("/api/budget", "No se ha podido leer el Presupuesto.");
 
   return (
-    <section className="card" aria-busy={budget.state === "reading"}>
-      <h1>Presupuesto</h1>
-      <p className="muted" role="status">
-        {describe(budget)}
-      </p>
-      {budget.state === "read" && (
-        <ul className="rows">
-          {budget.data.categories.map((row) => (
-            <li key={row.category}>
-              <span>{row.category}</span>
-              <span className="amount">{formatCents(row.spent_cents)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section aria-busy={budget.state === "reading"}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Gasto del mes</p>
+          <h1>Presupuesto</h1>
+          <p className="lede">Gasto neto por categoría, con los reembolsos ya descontados.</p>
+        </div>
+      </div>
+      {/* One panel, as wide as the board's left column. */}
+      <div className="splitview">
+        <section className="card">
+          <div className="panel-header">
+            <h2>Categorías</h2>
+            <p className="muted" role="status">
+              {describe(budget)}
+            </p>
+          </div>
+          {budget.state === "read" && (
+            <ul className="rows budget">
+              {budget.data.categories.map((row) => (
+                <li key={row.category}>
+                  <span>{row.category}</span>
+                  <span className="amount">{formatCents(row.spent_cents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </section>
   );
 }

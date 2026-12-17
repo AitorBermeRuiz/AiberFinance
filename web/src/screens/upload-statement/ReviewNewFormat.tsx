@@ -107,7 +107,11 @@ export function ReviewNewFormat({
             </select>
           </label>
         )}
-        <button type="submit" disabled={busy || (creating ? name === "" : existing === "")}>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || (creating ? name === "" : existing === "")}
+        >
           Aprobar y subir
         </button>
         <p role="status">{outcome}</p>

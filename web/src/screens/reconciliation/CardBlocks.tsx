@@ -17,14 +17,14 @@ export function CardChecks({ card }: { card: Card }) {
     ["Los extractos llegan al 5 del mes siguiente", card.uploads_reach_the_5th],
   ] as const;
   return (
-    <section className="account" aria-label={card.card}>
+    <section className="account card" aria-label={card.card}>
       <h2>{card.card}</h2>
       <p role="status">{card.squared ? "Cuadrada" : "Sin cuadrar"}</p>
       <ul className="rows" aria-label={`Comprobaciones de ${card.card}`}>
         {checks.map(([name, passes]) => (
           <li key={name}>
             <span>{name}</span>
-            <span className="amount">{yesNo(passes)}</span>
+            <span className={passes ? "amount yes" : "amount"}>{yesNo(passes)}</span>
           </li>
         ))}
         <li>
@@ -81,7 +81,7 @@ export function BalanceEquationBlock({ equation }: { equation: Equation }) {
     ["Saldo del sistema", equation.system_balance_cents],
   ] as const;
   return (
-    <section className="account" aria-label={name}>
+    <section className="account card" aria-label={name}>
       <h2>{name}</h2>
       <p role="status">{equation.holds ? "La cuenta sale" : "La cuenta no sale"}</p>
       <ul className="rows" aria-label={`Cuenta de ${equation.account}`}>

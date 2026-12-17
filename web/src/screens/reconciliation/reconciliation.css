@@ -1,0 +1,4 @@
+/* A check that passes. */
+.yes {
+  color: var(--accent);
+}

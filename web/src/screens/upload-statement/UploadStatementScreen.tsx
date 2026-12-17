@@ -40,56 +40,66 @@ export function UploadStatementScreen() {
   }
 
   return (
-    <section className="card" aria-busy={statements.state === "reading"}>
-      <h1>Subir extracto</h1>
-      <label className="entry">
-        Ficheros del banco
-        <input type="file" multiple disabled={busy} onChange={upload} />
-      </label>
-      <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
-      {answered.length > 0 && (
-        <ul className="rows" aria-label="Subidos ahora">
-          {answered.map((file, index) =>
-            file.outcome === "needs_review" ? (
-              <ReviewNewFormat
-                // Two files may share a name; the answer keeps the order they were sent in.
-                key={index}
-                file={file}
-                onAnswered={async (files) => {
-                  // The approved file's own answer takes the place of its preview.
-                  setAnswered(answered.flatMap((one, i) => (i === index ? files : [one])));
-                  await whileReadAgain(readStatements());
-                }}
-              />
-            ) : (
-              <li key={index}>
-                <span className="merchant wide">{file.file_name}</span>
-                <span className="muted wide">
-                  {file.outcome === "imported" ? file.summary : file.detail}
-                </span>
-                {file.outcome === "imported" && file.warning && (
-                  <span className="wide">{file.warning}</span>
-                )}
-                {file.outcome === "imported" && <BudgetChanges file={file} />}
-              </li>
-            ),
+    <section aria-busy={statements.state === "reading"}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Importación</p>
+          <h1>Subir extracto</h1>
+          <p className="lede">Revisa qué cambia al incorporar los ficheros del banco.</p>
+        </div>
+      </div>
+      <div className="splitview">
+        <section className="card">
+          <label className="entry">
+            Ficheros del banco
+            <input type="file" multiple disabled={busy} onChange={upload} />
+          </label>
+          <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
+          {answered.length > 0 && (
+            <ul className="rows" aria-label="Subidos ahora">
+              {answered.map((file, index) =>
+                file.outcome === "needs_review" ? (
+                  <ReviewNewFormat
+                    // Two files may share a name; the answer keeps the order they were sent in.
+                    key={index}
+                    file={file}
+                    onAnswered={async (files) => {
+                      // The approved file's own answer takes the place of its preview.
+                      setAnswered(answered.flatMap((one, i) => (i === index ? files : [one])));
+                      await whileReadAgain(readStatements());
+                    }}
+                  />
+                ) : (
+                  <li key={index}>
+                    <span className="merchant wide">{file.file_name}</span>
+                    <span className="muted wide">
+                      {file.outcome === "imported" ? file.summary : file.detail}
+                    </span>
+                    {file.outcome === "imported" && file.warning && (
+                      <span className="wide">{file.warning}</span>
+                    )}
+                    {file.outcome === "imported" && <BudgetChanges file={file} />}
+                  </li>
+                ),
+              )}
+            </ul>
           )}
-        </ul>
-      )}
-      {statements.state === "read" && statements.data.statements.length > 0 && (
-        <>
-          <h2>Extractos subidos</h2>
-          <ul className="rows" aria-label="Extractos subidos">
-            {statements.data.statements.map((statement) => (
-              <li key={statement.id}>
-                <span className="merchant">{statement.file_name}</span>
-                <span>{statement.account}</span>
-                <span className="muted wide">hasta el {day(statement.covers_until)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+        </section>
+        {statements.state === "read" && statements.data.statements.length > 0 && (
+          <section className="card">
+            <h2>Extractos subidos</h2>
+            <ul className="rows" aria-label="Extractos subidos">
+              {statements.data.statements.map((statement) => (
+                <li key={statement.id}>
+                  <span className="merchant">{statement.file_name}</span>
+                  <span>{statement.account}</span>
+                  <span className="muted wide">hasta el {day(statement.covers_until)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </section>
   );
 }
