@@ -106,6 +106,34 @@ def test_accepting_every_year_expects_it_in_the_month_it_is_due(
     ]
 
 
+def test_accepting_marks_the_rule_the_notice_text_already_has_and_keeps_its_category(
+    api: TestClient,
+) -> None:
+    api.post(
+        "/api/rules",
+        json={
+            "kind": "expense",
+            "match_text": "RENTING EJEMPLO S.A.",
+            "category": "Ocio",
+        },
+    )
+    announce(api)
+    (card,) = inbox(api)["advance_notices"]
+
+    answer = api.post(
+        f"/api/advance-notices/{card['id']}/accept",
+        json={"category": "Otros", "frequency": "monthly"},
+    )
+
+    assert answer.status_code == 200, answer.text
+    (payment,) = recurring(api)
+    assert (payment["category"], payment["day"], payment["announced"]) == (
+        "Ocio",
+        16,
+        True,
+    )
+
+
 def test_accepting_is_undone_and_the_card_comes_back(api: TestClient) -> None:
     announce(api)
     (card,) = inbox(api)["advance_notices"]

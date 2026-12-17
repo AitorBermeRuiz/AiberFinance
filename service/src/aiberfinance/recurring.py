@@ -159,31 +159,50 @@ def mark_recurring(
     movement = read_movement(store, movement_id)
     suggestion = suggest_rule(store, movement_id, None)  # refuses what has no bank text
     assert movement.merchant is not None  # suggest_rule refused otherwise
-    cost = -movement.amount_cents
-    found = store.expense_rule(movement.merchant, cost)
-    rule = read_rule(store, found[0]) if found else None
-    fields = (
-        rule.model_dump()
-        if rule
-        else NewRule(
-            match_text=suggestion.match_text, category=suggestion.category
-        ).model_dump()
+    return mark_rule(
+        store,
+        movement.merchant,
+        NewRule(match_text=suggestion.match_text, category=suggestion.category),
+        marked.frequency,
+        movement.date,
+        -movement.amount_cents,
+        movement.account,
+        now,
+        ai,
     )
+
+
+def mark_rule(
+    store: Store,
+    bank_text: str,
+    new_rule: NewRule,
+    frequency: Frequency,
+    day: str,
+    cost: int,
+    account: str,
+    now: datetime,
+    ai: AI | None,
+) -> RuleChange:
+    """Make the rule that classifies a charge of bank_text a recurring payment, or
+    create new_rule when none does. day is the charge's (or announced) date: its day,
+    its month for a yearly payment, and the first month the payment is expected."""
+    found = store.expense_rule(bank_text, cost)
+    rule = read_rule(store, found[0]) if found else None
     return save_rule(
         store,
         found[0] if found else None,
-        fields,
+        rule.model_dump() if rule else new_rule.model_dump(),
         "Marcado",
         now,
         ai,
         _recurrence(
-            marked.frequency,
-            int(movement.date[5:7]) if marked.frequency == "yearly" else None,
-            int(movement.date[8:]),
+            frequency,
+            int(day[5:7]) if frequency == "yearly" else None,
+            int(day[8:]),
             cost,
-            movement.account,
+            account,
             # Already recurring: it keeps the month it started, and any stop.
-            None if rule and rule.frequency else movement.date[:7],
+            None if rule and rule.frequency else day[:7],
         ),
     )
 
@@ -193,9 +212,7 @@ def add_recurring(
     new: NewRecurring,
     now: datetime,
     ai: AI | None,
-    from_month: str | None = None,
 ) -> RuleChange:
-    """Expected from from_month, else from the month it is added."""
     rule = NewRule(
         match_text=new.match_text, category=new.category, display_name=new.display_name
     )
@@ -212,7 +229,7 @@ def add_recurring(
             new.day,
             new.amount_cents,
             new.account,
-            from_month or now.strftime("%Y-%m"),
+            now.strftime("%Y-%m"),
         ),
     )
 

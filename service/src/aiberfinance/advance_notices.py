@@ -1,20 +1,15 @@
 """An advance notice that matches no recurring payment asks in the Inbox whether it
 repeats: the owner adds the payment or ignores the notice. Neither makes a movement."""
 
-from datetime import date, datetime
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
 from aiberfinance.ai import AI
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros
-from aiberfinance.recurring import (
-    Frequency,
-    NewRecurring,
-    add_recurring,
-    matching_payment,
-)
-from aiberfinance.rules import RuleChange
+from aiberfinance.recurring import Frequency, mark_rule, matching_payment
+from aiberfinance.rules import NewRule, RuleChange
 from aiberfinance.store import Store
 
 
@@ -70,21 +65,16 @@ def accept_advance_notice(
     """It repeats: the payment is added, expected from the month the notice is due in
     with the announced amount and day, and the card goes (the notice now matches)."""
     question = _question(store, notice_id)
-    due = date.fromisoformat(question.due_date)
-    return add_recurring(
+    return mark_rule(
         store,
-        NewRecurring(
-            match_text=question.issuer,
-            amount_cents=question.amount_cents,
-            frequency=answer.frequency,
-            month=due.month if answer.frequency == "yearly" else None,
-            day=due.day,
-            category=answer.category,
-            account=question.bank,
-        ),
+        question.issuer,
+        NewRule(match_text=question.issuer, category=answer.category),
+        answer.frequency,
+        question.due_date,
+        question.amount_cents,
+        question.bank,
         now,
         ai,
-        from_month=question.due_date[:7],
     )
 
 

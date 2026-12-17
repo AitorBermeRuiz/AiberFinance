@@ -42,7 +42,7 @@ test("an advance notice no payment expects asks in the Inbox, and «Sí» announ
 
   await expect(card).toHaveCount(0);
   await expect(
-    page.getByRole("status").filter({ hasText: "Añadido el pago recurrente" }),
+    page.getByRole("status").filter({ hasText: "Marcado el pago recurrente" }),
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Pantallas" })
