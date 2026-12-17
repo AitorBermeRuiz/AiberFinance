@@ -1,0 +1,18 @@
+/* An account's figures, and the cards that pay from it. */
+.account-block h2 {
+  margin-bottom: 4px;
+}
+
+.account-block .balance {
+  font-size: 22px;
+}
+
+.cards-of-account {
+  margin-top: 16px;
+}
+
+.outcome-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

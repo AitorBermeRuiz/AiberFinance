@@ -3,6 +3,7 @@ import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
+import { AccountsScreen } from "../screens/accounts/AccountsScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
@@ -25,6 +26,11 @@ const screens = {
     text: "Cuadre",
     icon: "M5 5h14v14H5z M8 12l3 3 5-6",
     show: ReconciliationScreen,
+  },
+  accounts: {
+    text: "Cuentas y tarjetas",
+    icon: "M3 7h18v12H3z M3 11h18 M7 15h3",
+    show: AccountsScreen,
   },
   uploadStatement: {
     text: "Subir extracto",

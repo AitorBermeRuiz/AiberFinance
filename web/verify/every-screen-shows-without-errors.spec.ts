@@ -12,6 +12,7 @@ const screens = [
   "Reglas",
   "Subir extracto",
   "Cuadre",
+  "Cuentas y tarjetas",
   "Apuntar un movimiento",
 ];
 

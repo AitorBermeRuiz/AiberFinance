@@ -13,7 +13,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, StringConstraints
 
-from aiberfinance.accounts import Accounts, read_accounts
+from aiberfinance.accounts import (
+    AccountPatch,
+    Accounts,
+    AccountToAdd,
+    CannotSave,
+    CardPatch,
+    InvalidCard,
+    NewCard,
+    NoSuchAccount,
+    NoSuchCard,
+    add_account,
+    add_card,
+    change_account,
+    change_card,
+    read_accounts,
+)
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.approving_a_format import (
@@ -124,6 +139,10 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
     NoSuchChange: 404,
     NoSuchRule: 404,
+    NoSuchAccount: 404,
+    NoSuchCard: 404,
+    CannotSave: 409,
+    InvalidCard: 422,
     NoSuchPreview: 404,
     NoSuchLine: 404,
     CannotMark: 409,
@@ -349,6 +368,22 @@ def create_app(
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:
         return read_accounts(store)
+
+    @app.post("/api/accounts")
+    def post_account(new: AccountToAdd) -> Change:
+        return add_account(store, new, now())
+
+    @app.patch("/api/accounts/{account_id}")
+    def patch_account(account_id: Id, patch: AccountPatch) -> Change:
+        return change_account(store, account_id, patch, now())
+
+    @app.post("/api/cards")
+    def post_card(new: NewCard) -> Change:
+        return add_card(store, new, now())
+
+    @app.patch("/api/cards/{card_id}")
+    def patch_card(card_id: Id, patch: CardPatch) -> Change:
+        return change_card(store, card_id, patch, now())
 
     @app.get("/api/assets")
     def get_assets() -> Assets:
