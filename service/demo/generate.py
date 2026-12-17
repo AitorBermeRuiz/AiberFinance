@@ -66,6 +66,7 @@ def generate(path: Path, seed: int, today: date) -> None:
     rng = random.Random(seed)
     store = Store(path)
     store.open(STARTUP_DATA)
+    _raise_a_cap(store, today)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]
     merchant_weights = [weight for *_, weight in MERCHANTS]
@@ -125,6 +126,12 @@ def generate(path: Path, seed: int, today: date) -> None:
         _upload_statement(
             store, on_statement, downloaded=month_start.replace(day=6), today=today
         )
+
+
+def _raise_a_cap(store: Store, today: date) -> None:
+    """Ocio's cap changes a year ago, so past months visibly keep their own."""
+    month = (today.replace(day=1) - timedelta(days=365)).strftime("%Y-%m")
+    store.set_cap("Ocio", month, 24175)
 
 
 def _upload_statement(
