@@ -1,9 +1,11 @@
 """Accounts and cards: where a movement is booked."""
 
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
+from aiberfinance.store.account_rules import account_problem
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 
@@ -50,15 +52,26 @@ class AccountsStore(StoreBase):
     def save_account(
         self,
         account_id: int | None,
-        fields: dict[str, Any],
+        changes: dict[str, Any],
         *,
-        summary: str,
+        summary: Callable[[dict[str, Any], dict[str, Any]], str],
         changed_at: datetime,
-    ) -> int | Literal["no_account", "name_taken", "bank_taken", "kind_taken"]:
-        """Create an account (None) or replace the fields of account_id (name, kind,
-        bank, start_date, opening_balance_cents), and log the change for undo; its
-        change id. Refused when another account has the name, in any case, or the bank, or is
-        the cash or the investments account: the system has one of each."""
+    ) -> (
+        tuple[int, str]
+        | Literal[
+            "no_account",
+            "name_taken",
+            "bank_taken",
+            "kind_taken",
+            "kind_locked",
+            "bank_on_non_bank",
+        ]
+    ):
+        """Create an account (None; changes hold name, kind, bank, start_date and
+        opening_balance_cents) or apply changes to account_id, read inside the
+        transaction so that two changes never lose one another, and log it for undo;
+        (change id, summary(before, after), before being {} for a new one). Refused by
+        account_problem, and when the cash or investments account would change kind."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -67,19 +80,21 @@ class AccountsStore(StoreBase):
             ).fetchone()
             if account_id is not None and row is None:
                 return "no_account"
-            others = connection.execute(
-                "SELECT name, bank, kind FROM account WHERE id IS NOT ?", (account_id,)
-            ).fetchall()
-            if any(o["name"].casefold() == fields["name"].casefold() for o in others):
-                return "name_taken"
-            if fields["kind"] != "bank" and any(
-                o["kind"] == fields["kind"] for o in others
+            before = dict(row) if row else {}
+            fields = {**before, **changes}
+            if row is not None and "kind" in changes and "bank" not in changes:
+                if changes["kind"] != "bank":  # a bank belongs to bank accounts only
+                    fields["bank"] = None
+            if (
+                row is not None
+                and row["kind"] != "bank"
+                and fields["kind"] != row["kind"]
             ):
-                return "kind_taken"
-            if fields["bank"] is not None and any(
-                o["bank"] == fields["bank"] for o in others
-            ):
-                return "bank_taken"
+                return "kind_locked"
+            problem = account_problem(connection, account_id, fields)
+            if problem:
+                return problem
+            text = summary(before, fields)
             if row is None:
                 cursor = connection.execute(
                     "INSERT INTO account (name, kind, bank, start_date, "
@@ -87,29 +102,30 @@ class AccountsStore(StoreBase):
                     ":start_date, :opening_balance_cents)",
                     fields,
                 )
-                before = {"account": [{"id": cursor.lastrowid}]}
+                logged = {"account": [{"id": cursor.lastrowid}]}
             else:
                 connection.execute(
                     "UPDATE account SET name = :name, kind = :kind, bank = :bank, "
                     "start_date = :start_date, "
                     "opening_balance_cents = :opening_balance_cents WHERE id = :id",
-                    fields | {"id": account_id},
+                    fields,
                 )
-                before = {"account": [dict(row)]}
-            return _log_change(connection, "account", summary, before, changed_at)
+                logged = {"account": [before]}
+            return _log_change(connection, "account", text, logged, changed_at), text
 
     def save_card(
         self,
         card_id: int | None,
         fields: dict[str, Any],
         *,
-        summary: str,
+        summary: Callable[[dict[str, Any] | None], str],
         changed_at: datetime,
-    ) -> int | Literal["no_card", "no_account", "digits_taken"]:
+    ) -> tuple[int, str] | Literal["no_card", "no_account", "digits_taken"]:
         """Create a card (None; fields account_id, kind, name, last4, start_date,
-        opening_cents) or replace the name, start date and opening figure of card_id,
-        whose digits are written once. Logs the change for undo without the digits;
-        its change id. Refused when another card of the account's bank ends in them."""
+        opening_cents) or apply fields (name, start_date, opening_cents) to card_id,
+        read inside the transaction, whose digits are written once. Logs the change
+        for undo without the digits; (change id, summary(the card as it was, None for a
+        new one)). Refused when another card of the account's bank ends in them."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -119,12 +135,16 @@ class AccountsStore(StoreBase):
                 ).fetchone()
                 if row is None:
                     return "no_card"
+                merged = {**dict(row), **fields}
+                if row["kind"] == "debit":
+                    merged["opening_cents"] = 0
                 connection.execute(
                     "UPDATE card SET name = :name, start_date = :start_date, "
                     "opening_cents = :opening_cents WHERE id = :id",
-                    fields | {"id": card_id},
+                    merged,
                 )
                 before = {"card": [dict(row)]}
+                text = summary(dict(row))
             else:
                 bank = connection.execute(
                     "SELECT bank FROM account WHERE id = ?", (fields["account_id"],)
@@ -147,7 +167,8 @@ class AccountsStore(StoreBase):
                     fields,
                 )
                 before = {"card": [{"id": cursor.lastrowid}]}
-            return _log_change(connection, "card", summary, before, changed_at)
+                text = summary(None)
+            return _log_change(connection, "card", text, before, changed_at), text
 
     def card_by_last4(self, bank: str, last4: str) -> tuple[int, int] | None:
         """The (card id, account id) of the one card of this bank ending in these

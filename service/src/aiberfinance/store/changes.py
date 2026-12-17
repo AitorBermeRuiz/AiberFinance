@@ -6,6 +6,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
+from aiberfinance.store.account_rules import (
+    _UNDO_REFUSAL,
+    AccountInUse,
+    AccountsCollide,
+    account_problem,
+)
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.movements import REFUNDED
 
@@ -150,6 +156,9 @@ class ChangesStore(StoreBase):
             "refunded_after",
             "figures_changed_after",
             "used_after",
+            "account_name_taken",
+            "account_bank_taken",
+            "account_kind_taken",
         ]
     ):
         """Put back the rows a change touched, as they were, and log the undo as a
@@ -168,8 +177,9 @@ class ChangesStore(StoreBase):
             return "refund_gone"
         except _RulesCollide:
             return "rules_collide"
-        # An account or card made by the change, which a movement or file uses since.
-        except sqlite3.IntegrityError:
+        except AccountsCollide as collision:
+            return collision.reason
+        except AccountInUse:
             return "used_after"
 
     def _undo(
@@ -295,7 +305,24 @@ class ChangesStore(StoreBase):
                         else logged
                     )
                     if row is not None:
-                        _restore(connection, table, row)
+                        try:
+                            _restore(connection, table, row)
+                        except sqlite3.IntegrityError:
+                            if table != "account":
+                                raise
+                            raise AccountsCollide("account_name_taken") from None
+            # Deferred until commit: an account or card made by the change, which a
+            # movement or file uses since, is found here, where the refusal can say so.
+            if any(
+                violation[2] in ("account", "card")
+                for violation in connection.execute("PRAGMA foreign_key_check")
+            ):
+                raise AccountInUse
+            for restored in before.get("account", []):
+                if restored.keys() != {"id"}:
+                    problem = account_problem(connection, restored["id"], restored)
+                    if problem:
+                        raise AccountsCollide(_UNDO_REFUSAL[problem])
             if _rules_collide(connection):
                 raise _RulesCollide
             over_refunded = connection.execute(
