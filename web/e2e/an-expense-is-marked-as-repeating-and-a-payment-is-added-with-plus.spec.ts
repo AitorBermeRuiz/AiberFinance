@@ -15,7 +15,8 @@ test("an expense marked «Se repite» and a payment added with + are both on the
 }, testInfo) => {
   // Every spec and screen size shares one store: each size has texts of its own.
   const size = testInfo.project.name.toUpperCase();
-  const charge = `REPITE ${size} EJEMPLO`;
+  // The service cleans EJEMPLO (a city, to it) off the rule's text, so the text has none.
+  const charge = `REPITE ${size}`;
   const added = `ALTA ${size} EJEMPLO`;
   await capturePurchase(request, `${charge} ES`, "11,37");
 
