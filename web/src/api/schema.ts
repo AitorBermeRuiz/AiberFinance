@@ -443,11 +443,63 @@ export interface paths {
         /** Get Accounts */
         get: operations["get_accounts_api_accounts_get"];
         put?: never;
-        post?: never;
+        /** Post Account */
+        post: operations["post_account_api_accounts_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Account */
+        patch: operations["patch_account_api_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/api/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Card */
+        post: operations["post_card_api_cards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Card */
+        patch: operations["patch_card_api_cards__card_id__patch"];
         trace?: never;
     };
     "/api/assets": {
@@ -548,11 +600,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * Account
-         * @description Name and kind only: a card's digits and an account's number never leave.
-         */
+        /** Account */
         Account: {
+            /** Id */
+            id: number;
             /** Name */
             name: string;
             /**
@@ -560,6 +611,16 @@ export interface components {
              * @enum {string}
              */
             kind: "bank" | "cash" | "investments";
+            /** Bank */
+            bank: string | null;
+            /** Start Date */
+            start_date: string;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+            /** Balance Cents */
+            balance_cents: number;
+            /** Cards */
+            cards: components["schemas"]["Card"][];
         };
         /**
          * AccountChoice
@@ -568,6 +629,19 @@ export interface components {
         AccountChoice: {
             /** Account */
             account: string;
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Name */
+            name?: string | null;
+            /** Kind */
+            kind?: ("bank" | "cash" | "investments") | null;
+            /** Bank */
+            bank?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Opening Balance Cents */
+            opening_balance_cents?: number | null;
         };
         /** AccountReconciliation */
         AccountReconciliation: {
@@ -685,6 +759,39 @@ export interface components {
             movement_id?: number | null;
         };
         /**
+         * Card
+         * @description Whether its last four digits are set, never which: they leave nowhere.
+         */
+        Card: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "debit" | "credit" | "virtual";
+            /** Name */
+            name: string;
+            /** Last4 Set */
+            last4_set: boolean;
+            /** Start Date */
+            start_date: string;
+            /** Opening Cents */
+            opening_cents: number;
+        };
+        /**
+         * CardPatch
+         * @description The digits are written once, so they are not here.
+         */
+        CardPatch: {
+            /** Name */
+            name?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Opening Cents */
+            opening_cents?: number | null;
+        };
+        /**
          * CardReconciliation
          * @description A credit card, squared by the same four checks but the balance chain: its lines
          *     sum its file's total instead.
@@ -777,7 +884,7 @@ export interface components {
          *     the name of one that exists; one of the two.
          */
         ChosenAccount: {
-            new_account?: components["schemas"]["NewAccount"] | null;
+            new_account?: components["schemas"]["aiberfinance__approving_a_format__NewAccount"] | null;
             /** Account */
             account?: string | null;
         };
@@ -1057,23 +1164,29 @@ export interface components {
             lines: components["schemas"]["PreviewLine"][];
             suggested_account: components["schemas"]["SuggestedAccount"];
         };
-        /**
-         * NewAccount
-         * @description The minimal account: its name, the day it starts and the balance before it.
-         */
-        NewAccount: {
+        /** NewCard */
+        NewCard: {
+            /** Account Id */
+            account_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "debit" | "credit" | "virtual";
             /** Name */
             name: string;
+            /** Last4 */
+            last4?: string | null;
             /**
              * Start Date
              * Format: date
              */
             start_date: string;
             /**
-             * Opening Balance Cents
+             * Opening Cents
              * @default 0
              */
-            opening_balance_cents: number;
+            opening_cents: number;
         };
         /** NewRule */
         NewRule: {
@@ -1387,6 +1500,46 @@ export interface components {
             covers_until: string;
             /** Uploaded At */
             uploaded_at: string;
+        };
+        /** NewAccount */
+        aiberfinance__accounts__NewAccount: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bank" | "cash" | "investments";
+            /** Bank */
+            bank?: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
+        };
+        /**
+         * NewAccount
+         * @description The minimal account: its name, the day it starts and the balance before it.
+         */
+        aiberfinance__approving_a_format__NewAccount: {
+            /** Name */
+            name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
         };
     };
     responses: never;
@@ -2302,6 +2455,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accounts"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    post_account_api_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aiberfinance__accounts__NewAccount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    patch_account_api_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    post_card_api_cards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    patch_card_api_cards__card_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */
