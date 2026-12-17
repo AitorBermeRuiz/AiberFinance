@@ -38,9 +38,11 @@ contract-check: $(WEB_DEPS)
 	$(GENERATE_API_TYPES) | diff -u $(API_TYPES) -
 
 # The browser lives outside node_modules, so it is checked on every run; installed, it is a no-op.
+# The suite's ports are fixed, so it runs under a lock in the git folder every worktree shares:
+# the suites of two worktrees take turns.
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
-	$(WEB) e2e
+	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
 
 # The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
 # so no clone that has been checked commits without them. The path
