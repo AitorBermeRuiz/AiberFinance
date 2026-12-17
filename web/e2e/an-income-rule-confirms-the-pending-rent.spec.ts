@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice } from "./service.ts";
+import { captureNotice, openInbox } from "./service.ts";
 
 test("an income rule confirms the pending rent, and a refund rule is created", async ({
   page,
@@ -15,7 +15,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   // specs' purchases together is the refund of none of them, alone or split among a series, so it
   // never takes room another spec counts on.
   await captureNotice(request, `Has recibido un Bizum de 9.712,00  EUR de ${tenant} por Alquiler`);
-  await page.goto("/");
+  await openInbox(page);
   const pending = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

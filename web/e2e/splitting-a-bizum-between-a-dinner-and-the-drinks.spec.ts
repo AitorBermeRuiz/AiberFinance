@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { formatCents } from "../src/format/cents.ts";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, capturePurchase, hold, todayAt } from "./service.ts";
+import { captureNotice, capturePurchase, hold, openInbox, todayAt } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once, and a payment is proposed as
 // the refund of the latest expense of the 30 days it fits in. Each size's Bizum is bigger than
@@ -57,7 +57,7 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   );
   const paid = formatCents(size.paidCents);
 
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

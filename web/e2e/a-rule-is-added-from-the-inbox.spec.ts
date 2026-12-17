@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase } from "./service.ts";
+import { capturePurchase, openInbox } from "./service.ts";
 
 test("a rule added from a pending expense confirms every one it matches, and is undone", async ({
   page,
@@ -11,7 +11,7 @@ test("a rule added from a pending expense confirms every one it matches, and is 
   const sentence = `Todo gasto en ${text} es Alimentación`;
   await capturePurchase(request, `${text} CIUDAD ES`, "4,20");
   await capturePurchase(request, `${text} OTRA ES`, "5,60");
-  await page.goto("/");
+  await openInbox(page);
   const pending = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

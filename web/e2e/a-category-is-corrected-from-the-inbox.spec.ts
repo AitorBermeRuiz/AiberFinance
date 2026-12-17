@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openInbox } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
@@ -27,7 +28,7 @@ test("a corrected category confirms the purchase and is proposed for the next on
   const pending = page.getByRole("list", { name: "Por revisar" }).getByRole("listitem");
 
   await capture(`${merchant} CIUDAD EJEMPLO ES`, "7,15");
-  await page.goto("/");
+  await openInbox(page);
   const first = pending.filter({ hasText: `${merchant} CIUDAD EJEMPLO ES` });
   await expect(first).toContainText("No se parece a nada confirmado: va a Otros.");
 
@@ -46,7 +47,7 @@ test("a corrected category confirms the purchase and is proposed for the next on
 
   // The next purchase there, in another city, is proposed from memory and still pending.
   await capture(`${merchant} OTRA CIUDAD ES`, "9,80");
-  await page.reload();
+  await openInbox(page);
   const next = pending.filter({ hasText: `${merchant} OTRA CIUDAD ES` });
   await expect(next).toContainText(`La última vez en ${merchant} OTRA CIUDAD ES fue Ocio.`);
   await expect(next.getByRole("button", { name: "Confirmar" })).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { capturePurchase, hold, today } from "./service.ts";
+import { capturePurchase, hold, openInbox, today } from "./service.ts";
 
 // Every spec and screen size shares one store: each size here uses a merchant and a memo of its
 // own, for less than any other spec's payment, which then cannot land on them.
@@ -10,7 +10,7 @@ test("a second tap on Confirmar while the first is on its way sends nothing", as
 }, testInfo) => {
   const merchant = `DOBLE TOQUE ${testInfo.project.name.toUpperCase()}`;
   await capturePurchase(request, merchant, "5,10");
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")
@@ -36,7 +36,7 @@ test("a second tap on Confirmar before the inbox is read again sends nothing", a
 }, testInfo) => {
   const merchant = `TOQUE TARDIO ${testInfo.project.name.toUpperCase()}`;
   await capturePurchase(request, merchant, "5,13");
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

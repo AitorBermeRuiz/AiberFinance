@@ -1,6 +1,16 @@
 # Feature map
 
-The flows the owner uses, screen by screen: the code that reaches each, what working looks like to the owner, and the e2e spec in `web/e2e/` that pins its exact texts. Each screen opens from its button in the navigation «Pantallas» and shows a heading of the same name.
+The flows the owner uses, screen by screen: the code that reaches each, what working looks like to the owner, and the e2e spec in `web/e2e/` that pins its exact texts. Each screen opens from its button in the navigation «Pantallas» and shows a heading of the same name. The app opens on Resumen; `openInbox` in `web/e2e/service.ts` opens it and moves to Bandeja.
+
+## Resumen
+
+Code: `web/src/screens/summary/`; the service's `GET /api/summary` (`summary.py` and `store/budget.py`).
+
+The month the service is in: «Gastos del mes», «Ingresos del mes» and «Diferencia» (never savings), the same figures as the Bandeja's «Este mes»; spending by category (the four largest with a colour, the rest added up). «Ver cifras» opens the table of every category.
+
+| Flow | Works when | Spec |
+| --- | --- | --- |
+| Open the app | Resumen is first in «Pantallas» and shown with the month's figures and categories | `the-summary-shows-the-month-in-detail` |
 
 ## Bandeja
 

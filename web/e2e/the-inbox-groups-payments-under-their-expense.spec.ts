@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, capturePurchase } from "./service.ts";
+import { captureNotice, capturePurchase, openInbox } from "./service.ts";
 
 // Every spec and screen size shares one store and may run at once. So each size buys at a
 // merchant named by a word of its own, and its payment's memo names that word: the payment is
@@ -19,7 +19,7 @@ test("the inbox shows an expense with its proposed payment under it, what it has
     `Has recibido un Bizum de 12,30  EUR de Ana López G. por Mi parte ${word}`,
   );
 
-  await page.goto("/");
+  await openInbox(page);
 
   const list = page.getByRole("list", { name: "Por revisar" });
   const expense = list

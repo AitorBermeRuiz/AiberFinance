@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { capturePurchase, hold, today } from "./service.ts";
+import { capturePurchase, hold, openInbox, today } from "./service.ts";
 
 test("while the categories are on their way no category can be chosen, and then the proposed one is offered", async ({
   page,
@@ -10,7 +10,7 @@ test("while the categories are on their way no category can be chosen, and then 
   const merchant = `CATEGORIAS LENTAS ${testInfo.project.name.toUpperCase()}`;
   await capturePurchase(request, merchant, "5,40");
   const categories = await hold(page, "**/api/categories");
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

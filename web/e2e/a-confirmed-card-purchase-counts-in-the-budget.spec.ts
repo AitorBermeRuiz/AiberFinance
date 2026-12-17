@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openInbox } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"): the budget shows this month only.
 // en-GB, because es-ES drops the day's leading zero ("8/12") whatever 2-digit says.
@@ -25,7 +26,7 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   });
   expect(await answer.json()).toMatchObject({ status: "created" });
 
-  await page.goto("/");
+  await openInbox(page);
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   const pending = page.getByRole("list", { name: "Por revisar" }).getByRole("listitem");

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, today } from "./service.ts";
+import { capturePurchase, openInbox, today } from "./service.ts";
 
 test("the AI's alternative to the proposal confirms the purchase in its category with one tap", async ({
   page,
@@ -16,7 +16,7 @@ test("the AI's alternative to the proposal confirms the purchase in its category
   expect(chosen.ok()).toBe(true);
 
   await capturePurchase(request, `${merchant} OTRA ES`, "9,30");
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

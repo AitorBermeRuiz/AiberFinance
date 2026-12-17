@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openInbox } from "./service.ts";
 
 test("a received Bizum is pending in the inbox with its contact, memo and proposal", async ({
   page,
@@ -17,7 +18,7 @@ test("a received Bizum is pending in the inbox with its contact, memo and propos
   });
   expect(await answer.json()).toMatchObject({ status: "created" });
 
-  await page.goto("/");
+  await openInbox(page);
 
   const row = page
     .getByRole("list", { name: "Por revisar" })

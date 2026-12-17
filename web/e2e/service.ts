@@ -59,3 +59,12 @@ export async function hold(page: Page, url: string) {
   });
   return held;
 }
+
+/** Opens the app, which starts on the Summary, and moves to the inbox. */
+export async function openInbox(page: Page) {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+}
