@@ -48,6 +48,12 @@ test("a movement is found by its text and status, opened, and marked «Se repite
   await expect(rows.first().getByRole("img", { name: "Recurrente" })).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "movements-repeats"), fullPage: true });
 
+  // Undo gives back a pending expense that does not repeat: the open detail says so.
+  await page.getByRole("button", { name: "Deshacer el último cambio" }).click();
+  await expect(detail).not.toContainText("Recurrente");
+  await expect(detail).toContainText("Pendiente");
+  await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();
+
   await detail.getByRole("button", { name: "No existió" }).click();
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: "Deshacer el último cambio" }).click();

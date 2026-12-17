@@ -48,6 +48,8 @@ export function MovementsScreen() {
   const [open, setOpen] = useState<number | null>(null);
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
+  // Counts the changes made: the open detail reads itself again on each.
+  const [revision, setRevision] = useState(0);
   const busy = useWriting();
 
   /** Whether the service made the change; the list is read again either way, as only the
@@ -60,6 +62,7 @@ export function MovementsScreen() {
         ? { text: answer.made.summary, ...(undoable && { undo: answer.made.change_id }) }
         : { text: answer.refused },
     );
+    setRevision((n) => n + 1);
     await whileReadAgain(readMovements());
     return "made" in answer;
   }
@@ -207,6 +210,7 @@ export function MovementsScreen() {
             <MovementDetail
               key={open}
               id={open}
+              revision={revision}
               categories={categories.state === "read" ? categories.data.categories : null}
               onChange={(sent) => change(true, sent)}
               onGone={() => setOpen(null)}

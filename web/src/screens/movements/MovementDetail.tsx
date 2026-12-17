@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, type Written, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
@@ -13,11 +13,14 @@ type Frequency = components["schemas"]["Marked"]["frequency"];
  * the date: a wrong movement is deleted («No existió») and entered again. */
 export function MovementDetail({
   id,
+  revision,
   categories,
   onChange,
   onGone,
 }: {
   id: number;
+  /** Changes whenever any change was made: the detail then reads itself again. */
+  revision: number;
   /** Null until they arrive; the detail then offers no rule. */
   categories: Category[] | null;
   /** Sends a change; whether the service made it. */
@@ -27,6 +30,9 @@ export function MovementDetail({
 }) {
   const busy = useWriting();
   const [read, readAgain] = useRead(`/api/movements/${id}`, "No se ha podido leer el movimiento.");
+  useEffect(() => {
+    if (revision > 0) void readAgain();
+  }, [revision, readAgain]);
   const [form, setForm] = useState<"repeat" | "rule" | null>(null);
   if (read.state !== "read") {
     return (
@@ -49,7 +55,6 @@ export function MovementDetail({
     const made = await onChange(sent);
     if (!made) return false;
     if (gone) onGone();
-    else await readAgain();
     setForm(null);
     return true;
   }
