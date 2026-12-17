@@ -66,6 +66,10 @@
   min-width: 0;
 }
 
+.summary-grid > .annual {
+  grid-column: 1 / -1;
+}
+
 .chart-heading {
   margin-bottom: 16px;
 }
@@ -140,16 +144,89 @@
   white-space: nowrap;
 }
 
-.swatch {
+.swatch,
+.chart-key i {
   flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 2px;
 }
 
+/* The line and the bars. */
+.chart-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.chart-metric strong {
+  font-size: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-metric span,
+.chart-key,
 .chart-foot {
   font-size: 12px;
   color: var(--muted);
+}
+
+.linechart,
+.barchart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  overflow: visible;
+}
+
+.linechart text,
+.barchart text {
+  font: 12px var(--font);
+  fill: var(--muted);
+}
+
+.gridline {
+  stroke: var(--line);
+  opacity: 0.5;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.to-come {
+  fill: var(--bg);
+  opacity: 0.6;
+}
+
+.income,
+.income-key {
+  fill: var(--ink);
+  background: var(--ink);
+  opacity: 0.7;
+}
+
+.expense,
+.expense-key {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.chart-key span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 /* What the chart counts on the left, its figures on demand on the right. */
@@ -251,6 +328,32 @@
 
   .summary-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* The svg shrinks to the screen: its text is set larger so it reads at about 11px. */
+  .linechart text {
+    font-size: 24px;
+  }
+
+  .barchart text {
+    font-size: 18px;
+  }
+
+  /* Twelve months scroll sideways rather than shrink past reading. */
+  .chart-scroll {
+    overflow-x: auto;
+  }
+
+  .barchart {
+    min-width: 510px;
+  }
+
+  .chart-scroll::after {
+    content: "Desliza para ver los doce meses →";
+    display: block;
+    padding-top: 10px;
+    font-size: 11px;
+    color: var(--muted);
   }
 
   .chart-foot {

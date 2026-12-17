@@ -2,7 +2,7 @@ import "./summary.css";
 import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
-import { Figures } from "./charts.tsx";
+import { DailyLine, Figures, YearBars } from "./charts.tsx";
 
 type Summary = components["schemas"]["Summary"];
 type Totals = components["schemas"]["MonthSummary"];
@@ -63,6 +63,18 @@ export function SummaryScreen() {
                 id="categories-title"
               />
               <Categories summary={summary.data} />
+            </section>
+            <section className="card" aria-labelledby="days-title">
+              <ChartHeading
+                eyebrow="El ritmo del mes"
+                title="Así se acumula tu gasto"
+                id="days-title"
+              />
+              <DailyLine summary={summary.data} partial={totals?.partial ?? false} />
+            </section>
+            <section className="card annual" aria-labelledby="year-title">
+              <ChartHeading eyebrow="El año" title="Ingresos y gastos, mes a mes" id="year-title" />
+              <YearBars summary={summary.data} />
             </section>
           </div>
         </>
