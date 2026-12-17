@@ -293,8 +293,16 @@ function RetireForm({
   onRetire: (id: number, mergeInto: number) => Promise<boolean>;
   onCancel: () => void;
 }) {
-  const targets = categories.filter((c) => c.kind === category.kind && c.id !== category.id);
-  const [target, setTarget] = useState(String(targets.at(-1)?.id ?? ""));
+  // Only a category that counts the same way: one of the flat, or one outside the totals, would
+  // change the budget's figures. Otros starts chosen, so a tap that picks nothing keeps the budget.
+  const targets = categories.filter(
+    (c) =>
+      c.kind === category.kind &&
+      c.id !== category.id &&
+      c.has_asset === category.has_asset &&
+      c.counts_in_totals === category.counts_in_totals,
+  );
+  const [target, setTarget] = useState(String(targets.find((c) => c.fixed)?.id ?? ""));
   return (
     <Form
       title={`Retirar ${category.name}`}
@@ -306,9 +314,11 @@ function RetireForm({
         Fusionar con
         <select
           name="target"
+          required
           value={target}
           onChange={(event) => setTarget(event.currentTarget.value)}
         >
+          <option value="">Elige una categoría</option>
           {targets.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -316,8 +326,9 @@ function RetireForm({
           ))}
         </select>
         <small className="muted">
-          Sus movimientos y reglas pasan a esa categoría, y deja de ofrecerse desde este mes. Los
-          presupuestos de meses anteriores no cambian.
+          Todos sus movimientos y reglas, de cualquier fecha, pasan a esa categoría, y deja de
+          ofrecerse desde este mes. Los meses anteriores conservan su tope en el presupuesto, pero
+          lo gastado en esta categoría aparece ya en la otra.
         </small>
       </label>
     </Form>

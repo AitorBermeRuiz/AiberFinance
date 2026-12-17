@@ -49,7 +49,9 @@ test("a category is added with its cap, its cap is changed, it is merged into Ot
   await nav.getByRole("button", { name: "Categorías" }).click();
   await mine.getByRole("button", { name: `Retirar ${name}` }).click();
   const retire = page.getByRole("form", { name: `Retirar ${name}` });
-  await retire.getByLabel("Fusionar con").selectOption({ label: "Otros" });
+  // Otros is chosen before anything is touched, and the flat's Piso is not offered.
+  await expect(retire.getByLabel("Fusionar con").locator("option:checked")).toHaveText("Otros");
+  await expect(retire.getByLabel("Fusionar con")).not.toContainText("Piso");
   await retire.getByRole("button", { name: "Fusionar y retirar" }).click();
   await expect(mine).toHaveCount(0);
   await page.screenshot({ path: screenshot(testInfo, "categories-merged"), fullPage: true });

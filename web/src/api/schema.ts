@@ -987,6 +987,10 @@ export interface components {
             description: string;
             /** Fixed */
             fixed: boolean;
+            /** Has Asset */
+            has_asset: boolean;
+            /** Counts In Totals */
+            counts_in_totals: boolean;
             /** Cap Cents */
             cap_cents: number | null;
         };
