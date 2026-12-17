@@ -156,3 +156,21 @@ def test_a_store_that_already_exists_is_left_as_it_is(
     assert refused.returncode != 0
     assert "already exists" in refused.stderr
     assert existing.read_bytes() == demo_path.read_bytes()
+
+
+def test_every_expense_category_has_a_cap_and_ocio_changed_part_way(
+    demo: TestClient,
+) -> None:
+    now = demo.get("/api/budget", params={"month": "2026-10"}).json()["categories"]
+    assert all(row["cap_cents"] is not None for row in now)
+    ocio = {
+        month: next(
+            r["cap_cents"]
+            for r in demo.get("/api/budget", params={"month": month}).json()[
+                "categories"
+            ]
+            if r["category"] == "Ocio"
+        )
+        for month in ("2025-01", "2026-10")
+    }
+    assert ocio == {"2025-01": 18340, "2026-10": 24175}

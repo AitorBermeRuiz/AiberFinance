@@ -50,5 +50,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
                 partial=m == this_month,
             )
         )
-    categories = [CategorySpent.model_validate(c) for c in store.spent_by_category(month)]
+    categories = [
+        CategorySpent.model_validate(c) for c in store.spent_by_category(month)
+    ]
     return Summary(month=month, categories=categories, days=days, year=year)
