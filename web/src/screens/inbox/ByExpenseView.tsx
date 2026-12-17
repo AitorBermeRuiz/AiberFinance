@@ -42,7 +42,9 @@ export function ByExpenseView({
 function ConfirmedExpense({ expense }: { expense: Movement }) {
   return (
     <li>
-      <span className="merchant">{expense.merchant ?? expense.memo ?? "Sin comercio"}</span>
+      <span className="merchant">
+        {expense.display_name ?? expense.merchant ?? expense.memo ?? "Sin comercio"}
+      </span>
       <span className="amount">{formatCents(expense.amount_cents)}</span>
       <span className="muted">{expense.date}</span>
       <span className="muted">Gasto ya confirmado</span>

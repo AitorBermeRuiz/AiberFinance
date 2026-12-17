@@ -1,0 +1,201 @@
+import { useState } from "react";
+import type { components } from "../../api/schema.ts";
+import { useRead, useWriting, type Written, write } from "../../api/service.ts";
+import { formatCents } from "../../format/cents.ts";
+import { RepeatForm, RuleForm } from "../inbox/MovementRow.tsx";
+
+type Category = components["schemas"]["Category"];
+type Change = components["schemas"]["Change"];
+type Frequency = components["schemas"]["Marked"]["frequency"];
+
+/** One movement in full: where it comes from (its statement line and refunds), what the
+ * code or the AI proposed, and the actions that belong to it. No action edits the amount or
+ * the date: a wrong movement is deleted («No existió») and entered again. */
+export function MovementDetail({
+  id,
+  categories,
+  onChange,
+  onGone,
+}: {
+  id: number;
+  /** Null until they arrive; the detail then offers no rule. */
+  categories: Category[] | null;
+  /** Sends a change; whether the service made it. */
+  onChange: (sent: Promise<Written<Change> | null>) => Promise<boolean>;
+  /** The movement no longer exists. */
+  onGone: () => void;
+}) {
+  const busy = useWriting();
+  const [read, readAgain] = useRead(`/api/movements/${id}`, "No se ha podido leer el movimiento.");
+  const [form, setForm] = useState<"repeat" | "rule" | null>(null);
+  if (read.state !== "read") {
+    return (
+      <section className="card" aria-label="Detalle" aria-busy={read.state === "reading"}>
+        <p className="muted" role="status">
+          {read.state === "reading" ? "Leyendo…" : read.why}
+        </p>
+      </section>
+    );
+  }
+  const movement = read.data;
+  const name = movement.display_name ?? movement.merchant ?? movement.contact ?? movement.memo;
+  const isExpense = movement.splits.some((split) => split.kind === "expense");
+  const choices = categories?.filter((category) => category.kind === "expense") ?? [];
+  // A rule looks for the bank's text, which only a captured expense has.
+  const canAddRule =
+    choices.length > 0 && isExpense && movement.splits.length === 1 && movement.merchant !== null;
+
+  async function act(sent: Promise<Written<Change> | null>, gone = false) {
+    const made = await onChange(sent);
+    if (!made) return false;
+    if (gone) onGone();
+    else await readAgain();
+    setForm(null);
+    return true;
+  }
+
+  return (
+    <section className="card" aria-label="Detalle">
+      <div className="panel-header">
+        <h2>{name ?? "Sin comercio"}</h2>
+        <span className="amount">{formatCents(movement.amount_cents)}</span>
+      </div>
+      <dl>
+        <Fact label="Fecha">
+          {movement.date}
+          {movement.time && ` ${movement.time}`}
+        </Fact>
+        <Fact label="Cuenta">
+          {movement.card ? `${movement.account}, ${movement.card}` : movement.account}
+        </Fact>
+        {movement.display_name && movement.merchant && (
+          <Fact label="Texto del banco">{movement.merchant}</Fact>
+        )}
+        {movement.contact && <Fact label="Contacto">{movement.contact}</Fact>}
+        {movement.memo && <Fact label="Concepto">{movement.memo}</Fact>}
+        {movement.note && <Fact label="Nota">{movement.note}</Fact>}
+        <Fact label="Estado">
+          {movement.status === "pending" ? "Pendiente" : "Confirmado"}
+          {movement.recurring && " · ↻ Recurrente"}
+        </Fact>
+        <Fact label="Categoría">
+          {movement.transfer
+            ? `Traspaso ${movement.transfer.direction === "out" ? "a" : "desde"} ${movement.transfer.other_account}`
+            : movement.splits
+                .map(
+                  (split) => `${split.category ?? "Reembolso"} ${formatCents(split.amount_cents)}`,
+                )
+                .join(", ")}
+        </Fact>
+        {movement.proposal && (
+          <Fact label="Propuesta">
+            {movement.proposal.reason}
+            {movement.proposal.alternative &&
+              "category" in movement.proposal.alternative &&
+              ` La IA propone ${movement.proposal.alternative.category}.`}
+          </Fact>
+        )}
+        <Fact label="Extracto">
+          {movement.statement_line
+            ? `${movement.statement_line.text}. Operación ${movement.statement_line.booking_date}${
+                movement.statement_line.value_date
+                  ? `, valor ${movement.statement_line.value_date}`
+                  : ""
+              }`
+            : "Sin línea del extracto"}
+        </Fact>
+        {movement.refunded_cents !== null && movement.refunded_cents > 0 && (
+          <Fact label="Reembolsos">
+            <ul>
+              {movement.refunds.map((refund) => (
+                <li key={refund.movement_id}>
+                  {formatCents(refund.amount_cents)} del {refund.date}
+                  {refund.who && `, ${refund.who}`}
+                </li>
+              ))}
+            </ul>
+            Cuenta {formatCents(movement.remaining_cents ?? 0)} de{" "}
+            {formatCents(-movement.amount_cents)}
+          </Fact>
+        )}
+        {(movement.owed_cents ?? 0) > 0 && (
+          <Fact label="Por cobrar">{formatCents(movement.owed_cents ?? 0)}</Fact>
+        )}
+      </dl>
+      <ul className="rows">
+        <li>
+          <div className="actions">
+            {canAddRule && !movement.recurring && (
+              <button
+                type="button"
+                aria-expanded={form === "repeat"}
+                onClick={() => setForm(form === "repeat" ? null : "repeat")}
+              >
+                Se repite
+              </button>
+            )}
+            {canAddRule && (
+              <button
+                type="button"
+                aria-expanded={form === "rule"}
+                onClick={() => setForm(form === "rule" ? null : "rule")}
+              >
+                Añadir regla
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void act(write("DELETE", `/api/movements/${id}`, "No se ha podido borrar."), true)
+              }
+            >
+              No existió
+            </button>
+          </div>
+          {form === "repeat" && (
+            <RepeatForm
+              onRepeat={(frequency: Frequency) =>
+                void act(
+                  write(
+                    "POST",
+                    `/api/movements/${id}/recurring`,
+                    "No se ha podido marcar que se repite.",
+                    {
+                      frequency,
+                    },
+                  ),
+                )
+              }
+            />
+          )}
+          {form === "rule" && (
+            <RuleForm
+              id={id}
+              proposed={movement.splits[0]?.category ?? null}
+              choices={choices}
+              onAddRule={(match_text, category) =>
+                void act(
+                  write("POST", "/api/rules", "No se ha podido crear la regla.", {
+                    kind: "expense",
+                    match_text,
+                    category,
+                  }),
+                )
+              }
+            />
+          )}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="row">
+      <dt className="muted">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

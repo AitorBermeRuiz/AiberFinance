@@ -6,6 +6,7 @@ import { type Read, reader, useWriting } from "../api/service.ts";
 import { AccountsScreen } from "../screens/accounts/AccountsScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
+import { MovementsScreen } from "../screens/movements/MovementsScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { RecurringScreen } from "../screens/recurring/RecurringScreen.tsx";
@@ -21,6 +22,11 @@ const screens = {
     show: SummaryScreen,
   },
   inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
+  movements: {
+    text: "Movimientos",
+    icon: "M4 6h16 M4 12h16 M4 18h10",
+    show: MovementsScreen,
+  },
   budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
   recurring: {
     text: "Recurrentes",
