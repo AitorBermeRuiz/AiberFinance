@@ -20,7 +20,8 @@ class Proposal(NamedTuple):
     # after its asset's expected refunds), 'rule_waiting' (a refund rule whose
     # expense has not arrived), 'expected_exact',
     # 'memo_merchant', 'contact_memory', 'expected', 'search', 'series',
-    # 'received_transfer' (a received transfer with no sender),
+    # 'received_transfer' (a received transfer with no sender), 'own_transfer' (a line
+    # that names the owner),
     # 'ai_unavailable' when the AI failed and nothing else applies, or 'fallback' when
     # no step applies.
     basis: str
@@ -34,6 +35,9 @@ class Proposal(NamedTuple):
     # when they differ from it.
     ai_parts: list[tuple[int | None, int]] | None = None
     other_account_id: int | None = None  # a transfer: the account of its other side
+    # A transfer whose other side already exists as a movement of that account, which it
+    # pairs with instead of creating one.
+    pair_with: int | None = None
 
 
 OTROS = Proposal("Otros", "fallback")
@@ -97,6 +101,10 @@ def reason(
         return (
             "Una transferencia recibida sin remitente se propone como traspaso desde "
             f"{other_account}."
+        )
+    if basis == "own_transfer":
+        return (
+            f"El extracto lo nombra a ti: se propone como traspaso con {other_account}."
         )
     if basis == "memo_amounts":
         return "El concepto trae importes y la IA lo ha propuesto según ellos."

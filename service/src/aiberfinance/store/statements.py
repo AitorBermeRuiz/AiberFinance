@@ -12,6 +12,7 @@ from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 from aiberfinance.store.incoming_rules import Proposed
 from aiberfinance.store.movements import insert_movement
+from aiberfinance.store.own_transfers import _pair_with_existing, _settle_transfers
 from aiberfinance.store.rules import confirm_by_rule
 
 if TYPE_CHECKING:
@@ -24,6 +25,8 @@ class LineProposed(Proposed, Protocol):
 
     @property
     def ai(self) -> str | None: ...
+    @property
+    def pair_with(self) -> int | None: ...
 
 
 # Whether the line (its merchant and contact) names the movement (a row).
@@ -184,6 +187,7 @@ class StatementsStore(StoreBase):
                 )
                 for line_id, row in unjoined
             ]
+            _settle_transfers(connection, [m["id"] for m in joined] + created, searched)
             counted = LinesCounted(
                 read=len(lines),
                 already_uploaded=len(already),
@@ -405,7 +409,11 @@ def _create(
     connection.execute(
         "UPDATE statement_line SET movement_id = ? WHERE id = ?", (movement_id, line_id)
     )
-    if row["amount_cents"] < 0:
+    if proposal.pair_with is not None:
+        _pair_with_existing(connection, movement_id, proposal.pair_with, searched)
+    elif proposal.other_account_id is not None:  # a transfer expects and pays no refund
+        pass
+    elif row["amount_cents"] < 0:
         payments = waiting_payments(connection, movement_id)
         search_again(connection, payments, propose_payment, changed_at, searched)
     else:
@@ -418,8 +426,8 @@ def _create(
 def _pairs(connection: sqlite3.Connection, movement_ids: list[int]) -> list[tuple[int]]:
     """The other sides created for those of the movements proposed as transfers."""
     return connection.execute(
-        "SELECT pair_id FROM movement WHERE pair_id IS NOT NULL "
-        "AND id IN (SELECT value FROM json_each(?))",
+        "SELECT m.pair_id FROM movement m JOIN movement p ON p.id = m.pair_id "
+        "WHERE p.source = 'created' AND m.id IN (SELECT value FROM json_each(?))",
         (json.dumps(movement_ids),),
     ).fetchall()
 
