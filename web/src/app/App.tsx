@@ -1,6 +1,8 @@
 import "./tokens.css";
 import "./shell.css";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { components } from "../api/schema.ts";
+import { type Read, reader, useWriting } from "../api/service.ts";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
@@ -29,6 +31,22 @@ type Screen = keyof typeof screens | "newMovement";
 export function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
   const Shown = screen === "newMovement" ? NewMovementScreen : screens[screen].show;
+  // The count beside «Bandeja», read again after every change made on any screen and on every
+  // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.
+  const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
+  const readInbox = useMemo(
+    () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
+    [],
+  );
+  const busy = useWriting();
+  useEffect(() => {
+    if (!busy) void readInbox();
+  }, [busy, readInbox]);
+  const pending = inbox.state === "read" ? inbox.data.count : 0;
+  const open = (next: Screen) => {
+    setScreen(next);
+    void readInbox();
+  };
   return (
     <div className="app">
       <header className="sidebar">
@@ -47,12 +65,13 @@ export function App() {
               key={name}
               type="button"
               aria-current={screen === name ? "page" : undefined}
-              onClick={() => setScreen(name)}
+              onClick={() => open(name)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d={screens[name].icon} />
               </svg>
               <span>{screens[name].text}</span>
+              {name === "inbox" && pending > 0 && <b className="nav-count">{pending}</b>}
             </button>
           ))}
           <button
@@ -60,7 +79,7 @@ export function App() {
             className="add"
             aria-label="Apuntar un movimiento"
             aria-current={screen === "newMovement" ? "page" : undefined}
-            onClick={() => setScreen("newMovement")}
+            onClick={() => open("newMovement")}
           >
             + <span>Apuntar movimiento</span>
           </button>

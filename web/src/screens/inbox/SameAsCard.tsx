@@ -30,7 +30,7 @@ export function SameAsCard({
         {entered.splits.map((split) => split.category ?? "Reembolso").join(", ")}
       </span>
       <div className="actions">
-        <button type="button" disabled={busy} onClick={onSame}>
+        <button type="button" className="primary" disabled={busy} onClick={onSame}>
           Es el mismo
         </button>
         <button type="button" disabled={busy} onClick={onTwo}>

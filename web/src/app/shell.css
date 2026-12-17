@@ -51,6 +51,22 @@ button:hover {
   filter: brightness(1.12);
 }
 
+/* The main action: lime. */
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+  font-weight: 550;
+}
+
+/* A minor action: text only. */
+.link {
+  padding-inline: 0;
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 550;
+}
+
 label {
   display: grid;
   gap: 6px;
@@ -83,6 +99,42 @@ main {
   padding: 35px 40px 32px;
 }
 
+/* The screen's title on the left, its view controls on the right. */
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 34px;
+}
+
+.eyebrow {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lede {
+  max-width: 60ch;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* The work on the left, what it adds up to on the right; one column on narrow screens. */
+.splitview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(320px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.splitview > * {
+  min-width: 0;
+}
+
 /* The last change's summary with its undo button beside it. */
 .outcome {
   display: flex;
@@ -98,6 +150,39 @@ main {
   border-radius: 18px;
   padding: 24px;
   margin-top: 20px;
+}
+
+.splitview .card:first-child {
+  margin-top: 0;
+}
+
+/* A panel's title with its note beside it. */
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+/* A label on the left, its figure on the right. */
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--soft);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row dd {
+  margin: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {
@@ -122,6 +207,7 @@ main {
   gap: 2px 12px;
   padding: 12px 0;
   border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
 
 /* A payment proposed for the expense above it. */
@@ -134,7 +220,6 @@ main {
 .views {
   display: inline-flex;
   gap: 3px;
-  margin-top: 12px;
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--soft);
@@ -161,21 +246,12 @@ main {
   padding-top: 2px;
 }
 
-.totals {
-  display: flex;
-  gap: 24px;
-  margin: 12px 0 0;
-}
-
-.totals dd {
-  margin: 0;
-}
-
 .rows .merchant {
   overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 550;
 }
 
-.totals dd,
 .rows .amount {
   font-weight: 550;
   font-variant-numeric: tabular-nums;
@@ -342,11 +418,19 @@ main {
   color: var(--accent);
 }
 
-/* A row's main action. */
-.rows button:not([aria-expanded]) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on);
+.nav-count {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+@media (max-width: 1120px) {
+  .splitview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 1180px) {
@@ -369,6 +453,32 @@ main {
 
 /* Phones: the wordmark and "+" on top, the screens in a row that scrolls sideways. */
 @media (max-width: 780px) {
+  .views {
+    max-width: 100%;
+  }
+
+  .views button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .page-heading {
+    display: block;
+    margin-bottom: 23px;
+  }
+
+  .page-heading > .views {
+    margin-top: 15px;
+  }
+
+  .lede {
+    font-size: 14px;
+  }
+
+  .splitview {
+    gap: 19px;
+  }
+
   .app {
     display: block;
   }

@@ -75,7 +75,7 @@ export function OneByOneView({
           {renderRow(card, changing === card.id ? (isRefund ? "split" : "category") : null)}
         </Fragment>
       </ul>
-      <button type="button" onClick={() => setSkipped([...skipped, card.id])}>
+      <button type="button" className="link" onClick={() => setSkipped([...skipped, card.id])}>
         Saltar
       </button>
     </section>
