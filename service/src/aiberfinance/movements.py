@@ -311,4 +311,5 @@ def described(
 
 def euros(cents: int) -> str:
     """123456 -> '1.234,56 €', without passing through a float."""
-    return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"
+    sign, cents = ("-", -cents) if cents < 0 else ("", cents)
+    return sign + f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"

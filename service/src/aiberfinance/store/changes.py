@@ -6,6 +6,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
+from aiberfinance.store.account_rules import (
+    _UNDO_REFUSAL,
+    AccountInUse,
+    AccountsCollide,
+    account_problem,
+)
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.movements import REFUNDED
 
@@ -15,7 +21,16 @@ type Claims = Callable[
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset(
-    {"rule", "movement", "split", "proposal", "statement_line", "statement"}
+    {
+        "rule",
+        "movement",
+        "split",
+        "proposal",
+        "statement_line",
+        "statement",
+        "account",
+        "card",
+    }
 )
 
 
@@ -139,6 +154,11 @@ class ChangesStore(StoreBase):
             "rules_collide",
             "lines_used_after",
             "refunded_after",
+            "figures_changed_after",
+            "used_after",
+            "account_name_taken",
+            "account_bank_taken",
+            "account_kind_taken",
         ]
     ):
         """Put back the rows a change touched, as they were, and log the undo as a
@@ -157,6 +177,10 @@ class ChangesStore(StoreBase):
             return "refund_gone"
         except _RulesCollide:
             return "rules_collide"
+        except AccountsCollide as collision:
+            return collision.reason
+        except AccountInUse:
+            return "used_after"
 
     def _undo(
         self, change_id: int, summary: str, changed_at: datetime
@@ -169,6 +193,7 @@ class ChangesStore(StoreBase):
             "lines_used_after",
             "refunded_after",
             "is_an_undo",
+            "figures_changed_after",
         ]
     ):
         with self._connect() as connection, connection:  # the second commits all
@@ -187,7 +212,8 @@ class ChangesStore(StoreBase):
                 SELECT logged.path
                   FROM change_log later,
                        (SELECT '$.movement' AS path UNION ALL SELECT '$.rule'
-                        UNION ALL SELECT '$.statement_line') logged,
+                        UNION ALL SELECT '$.statement_line'
+                        UNION ALL SELECT '$.account' UNION ALL SELECT '$.card') logged,
                        json_each(later.before_json, logged.path) theirs,
                        json_each(:before, logged.path) mine
                  WHERE later.id > :id
@@ -201,7 +227,9 @@ class ChangesStore(StoreBase):
                     return "changed_after"
                 if touched_later["path"] == "$.rule":
                     return "rule_changed_after"
-                return "lines_used_after"
+                if touched_later["path"] == "$.statement_line":
+                    return "lines_used_after"
+                return "figures_changed_after"
             if action == "undo":
                 return "is_an_undo"
             if connection.execute(
@@ -253,6 +281,9 @@ class ChangesStore(StoreBase):
                         (json.dumps(rows),),
                     )
                 ]
+                if table == "card":  # the digits never enter the log
+                    for kept in rows_before_undo[table]:
+                        kept.pop("last4")
                 existing = {row["id"] for row in rows_before_undo[table]}
                 for logged in rows:
                     if logged.keys() == {"id"}:  # a row the change created
@@ -274,7 +305,24 @@ class ChangesStore(StoreBase):
                         else logged
                     )
                     if row is not None:
-                        _restore(connection, table, row)
+                        try:
+                            _restore(connection, table, row)
+                        except sqlite3.IntegrityError:
+                            if table != "account":
+                                raise
+                            raise AccountsCollide("account_name_taken") from None
+            # Deferred until commit: an account or card made by the change, which a
+            # movement or file uses since, is found here, where the refusal can say so.
+            if any(
+                violation[2] in ("account", "card")
+                for violation in connection.execute("PRAGMA foreign_key_check")
+            ):
+                raise AccountInUse
+            for restored in before.get("account", []):
+                if restored.keys() != {"id"}:
+                    problem = account_problem(connection, restored["id"], restored)
+                    if problem:
+                        raise AccountsCollide(_UNDO_REFUSAL[problem])
             if _rules_collide(connection):
                 raise _RulesCollide
             over_refunded = connection.execute(
