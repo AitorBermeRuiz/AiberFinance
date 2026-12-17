@@ -102,16 +102,16 @@ function CategoryRow({ row }: { row: Category }) {
             {formatCents(row.spent_cents)}
             {cap !== null && <span className="muted"> de {formatCents(cap)}</span>}
           </span>
+          {state !== null && cap !== null && (
+            <progress
+              className="bar"
+              data-state={state}
+              max={Math.max(cap, 1)}
+              value={row.spent_cents}
+              aria-label={`${row.category}: ${stateWords[state]}`}
+            />
+          )}
         </summary>
-        {state !== null && cap !== null && (
-          <progress
-            className="bar"
-            data-state={state}
-            max={Math.max(cap, 1)}
-            value={row.spent_cents}
-            aria-label={`${row.category}: ${stateWords[state]}`}
-          />
-        )}
         {row.pending_count > 0 && (
           <p className="muted">
             {formatCents(row.net_to_review_cents)} por revisar en {row.pending_count}{" "}

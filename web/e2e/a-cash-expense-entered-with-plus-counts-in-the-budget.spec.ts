@@ -47,6 +47,6 @@ test('a cash expense entered with "+" is counted in the budget', async ({
 
   const row = page.getByRole("listitem").filter({ hasText: CATEGORY });
   await expect(row).toContainText(/\d,\d{2}\s€/);
-  await expect(row).not.toContainText("0,00 €");
+  await expect(row.locator(".amount")).not.toHaveText(/^0,00\s€/);
   await page.screenshot({ path: screenshot(testInfo, "budget-after-entry"), fullPage: true });
 });
