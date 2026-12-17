@@ -9,6 +9,7 @@ import {
   whileReadAgain,
   write,
 } from "../../api/service.ts";
+import { AdvanceNoticeCard } from "./AdvanceNoticeCard.tsx";
 import { ByExpenseView } from "./ByExpenseView.tsx";
 import { MonthTotals } from "./MonthTotals.tsx";
 import { type Form, MovementRow } from "./MovementRow.tsx";
@@ -21,6 +22,7 @@ type Movement = components["schemas"]["Movement"];
 type Change = components["schemas"]["Change"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type Part = components["schemas"]["Part"];
+type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 
 export function InboxScreen() {
   const [inbox, readInbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
@@ -67,6 +69,17 @@ export function InboxScreen() {
       write("POST", `/api/movements/${notice}/not-same`, "No se ha podido guardar que son dos.", {
         entered,
       }),
+    );
+  // The announced charge repeats: the service adds the payment, expected from that month.
+  const acceptNotice = (id: number, answer: NoticeAnswer) =>
+    change(
+      true,
+      write("POST", `/api/advance-notices/${id}/accept`, "No se ha podido añadir el pago.", answer),
+    );
+  const ignoreNotice = (id: number) =>
+    change(
+      true,
+      write("POST", `/api/advance-notices/${id}/ignore`, "No se ha podido ignorar el aviso."),
     );
   const choose = (id: number, category: string, note: string) =>
     change(
@@ -182,18 +195,34 @@ export function InboxScreen() {
               </button>
             )}
           </div>
-          {inbox.state === "read" && inbox.data.same_as.length > 0 && (
-            <ul className="rows" aria-label="Preguntas">
-              {inbox.data.same_as.map((question) => (
-                <SameAsCard
-                  key={question.notice.id}
-                  question={question}
-                  onSame={() => same(question.notice.id, question.entered.id)}
-                  onTwo={() => two(question.notice.id, question.entered.id)}
-                />
-              ))}
-            </ul>
-          )}
+          {inbox.state === "read" &&
+            (inbox.data.same_as.length > 0 || inbox.data.advance_notices.length > 0) && (
+              <ul className="rows" aria-label="Preguntas">
+                {inbox.data.advance_notices.map((question) => (
+                  <AdvanceNoticeCard
+                    key={`notice-${question.id}`}
+                    question={question}
+                    categories={
+                      categories.state === "read"
+                        ? categories.data.categories.filter((c) => c.kind === "expense")
+                        : []
+                    }
+                    onAccept={(category, frequency) =>
+                      acceptNotice(question.id, { category, frequency })
+                    }
+                    onIgnore={() => ignoreNotice(question.id)}
+                  />
+                ))}
+                {inbox.data.same_as.map((question) => (
+                  <SameAsCard
+                    key={question.notice.id}
+                    question={question}
+                    onSame={() => same(question.notice.id, question.entered.id)}
+                    onTwo={() => two(question.notice.id, question.entered.id)}
+                  />
+                ))}
+              </ul>
+            )}
           {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
             <ByExpenseView
               inbox={inbox.data}

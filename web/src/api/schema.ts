@@ -169,6 +169,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/advance-notices/{notice_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Notice
+         * @description It repeats: add the recurring payment the notice announces.
+         */
+        post: operations["accept_notice_api_advance_notices__notice_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/advance-notices/{notice_id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ignore Notice */
+        post: operations["ignore_notice_api_advance_notices__notice_id__ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/not-same": {
         parameters: {
             query?: never;
@@ -751,6 +788,35 @@ export interface components {
             /** Accounts */
             accounts: components["schemas"]["Account"][];
         };
+        /**
+         * AdvanceNoticeAnswer
+         * @description «Sí»: what the owner chooses for the payment it adds.
+         */
+        AdvanceNoticeAnswer: {
+            /** Category */
+            category: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+        };
+        /**
+         * AdvanceNoticeQuestion
+         * @description «<Bank> anuncia un cargo de X € de <issuer> el día N. ¿Se repite?»
+         */
+        AdvanceNoticeQuestion: {
+            /** Id */
+            id: number;
+            /** Bank */
+            bank: string;
+            /** Issuer */
+            issuer: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Due Date */
+            due_date: string;
+        };
         /** Alternative */
         Alternative: {
             /** Category */
@@ -1088,6 +1154,8 @@ export interface components {
             movements: components["schemas"]["Movement"][];
             /** Same As */
             same_as: components["schemas"]["SameAsQuestion"][];
+            /** Advance Notices */
+            advance_notices: components["schemas"]["AdvanceNoticeQuestion"][];
             /** By Expense */
             by_expense: components["schemas"]["ExpenseGroup"][];
             /** Others */
@@ -1498,6 +1566,11 @@ export interface components {
             arrival_day: number | null;
             /** Previous Amount Cents */
             previous_amount_cents?: number | null;
+            /**
+             * Announced
+             * @default false
+             */
+            announced: boolean;
         };
         /** Refusal */
         Refusal: {
@@ -2057,6 +2130,72 @@ export interface operations {
                 "application/json": components["schemas"]["SameAsAnswer"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    accept_notice_api_advance_notices__notice_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceNoticeAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    ignore_notice_api_advance_notices__notice_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
