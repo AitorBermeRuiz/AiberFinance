@@ -30,7 +30,9 @@ class PersonalBlock(BaseModel):
     net_to_review_cents: int
     expected_cents: int
     total_with_expected_cents: int  # spent plus expected
-    surplus_cents: int | None  # budget less the total with expected; None when not above 0
+    surplus_cents: (
+        int | None
+    )  # budget less the total with expected; None when not above 0
     squared: bool  # every bank account and credit card squared for the month
 
 
