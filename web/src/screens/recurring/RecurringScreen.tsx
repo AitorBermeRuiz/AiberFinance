@@ -110,6 +110,7 @@ export function RecurringScreen() {
               .map((category) => category.name)}
             accounts={accounts.data.accounts.map((account) => account.name)}
             onAdd={add}
+            onProblem={setOutcome}
           />
         )}
       </div>
@@ -144,10 +145,12 @@ function PaymentForm({
   categories,
   accounts,
   onAdd,
+  onProblem,
 }: {
   categories: string[];
   accounts: string[];
   onAdd: (payment: NewRecurring) => Promise<boolean>;
+  onProblem: (text: string) => void;
 }) {
   const [fields, setFields] = useState({
     match_text: "",
@@ -165,7 +168,10 @@ function PaymentForm({
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cents = parseCents(fields.amount);
-    if (cents === null || cents === 0) return;
+    if (cents === null || cents === 0) {
+      onProblem("Escribe el importe en euros, como 12,40, mayor que cero.");
+      return;
+    }
     await onAdd({
       match_text: fields.match_text,
       display_name: fields.display_name || null,
