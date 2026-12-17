@@ -1,3 +1,4 @@
+import "./reconciliation.css";
 import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useRead, useWriting, type Written, write } from "../../api/service.ts";
@@ -47,37 +48,51 @@ export function ReconciliationScreen() {
   }
 
   return (
-    <section className="card" aria-busy={reconciliation.state === "reading"}>
-      <h1>Cuadre</h1>
-      <label className="entry">
-        Mes
-        <input
-          type="month"
-          value={reconciliation.state === "read" ? reconciliation.data.month : chosen}
-          onChange={(event) => {
-            // Another month blanks the screen until it is read; a change keeps it shown.
-            setReconciliation({ state: "reading" });
-            setChosen(event.currentTarget.value);
-          }}
-        />
-      </label>
-      <p role="status">{reconciliation.state === "failed" ? reconciliation.why : outcome}</p>
-      {reconciliation.state === "read" &&
-        reconciliation.data.accounts.map((account) => (
-          <AccountChecks
-            key={account.account}
-            account={account}
-            accounts={names}
-            busy={busy}
-            onChange={change}
+    <section aria-busy={reconciliation.state === "reading"}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Extractos bancarios</p>
+          <h1>Cuadre</h1>
+          <p className="lede">Comprueba que los movimientos y los extractos coinciden.</p>
+        </div>
+        <label>
+          Mes
+          <input
+            type="month"
+            value={reconciliation.state === "read" ? reconciliation.data.month : chosen}
+            onChange={(event) => {
+              // Another month blanks the screen until it is read; a change keeps it shown.
+              setReconciliation({ state: "reading" });
+              setChosen(event.currentTarget.value);
+            }}
           />
-        ))}
-      {reconciliation.state === "read" &&
-        reconciliation.data.cards.map((card) => <CardChecks key={card.card} card={card} />)}
-      {reconciliation.state === "read" &&
-        reconciliation.data.balance_equations.map((equation) => (
-          <BalanceEquationBlock key={equation.account} equation={equation} />
-        ))}
+        </label>
+      </div>
+      <p role="status">{reconciliation.state === "failed" ? reconciliation.why : outcome}</p>
+      {reconciliation.state === "read" && (
+        // The bank accounts on the left; the credit cards and the balances they explain on the right.
+        <div className="splitview">
+          <div>
+            {reconciliation.data.accounts.map((account) => (
+              <AccountChecks
+                key={account.account}
+                account={account}
+                accounts={names}
+                busy={busy}
+                onChange={change}
+              />
+            ))}
+          </div>
+          <div>
+            {reconciliation.data.cards.map((card) => (
+              <CardChecks key={card.card} card={card} />
+            ))}
+            {reconciliation.data.balance_equations.map((equation) => (
+              <BalanceEquationBlock key={equation.account} equation={equation} />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -100,14 +115,14 @@ function AccountChecks({
     ["Los extractos llegan al 5 del mes siguiente", account.uploads_reach_the_5th],
   ] as const;
   return (
-    <section className="account" aria-label={account.account}>
+    <section className="account card" aria-label={account.account}>
       <h2>{account.account}</h2>
       <p role="status">{account.squared ? "Cuadrado" : "Sin cuadrar"}</p>
       <ul className="rows" aria-label={`Comprobaciones de ${account.account}`}>
         {checks.map(([name, passes]) => (
           <li key={name}>
             <span>{name}</span>
-            <span className="amount">{passes ? "Sí" : "No"}</span>
+            <span className={passes ? "amount yes" : "amount"}>{passes ? "Sí" : "No"}</span>
           </li>
         ))}
       </ul>

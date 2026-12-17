@@ -1,0 +1,9 @@
+/* A category and what it spent, spaced like the board's budget lines. */
+.budget li {
+  padding: 22px 0;
+  font-size: 14px;
+}
+
+.budget .amount {
+  font-size: 15px;
+}

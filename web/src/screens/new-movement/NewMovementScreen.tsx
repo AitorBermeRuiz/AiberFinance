@@ -22,17 +22,28 @@ export function NewMovementScreen() {
   const reading = accounts.state === "reading" || categories.state === "reading";
 
   return (
-    <section className="card" aria-busy={failed === null && reading}>
-      <h1>Apuntar un movimiento</h1>
+    <section aria-busy={failed === null && reading}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Entrada manual</p>
+          <h1>Apuntar un movimiento</h1>
+          <p className="lede">
+            Anota una salida o una entrada. La categoría decide si queda pendiente.
+          </p>
+        </div>
+      </div>
       <p role="status">{failed ?? outcome}</p>
-      {accounts.state === "read" && categories.state === "read" && (
-        <EntryForm
-          // Inversiones only moves by transfers: nothing is typed into it.
-          accounts={accounts.data.accounts.filter((account) => account.kind !== "investments")}
-          categories={categories.data.categories}
-          onOutcome={setOutcome}
-        />
-      )}
+      {/* The form alone, as wide as the board's left column. */}
+      <div className="splitview">
+        {accounts.state === "read" && categories.state === "read" && (
+          <EntryForm
+            // Inversiones only moves by transfers: nothing is typed into it.
+            accounts={accounts.data.accounts.filter((account) => account.kind !== "investments")}
+            categories={categories.data.categories}
+            onOutcome={setOutcome}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -88,7 +99,7 @@ function EntryForm({
 
   const kind = fields.moneyOut ? "expense" : "income";
   return (
-    <form className="entry" onSubmit={enter}>
+    <form className="entry card fields" onSubmit={enter}>
       <label>
         Cuenta
         <select
@@ -161,7 +172,7 @@ function EntryForm({
             ))}
         </select>
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy}>
         Apuntar
       </button>
     </form>

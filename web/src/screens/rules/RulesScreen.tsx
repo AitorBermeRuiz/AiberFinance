@@ -1,3 +1,4 @@
+import "./rules.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
@@ -64,47 +65,68 @@ export function RulesScreen() {
   };
 
   return (
-    <section className="card" aria-busy={rules.state === "reading"}>
-      <h1>Reglas</h1>
-      <p role="status">{failed ?? outcome}</p>
-      {rules.state === "read" && rules.data.rules.length > 0 && (
-        <ul className="rows" aria-label="Reglas">
-          {rules.data.rules.map((rule) => (
-            <li key={rule.id}>
-              <span className="merchant wide">{rule.sentence}</span>
-              {/* A display name hides what the rule looks for in the merchant, or its contact. */}
-              {rule.display_name && (
-                <span className="muted wide">
-                  {rule.kind === "expense"
-                    ? `Busca «${rule.match_text}» en el comercio`
-                    : `Pagos de «${rule.match_text}»`}
-                </span>
-              )}
-              <div className="actions">
-                <button type="button" disabled={busy} onClick={() => setEditing(rule)}>
-                  Editar
-                </button>
-                <button type="button" disabled={busy} onClick={() => remove(rule)}>
-                  Borrar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {categories.state === "read" && (
-        <RuleForm
-          // A new form for each rule chosen, filled with it.
-          key={editing?.id ?? "new"}
-          rule={editing}
-          categories={categories.data.categories}
-          // Origen offers none until the assets arrive: every other rule needs none.
-          assets={assets.state === "read" ? assets.data.assets : []}
-          onSave={save}
-          onCancel={() => setEditing(null)}
-          onOutcome={setOutcome}
-        />
-      )}
+    <section aria-busy={rules.state === "reading"}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Clasificación</p>
+          <h1>Reglas</h1>
+          <p className="lede">Elige cómo clasificar los movimientos que se repiten.</p>
+        </div>
+      </div>
+      <div className="splitview">
+        <section className="card">
+          <h2>Reglas guardadas</h2>
+          <p role="status">{failed ?? outcome}</p>
+          {rules.state === "read" && rules.data.rules.length > 0 && (
+            <ul className="rows rules" aria-label="Reglas">
+              {rules.data.rules.map((rule) => (
+                <li key={rule.id}>
+                  <span className="merchant wide">{rule.sentence}</span>
+                  {/* A display name hides what the rule looks for in the merchant, or its contact. */}
+                  {rule.display_name && (
+                    <span className="muted wide">
+                      {rule.kind === "expense"
+                        ? `Busca «${rule.match_text}» en el comercio`
+                        : `Pagos de «${rule.match_text}»`}
+                    </span>
+                  )}
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={busy}
+                      onClick={() => setEditing(rule)}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="link muted"
+                      disabled={busy}
+                      onClick={() => remove(rule)}
+                    >
+                      Borrar
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {categories.state === "read" && (
+          <RuleForm
+            // A new form for each rule chosen, filled with it.
+            key={editing?.id ?? "new"}
+            rule={editing}
+            categories={categories.data.categories}
+            // Origen offers none until the assets arrive: every other rule needs none.
+            assets={assets.state === "read" ? assets.data.assets : []}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+            onOutcome={setOutcome}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -179,7 +201,7 @@ function RuleForm({
 
   return (
     <form
-      className="entry"
+      className="entry card"
       aria-label={rule === null ? "Nueva regla" : "Editar regla"}
       onSubmit={send}
     >
@@ -277,7 +299,7 @@ function RuleForm({
           onChange={(event) => set({ display_name: event.currentTarget.value })}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy}>
         {rule === null ? "Crear regla" : "Guardar cambios"}
       </button>
       {rule !== null && (
