@@ -305,6 +305,69 @@ class Changes(RuleBasedStateMachine):
     def change_a_rule(self, rule: int, changes: dict[str, Any]) -> Request:
         return {"rule_id": rule}, changes
 
+    @operation(
+        "POST",
+        "/api/accounts",
+        name=st.sampled_from(["Ahorro", "ahorro", "Efectivo"]),
+        bank=st.sampled_from([None, "ahorrobank", "openbank"]),
+        opening=st.integers(min_value=-5000, max_value=5000),
+    )
+    def add_an_account(self, name: str, bank: str | None, opening: int) -> Request:
+        return {}, {
+            "name": name,
+            "kind": "bank" if bank else "cash",
+            "bank": bank,
+            "start_date": "2026-11-01",
+            "opening_balance_cents": opening,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/accounts/{account_id}",
+        account=st.integers(min_value=1, max_value=6),
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "name": st.sampled_from(["Ahorro", "Efectivo", "Caja"]),
+                "start_date": st.sampled_from(["2026-10-01", "2026-11-04"]),
+                "opening_balance_cents": st.integers(min_value=-5000, max_value=5000),
+            },
+        ),
+    )
+    def change_an_account(self, account: int, changes: dict[str, Any]) -> Request:
+        return {"account_id": account}, changes
+
+    @operation(
+        "POST",
+        "/api/cards",
+        account=st.integers(min_value=1, max_value=6),
+        digits=st.sampled_from([None, "4821", "0001", "12"]),
+    )
+    def add_a_card(self, account: int, digits: str | None) -> Request:
+        return {}, {
+            "account_id": account,
+            "kind": "credit",
+            "name": "Segunda tarjeta",
+            "last4": digits,
+            "start_date": "2026-11-01",
+            "opening_cents": 8647,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/cards/{card_id}",
+        card=st.integers(min_value=1, max_value=7),
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "name": st.sampled_from(["Una", "Otra"]),
+                "opening_cents": st.integers(min_value=0, max_value=5000),
+            },
+        ),
+    )
+    def change_a_card(self, card: int, changes: dict[str, Any]) -> Request:
+        return {"card_id": card}, changes
+
     @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
     def delete_a_rule(self, rule: int) -> Request:
         return {"rule_id": rule}, None

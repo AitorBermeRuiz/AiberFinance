@@ -9,6 +9,10 @@ from importlib.resources import files
 
 from aiberfinance.store.changes import UNDOABLE_TABLES
 
+# Tables that may point at an undoable one without being undoable: they only keep it in use,
+# and undoing the creation of an account or card that anything points at is refused.
+KEEPS_IN_USE = {"advance_notice": {"account"}}
+
 
 def test_every_table_that_points_at_an_undoable_table_is_undoable_too() -> None:
     schema = files("aiberfinance").joinpath("schema.sql").read_text("utf-8")
@@ -30,4 +34,8 @@ def test_every_table_that_points_at_an_undoable_table_is_undoable_too() -> None:
         }
 
     assert tables >= UNDOABLE_TABLES
-    assert {table: undoable for table, undoable in pointing.items() if undoable} == {}
+    assert {
+        table: undoable - KEEPS_IN_USE.get(table, set())
+        for table, undoable in pointing.items()
+        if undoable - KEEPS_IN_USE.get(table, set())
+    } == {}
