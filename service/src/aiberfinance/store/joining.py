@@ -7,11 +7,15 @@ from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
-from aiberfinance.store.removals import Redirect, remove_movement
+from aiberfinance.store.removals import (
+    Redirect,
+    pairs_a_real_movement,
+    remove_movement,
+)
 from aiberfinance.store.statements import _first_of_each, _refresh
 
 type NotJoined = Literal[
-    "no_movement", "no_line", "has_line", "line_taken", "mismatch", "amount"
+    "no_movement", "no_line", "has_line", "line_taken", "paired", "mismatch", "amount"
 ]
 
 
@@ -41,7 +45,7 @@ class JoiningStore(StoreBase):
         """Join the movement with the line as an upload would (_refresh), and delete
         the movement the line brought, if it did, in one undoable change. line: as
         import_statement takes them, with its id. Refused when the movement has a
-        line, the line has another movement, they differ in account or direction, or
+        line, the line has another movement or a transfer with another bank's, they differ in account or direction, or
         in amount for a movement whose amount cannot be corrected: a transfer side or
         one in parts."""
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
@@ -67,6 +71,10 @@ class JoiningStore(StoreBase):
             # Only the movement the line brought gives way to the owner's choice.
             if stored["movement_id"] is not None and stored["source"] != "statement":
                 return "line_taken"
+            if stored["movement_id"] is not None and pairs_a_real_movement(
+                connection, stored["movement_id"]
+            ):
+                return "paired"
             if stored["account_id"] != movement["account_id"] or (
                 (stored["amount_cents"] < 0) != (movement["amount_cents"] < 0)
             ):

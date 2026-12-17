@@ -138,6 +138,81 @@ def test_undoing_the_upload_gives_the_other_banks_movement_back_as_it_was(
     assert movement(api, arrived) == before
 
 
+def paired_line(api: TestClient) -> tuple[int, int, int]:
+    """A line naming the owner paired with the other bank's movement: that movement, a
+    hand entry of the same amount without a line, and the line's id, which the hand
+    entry is offered to join."""
+    (arrived,) = caixabank(api, (date(2026, 11, 5), "Ingreso", "Ahorro", 141.5, 50.0))[
+        "movements_created"
+    ]
+    openbank(api, sent_to_myself("-141,50"))
+    entered = api.post(
+        "/api/movements",
+        json={"account": "Openbank", "amount_cents": -14150, "date": "2026-11-05"},
+    ).json()["id"]
+    (account,) = [
+        a
+        for a in api.get("/api/reconciliation", params={"month": "2026-11"}).json()[
+            "accounts"
+        ]
+        if a["account"] == "Openbank"
+    ]
+    (unmatched,) = [m for m in account["movements_without_line"] if m["id"] == entered]
+    return arrived, entered, unmatched["lines_to_join"][0]["id"]
+
+
+def test_joining_by_hand_a_line_paired_with_the_other_banks_movement_is_refused(
+    api: TestClient,
+) -> None:
+    arrived, entered, line = paired_line(api)
+    before = movement(api, arrived)
+
+    answer = api.post(f"/api/movements/{entered}/join", json={"line_id": line})
+
+    assert answer.status_code == 409
+    assert "otro banco" in answer.json()["detail"]
+    assert movement(api, arrived) == before
+
+
+def test_marking_a_line_paired_with_the_other_banks_movement_is_refused(
+    api: TestClient,
+) -> None:
+    arrived, _, line = paired_line(api)
+    before = movement(api, arrived)
+
+    answer = api.put(f"/api/statement-lines/{line}/kind", json={"kind": "settlement"})
+
+    assert answer.status_code == 409
+    assert "otro banco" in answer.json()["detail"]
+    assert movement(api, arrived) == before
+
+
+def test_marking_a_line_whose_transfer_has_a_created_side_deletes_both_sides(
+    api: TestClient,
+) -> None:
+    (created,) = openbank(api, sent_to_myself("-141,50"))["movements_created"]
+    side = movement(api, created)["transfer"]["pair_id"]
+    entered = api.post(
+        "/api/movements",
+        json={"account": "Openbank", "amount_cents": -14150, "date": "2026-11-05"},
+    ).json()["id"]
+    (account,) = [
+        a
+        for a in api.get("/api/reconciliation", params={"month": "2026-11"}).json()[
+            "accounts"
+        ]
+        if a["account"] == "Openbank"
+    ]
+    (unmatched,) = [m for m in account["movements_without_line"] if m["id"] == entered]
+    line = unmatched["lines_to_join"][0]["id"]
+
+    answer = api.put(f"/api/statement-lines/{line}/kind", json={"kind": "settlement"})
+
+    assert answer.status_code == 200
+    assert api.get(f"/api/movements/{created}").status_code == 404
+    assert api.get(f"/api/movements/{side}").status_code == 404
+
+
 def test_a_line_naming_the_owner_separated_from_a_wrong_join_is_a_transfer(
     api: TestClient,
 ) -> None:

@@ -170,6 +170,7 @@ def on_claim(ai: AI | None) -> Claims:
 
 
 def on_removal(ai: AI | None) -> Redirect:
+    # shortcut: AI asked under the write lock: a notice captured meanwhile can be refused.
     return partial(redirect_refunds, propose=partial(propose_again, ai=ai))
 
 
