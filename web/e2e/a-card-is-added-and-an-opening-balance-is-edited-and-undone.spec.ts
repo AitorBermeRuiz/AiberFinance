@@ -36,7 +36,7 @@ test("a card is added without its digits showing, and an edited opening balance 
   const account = `Cuenta ${testInfo.project.name}`;
   const adding = page.getByRole("form", { name: "Nueva cuenta" });
   await adding.getByLabel("Nombre de la cuenta").fill(account);
-  await adding.getByLabel("Tipo de cuenta").selectOption("cash");
+  await adding.getByLabel("Tipo de cuenta").selectOption("bank");
   await adding.getByLabel("Empieza el").fill("2026-11-01");
   await adding.getByLabel("Saldo inicial").fill("10,00");
   await adding.getByRole("button", { name: "Añadir cuenta" }).click();

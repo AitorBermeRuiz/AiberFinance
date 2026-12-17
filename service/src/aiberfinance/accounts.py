@@ -165,6 +165,10 @@ def _save_account(
         raise NoSuchAccount("Esa cuenta no existe.")
     if outcome == "name_taken":
         raise CannotSave("Ya hay una cuenta con ese nombre.")
+    if outcome == "kind_taken":
+        raise CannotSave(
+            "Solo puede haber una cuenta de efectivo y una de inversiones."
+        )
     if outcome == "bank_taken":
         raise CannotSave("Ya hay una cuenta de ese banco.")
     return Change(change_id=outcome, summary=summary)

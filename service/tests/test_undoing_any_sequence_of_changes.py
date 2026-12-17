@@ -315,7 +315,7 @@ class Changes(RuleBasedStateMachine):
     def add_an_account(self, name: str, bank: str | None, opening: int) -> Request:
         return {}, {
             "name": name,
-            "kind": "bank" if bank else "cash",
+            "kind": "bank",
             "bank": bank,
             "start_date": "2026-11-01",
             "opening_balance_cents": opening,

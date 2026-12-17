@@ -98,7 +98,7 @@ def test_an_account_that_a_movement_uses_cannot_have_its_creation_undone(
 ) -> None:
     added = api.post(
         "/api/accounts",
-        json={"name": "Ahorro", "kind": "cash", "start_date": "2026-11-01"},
+        json={"name": "Ahorro", "kind": "bank", "start_date": "2026-11-01"},
     ).json()
     api.post(
         "/api/movements",
@@ -138,6 +138,18 @@ def test_a_name_or_a_bank_another_account_has_is_refused(api: TestClient) -> Non
 
     assert [taken_name.status_code, taken_bank.status_code] == [409, 409]
     assert taken_name.json() == {"detail": "Ya hay una cuenta con ese nombre."}
+
+
+def test_a_second_cash_or_investments_account_is_refused(api: TestClient) -> None:
+    for kind in ("cash", "investments"):
+        added = api.post(
+            "/api/accounts",
+            json={"name": f"Otra {kind}", "kind": kind, "start_date": "2026-11-01"},
+        )
+
+        assert added.status_code == 409
+    changed = api.patch("/api/accounts/1", json={"kind": "cash", "bank": None})
+    assert changed.status_code == 409
 
 
 def test_an_account_that_does_not_exist_is_a_404(api: TestClient) -> None:

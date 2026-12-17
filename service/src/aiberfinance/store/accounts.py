@@ -54,10 +54,11 @@ class AccountsStore(StoreBase):
         *,
         summary: str,
         changed_at: datetime,
-    ) -> int | Literal["no_account", "name_taken", "bank_taken"]:
+    ) -> int | Literal["no_account", "name_taken", "bank_taken", "kind_taken"]:
         """Create an account (None) or replace the fields of account_id (name, kind,
         bank, start_date, opening_balance_cents), and log the change for undo; its
-        change id. Refused when another account has the name, in any case, or the bank."""
+        change id. Refused when another account has the name, in any case, or the bank, or is
+        the cash or the investments account: the system has one of each."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -67,10 +68,14 @@ class AccountsStore(StoreBase):
             if account_id is not None and row is None:
                 return "no_account"
             others = connection.execute(
-                "SELECT name, bank FROM account WHERE id IS NOT ?", (account_id,)
+                "SELECT name, bank, kind FROM account WHERE id IS NOT ?", (account_id,)
             ).fetchall()
             if any(o["name"].casefold() == fields["name"].casefold() for o in others):
                 return "name_taken"
+            if fields["kind"] != "bank" and any(
+                o["kind"] == fields["kind"] for o in others
+            ):
+                return "kind_taken"
             if fields["bank"] is not None and any(
                 o["bank"] == fields["bank"] for o in others
             ):
