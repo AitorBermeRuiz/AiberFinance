@@ -100,6 +100,7 @@ def test_an_expense_marked_monthly_arrived_this_month_and_is_expected_the_next(
         "flat": False,
         "status": "arrived",
         "arrival_day": 3,
+        "previous_amount_cents": None,
     }
     (expected,) = recurring(api, "2026-12")["payments"]
     assert (expected["status"], expected["day"], expected["arrival_day"]) == (
@@ -338,3 +339,99 @@ def test_an_expense_without_its_split_is_no_charge_and_has_no_mark(
     assert api.get(f"/api/movements/{charge}").json()["recurring"] is False
     (payment,) = recurring(api, "2026-11")["payments"]
     assert payment["status"] == "expected"
+
+
+def test_a_changed_amount_shows_the_previous_one_and_the_next_month_follows_it(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, amount_cents=2990)
+
+    purchase(capture, "04/11", "GIMNASIO EJEMPLO CIUDAD ES", "31,45")
+
+    (payment,) = recurring(api, "2026-11")["payments"]
+    assert (payment["amount_cents"], payment["previous_amount_cents"]) == (3145, 2990)
+    (next_month,) = recurring(api, "2026-12")["payments"]
+    assert (next_month["amount_cents"], next_month["previous_amount_cents"]) == (
+        3145,
+        None,
+    )
+
+
+def test_an_unchanged_amount_has_no_previous_one(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, amount_cents=3500)
+
+    purchase(capture, "04/11", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+
+    (payment,) = recurring(api, "2026-11")["payments"]
+    assert payment["previous_amount_cents"] is None
+
+
+def test_a_charge_of_another_amount_does_not_fulfil_an_exact_amount_rule(
+    api: TestClient, capture: Capture
+) -> None:
+    api.post(
+        "/api/rules",
+        json={"match_text": "SUSCRIPCION", "category": "Ocio", "amount_cents": 2990},
+    )
+    mark(api, purchase(capture, "03/10", "SUSCRIPCION EJEMPLO ES", "29,90"))
+
+    changed = purchase(capture, "04/11", "SUSCRIPCION EJEMPLO ES", "31,45")
+
+    movement = api.get(f"/api/movements/{changed}").json()
+    assert movement["status"] == "pending"
+    (payment,) = recurring(api, "2026-11")["payments"]
+    assert (payment["status"], payment["amount_cents"]) == ("expected", 2990)
+
+
+def test_a_charge_just_before_a_month_boundary_fulfils_the_month_it_was_due_in(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, day=1)
+
+    charge = purchase(capture, "29/10", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+
+    (november,) = recurring(api, "2026-11")["payments"]
+    assert (november["status"], november["arrival_day"]) == ("arrived", 29)
+    assert api.get(f"/api/movements/{charge}").json()["date"] == "2026-10-29"
+    assert recurring(api, "2026-12")["payments"][0]["status"] == "expected"
+
+
+def test_a_charge_far_from_the_due_day_fulfils_only_its_own_month(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, day=1)
+
+    purchase(capture, "20/10", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+
+    (november,) = recurring(api, "2026-11")["payments"]
+    assert november["status"] == "expected"
+
+
+def test_a_second_charge_in_a_month_leaves_the_row_describing_the_first(
+    api: TestClient, capture: Capture
+) -> None:
+    add(api, day=1, account="Openbank")
+    purchase(capture, "03/11", "GIMNASIO EJEMPLO CIUDAD ES", "35,00")
+
+    purchase(capture, "04/11", "GIMNASIO EJEMPLO CIUDAD ES", "42,00")
+
+    body = recurring(api, "2026-11")
+    (payment,) = body["payments"]
+    assert (payment["arrival_day"], payment["day"], payment["amount_cents"]) == (
+        3,
+        3,
+        3500,
+    )
+    assert payment["previous_amount_cents"] is None
+    assert body["totals"]["personal_cents"] == 3500
+
+
+def test_a_yearly_payment_is_expected_from_the_first_of_its_month(
+    api: TestClient,
+) -> None:
+    add(api, frequency="yearly", month=12, amount_cents=9000, day=20)
+
+    assert recurring(api, "2026-11")["yearly"][0]["status"] is None
+    assert recurring(api, "2026-12")["yearly"][0]["status"] == "expected"
