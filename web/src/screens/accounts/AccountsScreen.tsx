@@ -23,13 +23,13 @@ export function AccountsScreen() {
   const busy = useWriting();
 
   // Whether the service made the change. Read again after refused ones too.
-  async function change(sent: Promise<Written<Change> | null>) {
+  async function change(sent: Promise<Written<Change> | null>, undoable = true) {
     const answer = await sent;
     if (answer === null) return false;
     const made = "made" in answer;
     setOutcome(
       made
-        ? { text: answer.made.summary, undo: answer.made.change_id }
+        ? { text: answer.made.summary, undo: undoable ? answer.made.change_id : undefined }
         : { text: answer.refused, undo: undefined },
     );
     await whileReadAgain(readAccounts());
@@ -59,7 +59,11 @@ export function AccountsScreen() {
     return made;
   };
   const undo = async (id: number) => {
-    await change(write("POST", `/api/changes/${id}/undo`, "No se ha podido deshacer el cambio."));
+    // An undo cannot be undone: the owner redoes the change instead.
+    await change(
+      write("POST", `/api/changes/${id}/undo`, "No se ha podido deshacer el cambio."),
+      false,
+    );
     setEditingAccount(null);
     setEditingCard(null);
   };

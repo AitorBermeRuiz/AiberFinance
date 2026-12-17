@@ -82,9 +82,9 @@ class AccountsStore(StoreBase):
                 return "no_account"
             before = dict(row) if row else {}
             fields = {**before, **changes}
-            if row is not None and "kind" in changes and "bank" not in changes:
-                if changes["kind"] != "bank":  # a bank belongs to bank accounts only
-                    fields["bank"] = None
+            # A bank belongs to bank accounts only.
+            if row and changes.get("kind", "bank") != "bank" and "bank" not in changes:
+                fields["bank"] = None
             if (
                 row is not None
                 and row["kind"] != "bank"
