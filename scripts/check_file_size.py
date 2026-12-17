@@ -2,13 +2,18 @@
 
 Tokens are estimated as bytes divided by four. Only the staged content of added, copied,
 modified or renamed files is measured: what is checked is what the commit would hold.
-Docs, tests, lock files, generated code and binaries are not hand-written source and
-are skipped.
+Docs, tests, SQL, lock files, generated code and binaries are not hand-written source
+and are skipped.
+
+    check_file_size.py              the staged files (pre-commit)
+    check_file_size.py --worktree   the files changed or new in the working tree (make fix)
 """
 
 import subprocess
 import sys
+from collections.abc import Callable
 from fnmatch import fnmatch
+from pathlib import Path
 
 MAX_TOKENS = 5_000
 BYTES_PER_TOKEN = 4
@@ -16,6 +21,7 @@ BYTES_PER_TOKEN = 4
 # Matched against the whole repo-relative path; `*` also crosses folders.
 EXEMPT = (
     "*.md",  # docs
+    "*.sql",  # the schema and its rows: data, split only to fit a limit
     "service/tests/*",
     "scripts/test_*.py",
     "web/e2e/*",
@@ -42,13 +48,27 @@ def staged_paths() -> list[str]:
     return [path for path in output.decode().split("\0") if path]
 
 
-def oversized(paths: list[str]) -> list[tuple[str, int]]:
-    """Each staged source file over the limit, with its staged size in bytes."""
+def worktree_paths() -> list[str]:
+    """The files the working tree adds or changes against HEAD, staged or not, and the
+    new ones git does not ignore."""
+    changed = git("diff", "HEAD", "--name-only", "--diff-filter=ACMR", "-z")
+    new = git("ls-files", "--others", "--exclude-standard", "-z")
+    return [path for path in (changed + new).decode().split("\0") if path]
+
+
+def staged_content(path: str) -> bytes:
+    return git("cat-file", "blob", f":{path}")
+
+
+def oversized(
+    paths: list[str], content_of: Callable[[str], bytes] = staged_content
+) -> list[tuple[str, int]]:
+    """Each source file over the limit, with its size in bytes."""
     found = []
     for path in paths:
         if any(fnmatch(path, pattern) for pattern in EXEMPT):
             continue
-        content = git("cat-file", "blob", f":{path}")
+        content = content_of(path)
         # A NUL byte near the start marks a binary file, as git itself tells them apart.
         is_binary = b"\0" in content[:8192]
         if not is_binary and len(content) // BYTES_PER_TOKEN > MAX_TOKENS:
@@ -56,14 +76,16 @@ def oversized(paths: list[str]) -> list[tuple[str, int]]:
     return found
 
 
-def main() -> int:
-    found = oversized(staged_paths())
+def main(arguments: list[str]) -> int:
+    if arguments == ["--worktree"]:
+        found = oversized(worktree_paths(), lambda path: Path(path).read_bytes())
+        which = "files in the working tree"
+    else:
+        found = oversized(staged_paths())
+        which = "pre-commit: staged files"
     if not found:
         return 0
-    print(
-        f"pre-commit: staged files over the {MAX_TOKENS:,}-token limit:\n",
-        file=sys.stderr,
-    )
+    print(f"{which} over the {MAX_TOKENS:,}-token limit:\n", file=sys.stderr)
     for path, size in found:
         tokens = size // BYTES_PER_TOKEN
         print(f"  {path}: {size:,} bytes, ~{tokens:,} tokens", file=sys.stderr)
@@ -72,4 +94,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

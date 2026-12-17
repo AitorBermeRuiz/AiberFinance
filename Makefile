@@ -10,6 +10,7 @@ WEB = npm --prefix web run
 PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning \
   -W ignore::EncodingWarning:schemathesis.config._validator
 WEB_DEPS = web/node_modules/.package-lock.json
+SCRIPTS = uv run --quiet --locked --project service python scripts
 
 # The web's API types are generated from the service's OpenAPI document. The store path is
 # never opened: the document needs no running service.
@@ -63,10 +64,14 @@ private-check:
 
 # Repairs what the checks only report and a tool can mend: formatting and the linters' safe
 # fixes. ruff exits zero here so the web is fixed too; `make check` reports what is left.
+# Then it runs what the pre-commit hook would refuse over the working tree, so an oversized
+# file or a value from a private sample shows now and not at the commit.
 fix: $(WEB_DEPS)
 	$(SERVICE) ruff check --fix --exit-zero . ../scripts
 	$(SERVICE) ruff format . ../scripts
 	$(WEB) fix
+	$(SCRIPTS)/check_file_size.py --worktree
+	$(SCRIPTS)/check_private_values.py --worktree
 
 # Service and web together on the demo store (demo.db, git-ignored), generated anew on every
 # start so its purchases always end yesterday; Ctrl+C stops both.
