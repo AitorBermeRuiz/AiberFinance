@@ -86,7 +86,9 @@ def read_budget(store: Store, month: str) -> Budget:
             net_to_review_cents=review.get(c["category"], (0, 0))[0],
             expected_cents=expected.get(c["category"], 0),
             expected_passes_cap=(cap := caps.get(c["category"])) is not None
-            and c["spent_cents"] <= cap < c["spent_cents"] + expected.get(c["category"], 0),
+            and c["spent_cents"]
+            <= cap
+            < c["spent_cents"] + expected.get(c["category"], 0),
             pending_count=review.get(c["category"], (0, 0))[1],
             year_to_date_spent_cents=year_spent[c["category"]],
             year_to_date_cap_cents=sum(m.get(c["category"], 0) for m in year_caps),
@@ -108,7 +110,9 @@ def read_budget(store: Store, month: str) -> Budget:
             expected_cents=total_expected,
             total_with_expected_cents=spent + total_expected,
             surplus_cents=surplus if surplus > 0 else None,
-            expected_overage_cents=-surplus if spent <= budgeted and surplus < 0 else None,
+            expected_overage_cents=-surplus
+            if spent <= budgeted and surplus < 0
+            else None,
             squared=is_squared(reconciliation),
         ),
     )
