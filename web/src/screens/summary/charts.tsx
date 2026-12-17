@@ -67,27 +67,30 @@ export function Figures({
   );
 }
 
-/** Grid lines with their labels, from 0 at `bottom` up to three steps at `top`. */
+/** Grid lines with their labels: `below` steps under 0 at `bottom`, three steps over it at
+ * `top`. */
 function Grid({
   step,
+  below = 0,
   left,
   right,
   bottom,
   top,
 }: {
   step: number;
+  below?: number;
   left: number;
   right: number;
   bottom: number;
   top: number;
 }) {
-  return [0, 1, 2, 3].map((n) => {
-    const y = bottom - (n * (bottom - top)) / 3;
+  return Array.from({ length: below + 4 }, (_, n) => {
+    const y = bottom - (n * (bottom - top)) / (below + 3);
     return (
       <g key={n}>
         <line className="gridline" x1={left} x2={right} y1={y} y2={y} />
         <text x={left - 9} y={y + 4} textAnchor="end">
-          {axis(n * step)}
+          {axis((n - below) * step)}
         </text>
       </g>
     );
@@ -136,9 +139,12 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
               width={right - x(last.date)}
               height={bottom - top}
             />
-            <text x={(x(last.date) + right) / 2} y={(top + bottom) / 2} textAnchor="middle">
-              Mes por completar
-            </text>
+            {/* Only where it fits, even at the phone's larger text: not in the month's last days. */}
+            {right - x(last.date) >= 240 && (
+              <text x={(x(last.date) + right) / 2} y={(top + bottom) / 2} textAnchor="middle">
+                Mes por completar
+              </text>
+            )}
           </>
         )}
         <polyline className="line" points={points} />
@@ -162,11 +168,19 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
 
 /** Income and expenses of each month of the year, side by side. */
 export function YearBars({ summary }: { summary: Summary }) {
-  const step = gridStep(
-    Math.max(...summary.year.flatMap((m) => [m.income_cents, m.expenses_cents])),
-  );
+  const figures = summary.year.flatMap((m) => [m.income_cents, m.expenses_cents]);
+  // Income is below zero in a month whose flat lost more than the rest brought in (ADR 0006):
+  // its bar goes down from zero, with as many grid steps under zero as it needs.
+  const lowest = Math.min(0, ...figures);
+  const step = gridStep(Math.max(...figures, -lowest));
+  const below = Math.ceil(-lowest / step);
   const [left, right, bottom, top] = [90, 830, 210, 20];
-  const height = (cents: number) => (Math.max(cents, 0) * (bottom - top)) / (3 * step);
+  const unit = (bottom - top) / ((below + 3) * step);
+  const zero = bottom - below * step * unit;
+  const bar = (cents: number) => ({
+    y: cents > 0 ? zero - cents * unit : zero,
+    height: Math.abs(cents) * unit,
+  });
   const slot = (right - left) / 12;
   return (
     <>
@@ -187,27 +201,13 @@ export function YearBars({ summary }: { summary: Summary }) {
           role="img"
           aria-label={`Ingresos y gastos de cada mes de ${summary.month.slice(0, 4)}. Las cifras están en la tabla.`}
         >
-          <Grid step={step} left={left} right={right} bottom={bottom} top={top} />
+          <Grid step={step} below={below} left={left} right={right} bottom={bottom} top={top} />
           {summary.year.map((m, i) => {
             const x = left + i * slot + 17;
             return (
               <g key={m.month}>
-                <rect
-                  className="income"
-                  x={x}
-                  y={bottom - height(m.income_cents)}
-                  width={13}
-                  height={height(m.income_cents)}
-                  rx={3}
-                />
-                <rect
-                  className="expense"
-                  x={x + 17}
-                  y={bottom - height(m.expenses_cents)}
-                  width={13}
-                  height={height(m.expenses_cents)}
-                  rx={3}
-                />
+                <rect className="income" x={x} {...bar(m.income_cents)} width={13} rx={3} />
+                <rect className="expense" x={x + 17} {...bar(m.expenses_cents)} width={13} rx={3} />
                 <text x={x + 15} y={235} textAnchor="middle">
                   {monthLabel(m)}
                 </text>

@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { capturePurchase } from "./service.ts";
 
 test("the app opens on the summary, which shows the month, its categories, its days and its year with their figures", async ({
   page,
+  request,
 }, testInfo) => {
+  // A purchase of its own, so the month has spending whatever the day.
+  await capturePurchase(request, `RESUMEN ${testInfo.project.name.toUpperCase()} ES`, "9,35");
   await page.goto("/");
 
   const screens = page.getByRole("navigation", { name: "Pantallas" });
@@ -43,4 +47,33 @@ test("the app opens on the summary, which shows the month, its categories, its d
   await expect(thisMonth).toContainText(spent ?? "missing");
 
   await page.screenshot({ path: screenshot(testInfo, "summary"), fullPage: true });
+});
+
+test("a month with nothing spent yet says so, and a month whose flat lost money shows its income below zero", async ({
+  page,
+}, testInfo) => {
+  // A made-up summary: the 1st of a month, and a month before it whose flat cost more than it
+  // brought in.
+  await page.route("/api/summary", (route) =>
+    route.fulfill({
+      json: {
+        month: "2026-03",
+        categories: [],
+        days: [{ date: "2026-03-01", spent_cents: 0 }],
+        year: [
+          { month: "2026-01", expenses_cents: 91_235, income_cents: 143_210, partial: false },
+          { month: "2026-02", expenses_cents: 87_640, income_cents: -18_530, partial: false },
+          { month: "2026-03", expenses_cents: 0, income_cents: 0, partial: true },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+
+  const categories = page.getByRole("region", { name: "Gasto por categoría" });
+  await expect(categories).toContainText("Aún no hay gastos este mes.");
+  const year = page.getByRole("region", { name: "Ingresos y gastos, mes a mes" });
+  await year.getByText("Ver cifras").click();
+  await expect(year.getByRole("row", { name: /Feb/ })).toContainText("-185,30");
+  await page.screenshot({ path: screenshot(testInfo, "summary-empty-month"), fullPage: true });
 });

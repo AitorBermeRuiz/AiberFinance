@@ -10,8 +10,13 @@ type Totals = components["schemas"]["MonthSummary"];
 const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
 const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
-// The four largest categories keep a colour each; the rest share the last one.
-const COLOURS = ["var(--accent)", "var(--transport)", "var(--leisure)", "var(--health)"];
+// Each category keeps one colour in every chart (tokens.css); the rest are added up in --ink.
+const COLOURS = new Map([
+  ["Alimentación", "var(--accent)"],
+  ["Transporte", "var(--transport)"],
+  ["Ocio", "var(--leisure)"],
+  ["Salud", "var(--health)"],
+]);
 const REST = "var(--ink)";
 
 /** The start screen: this month in detail, and the year it belongs to. */
@@ -125,11 +130,13 @@ function Categories({ summary }: { summary: Summary }) {
     .filter((c) => c.spent_cents > 0)
     .sort((a, b) => b.spent_cents - a.spent_cents);
   const total = spent.reduce((sum, c) => sum + c.spent_cents, 0);
-  const rest = spent.slice(COLOURS.length);
+  if (spent.length === 0) return <p className="muted">Aún no hay gastos este mes.</p>;
+  const rest = spent.filter((c) => !COLOURS.has(c.category));
   const slices = [
-    ...spent
-      .slice(0, COLOURS.length)
-      .map((c, i) => ({ name: c.category, cents: c.spent_cents, colour: COLOURS[i] ?? REST })),
+    ...spent.flatMap((c) => {
+      const colour = COLOURS.get(c.category);
+      return colour ? [{ name: c.category, cents: c.spent_cents, colour }] : [];
+    }),
     // One category left keeps its name; more are added up into one slice.
     ...(rest.length > 0
       ? [
