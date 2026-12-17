@@ -38,6 +38,22 @@ def only_the_hash_conflicts(text: str) -> bool:
     return found
 
 
+def our_side_of_each_conflict(text: str) -> str:
+    """The file as git merged it, with each conflict replaced by this branch's side: the
+    lines git merged around the conflicts, from both sides, stay."""
+    kept, side = [], "merged"
+    for line in text.splitlines(keepends=True):
+        if line.startswith("<<<<<<< "):
+            side = "ours"
+        elif line.startswith("||||||| ") or line.rstrip("\n") == "=======":
+            side = "theirs"  # the base section, if any, then theirs: both dropped
+        elif line.startswith(">>>>>>> "):
+            side = "merged"
+        elif side != "theirs":
+            kept.append(line)
+    return "".join(kept)
+
+
 def git(*arguments: str) -> str:
     return subprocess.run(
         ["git", *arguments], check=True, capture_output=True, encoding="utf-8"
@@ -62,19 +78,23 @@ def main() -> int:
             )
             return 1
         git("fetch", "-q", "origin", "main")
-        subprocess.run(
+        merged = subprocess.run(
             ["git", "merge", "--no-commit", "--no-ff", "-q", "origin/main"],
             check=False,
         )
         if not merge_head.exists():
-            return 0  # already up to date: git said so
+            # Up to date (0), or git refused to start, as over an untracked file it would
+            # overwrite: it said why.
+            return merged.returncode
     for path in conflicted():
         if path == API_TYPES:
             git("checkout", "--theirs", path)  # generated again below
         elif path == STORE_BASE and only_the_hash_conflicts(
-            Path(path).read_text("utf-8")
+            text := Path(path).read_text("utf-8")
         ):
-            git("checkout", "--ours", path)  # recorded again below
+            Path(path).write_text(
+                our_side_of_each_conflict(text), "utf-8"
+            )  # recorded again below
         else:
             continue
         git("add", path)
