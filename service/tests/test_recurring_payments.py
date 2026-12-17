@@ -1,83 +1,17 @@
 """Recurring payments: marked from an expense or added by hand, expected month by month."""
 
 import sqlite3
-from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
 
-import httpx2
 import pytest
-from conftest import CAPTURE_TOKEN, CARD_PURCHASE, DEMO_STARTUP_DATA, Clock, FakeAI
+from conftest import Capture, add, mark, purchase, recurring
 from fastapi.testclient import TestClient
-
-from aiberfinance.api import create_app
-
-Capture = Callable[..., httpx2.Response]
-# The tests' day is 5 November 2026; CARD_PURCHASE is 12,40 EUR on the 3rd.
-MERCHANT = "SUPERMERCADO EJEMPLO ES"
 
 
 @pytest.fixture
-def api(
-    store_path: Path, tmp_path: Path, ai: FakeAI, clock: Clock
-) -> Iterator[TestClient]:
-    """The demo service with the flat's expense category, Piso."""
-    startup = tmp_path / "startup.sql"
-    startup.write_text(
-        DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso Ejemplo'));",
-        encoding="utf-8",
-    )
-    app = create_app(
-        store_path,
-        capture_token=CAPTURE_TOKEN,
-        startup_data=startup,
-        now=lambda: clock.now,
-        ai=ai,
-    )
-    with TestClient(app) as client:
-        yield client
-
-
-def purchase(capture: Capture, day: str, merchant: str, amount: str) -> int:
-    notice = (
-        CARD_PURCHASE.replace("03/11", day)
-        .replace(MERCHANT, merchant)
-        .replace("12,40", amount)
-    )
-    return int(capture(notice).json()["movement_id"])
-
-
-def mark(api: TestClient, movement_id: int, frequency: str = "monthly") -> Any:
-    answer = api.post(
-        f"/api/movements/{movement_id}/recurring", json={"frequency": frequency}
-    )
-    assert answer.status_code == 200, answer.text
-    return answer.json()
-
-
-def add(api: TestClient, **fields: Any) -> Any:
-    body = {
-        "match_text": "GIMNASIO EJEMPLO",
-        "display_name": "Gimnasio",
-        "amount_cents": 3500,
-        "frequency": "monthly",
-        "day": 10,
-        "category": "Ocio",
-        "account": "Openbank",
-    } | fields
-    answer = api.post("/api/recurring", json=body)
-    assert answer.status_code == 200, answer.text
-    return answer.json()
-
-
-def recurring(api: TestClient, month: str) -> dict[str, Any]:
-    answer = api.get("/api/recurring", params={"month": month})
-    assert answer.status_code == 200, answer.text
-    body: dict[str, Any] = answer.json()
-    return body
+def startup_data(flat_startup_data: Path) -> Path:
+    """These tests' service has the flat's expense category, Piso."""
+    return flat_startup_data
 
 
 def test_an_expense_marked_monthly_arrived_this_month_and_is_expected_the_next(
