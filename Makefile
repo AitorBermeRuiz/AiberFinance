@@ -18,7 +18,7 @@ OPENAPI = $(SERVICE) python -c 'import json, pathlib; from aiberfinance.api impo
 API_TYPES = web/src/api/schema.ts
 GENERATE_API_TYPES = $(OPENAPI) | web/node_modules/.bin/openapi-typescript
 
-.PHONY: check service-check web-check contract-check e2e api-types dev fix schema-hash merge-main
+.PHONY: check service-check web-check contract-check e2e api-types dev fix hunt schema-hash merge-main
 
 check: hooks hooks-check service-check web-check contract-check e2e
 
@@ -43,6 +43,11 @@ contract-check: $(WEB_DEPS)
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
+
+# The undo property test with 2,000 sequences instead of the few every run tries: 3 to 5
+# minutes. Run it after changing what a change records or undoes.
+hunt:
+	HYPOTHESIS_PROFILE=hunt $(PYTEST) tests/test_undoing_any_sequence_of_changes.py
 
 # The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
 # so no clone that has been checked commits without them. The path
