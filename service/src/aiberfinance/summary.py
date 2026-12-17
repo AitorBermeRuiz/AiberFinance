@@ -5,6 +5,12 @@ from datetime import date, timedelta
 from pydantic import BaseModel
 
 from aiberfinance.budget import CategorySpent
+from aiberfinance.reconciliation import (
+    Reconciliation,
+    is_squared,
+    read_reconciliation,
+    statements_until,
+)
 from aiberfinance.store import Store
 
 
@@ -25,6 +31,10 @@ class Summary(BaseModel):
     categories: list[CategorySpent]
     days: list[DaySpent]
     year: list[MonthSummary]
+    # Does it match the bank? Apart from what is left to review.
+    squared: bool
+    statements_until: str | None  # 'YYYY-MM-DD'
+    reconciliation: Reconciliation  # the Reconciliation screen's own figures
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:
@@ -53,4 +63,13 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
     categories = [
         CategorySpent.model_validate(c) for c in store.spent_by_category(month)
     ]
-    return Summary(month=month, categories=categories, days=days, year=year)
+    reconciliation = read_reconciliation(store, month)
+    return Summary(
+        month=month,
+        categories=categories,
+        days=days,
+        year=year,
+        squared=is_squared(reconciliation),
+        statements_until=statements_until(store),
+        reconciliation=reconciliation,
+    )
