@@ -1,0 +1,264 @@
+"""Recurring payments: expense rules with a frequency, and what is expected of them month
+by month. An expected payment is computed, never stored, and is never a movement."""
+
+from collections import defaultdict
+from datetime import datetime
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from aiberfinance.ai import AI
+from aiberfinance.bounds import PositiveCents
+from aiberfinance.movements import read_movement
+from aiberfinance.rules import (
+    InvalidRule,
+    NewRule,
+    NoSuchRule,
+    RuleChange,
+    read_rule,
+    save_rule,
+    suggest_rule,
+)
+from aiberfinance.store import Store
+from aiberfinance.store.rules import Recurrence
+
+Frequency = Literal["monthly", "yearly"]
+
+
+class RecurringPayment(BaseModel):
+    id: int  # its rule's
+    display_name: str  # the owner's name for it, else the text its rule looks for
+    frequency: Frequency
+    month: int | None  # yearly only: the month of the year it falls in
+    day: int  # of the last charge, else as written
+    amount_cents: int  # of the last charge, else as written
+    category: str
+    account: str | None  # of the last charge, else as written
+    flat: bool  # its category points to an asset: the flat's
+    # This month: expected, or arrived; none for a yearly payment outside its month.
+    status: Literal["expected", "arrived"] | None
+    arrival_day: int | None  # the day of its charge, when it arrived
+
+
+class Totals(BaseModel):
+    personal_cents: int
+    flat_cents: int
+
+
+class Recurring(BaseModel):
+    month: str
+    payments: list[RecurringPayment]  # the monthly ones, by day
+    yearly: list[RecurringPayment]  # by their month: in no total
+    totals: Totals  # of the monthly ones
+
+
+class Marked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    frequency: Frequency
+
+
+class NewRecurring(BaseModel):
+    """A payment the system has not seen yet: expected from the month it is added."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    match_text: str = Field(min_length=1, max_length=200)  # what its charge will bring
+    display_name: str | None = Field(default=None, max_length=200)
+    amount_cents: PositiveCents
+    frequency: Frequency
+    month: int | None = Field(default=None, ge=1, le=12)
+    day: int = Field(ge=1, le=31)
+    category: str
+    account: str
+
+
+class RecurringPatch(BaseModel):
+    """What changes; what it leaves out stays. A null display name clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str | None = Field(default=None, max_length=200)
+    amount_cents: PositiveCents | None = None
+    day: int | None = Field(default=None, ge=1, le=31)
+    frequency: Frequency | None = None
+    month: int | None = Field(default=None, ge=1, le=12)
+    category: str | None = None
+    account: str | None = None
+
+    @model_validator(mode="after")
+    def keeps_what_a_payment_needs(self) -> Self:
+        if any(
+            getattr(self, field) is None
+            for field in self.model_fields_set
+            & {"amount_cents", "day", "frequency", "category", "account"}
+        ):
+            raise ValueError("a recurring payment always has these")
+        return self
+
+
+def read_recurring(store: Store, month: str) -> Recurring:
+    charges: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for charge in store.recurring_charges():
+        charges[charge["rule_id"]].append(charge)
+    payments = [
+        _payment(row, charges[row["id"]], month)
+        for row in store.recurring_payments()
+        if row["from_month"] <= month and (row["until_month"] or "9999-12") > month
+    ]
+    monthly = sorted(
+        (p for p in payments if p.frequency == "monthly"), key=lambda p: p.day
+    )
+    yearly = sorted(
+        (p for p in payments if p.frequency == "yearly"),
+        key=lambda p: (p.month or 0, p.day),
+    )
+    return Recurring(
+        month=month,
+        payments=monthly,
+        yearly=yearly,
+        totals=Totals(
+            personal_cents=sum(p.amount_cents for p in monthly if not p.flat),
+            flat_cents=sum(p.amount_cents for p in monthly if p.flat),
+        ),
+    )
+
+
+def mark_recurring(
+    store: Store, movement_id: int, marked: Marked, now: datetime, ai: AI | None
+) -> RuleChange:
+    """Make the expense's rule a recurring payment, creating the rule as «Añadir regla»
+    does when the merchant has none. Amount, day, account and month come from the
+    expense; the month it fell in is the first one the payment is expected."""
+    movement = read_movement(store, movement_id)
+    suggestion = suggest_rule(store, movement_id, None)  # refuses what has no bank text
+    assert movement.merchant is not None  # suggest_rule refused otherwise
+    cost = -movement.amount_cents
+    found = store.expense_rule(movement.merchant, cost)
+    rule = read_rule(store, found[0]) if found else None
+    fields = (
+        rule.model_dump()
+        if rule
+        else NewRule(
+            match_text=suggestion.match_text, category=suggestion.category
+        ).model_dump()
+    )
+    return save_rule(
+        store,
+        found[0] if found else None,
+        fields,
+        "Marcado",
+        now,
+        ai,
+        _recurrence(
+            marked.frequency,
+            int(movement.date[5:7]) if marked.frequency == "yearly" else None,
+            int(movement.date[8:]),
+            cost,
+            movement.account,
+            # Already recurring: it keeps the month it started, and any stop.
+            None if rule and rule.frequency else movement.date[:7],
+        ),
+    )
+
+
+def add_recurring(
+    store: Store, new: NewRecurring, now: datetime, ai: AI | None
+) -> RuleChange:
+    rule = NewRule(
+        match_text=new.match_text, category=new.category, display_name=new.display_name
+    )
+    return save_rule(
+        store,
+        None,
+        rule.model_dump(),
+        "Añadido",
+        now,
+        ai,
+        _recurrence(
+            new.frequency,
+            new.month,
+            new.day,
+            new.amount_cents,
+            new.account,
+            now.strftime("%Y-%m"),
+        ),
+    )
+
+
+def change_recurring(
+    store: Store, rule_id: int, patch: RecurringPatch, now: datetime, ai: AI | None
+) -> RuleChange:
+    written = next((p for p in store.recurring_payments() if p["id"] == rule_id), None)
+    if written is None:
+        raise NoSuchRule("Ese pago recurrente no existe.")
+    given = patch.model_fields_set
+    fields = read_rule(store, rule_id).model_dump() | patch.model_dump(
+        include={"display_name", "category"} & given
+    )
+    frequency = patch.frequency or written["frequency"]
+    account = patch.account or written["written_account"]
+    if account is None:
+        raise InvalidRule("Un pago recurrente necesita su cuenta.")
+    return save_rule(
+        store,
+        rule_id,
+        fields,
+        "Cambiado",
+        now,
+        ai,
+        _recurrence(
+            frequency,
+            patch.month if "month" in given else written["month"],
+            patch.day or written["day"],
+            patch.amount_cents or written["written_amount_cents"],
+            account,
+            None,  # it stays expected from the month it was first
+        ),
+    )
+
+
+def _recurrence(
+    frequency: str,
+    month: int | None,
+    day: int,
+    amount_cents: int,
+    account: str,
+    from_month: str | None,
+) -> Recurrence:
+    if frequency == "yearly" and month is None:
+        raise InvalidRule("Un pago anual necesita el mes en que cae.")
+    return Recurrence(
+        frequency,
+        month if frequency == "yearly" else None,
+        day,
+        amount_cents,
+        account,
+        from_month,
+    )
+
+
+def _payment(
+    row: dict[str, Any], charges: list[dict[str, Any]], month: str
+) -> RecurringPayment:
+    """Its state in month: arrived when a charge is dated in it, else expected, when the
+    payment falls due in that month. Amount, day and account follow the last charge up
+    to the end of the month; what the owner wrote holds until the first one."""
+    so_far = [c for c in charges if c["date"][:7] <= month]
+    last = so_far[-1] if so_far else None
+    arrived = next((c for c in so_far if c["date"][:7] == month), None)
+    due = row["frequency"] == "monthly" or row["month"] == int(month[5:])
+    arrival_day = int(arrived["date"][8:]) if arrived else None
+    return RecurringPayment(
+        id=row["id"],
+        display_name=row["display_name"] or row["match_text"],
+        frequency=row["frequency"],
+        month=row["month"],
+        day=arrival_day or (int(last["date"][8:]) if last else row["day"]),
+        amount_cents=last["amount_cents"] if last else row["written_amount_cents"],
+        category=row["category"],
+        account=last["account"] if last else row["written_account"],
+        flat=bool(row["flat"]),
+        status=("arrived" if arrived else "expected") if due else None,
+        arrival_day=arrival_day,
+    )

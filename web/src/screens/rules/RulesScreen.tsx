@@ -90,6 +90,12 @@ export function RulesScreen() {
                         : `Pagos de «${rule.match_text}»`}
                     </span>
                   )}
+                  {rule.frequency && (
+                    <span className="muted wide">
+                      También es un pago recurrente:{" "}
+                      {rule.frequency === "monthly" ? "cada mes" : "cada año"}
+                    </span>
+                  )}
                   <div className="actions">
                     <button
                       type="button"

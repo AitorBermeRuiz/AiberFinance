@@ -13,6 +13,7 @@ from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements import Movement, euros, on_claim, read_movement
 from aiberfinance.proposals import merchant_name
 from aiberfinance.store import Store
+from aiberfinance.store.rules import Recurrence
 from aiberfinance.trimming import trimmed
 
 RuleKind = Literal["expense", "income", "refund"]
@@ -29,6 +30,7 @@ class Rule(BaseModel):
     category: str | None  # None for a refund: it counts in its expense's
     asset: str | None  # income: the asset its rent comes from
     refund_merchant: str | None  # refund: pays back the latest expense at this merchant
+    frequency: Literal["monthly", "yearly"] | None  # set: it is a recurring payment too
     sentence: str  # the rule as the owner reads it, in Spanish
 
 
@@ -137,14 +139,14 @@ def suggest_rule(
 
 
 def create_rule(store: Store, new: NewRule, now: datetime, ai: AI | None) -> RuleChange:
-    return _save(store, None, new.model_dump(), "Creada", now, ai)
+    return save_rule(store, None, new.model_dump(), "Creada", now, ai)
 
 
 def change_rule(
     store: Store, rule_id: int, patch: RulePatch, now: datetime, ai: AI | None
 ) -> RuleChange:
-    current = _read_rule(store, rule_id).model_dump()
-    return _save(
+    current = read_rule(store, rule_id).model_dump()
+    return save_rule(
         store,
         rule_id,
         current | patch.model_dump(exclude_unset=True),
@@ -156,7 +158,7 @@ def change_rule(
 
 def delete_rule(store: Store, rule_id: int, now: datetime) -> Change:
     """Its movements stay as they are: what it confirmed was the owner's choice."""
-    summary = f"Borrada la regla «{_read_rule(store, rule_id).sentence}»."
+    summary = f"Borrada la regla «{read_rule(store, rule_id).sentence}»."
     change_id = store.delete_rule(rule_id, summary=summary, changed_at=now)
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchRule("Esa regla no existe.")
@@ -180,18 +182,25 @@ def _sentence(rule: dict[str, Any]) -> str:
     return f"Todo pago{amount} de {who} es {rule['category']}{asset}"
 
 
-def _save(
+def save_rule(
     store: Store,
     rule_id: int | None,
     fields: dict[str, Any],
     verb: str,
     now: datetime,
     ai: AI | None,
+    recurrence: Recurrence | None = None,
 ) -> RuleChange:
+    """Create the rule (rule_id None) or change it with these fields; with a recurrence it
+    is a recurring payment too, and the summary says so."""
     fields = _checked(fields)
     match_text, amount = fields["match_text"], fields["amount_cents"]
     category, asset = fields["category"], fields["asset"]
-    summary = f"{verb} la regla «{_sentence(fields)}»."
+    summary = (
+        f"{verb} la regla «{_sentence(fields)}»."
+        if recurrence is None
+        else f"{verb} el pago recurrente «{_sentence(fields)}», {_every(recurrence)}."
+    )
     outcome = store.save_rule(
         rule_id,
         kind=fields["kind"],
@@ -205,6 +214,7 @@ def _save(
         claims=on_claim(ai),
         summary=summary,
         changed_at=now,
+        recurrence=recurrence,
     )
     if outcome == "no_rule":  # deleted between the read and the change
         raise NoSuchRule("Esa regla no existe.")
@@ -213,6 +223,10 @@ def _save(
         raise InvalidRule(f"No hay ninguna categoría de {kind} «{category}».")
     if outcome == "no_asset":
         raise InvalidRule(f"No hay ningún origen «{asset}».")
+    if outcome == "no_account":
+        raise InvalidRule(
+            f"No hay ninguna cuenta «{recurrence and recurrence.account}»."
+        )
     if outcome == "collides":
         which = "sin importe" if amount is None else "con ese importe"
         raise RuleCollides(f"Ya hay una regla para «{match_text}» {which}.")
@@ -220,9 +234,13 @@ def _save(
     return RuleChange(
         change_id=change_id,
         summary=summary,
-        rule=_read_rule(store, saved_id),
+        rule=read_rule(store, saved_id),
         confirmed=[read_movement(store, m) for m in confirmed],
     )
+
+
+def _every(recurrence: Recurrence) -> str:
+    return "cada mes" if recurrence.frequency == "monthly" else "cada año"
 
 
 def _checked(fields: dict[str, Any]) -> dict[str, Any]:
@@ -260,7 +278,7 @@ def _checked(fields: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
-def _read_rule(store: Store, rule_id: int) -> Rule:
+def read_rule(store: Store, rule_id: int) -> Rule:
     # shortcut: reads every rule to find one, a few dozen; add a store query by id
     # if the owner's rules ever reach the thousands.
     found = next((row for row in store.rules() if row["id"] == rule_id), None)

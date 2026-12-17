@@ -11,15 +11,18 @@ one is not and neither is CaixaBank's.
 import argparse
 import base64
 import random
+import tempfile
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.proposals import propose_expense
+from aiberfinance.recurring import NewRecurring, add_recurring
 from aiberfinance.statements import StatementFile, StatementUpload, upload_statements
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")
+FLAT_DATA = Path(__file__).with_name("flat.sql")
 DAYS = 3 * 365
 PENDING = 8  # the most recent purchases, still waiting in the inbox
 
@@ -30,6 +33,17 @@ CARDS = (
     ("openbank", "0001", 3),
     ("openbank", "0002", 1),
     ("caixabank", "0003", 2),
+)
+
+# The recurring payments: text a charge brings, name, category, cost in cents, day of the
+# month and, for a yearly one, its month; and the account that pays it. The first three are
+# paid by the debit card each month or year; the direct debit only arrives with the
+# CaixaBank statement, which the demo has not uploaded, so it is always expected.
+RECURRING = (
+    ("STREAMING EJEMPLO ES", "Streaming", "Suscripciones", 1299, 2, None, "Openbank"),
+    ("COMUNIDAD EJEMPLO ES", "Comunidad", "Piso", 6500, 5, None, "Openbank"),
+    ("SEGURO EJEMPLO ES", "Seguro", "Hogar", 18900, 15, 3, "Openbank"),
+    ("RECIBO LUZ EJEMPLO", "Luz", "Hogar", 5400, 12, None, "CaixaBank"),
 )
 
 # Category, merchant as a notice writes it, cheapest and dearest purchase in cents,
@@ -65,7 +79,12 @@ def generate(path: Path, seed: int, today: date) -> None:
         raise FileExistsError(f"{path} already exists")
     rng = random.Random(seed)
     store = Store(path)
-    store.open(STARTUP_DATA)
+    with tempfile.TemporaryDirectory() as folder:
+        startup = Path(folder) / "startup.sql"
+        startup.write_text(
+            STARTUP_DATA.read_text("utf-8") + FLAT_DATA.read_text("utf-8"), "utf-8"
+        )
+        store.open(startup)
     _raise_a_cap(store, today)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]
@@ -122,10 +141,68 @@ def generate(path: Path, seed: int, today: date) -> None:
             and start <= moment.date().isoformat() < month_start.isoformat()
         ):
             on_statement.append((moment.date(), merchant, cost))
+    on_statement += _recurring_history(
+        store, today, moments[first_pending].date(), debit_card, openbank, start
+    )
+    on_statement.sort(key=lambda purchase: purchase[0])
     if on_statement:
         _upload_statement(
             store, on_statement, downloaded=month_start.replace(day=6), today=today
         )
+
+
+def _recurring_history(
+    store: Store, today: date, until: date, card_id: int, account_id: int, start: str
+) -> list[tuple[date, str, int]]:
+    """Charge each recurring payment the debit card pays on its day of every month (or
+    year) of the history before until (the pending purchases stay the latest), then add
+    the recurring payments themselves, expected from this month. Answers the card's
+    charges of complete months, for the statement."""
+    charged = []
+    for text, _, category, cost, day, month, account in RECURRING:
+        if account != "Openbank":
+            continue
+        for days_ago in range(DAYS, 0, -1):
+            on = today - timedelta(days=days_ago)
+            if (
+                on >= until
+                or on.day != day
+                or (month is not None and on.month != month)
+            ):
+                continue
+            store.add_movement(
+                account_id=account_id,
+                card_id=card_id,
+                day=on,
+                time="10:00",
+                amount_cents=-cost,
+                source="captured",
+                merchant=text,
+                category=category,
+                basis=None,
+                status="confirmed",
+                created_at=datetime.combine(on, time(10)),
+            )
+            if start <= on.isoformat() < today.replace(day=1).isoformat():
+                charged.append((on, text, cost))
+    now = datetime.combine(today, time(12), tzinfo=MADRID)
+    for text, name, category, cost, day, month, account in RECURRING:
+        add_recurring(
+            store,
+            NewRecurring(
+                match_text=text,
+                display_name=name,
+                amount_cents=cost,
+                frequency="monthly" if month is None else "yearly",
+                month=month,
+                day=day,
+                category=category,
+                account=account,
+            ),
+            now,
+            None,
+        )
+    return charged
 
 
 def _raise_a_cap(store: Store, today: date) -> None:

@@ -108,6 +108,14 @@ export function InboxScreen() {
         category,
       }),
     );
+  // The expense's rule gains the frequency, and confirms the pending expenses it matches.
+  const repeat = (id: number, frequency: "monthly" | "yearly") =>
+    change(
+      true,
+      write("POST", `/api/movements/${id}/recurring`, "No se ha podido marcar que se repite.", {
+        frequency,
+      }),
+    );
   const undo = (changeId: number) =>
     change(false, write("POST", `/api/changes/${changeId}/undo`, "No se ha podido deshacer."));
 
@@ -127,6 +135,7 @@ export function InboxScreen() {
       onTransfer={(account) => transfer(movement.id, account)}
       onSplit={(parts) => split(movement.id, parts)}
       onAddRule={addRule}
+      onRepeat={(frequency) => repeat(movement.id, frequency)}
     />
   );
 
