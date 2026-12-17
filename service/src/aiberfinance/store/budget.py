@@ -14,7 +14,7 @@ class BudgetStore(StoreBase):
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                "SELECT name, kind, description FROM category "
+                "SELECT id, name, kind, description, permanent FROM category "
                 "WHERE retired_from_month IS NULL ORDER BY kind, permanent, name"
             )
             return [dict(row) for row in rows]
@@ -67,6 +67,7 @@ class BudgetStore(StoreBase):
                   FROM category c
                  WHERE c.kind = 'expense'
                    AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                   AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
                  ORDER BY c.permanent, c.name
                 """,
                 {"month": month, "since": since or month},

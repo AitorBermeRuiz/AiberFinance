@@ -70,6 +70,10 @@ def undo_change(store: Store, change_id: int, now: datetime) -> Change:
             "No se puede deshacer: un pago posterior es el reembolso de un movimiento "
             "de ese cambio."
         )
+    if outcome == "category_changed_after":
+        raise CannotUndo(
+            "No se puede deshacer: la categoría ha cambiado después de ese cambio."
+        )
     if outcome == "rules_collide":
         raise CannotUndo("No se puede deshacer: ya hay otra regla igual.")
     if outcome == "refund_gone":

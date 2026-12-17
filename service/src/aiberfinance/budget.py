@@ -36,19 +36,33 @@ class Budget(BaseModel):
 
 
 class Category(BaseModel):
+    id: int
     name: str
     kind: Literal["expense", "income"]
     description: str  # what goes in it, in the owner's words
+    fixed: bool  # Otros, Otros ingresos and Piso: never retired, merged or renamed
+    cap_cents: int | None  # this month's; None for income, and when there is none
 
 
 class Categories(BaseModel):
     categories: list[Category]
 
 
-def read_categories(store: Store) -> Categories:
-    """For the category pickers; editing them comes with the Categories screen."""
+def read_categories(store: Store, month: str) -> Categories:
+    """The categories not retired, with the cap each has in this month ('YYYY-MM')."""
+    caps = store.caps(month)
     return Categories(
-        categories=[Category.model_validate(c) for c in store.categories()]
+        categories=[
+            Category(
+                id=c["id"],
+                name=c["name"],
+                kind=c["kind"],
+                description=c["description"],
+                fixed=bool(c["permanent"]),
+                cap_cents=caps.get(c["name"]),
+            )
+            for c in store.categories()
+        ]
     )
 
 

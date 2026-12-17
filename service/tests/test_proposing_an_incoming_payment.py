@@ -252,19 +252,13 @@ def test_an_expected_refund_already_collected_is_no_longer_preferred(
 
 
 def test_a_payment_that_fits_never_goes_to_the_expected_refund_of_an_asset(
-    store_path: Path, tmp_path: Path
+    store_path: Path,
 ) -> None:
-    startup = tmp_path / "startup.sql"
-    startup.write_text(
-        DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO asset (name) VALUES ('Piso');"
-        "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso'));",
-        encoding="utf-8",
-    )
     app = create_app(
-        store_path, capture_token=CAPTURE_TOKEN, startup_data=startup, now=lambda: NOW
+        store_path,
+        capture_token=CAPTURE_TOKEN,
+        startup_data=DEMO_STARTUP_DATA,
+        now=lambda: NOW,
     )
     with TestClient(app) as api:
 

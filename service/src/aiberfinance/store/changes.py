@@ -15,7 +15,20 @@ type Claims = Callable[
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset(
-    {"rule", "movement", "split", "proposal", "statement_line", "statement"}
+    {
+        "rule",
+        "movement",
+        "split",
+        "proposal",
+        "statement_line",
+        "statement",
+        "category",
+        "cap",
+    }
+)
+# The actions that touch categories: undoing one can meet rows added since.
+CATEGORY_ACTIONS = frozenset(
+    {"add_category", "change_category", "set_cap", "retire_category"}
 )
 
 
@@ -139,6 +152,7 @@ class ChangesStore(StoreBase):
             "rules_collide",
             "lines_used_after",
             "refunded_after",
+            "category_changed_after",
         ]
     ):
         """Put back the rows a change touched, as they were, and log the undo as a
@@ -157,6 +171,13 @@ class ChangesStore(StoreBase):
             return "refund_gone"
         except _RulesCollide:
             return "rules_collide"
+        except sqlite3.IntegrityError:
+            # A name taken or a category used since: the foreign key or the unique
+            # name refuses, and nothing restored before it is kept.
+            change = self.change(change_id)
+            if change is None or change.get("action") not in CATEGORY_ACTIONS:
+                raise
+            return "category_changed_after"
 
     def _undo(
         self, change_id: int, summary: str, changed_at: datetime
@@ -169,6 +190,7 @@ class ChangesStore(StoreBase):
             "lines_used_after",
             "refunded_after",
             "is_an_undo",
+            "category_changed_after",
         ]
     ):
         with self._connect() as connection, connection:  # the second commits all
@@ -187,7 +209,8 @@ class ChangesStore(StoreBase):
                 SELECT logged.path
                   FROM change_log later,
                        (SELECT '$.movement' AS path UNION ALL SELECT '$.rule'
-                        UNION ALL SELECT '$.statement_line') logged,
+                        UNION ALL SELECT '$.statement_line'
+                        UNION ALL SELECT '$.category') logged,
                        json_each(later.before_json, logged.path) theirs,
                        json_each(:before, logged.path) mine
                  WHERE later.id > :id
@@ -201,6 +224,8 @@ class ChangesStore(StoreBase):
                     return "changed_after"
                 if touched_later["path"] == "$.rule":
                     return "rule_changed_after"
+                if touched_later["path"] == "$.category":
+                    return "category_changed_after"
                 return "lines_used_after"
             if action == "undo":
                 return "is_an_undo"
@@ -245,6 +270,9 @@ class ChangesStore(StoreBase):
                     continue
                 if table not in UNDOABLE_TABLES:
                     raise ValueError(f"change {change_id} holds rows of {table!r}")
+                if table == "cap":  # no id: a cap is its category and month
+                    _restore_caps(connection, rows)
+                    continue
                 rows_before_undo[table] = [
                     dict(row)
                     for row in connection.execute(
@@ -299,6 +327,25 @@ class ChangesStore(StoreBase):
             )
             assert cursor.lastrowid is not None
             return cursor.lastrowid
+
+
+def _restore_caps(connection: sqlite3.Connection, logged: list[dict[str, Any]]) -> None:
+    """Put caps back: one logged with its category and month alone was created by the
+    change, so it goes."""
+    for cap in logged:
+        if cap.keys() == {"category_id", "from_month"}:
+            connection.execute(
+                "DELETE FROM cap WHERE category_id = ? AND from_month = ?",
+                (cap["category_id"], cap["from_month"]),
+            )
+        else:
+            connection.execute(
+                "INSERT INTO cap (category_id, from_month, amount_cents) "
+                "VALUES (:category_id, :from_month, :amount_cents) "
+                "ON CONFLICT (category_id, from_month) "
+                "DO UPDATE SET amount_cents = excluded.amount_cents",
+                cap,
+            )
 
 
 def _rows_of(

@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 
-def test_the_categories_come_with_their_descriptions_expenses_first_and_otros_last(
+def test_the_categories_come_with_their_description_and_cap_expenses_first_and_the_fixed_last(
     api: TestClient,
 ) -> None:
     answer = api.get("/api/categories")
@@ -9,9 +9,12 @@ def test_the_categories_come_with_their_descriptions_expenses_first_and_otros_la
     assert answer.status_code == 200
     categories = answer.json()["categories"]
     assert categories[0] == {
+        "id": 3,
         "name": "Alimentación",
         "kind": "expense",
         "description": "Supermercados y tiendas de comida.",
+        "fixed": False,
+        "cap_cents": 32000,
     }
     assert [(c["name"], c["kind"]) for c in categories] == [
         ("Alimentación", "expense"),
@@ -23,6 +26,7 @@ def test_the_categories_come_with_their_descriptions_expenses_first_and_otros_la
         ("Suscripciones", "expense"),
         ("Transporte", "expense"),
         ("Otros", "expense"),
+        ("Piso", "expense"),
         ("Nómina", "income"),
         ("Rentas", "income"),
         ("Otros ingresos", "income"),
