@@ -504,6 +504,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Summary
+         * @description month defaults to this month on the service's clock.
+         */
+        get: operations["get_summary_api_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reconciliation": {
         parameters: {
             query?: never;
@@ -777,6 +797,13 @@ export interface components {
             /** Notice Amount Cents */
             notice_amount_cents: number;
         };
+        /** DaySpent */
+        DaySpent: {
+            /** Date */
+            date: string;
+            /** Spent Cents */
+            spent_cents: number;
+        };
         /**
          * ExpectedRefund
          * @description How much of an expense the owner expects back: a fraction of what it cost, or an
@@ -920,6 +947,17 @@ export interface components {
             after: string;
             /** Before */
             before: string;
+        };
+        /** MonthSummary */
+        MonthSummary: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** Partial */
+            partial: boolean;
         };
         /**
          * MonthTotals
@@ -1295,6 +1333,17 @@ export interface components {
             start_date: string;
             /** Opening Balance Cents */
             opening_balance_cents: number;
+        };
+        /** Summary */
+        Summary: {
+            /** Month */
+            month: string;
+            /** Categories */
+            categories: components["schemas"]["CategorySpent"][];
+            /** Days */
+            days: components["schemas"]["DaySpent"][];
+            /** Year */
+            year: components["schemas"]["MonthSummary"][];
         };
         /** Transfer */
         Transfer: {
@@ -2342,6 +2391,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_summary_api_summary_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
                 };
             };
             /** @description Unprocessable Content */

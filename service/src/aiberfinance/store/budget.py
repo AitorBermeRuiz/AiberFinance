@@ -60,6 +60,25 @@ class BudgetStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
+    def spent_by_day(self, month: str) -> dict[str, int]:
+        """What the personal expenses of each day of this month ('YYYY-MM') with any
+        cost once their refunds are taken off, whenever those arrive; the same expenses
+        as spent_by_category."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT m.date, sum(s.amount_cents - {REFUNDED})
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                 GROUP BY m.date
+                """,
+                {"month": month},
+            )
+            return dict(rows.fetchall())
+
     def month_totals(self, month: str) -> tuple[int, int]:
         """What the personal expenses dated in this month ('YYYY-MM') cost once their
         refunds are taken off, and the income dated in it: pending or confirmed, both.

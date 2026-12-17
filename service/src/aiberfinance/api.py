@@ -109,11 +109,13 @@ from aiberfinance.statements import (
     upload_statements,
 )
 from aiberfinance.store import Store
+from aiberfinance.summary import Summary, read_summary
 
 # The public door: everything under it requires the token header, so a new capture
 # operation is closed until it is given the token too.
 CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
+DATED_MONTH = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"  # a MONTH with days: year 0 has none
 # '<expense id>:<cents>', both within the bounds of an Id and of PositiveCents.
 TYPED = r"^\d{1,18}:\d{1,12}$"
 NO_TOKEN = "Falta el token de captura o no es el correcto."
@@ -362,6 +364,13 @@ def create_app(
     ) -> Budget:
         """month defaults to this month on the service's clock."""
         return read_budget(store, month or now().strftime("%Y-%m"))
+
+    @app.get("/api/summary")
+    def get_summary(
+        month: Annotated[str | None, Query(pattern=DATED_MONTH)] = None,
+    ) -> Summary:
+        """month defaults to this month on the service's clock."""
+        return read_summary(store, month or now().strftime("%Y-%m"), now().date())
 
     @app.get("/api/reconciliation")
     def get_reconciliation(
