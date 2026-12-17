@@ -666,6 +666,28 @@ export interface components {
             /** Corrected Amounts */
             corrected_amounts: components["schemas"]["CorrectedAmount"][];
         };
+        /** AccountToAdd */
+        AccountToAdd: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bank" | "cash" | "investments";
+            /** Bank */
+            bank?: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
+        };
         /** Accounts */
         Accounts: {
             /** Accounts */
@@ -884,7 +906,7 @@ export interface components {
          *     the name of one that exists; one of the two.
          */
         ChosenAccount: {
-            new_account?: components["schemas"]["aiberfinance__approving_a_format__NewAccount"] | null;
+            new_account?: components["schemas"]["NewAccount"] | null;
             /** Account */
             account?: string | null;
         };
@@ -1163,6 +1185,24 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["PreviewLine"][];
             suggested_account: components["schemas"]["SuggestedAccount"];
+        };
+        /**
+         * NewAccount
+         * @description The minimal account: its name, the day it starts and the balance before it.
+         */
+        NewAccount: {
+            /** Name */
+            name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
         };
         /** NewCard */
         NewCard: {
@@ -1500,46 +1540,6 @@ export interface components {
             covers_until: string;
             /** Uploaded At */
             uploaded_at: string;
-        };
-        /** NewAccount */
-        aiberfinance__accounts__NewAccount: {
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "bank" | "cash" | "investments";
-            /** Bank */
-            bank?: string | null;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            /**
-             * Opening Balance Cents
-             * @default 0
-             */
-            opening_balance_cents: number;
-        };
-        /**
-         * NewAccount
-         * @description The minimal account: its name, the day it starts and the balance before it.
-         */
-        aiberfinance__approving_a_format__NewAccount: {
-            /** Name */
-            name: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            /**
-             * Opening Balance Cents
-             * @default 0
-             */
-            opening_balance_cents: number;
         };
     };
     responses: never;
@@ -2477,7 +2477,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["aiberfinance__accounts__NewAccount"];
+                "application/json": components["schemas"]["AccountToAdd"];
             };
         };
         responses: {

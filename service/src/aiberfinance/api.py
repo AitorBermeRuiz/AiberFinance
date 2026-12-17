@@ -16,6 +16,7 @@ from pydantic import BaseModel, StringConstraints
 from aiberfinance.accounts import (
     AccountPatch,
     Accounts,
+    AccountToAdd,
     CannotSave,
     CardPatch,
     InvalidCard,
@@ -27,9 +28,6 @@ from aiberfinance.accounts import (
     change_account,
     change_card,
     read_accounts,
-)
-from aiberfinance.accounts import (
-    NewAccount as AccountToAdd,
 )
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env

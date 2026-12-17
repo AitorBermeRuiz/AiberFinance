@@ -9,6 +9,7 @@ def cash(api: TestClient) -> dict[str, Any]:
     accounts = api.get("/api/accounts").json()["accounts"]
     return next(a for a in accounts if a["kind"] == "cash")
 
+
 def month_totals(api: TestClient) -> dict[str, Any]:
     totals: dict[str, Any] = api.get("/api/summary", params={"month": "2026-11"}).json()
     return totals

@@ -42,7 +42,7 @@ class Accounts(BaseModel):
     accounts: list[Account]
 
 
-class NewAccount(BaseModel):
+class AccountToAdd(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=60)
@@ -117,7 +117,7 @@ def read_accounts(store: Store) -> Accounts:
     )
 
 
-def add_account(store: Store, new: NewAccount, now: datetime) -> Change:
+def add_account(store: Store, new: AccountToAdd, now: datetime) -> Change:
     fields = new.model_dump(mode="json")
     return _save_account(store, None, fields, f"Añadida la cuenta «{new.name}».", now)
 
