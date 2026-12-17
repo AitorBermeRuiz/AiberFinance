@@ -20,6 +20,7 @@ class CategoryBudget(CategorySpent):
     net_to_review_cents: int  # of the pending expenses, part of spent
     pending_count: int
     expected_cents: int  # still to go out: personal recurring payments, never spent
+    expected_passes_cap: bool  # spent is within the cap, spent plus expected is not
     year_to_date_spent_cents: int  # from January to the month
     year_to_date_cap_cents: int  # the sum of the caps of those months
 
@@ -30,9 +31,10 @@ class PersonalBlock(BaseModel):
     net_to_review_cents: int
     expected_cents: int
     total_with_expected_cents: int  # spent plus expected
-    surplus_cents: (
-        int | None
-    )  # budget less the total with expected; None when not above 0
+    # Budget less the total with expected; None when not above 0.
+    surplus_cents: int | None
+    # By how much expected takes the total past a budget spent alone is within.
+    expected_overage_cents: int | None
     squared: bool  # every bank account and credit card squared for the month
 
 
@@ -83,6 +85,8 @@ def read_budget(store: Store, month: str) -> Budget:
             cap_cents=caps.get(c["category"]),
             net_to_review_cents=review.get(c["category"], (0, 0))[0],
             expected_cents=expected.get(c["category"], 0),
+            expected_passes_cap=(cap := caps.get(c["category"])) is not None
+            and c["spent_cents"] <= cap < c["spent_cents"] + expected.get(c["category"], 0),
             pending_count=review.get(c["category"], (0, 0))[1],
             year_to_date_spent_cents=year_spent[c["category"]],
             year_to_date_cap_cents=sum(m.get(c["category"], 0) for m in year_caps),
@@ -104,6 +108,7 @@ def read_budget(store: Store, month: str) -> Budget:
             expected_cents=total_expected,
             total_with_expected_cents=spent + total_expected,
             surplus_cents=surplus if surplus > 0 else None,
+            expected_overage_cents=-surplus if spent <= budgeted and surplus < 0 else None,
             squared=is_squared(reconciliation),
         ),
     )

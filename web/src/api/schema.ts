@@ -942,6 +942,8 @@ export interface components {
             pending_count: number;
             /** Expected Cents */
             expected_cents: number;
+            /** Expected Passes Cap */
+            expected_passes_cap: boolean;
             /** Year To Date Spent Cents */
             year_to_date_spent_cents: number;
             /** Year To Date Cap Cents */
@@ -1417,6 +1419,8 @@ export interface components {
             total_with_expected_cents: number;
             /** Surplus Cents */
             surplus_cents: number | null;
+            /** Expected Overage Cents */
+            expected_overage_cents: number | null;
             /** Squared */
             squared: boolean;
         };
