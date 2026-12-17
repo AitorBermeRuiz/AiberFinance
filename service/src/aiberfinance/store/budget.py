@@ -36,6 +36,15 @@ class BudgetStore(StoreBase):
             )
             return {name: cap for name, cap in rows if cap is not None}
 
+    def set_cap(self, category: str, from_month: str, amount_cents: int) -> None:
+        """The cap of an expense category from this month ('YYYY-MM') on."""
+        with self._connect() as connection, connection:  # the inner one commits
+            connection.execute(
+                "INSERT INTO cap (category_id, from_month, amount_cents) "
+                "VALUES ((SELECT id FROM category WHERE name = ?), ?, ?)",
+                (category, from_month, amount_cents),
+            )
+
     def spent_by_category(
         self, month: str, since: str | None = None
     ) -> list[dict[str, Any]]:

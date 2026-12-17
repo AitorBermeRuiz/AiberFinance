@@ -11,7 +11,6 @@ one is not and neither is CaixaBank's.
 import argparse
 import base64
 import random
-import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -67,7 +66,7 @@ def generate(path: Path, seed: int, today: date) -> None:
     rng = random.Random(seed)
     store = Store(path)
     store.open(STARTUP_DATA)
-    _raise_a_cap(path, today)
+    _raise_a_cap(store, today)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]
     merchant_weights = [weight for *_, weight in MERCHANTS]
@@ -129,15 +128,10 @@ def generate(path: Path, seed: int, today: date) -> None:
         )
 
 
-def _raise_a_cap(path: Path, today: date) -> None:
+def _raise_a_cap(store: Store, today: date) -> None:
     """Ocio's cap changes a year ago, so past months visibly keep their own."""
     month = (today.replace(day=1) - timedelta(days=365)).strftime("%Y-%m")
-    with sqlite3.connect(path) as connection:
-        connection.execute(
-            "INSERT INTO cap (category_id, from_month, amount_cents) "
-            "VALUES ((SELECT id FROM category WHERE name = 'Ocio'), ?, 24175)",
-            (month,),
-        )
+    store.set_cap("Ocio", month, 24175)
 
 
 def _upload_statement(

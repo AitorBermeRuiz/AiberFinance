@@ -37,7 +37,7 @@ export function BudgetScreen() {
           Mes
           <input
             type="month"
-            value={budget.state === "read" ? budget.data.month : chosen}
+            value={chosen === "" && budget.state === "read" ? budget.data.month : chosen}
             onChange={(event) => setChosen(event.currentTarget.value)}
           />
         </label>

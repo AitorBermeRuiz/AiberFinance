@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -64,14 +64,18 @@ export function reader<A extends AddressOf<"get">>(
 
 /** What an address answers, read when the screen appears, and the function that reads it
  * again. While it is read again the screen keeps what it had. */
-// shortcut: no screen changes its address; one that did could be shown the old address's late
-// answer, and the newest-call count would then have to live in the hook.
 export function useRead<A extends AddressOf<"get">>(
   address: A,
   failed: string,
 ): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
   const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
-  const readAgain = useMemo(() => reader(address, failed, setRead), [address, failed]);
+  // A late answer of an address the screen has moved off is dropped, as a late call's is.
+  const current = useRef(address);
+  current.current = address;
+  const readAgain = useMemo(
+    () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
+    [address, failed],
+  );
   useEffect(() => {
     readAgain();
   }, [readAgain]);
