@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openInbox } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
@@ -22,7 +23,7 @@ test("a confirmed purchase goes back to the inbox when its confirm is undone", a
   });
   expect(await answer.json()).toMatchObject({ status: "created" });
 
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

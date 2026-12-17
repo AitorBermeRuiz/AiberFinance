@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, today } from "./service.ts";
+import { captureNotice, openInbox, today } from "./service.ts";
 
 // Today in Madrid as a transfer notice writes it ("08-12-2026").
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -31,7 +31,7 @@ test("a transfer made, proposed in Otros, is turned into a transfer with the acc
     `Has realizado una transferencia inmediata por importe de ${size.sent} EUR desde tu cuenta **0000 el ${day} 00:00. +info: 91 0000000`,
   );
 
-  await page.goto("/");
+  await openInbox(page);
   // By its amount: a transfer names no merchant. Both sides would show it.
   const sent = pending.filter({ hasText: size.sent });
   await expect(sent).toContainText("Sin comercio");
@@ -52,7 +52,7 @@ test("a transfer made, proposed in Otros, is turned into a transfer with the acc
   await expect(page.getByRole("button", { name: "Deshacer el último cambio" })).toBeVisible();
   // A transfer does not confirm: it still waits, now saying where the money went, and its
   // created side in the other account does not appear on its own.
-  await page.reload();
+  await openInbox(page);
   await expect(sent).toHaveCount(1);
   await expect(sent).toContainText(`Traspaso a ${size.account}`);
   // The proposal's reason no longer applies: it was Otros.

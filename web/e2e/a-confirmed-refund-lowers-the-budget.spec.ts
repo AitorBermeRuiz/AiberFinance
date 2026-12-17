@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, todayAt } from "./service.ts";
+import { captureNotice, openInbox, todayAt } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
@@ -66,7 +66,7 @@ test("a received Bizum is proposed as the refund of a purchase, confirmed, and l
     todayAt(size.time),
   );
 
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { capturePurchase, hold } from "./service.ts";
+import { capturePurchase, hold, openInbox } from "./service.ts";
 
 test("the direction chosen while an entry is on its way is kept for the next", async ({
   page,
@@ -30,7 +30,7 @@ test("an amount the service refuses stays typed in its open form, before and aft
   // less than any other spec's payment, which then cannot land on it.
   const merchant = `FORMULARIO ABIERTO ${testInfo.project.name.toUpperCase()}`;
   await capturePurchase(request, merchant, "6,00");
-  await page.goto("/");
+  await openInbox(page);
   const row = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")

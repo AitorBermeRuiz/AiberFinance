@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openInbox } from "./service.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
@@ -38,7 +39,7 @@ test("an expense marked expected refund says what is owed until a payment of tha
     `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${size.paid} EUR en ${merchant}.`,
   );
 
-  await page.goto("/");
+  await openInbox(page);
   // By its name alone: the payment's reason will name this merchant too.
   const expense = pending.filter({ has: page.getByText(merchant, { exact: true }) });
   await expense.getByRole("button", { name: "Por cobrar" }).click();
@@ -70,7 +71,7 @@ test("an expense marked expected refund says what is owed until a payment of tha
   await page.screenshot({ path: screenshot(testInfo, "inbox-expected-refund"), fullPage: true });
 
   await capture(request, `Has recibido un Bizum de ${size.owed}  EUR de Ana López G. por ${memo}`);
-  await page.reload();
+  await openInbox(page);
 
   await expect(pending.filter({ hasText: memo })).toContainText(
     `Reembolso de ${merchant} del ${today}: estaba por cobrar y le faltaba justo este importe.`,
