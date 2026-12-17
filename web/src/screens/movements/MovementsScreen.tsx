@@ -1,4 +1,5 @@
 import "../inbox/inbox.css";
+import "./movements.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
@@ -78,7 +79,7 @@ export function MovementsScreen() {
       </div>
       <div className="splitview">
         <section className="card" aria-busy={movements.state === "reading"}>
-          <form className="actions entry" aria-label="Filtros" onSubmit={(e) => e.preventDefault()}>
+          <form className="filters" aria-label="Filtros" onSubmit={(e) => e.preventDefault()}>
             <label>
               Mes
               <input
@@ -145,7 +146,7 @@ export function MovementsScreen() {
               ? "Leyendo…"
               : movements.state === "failed"
                 ? movements.why
-                : `${movements.data.length} movimientos`}
+                : `${movements.data.length} ${movements.data.length === 1 ? "movimiento" : "movimientos"}`}
           </p>
           <div className="outcome">
             <p role="status">{outcome.text}</p>
