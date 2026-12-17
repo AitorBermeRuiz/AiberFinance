@@ -65,6 +65,10 @@ test("a month with nothing spent yet says so, and a month whose flat lost money 
           { month: "2026-02", expenses_cents: 87_640, income_cents: -18_530, partial: false },
           { month: "2026-03", expenses_cents: 0, income_cents: 0, partial: true },
         ],
+        squared: false,
+        statements_until: null,
+        balance_equations: [],
+        reconciliation: { month: "2026-03", accounts: [], cards: [], balance_equations: [] },
       },
     }),
   );

@@ -1681,6 +1681,13 @@ export interface components {
             days: components["schemas"]["DaySpent"][];
             /** Year */
             year: components["schemas"]["MonthSummary"][];
+            /** Squared */
+            squared: boolean;
+            /** Statements Until */
+            statements_until: string | null;
+            reconciliation: components["schemas"]["Reconciliation"];
+            /** Balance Equations */
+            balance_equations: components["schemas"]["BalanceEquation"][];
         };
         /** Totals */
         Totals: {

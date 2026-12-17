@@ -18,7 +18,7 @@ const screens = {
   summary: {
     text: "Resumen",
     icon: "M3 11l9-8 9 8 M5 10v10h14V10 M10 20v-6h4v6",
-    show: SummaryScreen,
+    // Its `show` is drawn below, which hands it the way to the Cuadre.
   },
   inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
   budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
@@ -48,7 +48,14 @@ type Screen = keyof typeof screens | "newMovement";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("summary");
-  const Shown = screen === "newMovement" ? NewMovementScreen : screens[screen].show;
+  // The Summary is drawn in place below: a component made here would be a new one on every
+  // render, and the inbox count's read would remount it.
+  const Shown =
+    screen === "newMovement"
+      ? NewMovementScreen
+      : screen === "summary"
+        ? null
+        : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
   // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
@@ -104,7 +111,11 @@ export function App() {
         </nav>
       </header>
       <main>
-        <Shown />
+        {Shown === null ? (
+          <SummaryScreen onOpenReconciliation={() => open("reconciliation")} />
+        ) : (
+          <Shown />
+        )}
       </main>
     </div>
   );
