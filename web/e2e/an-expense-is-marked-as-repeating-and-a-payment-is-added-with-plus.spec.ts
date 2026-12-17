@@ -53,5 +53,17 @@ test("an expense marked «Se repite» and a payment added with + are both on the
 
   await expect(payments.filter({ hasText: `Alta ${size}` })).toContainText("Esperado");
   await expect(page.getByRole("heading", { level: 2, name: "Cada año" })).toBeVisible();
+
+  // Its charge comes with another amount: the row says what it was before.
+  await capturePurchase(request, `${added} ES`, "14,65");
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Recurrentes" })
+    .click();
+  await expect(payments.filter({ hasText: `Alta ${size}` })).toContainText(
+    `Llegó el ${todayNumber}`,
+  );
+  await expect(payments.filter({ hasText: `Alta ${size}` })).toContainText("antes 9,99");
   await page.screenshot({ path: screenshot(testInfo, "recurring-screen"), fullPage: true });
 });

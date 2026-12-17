@@ -1496,6 +1496,8 @@ export interface components {
             status: ("expected" | "arrived") | null;
             /** Arrival Day */
             arrival_day: number | null;
+            /** Previous Amount Cents */
+            previous_amount_cents?: number | null;
         };
         /** Refusal */
         Refusal: {

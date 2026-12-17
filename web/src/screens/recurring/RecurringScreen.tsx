@@ -131,7 +131,11 @@ function PaymentRow({ payment }: { payment: Payment }) {
       <span className="muted">{payment.category}</span>
       <span className="muted">
         {payment.status === "arrived"
-          ? `Llegó el ${payment.arrival_day}`
+          ? `Llegó el ${payment.arrival_day}${
+              payment.previous_amount_cents === null || payment.previous_amount_cents === undefined
+                ? ""
+                : ` · antes ${formatCents(payment.previous_amount_cents)}`
+            }`
           : payment.status === "expected"
             ? "Esperado"
             : ""}
