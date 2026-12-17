@@ -65,3 +65,29 @@ test("a bar reads normal, warning or over, and a month not squared says why", as
   await expect(page.getByLabel("Hogar: Por encima del tope")).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "budget-bars"), fullPage: true });
 });
+
+test("a slow answer for an older month does not replace the month chosen last", async ({
+  page,
+}) => {
+  const answer = (month: string) => ({
+    month,
+    categories: [],
+    personal: { spent_cents: 0, budget_cents: 0, net_to_review_cents: 0, squared: true },
+  });
+  await page.route("**/api/budget?month=2026-03", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.fulfill({ json: answer("2026-03") });
+  });
+  await page.route("**/api/budget?month=2026-04", (route) =>
+    route.fulfill({ json: answer("2026-04") }),
+  );
+  await openBudget(page);
+
+  await page.getByLabel("Mes").fill("2026-03");
+  await page.getByLabel("Mes").fill("2026-04");
+
+  await expect(page.getByText("Gastado en abril de 2026")).toBeVisible();
+  await page.waitForTimeout(1200);
+  await expect(page.getByText("Gastado en abril de 2026")).toBeVisible();
+  await expect(page.getByLabel("Mes")).toHaveValue("2026-04");
+});
