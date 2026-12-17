@@ -477,7 +477,65 @@ export interface paths {
         /** Get Categories */
         get: operations["get_categories_api_categories_get"];
         put?: never;
+        /** New Category */
+        post: operations["new_category_api_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Category */
+        patch: operations["edit_category_api_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/categories/{category_id}/cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cap Category
+         * @description Valid from that month until changed; setting it again replaces it.
+         */
+        put: operations["cap_category_api_categories__category_id__cap_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{category_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire
+         * @description Merge the category into another of the same kind and retire it.
+         */
+        post: operations["retire_api_categories__category_id__retire_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -729,6 +787,8 @@ export interface components {
         };
         /** Category */
         Category: {
+            /** Id */
+            id: number;
             /** Name */
             name: string;
             /**
@@ -738,6 +798,10 @@ export interface components {
             kind: "expense" | "income";
             /** Description */
             description: string;
+            /** Fixed */
+            fixed: boolean;
+            /** Cap Cents */
+            cap_cents: number | null;
         };
         /** CategoryBudget */
         CategoryBudget: {
@@ -773,6 +837,16 @@ export interface components {
             after_cents: number;
             /** Over Cap Cents */
             over_cap_cents: number | null;
+        };
+        /**
+         * CategoryPatch
+         * @description What changes; what it leaves out stays.
+         */
+        CategoryPatch: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
         };
         /** CategorySpent */
         CategorySpent: {
@@ -1095,6 +1169,27 @@ export interface components {
              */
             opening_balance_cents: number;
         };
+        /** NewCap */
+        NewCap: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** From Month */
+            from_month: string;
+        };
+        /** NewCategory */
+        NewCategory: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income";
+            /** Description */
+            description: string;
+            /** Cap Cents */
+            cap_cents?: number | null;
+        };
         /** NewRule */
         NewRule: {
             /**
@@ -1209,6 +1304,11 @@ export interface components {
             outcome: "refused";
             /** Detail */
             detail: string;
+        };
+        /** Retirement */
+        Retirement: {
+            /** Merge Into */
+            merge_into: number;
         };
         /** Rule */
         Rule: {
@@ -2391,6 +2491,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Categories"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    new_category_api_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCategory"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    edit_category_api_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    cap_category_api_categories__category_id__cap_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCap"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    retire_api_categories__category_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Retirement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

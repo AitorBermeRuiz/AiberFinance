@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
+import { CategoriesScreen } from "../screens/categories/CategoriesScreen.tsx";
+import { Descriptions } from "../screens/categories/CategoryName.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
@@ -20,6 +22,11 @@ const screens = {
   },
   inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
   budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
+  categories: {
+    text: "Categorías",
+    icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
+    show: CategoriesScreen,
+  },
   rules: { text: "Reglas", icon: "M4 7h16 M4 17h16 M9 4v6 M16 14v6", show: RulesScreen },
   reconciliation: {
     text: "Cuadre",
@@ -44,10 +51,30 @@ export function App() {
     () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
     [],
   );
+  // What each category's name shows on demand, read again after every change too.
+  const [categories, setCategories] = useState<Read<components["schemas"]["Categories"]>>({
+    state: "reading",
+  });
+  const readCategories = useMemo(
+    () => reader("/api/categories", "No se han podido leer las categorías.", setCategories),
+    [],
+  );
+  const descriptions = useMemo(
+    () =>
+      new Map(
+        categories.state === "read"
+          ? categories.data.categories.map((c) => [c.name, c.description])
+          : [],
+      ),
+    [categories],
+  );
   const busy = useWriting();
   useEffect(() => {
-    if (!busy) void readInbox();
-  }, [busy, readInbox]);
+    if (!busy) {
+      void readInbox();
+      void readCategories();
+    }
+  }, [busy, readInbox, readCategories]);
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen) => {
     setScreen(next);
@@ -92,7 +119,9 @@ export function App() {
         </nav>
       </header>
       <main>
-        <Shown />
+        <Descriptions value={descriptions}>
+          <Shown />
+        </Descriptions>
       </main>
     </div>
   );

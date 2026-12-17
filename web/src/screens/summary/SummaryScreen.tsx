@@ -2,6 +2,7 @@ import "./summary.css";
 import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { CategoryName } from "../categories/CategoryName.tsx";
 import { DailyLine, Figures, YearBars } from "./charts.tsx";
 
 type Summary = components["schemas"]["Summary"];
@@ -187,7 +188,7 @@ function Categories({ summary }: { summary: Summary }) {
             <li key={slice.name}>
               <span className="swatch" style={{ background: slice.colour }} />
               <span>
-                {slice.name}
+                <CategoryName name={slice.name} />
                 <small>{percent.format(slice.cents / total)}</small>
               </span>
               <strong>{formatCents(slice.cents)}</strong>
