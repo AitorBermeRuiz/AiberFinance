@@ -1,44 +1,20 @@
-/* The agreed visual style, Aiber Bermejo: burgundy with a pink glow, rounded type and
-   monospaced figures. Dark is the default; the light palette follows the device. */
+/* Graphite and lime: graphite surfaces, lime for actions and the main figures, a serif for
+   titles. Dark only. */
 :root {
   color-scheme: dark;
-  --bg: #1b1113;
-  --surface: #24171a;
-  --ink: #f6eef0;
-  --muted: #aa989c;
-  --line: #3c262b;
-  --accent: #f497a9;
-  --warn: #f5d547;
-  --over: #ff859b;
-  --expected: #d9ccd0;
-  --glow: #f497a938;
+  --bg: #141715;
+  --paper: #202521;
+  --soft: #303a2b;
+  --line: #495747;
+  --ink: #f3f6ef;
+  --muted: #b0bcaf;
+  --accent: #d0ed91;
+  --on: #202a17;
 
-  --font-text: ui-rounded, system-ui, sans-serif;
-  --font-figures: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Each category keeps one colour in every chart; --accent and --ink are the other two. */
+  --transport: #9fbd76;
+  --leisure: #81a58f;
+  --health: #b8c5ac;
 
-  --round: 14px;
-  --inset: 16px;
-  --gap: 12px;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #faedef;
-    --surface: #fff8fa;
-    --ink: #301a20;
-    --muted: #63474f;
-    --line: #e3c9cf;
-    --accent: #982844;
-    --warn: #785300;
-    --over: #a7223a;
-    --expected: #67515b;
-    --glow: transparent;
-  }
-}
-
-@media (min-width: 700px) {
-  :root {
-    --inset: 28px;
-  }
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

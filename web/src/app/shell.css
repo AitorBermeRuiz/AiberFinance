@@ -4,10 +4,9 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(420px circle at top left, var(--glow), transparent), var(--bg);
+  background: var(--bg);
   color: var(--ink);
-  font: 15px / 1.45 var(--font-text);
+  font: 15px / 1.5 var(--font);
 }
 
 h1,
@@ -17,9 +16,71 @@ p {
   margin: 0;
 }
 
+h1 {
+  font:
+    400 clamp(36px, 3.8vw, 56px) / 1.15 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin-bottom: 8px;
+}
+
 h2,
 h3 {
-  font-size: 1rem;
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.3px;
+}
+
+h3 {
+  font-size: 15px;
+}
+
+/* A secondary button; the primary one is lime (below). */
+button {
+  min-height: 44px;
+  padding: 9px 14px;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.12);
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+select,
+input {
+  min-height: 48px;
+  padding: 11px 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+main {
+  min-width: 0;
+  padding: 35px 40px 32px;
 }
 
 /* The last change's summary with its undo button beside it. */
@@ -27,28 +88,16 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap);
+  gap: 12px;
 }
 
-.shell {
-  max-width: 1152px;
-  margin: auto;
-  padding: var(--inset);
-}
-
-.kicker {
-  font: 650 12px / 1.4 var(--font-figures);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
+/* A panel. */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--round);
-  padding: var(--inset);
-  margin-top: var(--gap);
+  background: var(--paper);
+  border: 1px solid var(--soft);
+  border-radius: 18px;
+  padding: 24px;
+  margin-top: 20px;
 }
 
 .muted {
@@ -57,12 +106,12 @@ h3 {
 
 /* One bank account's checks under the next one's. */
 .account {
-  margin-top: calc(var(--gap) * 2);
+  margin-top: 24px;
 }
 
 .rows {
   list-style: none;
-  margin: var(--gap) 0 0;
+  margin: 12px 0 0;
   padding: 0;
 }
 
@@ -70,21 +119,36 @@ h3 {
 .rows li {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 2px var(--gap);
-  padding: var(--gap) 0;
+  gap: 2px 12px;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 
 /* A payment proposed for the expense above it. */
 .rows .under {
-  margin-left: calc(var(--gap) * 2);
+  margin-left: 24px;
   border-top-style: dashed;
 }
 
+/* A segmented control: the pressed option is raised. */
 .views {
-  display: flex;
-  gap: 8px;
-  margin-top: var(--gap);
+  display: inline-flex;
+  gap: 3px;
+  margin-top: 12px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+}
+
+.views button {
+  border: 0;
+  color: var(--muted);
+}
+
+.views button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
 }
 
 /* The card is swiped sideways: vertical drags still scroll the page. */
@@ -93,51 +157,32 @@ h3 {
   user-select: none;
 }
 
-.views button[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-}
-
 .rows .left {
   padding-top: 2px;
 }
 
 .totals {
   display: flex;
-  gap: calc(var(--gap) * 2);
-  margin: var(--gap) 0 0;
+  gap: 24px;
+  margin: 12px 0 0;
 }
 
 .totals dd {
   margin: 0;
-  font-family: var(--font-figures);
 }
 
 .rows .merchant {
   overflow-wrap: anywhere;
 }
 
+.totals dd,
 .rows .amount {
-  font-family: var(--font-figures);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows .amount {
   text-align: right;
-}
-
-button {
-  font: inherit;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--round);
-  padding: 6px 14px;
-  cursor: pointer;
-}
-
-nav {
-  display: flex;
-  flex-wrap: wrap; /* five screens are wider than an iPhone */
-  gap: 8px;
-  margin-top: var(--gap);
 }
 
 .rows button {
@@ -167,38 +212,24 @@ nav {
   border: 0;
 }
 
-label {
-  display: grid;
-  gap: 2px;
-}
-
 /* The "+" form: one field under another, as wide as a phone. */
 .entry {
   display: grid;
-  gap: var(--gap);
+  gap: 16px;
   max-width: 28rem;
-  margin-top: var(--gap);
+  margin-top: 20px;
 }
 
 .entry button {
   justify-self: start;
 }
 
-select,
-input {
-  font: inherit;
-  color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--round);
-  padding: 6px 10px;
-}
-
-nav [aria-current="page"],
-.rows button:not([aria-expanded]) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
+/* A field as wide as its column, which a long option never widens. */
+.entry label,
+.entry select,
+.entry input {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Choices in a row: a long line's text never widens the row. */
@@ -206,4 +237,206 @@ nav [aria-current="page"],
 .rows fieldset select {
   min-width: 0;
   max-width: 100%;
+}
+
+/* The side navigation beside the screen; on phones, a bar above it (end of file). */
+.app {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  max-width: 1640px;
+  min-height: 100vh;
+  margin: auto;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 33px 22px;
+  border-right: 1px solid var(--soft);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+
+.brand > span > span {
+  font-weight: 350;
+}
+
+.brandmark {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on);
+  font:
+    700 29px Georgia,
+    serif;
+}
+
+.nav-label {
+  margin: 52px 14px 14px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 5px;
+}
+
+.sidebar nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  font-size: 13px;
+}
+
+.sidebar nav button[aria-current="page"] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sidebar svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sidebar nav .add {
+  justify-content: center;
+  margin-top: 30px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.sidebar nav .add[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* A row's main action. */
+.rows button:not([aria-expanded]) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+}
+
+@media (max-width: 1180px) {
+  .app {
+    grid-template-columns: 195px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 28px 16px;
+  }
+
+  .brand {
+    font-size: 18px;
+  }
+
+  main {
+    padding: 28px;
+  }
+}
+
+/* Phones: the wordmark and "+" on top, the screens in a row that scrolls sideways. */
+@media (max-width: 780px) {
+  .app {
+    display: block;
+  }
+
+  .sidebar {
+    position: relative;
+    height: auto;
+    overflow: visible;
+    padding: 20px 20px 0;
+    border: 0;
+  }
+
+  .brand {
+    font-size: 22px;
+  }
+
+  .nav-label,
+  .add span {
+    display: none;
+  }
+
+  .sidebar nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    margin-top: 20px;
+    padding: 3px 0 9px;
+  }
+
+  .sidebar nav button {
+    flex: none;
+    gap: 8px;
+    padding: 10px 13px;
+    font-size: 12px;
+  }
+
+  .sidebar nav button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .sidebar nav svg {
+    width: 18px;
+  }
+
+  .sidebar nav .add {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 44px;
+    margin: 0;
+    padding: 8px;
+    font-size: 20px;
+  }
+
+  main {
+    padding: 24px 20px;
+  }
+
+  h1 {
+    font-size: 37px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+
+  select,
+  input {
+    font-size: 16px;
+  }
 }

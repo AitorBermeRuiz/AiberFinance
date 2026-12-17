@@ -8,36 +8,62 @@ import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationSc
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 
-// Each screen's button: its text, and a name for screen readers when the text is a sign.
+// Each screen in the navigation: its name and its icon's path.
 const screens = {
-  inbox: { text: "Bandeja", label: undefined, show: InboxScreen },
-  budget: { text: "Presupuesto", label: undefined, show: BudgetScreen },
-  rules: { text: "Reglas", label: undefined, show: RulesScreen },
-  uploadStatement: { text: "Subir extracto", label: undefined, show: UploadStatementScreen },
-  reconciliation: { text: "Cuadre", label: undefined, show: ReconciliationScreen },
-  newMovement: { text: "+", label: "Apuntar un movimiento", show: NewMovementScreen },
+  inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
+  budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
+  rules: { text: "Reglas", icon: "M4 7h16 M4 17h16 M9 4v6 M16 14v6", show: RulesScreen },
+  reconciliation: {
+    text: "Cuadre",
+    icon: "M5 5h14v14H5z M8 12l3 3 5-6",
+    show: ReconciliationScreen,
+  },
+  uploadStatement: {
+    text: "Subir extracto",
+    icon: "M12 16V4 M8 8l4-4 4 4 M4 14v6h16v-6",
+    show: UploadStatementScreen,
+  },
 } as const;
-type Screen = keyof typeof screens;
+type Screen = keyof typeof screens | "newMovement";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
-  const Shown = screens[screen].show;
+  const Shown = screen === "newMovement" ? NewMovementScreen : screens[screen].show;
   return (
-    <div className="shell">
-      <header>
-        <p className="kicker">AiberFinance</p>
+    <div className="app">
+      <header className="sidebar">
+        <p className="brand">
+          <span className="brandmark" aria-hidden="true">
+            a·
+          </span>
+          <span>
+            aiber<span>finance</span>
+          </span>
+        </p>
+        <p className="nav-label">Mi espacio</p>
         <nav aria-label="Pantallas">
-          {(Object.keys(screens) as Screen[]).map((name) => (
+          {(Object.keys(screens) as (keyof typeof screens)[]).map((name) => (
             <button
               key={name}
               type="button"
-              aria-label={screens[name].label}
               aria-current={screen === name ? "page" : undefined}
               onClick={() => setScreen(name)}
             >
-              {screens[name].text}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={screens[name].icon} />
+              </svg>
+              <span>{screens[name].text}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className="add"
+            aria-label="Apuntar un movimiento"
+            aria-current={screen === "newMovement" ? "page" : undefined}
+            onClick={() => setScreen("newMovement")}
+          >
+            + <span>Apuntar movimiento</span>
+          </button>
         </nav>
       </header>
       <main>
