@@ -117,7 +117,11 @@ export function SplitForm({
           </p>
         </>
       )}
-      <button type="submit" disabled={busy || shown.query !== query || split === null}>
+      <button
+        type="submit"
+        className="primary"
+        disabled={busy || shown.query !== query || split === null}
+      >
         Guardar y confirmar
       </button>
     </form>

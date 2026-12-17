@@ -1,3 +1,4 @@
+import "./inbox.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
 import {
@@ -132,37 +133,12 @@ export function InboxScreen() {
   const lastChangeId = outcome.undo;
   return (
     <>
-      <section className="card" aria-busy={inbox.state === "reading"}>
-        <h1>Bandeja</h1>
-        <p className="muted" role="status">
-          {describe(inbox)}
-        </p>
-        <div className="outcome">
-          <p role="status">{outcome.text}</p>
-          {lastChangeId !== undefined && (
-            <button
-              type="button"
-              aria-label="Deshacer el último cambio"
-              disabled={busy}
-              onClick={() => undo(lastChangeId)}
-            >
-              Deshacer
-            </button>
-          )}
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Por revisar</p>
+          <h1>Bandeja</h1>
+          <p className="lede">Comprueba cada propuesta antes de confirmarla.</p>
         </div>
-        {inbox.state === "read" && inbox.data.same_as.length > 0 && (
-          <ul className="rows" aria-label="Preguntas">
-            {inbox.data.same_as.map((question) => (
-              <SameAsCard
-                key={question.notice.id}
-                question={question}
-                onSame={() => same(question.notice.id, question.entered.id)}
-                onTwo={() => two(question.notice.id, question.entered.id)}
-              />
-            ))}
-          </ul>
-        )}
-        {inbox.state === "read" && <MonthTotals totals={inbox.data.month} />}
         {inbox.state === "read" && (
           <div className="views">
             {(["expense", "one"] as const).map((name) => (
@@ -177,21 +153,57 @@ export function InboxScreen() {
             ))}
           </div>
         )}
-        {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
-          <ByExpenseView
-            inbox={inbox.data}
-            renderRow={(movement, under) => row(movement, under, null)}
-          />
-        )}
-        {inbox.state === "read" && view === "one" && (
-          <OneByOneView
-            movements={inbox.data.movements}
-            onConfirm={(movement) => confirm(movement.id)}
-            renderRow={(movement, startOpen) => row(movement, false, startOpen)}
-          />
-        )}
-      </section>
-      <RecentChanges changes={changes} onUndo={undo} />
+      </div>
+      <div className="splitview">
+        <section className="card" aria-busy={inbox.state === "reading"}>
+          <p className="info-tag" role="status">
+            {describe(inbox)}
+          </p>
+          <div className="outcome">
+            <p role="status">{outcome.text}</p>
+            {lastChangeId !== undefined && (
+              <button
+                type="button"
+                className="link"
+                aria-label="Deshacer el último cambio"
+                disabled={busy}
+                onClick={() => undo(lastChangeId)}
+              >
+                Deshacer
+              </button>
+            )}
+          </div>
+          {inbox.state === "read" && inbox.data.same_as.length > 0 && (
+            <ul className="rows" aria-label="Preguntas">
+              {inbox.data.same_as.map((question) => (
+                <SameAsCard
+                  key={question.notice.id}
+                  question={question}
+                  onSame={() => same(question.notice.id, question.entered.id)}
+                  onTwo={() => two(question.notice.id, question.entered.id)}
+                />
+              ))}
+            </ul>
+          )}
+          {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
+            <ByExpenseView
+              inbox={inbox.data}
+              renderRow={(movement, under) => row(movement, under, null)}
+            />
+          )}
+          {inbox.state === "read" && view === "one" && (
+            <OneByOneView
+              movements={inbox.data.movements}
+              onConfirm={(movement) => confirm(movement.id)}
+              renderRow={(movement, startOpen) => row(movement, false, startOpen)}
+            />
+          )}
+        </section>
+        <aside>
+          <RecentChanges changes={changes} onUndo={undo} />
+          {inbox.state === "read" && <MonthTotals totals={inbox.data.month} />}
+        </aside>
+      </div>
     </>
   );
 }

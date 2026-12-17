@@ -12,7 +12,7 @@ export function RecentChanges({
 }) {
   const busy = useWriting();
   return (
-    <section className="card">
+    <section className="card changes">
       <h2>Cambios recientes</h2>
       {changes.state === "failed" && <p className="muted">{changes.why}</p>}
       {changes.state === "read" &&
@@ -27,7 +27,12 @@ export function RecentChanges({
                 {change.is_undo ? null : change.undone ? (
                   <span className="muted">Ya deshecho</span>
                 ) : (
-                  <button type="button" disabled={busy} onClick={() => onUndo(change.id)}>
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={busy}
+                    onClick={() => onUndo(change.id)}
+                  >
                     Deshacer
                   </button>
                 )}

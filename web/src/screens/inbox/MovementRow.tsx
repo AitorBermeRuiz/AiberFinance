@@ -96,16 +96,18 @@ export function MovementRow({
       <span className="merchant">{who}</span>
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
-      <span className="muted">{proposed}</span>
-      {/* Turned into a transfer by the owner, its proposal's reason no longer applies. */}
-      {movement.proposal &&
-        (!movement.transfer || movement.proposal.basis === "received_transfer") && (
-          <span className="muted wide">{movement.proposal.reason}</span>
-        )}
       {movement.memo && <span className="muted">{movement.memo}</span>}
+      <div className="proposal">
+        <span>{proposed}</span>
+        {/* Turned into a transfer by the owner, its proposal's reason no longer applies. */}
+        {movement.proposal &&
+          (!movement.transfer || movement.proposal.basis === "received_transfer") && (
+            <span className="muted">{movement.proposal.reason}</span>
+          )}
+      </div>
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
-        <button type="button" disabled={busy} onClick={onConfirm}>
+        <button type="button" className="primary" disabled={busy} onClick={onConfirm}>
           Confirmar
         </button>
         {aiCategory && (
@@ -227,7 +229,7 @@ function ExpectedRefundForm({
           }}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy}>
         Guardar
       </button>
       {owed > 0 && (
@@ -270,7 +272,7 @@ function TransferForm({
           ))}
         </select>
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy}>
         Guardar
       </button>
     </form>
@@ -325,7 +327,7 @@ function CategoryForm({
           onChange={(event) => setNote(event.currentTarget.value)}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy}>
         Guardar y confirmar
       </button>
     </form>
@@ -400,7 +402,7 @@ function RuleForm({
             ? suggestion.why
             : `Busca «${suggestion.data.match_text}» en el comercio: ${suggestion.data.sentence}`}
       </p>
-      <button type="submit" disabled={busy || suggestion.state !== "read"}>
+      <button type="submit" className="primary" disabled={busy || suggestion.state !== "read"}>
         Crear regla
       </button>
     </form>
