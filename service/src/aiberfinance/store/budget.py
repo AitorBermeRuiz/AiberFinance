@@ -37,9 +37,10 @@ class BudgetStore(StoreBase):
             return {name: cap for name, cap in rows if cap is not None}
 
     def spent_by_category(self, month: str) -> list[dict[str, Any]]:
-        """Every expense category with what its expenses dated in this month
+        """Every personal expense category with what its expenses dated in this month
         ('YYYY-MM') cost once their refunds are taken off, whenever those arrive;
-        pending or confirmed, both. Otros last."""
+        pending or confirmed, both. Otros last. Like month_totals, a category pointing
+        to an asset or counting in nothing is left out, so they add up to its expenses."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             # A correlated sum: a join would let splits of other months in.
@@ -52,6 +53,7 @@ class BudgetStore(StoreBase):
                            AND substr(m.date, 1, 7) = :month) AS spent_cents
                   FROM category c
                  WHERE c.kind = 'expense'
+                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
                  ORDER BY c.permanent, c.name
                 """,
                 {"month": month},
@@ -60,22 +62,24 @@ class BudgetStore(StoreBase):
 
     def month_totals(self, month: str) -> tuple[int, int]:
         """What the personal expenses dated in this month ('YYYY-MM') cost once their
-        refunds are taken off, and the income dated in it without rent: pending or
-        confirmed, both. A category pointing to an asset, or counting in nothing, is
-        left out, and a transfer has no splits. The asset's result is not added yet:
-        assets come in a later milestone."""
+        refunds are taken off, and the income dated in it: pending or confirmed, both.
+        A category pointing to an asset is out of the expenses, and the income has the
+        asset's result instead of the rent (ADR 0006): rent minus what the asset's
+        expenses cost once their refunds are taken off, below zero too. A category
+        counting in nothing is left out, and a transfer has no splits."""
         with self._connect() as connection:
+            # The join leaves refund splits out: REFUNDED takes them off their expense.
             [expenses, income] = connection.execute(
                 f"""
-                SELECT ifnull(sum(CASE WHEN s.kind = 'expense'
+                SELECT ifnull(sum(CASE WHEN s.kind = 'expense' AND c.asset_id IS NULL
                                        THEN s.amount_cents - {REFUNDED} END), 0),
-                       ifnull(sum(CASE WHEN s.kind = 'income' AND s.asset_id IS NULL
-                                       THEN s.amount_cents END), 0)
+                       ifnull(sum(CASE WHEN s.kind = 'income' THEN s.amount_cents
+                                       WHEN c.asset_id IS NOT NULL
+                                       THEN {REFUNDED} - s.amount_cents END), 0)
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE substr(m.date, 1, 7) = :month
-                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                 WHERE substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
                 """,
                 {"month": month},
             ).fetchone()
