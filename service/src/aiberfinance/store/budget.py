@@ -71,7 +71,7 @@ class BudgetStore(StoreBase):
         with self._connect() as connection:
             rows = connection.execute(
                 f"""
-                SELECT c.name, sum(s.amount_cents - {REFUNDED}), count(*)
+                SELECT c.name, sum(s.amount_cents - {REFUNDED}), count(DISTINCT m.id)
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
