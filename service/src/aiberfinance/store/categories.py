@@ -14,11 +14,13 @@ _NAME_TAKEN = "SELECT 1 FROM category WHERE casefold(name) = casefold(?) AND id 
 
 class CategoriesStore(StoreBase):
     def category(self, category_id: int) -> dict[str, Any] | None:
-        """A category not retired, with its permanence; None when there is none."""
+        """A category not retired, with whether it is fixed and how it counts; None when
+        there is none."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             row = connection.execute(
-                "SELECT id, name, kind, description, permanent FROM category "
+                "SELECT id, name, kind, description, asset_id, counts_in_totals, "
+                "permanent OR asset_id IS NOT NULL AS fixed FROM category "
                 "WHERE id = ? AND retired_from_month IS NULL",
                 (category_id,),
             ).fetchone()
@@ -54,7 +56,13 @@ class CategoriesStore(StoreBase):
                     "VALUES (?, ?, ?)",
                     (category_id, from_month, cents),
                 )
-                caps = [{"category_id": category_id, "from_month": from_month}]
+                caps = [
+                    {
+                        "id": f"{category_id}:{from_month}",
+                        "category_id": category_id,
+                        "from_month": from_month,
+                    }
+                ]
             # The cap first: undo deletes in this order, and a cap points to its category.
             before: dict[str, list[dict[str, Any]]] = {
                 "cap": caps,
@@ -129,13 +137,16 @@ class CategoriesStore(StoreBase):
                 "DO UPDATE SET amount_cents = excluded.amount_cents",
                 (category_id, from_month, amount_cents),
             )
-            # The category row too, unchanged: a later change to it blocks this undo.
+            # Only the cap, under an id of its own (a cap has none): a later change to the
+            # same month blocks this undo, one to another month or to the category does not.
             before: dict[str, list[dict[str, Any]]] = {
-                "category": [dict(row)],
                 "cap": [
-                    dict(replaced)
-                    if replaced
-                    else {"category_id": category_id, "from_month": from_month}
+                    {"id": f"{category_id}:{from_month}"}
+                    | (
+                        dict(replaced)
+                        if replaced
+                        else {"category_id": category_id, "from_month": from_month}
+                    )
                 ],
             }
             return _log_change(connection, "set_cap", summary, before, changed_at)
@@ -148,7 +159,10 @@ class CategoriesStore(StoreBase):
         month: str,
         summary: str,
         changed_at: datetime,
-    ) -> int | Literal["no_category", "no_target", "fixed", "other_kind"]:
+    ) -> (
+        int
+        | Literal["no_category", "no_target", "fixed", "other_kind", "other_figures"]
+    ):
         """Retire a category from this month ('YYYY-MM'): its splits and rules move to
         another of the same kind, its caps stay, and the change is logged for undo; the
         change id."""
@@ -161,10 +175,16 @@ class CategoriesStore(StoreBase):
             target = _live(connection, into_id)
             if target is None or into_id == category_id:
                 return "no_target"
-            if row["permanent"]:
+            if row["permanent"] or row["asset_id"] is not None:
                 return "fixed"
             if target["kind"] != row["kind"]:
                 return "other_kind"
+            # Into the flat, or out of the figures, its expenses would change them.
+            if (target["asset_id"], target["counts_in_totals"]) != (
+                row["asset_id"],
+                row["counts_in_totals"],
+            ):
+                return "other_figures"
             splits = connection.execute(
                 "SELECT * FROM split WHERE category_id = ?", (category_id,)
             ).fetchall()
@@ -177,7 +197,10 @@ class CategoriesStore(StoreBase):
                 "(SELECT movement_id FROM split WHERE category_id = ?)",
                 (category_id,),
             ).fetchall()
-            for table in ("split", "rule"):
+            proposals = connection.execute(
+                "SELECT * FROM proposal WHERE category_id = ?", (category_id,)
+            ).fetchall()
+            for table in ("split", "rule", "proposal"):
                 connection.execute(
                     f"UPDATE {table} SET category_id = ? WHERE category_id = ?",  # literals
                     (into_id, category_id),
@@ -191,6 +214,7 @@ class CategoriesStore(StoreBase):
                 "rule": [dict(r) for r in rules],
                 "movement": [dict(m) for m in movements],
                 "split": [dict(s) for s in splits],
+                "proposal": [dict(p) for p in proposals],
             }
             return _log_change(
                 connection, "retire_category", summary, before, changed_at

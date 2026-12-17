@@ -94,3 +94,23 @@ def test_only_the_latest_change_to_a_category_can_be_undone(
     assert (
         api.get("/api/categories").json()["categories"][5]["name"] == "Ropa y calzado"
     )
+
+
+def test_a_change_that_changes_nothing_is_refused_and_both_changes_are_told(
+    api: TestClient,
+) -> None:
+    ropa = category_id(api, "Ropa")
+    before = api.get("/api/changes").json()
+
+    assert api.patch(f"/api/categories/{ropa}", json={}).status_code == 422
+    assert (
+        api.patch(f"/api/categories/{ropa}", json={"name": "Ropa"}).status_code == 422
+    )
+    assert api.get("/api/changes").json() == before
+
+    both = api.patch(
+        f"/api/categories/{ropa}", json={"name": "Vestir", "description": "Todo."}
+    )
+    assert both.json()["summary"] == (
+        "Renombrada la categoría «Ropa» a «Vestir» y cambiada su descripción."
+    )

@@ -14,6 +14,8 @@ def test_the_categories_come_with_their_description_and_cap_expenses_first_and_t
         "kind": "expense",
         "description": "Supermercados y tiendas de comida.",
         "fixed": False,
+        "has_asset": False,
+        "counts_in_totals": True,
         "cap_cents": 32000,
     }
     assert [(c["name"], c["kind"]) for c in categories] == [

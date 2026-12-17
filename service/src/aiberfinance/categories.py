@@ -90,13 +90,15 @@ def change_category(
 ) -> Change:
     """Fixed categories keep their name: the code names Otros, and Piso is the flat's."""
     current = _read(store, category_id)
-    if (
-        patch.name is not None
-        and current["permanent"]
-        and patch.name != current["name"]
-    ):
+    renamed = patch.name is not None and patch.name != current["name"]
+    described = (
+        patch.description is not None and patch.description != current["description"]
+    )
+    if not (renamed or described):
+        raise InvalidCategory("No hay nada que cambiar.")
+    if renamed and current["fixed"]:
         raise CannotChangeCategory(_fixed(current["name"], "cambiar de nombre"))
-    summary = _change_summary(current["name"], patch)
+    summary = _change_summary(current["name"], patch.name, renamed, described)
     outcome = store.change_category(
         category_id,
         name=patch.name,
@@ -131,12 +133,14 @@ def set_cap(store: Store, category_id: int, cap: NewCap, now: datetime) -> Chang
 def retire_category(
     store: Store, category_id: int, retirement: Retirement, now: datetime
 ) -> Change:
-    """From this month: its caps for earlier months stay, so their budgets do not change."""
+    """From this month on: every movement and rule of it, whatever their date, moves to the
+    other, and its caps for earlier months stay, so the totals those months budgeted do
+    not change."""
     category = _read(store, category_id)
     target = store.category(retirement.merge_into)
     if target is None or target["id"] == category_id:
         raise NoSuchCategory("La categoría a la que se fusiona no existe.")
-    if category["permanent"]:
+    if category["fixed"]:
         raise CannotChangeCategory(_fixed(category["name"], "retirar ni fusionar"))
     if target["kind"] != category["kind"]:
         raise CannotChangeCategory(
@@ -156,6 +160,11 @@ def retire_category(
     )
     if outcome in ("no_category", "no_target"):  # retired between the read and now
         raise NoSuchCategory(_NO_SUCH)
+    if outcome == "other_figures":
+        raise CannotChangeCategory(
+            "Solo se fusiona con una categoría que cuente igual en el presupuesto: "
+            "no con la del piso ni con una que no cuenta."
+        )
     if isinstance(outcome, str):
         raise CannotChangeCategory("No se puede fusionar esa categoría.")
     return Change(change_id=outcome, summary=summary)
@@ -179,9 +188,14 @@ def _fixed(name: str, what: str) -> str:
     return f"«{name}» es una categoría fija: no se puede {what}."
 
 
-def _change_summary(name: str, patch: CategoryPatch) -> str:
-    if patch.name is not None and patch.name != name:
-        return f"Renombrada la categoría «{name}» a «{patch.name}»."
-    if patch.description is not None:
-        return f"Cambiada la descripción de la categoría «{name}»."
-    return f"Sin cambios en la categoría «{name}»."
+def _change_summary(
+    name: str, new_name: str | None, renamed: bool, described: bool
+) -> str:
+    if renamed and described:
+        return (
+            f"Renombrada la categoría «{name}» a «{new_name}» "
+            "y cambiada su descripción."
+        )
+    if renamed:
+        return f"Renombrada la categoría «{name}» a «{new_name}»."
+    return f"Cambiada la descripción de la categoría «{name}»."

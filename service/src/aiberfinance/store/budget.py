@@ -14,7 +14,9 @@ class BudgetStore(StoreBase):
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                "SELECT id, name, kind, description, permanent FROM category "
+                "SELECT id, name, kind, description, "
+                "permanent OR asset_id IS NOT NULL AS fixed, "
+                "asset_id IS NOT NULL AS has_asset, counts_in_totals FROM category "
                 "WHERE retired_from_month IS NULL ORDER BY kind, permanent, name"
             )
             return [dict(row) for row in rows]

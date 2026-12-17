@@ -1,3 +1,5 @@
+import sqlite3
+from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -119,3 +121,85 @@ def test_a_retired_category_cannot_be_retired_or_changed_again(api: TestClient) 
         api.post(f"/api/categories/{hogar}/retire", json={"merge_into": 1}).status_code
         == 404
     )
+
+
+def raw(store_path: Path, sql: str, *args: Any) -> list[tuple[Any, ...]]:
+    with sqlite3.connect(store_path) as connection:
+        return connection.execute(sql, args).fetchall()
+
+
+def test_a_category_merges_only_into_one_that_counts_the_same_way(
+    api: TestClient, store_path: Path
+) -> None:
+    raw(
+        store_path,
+        "INSERT INTO category (name, kind, description, counts_in_totals) "
+        "VALUES ('Fianza', 'expense', 'Se guarda y se devuelve.', 0)",
+    )
+    before = api.get("/api/changes").json()
+
+    into_the_flat = retire(api, "Hogar", "Piso")
+    into_one_outside = retire(api, "Hogar", "Fianza")
+    out_of_one_outside = retire(api, "Fianza", "Otros")
+
+    assert [
+        r.status_code for r in (into_the_flat, into_one_outside, out_of_one_outside)
+    ] == [
+        409,
+        409,
+        409,
+    ]
+    assert api.get("/api/changes").json() == before
+
+
+def test_a_category_pointing_to_an_asset_is_fixed_even_without_the_permanent_mark(
+    api: TestClient, store_path: Path
+) -> None:
+    raw(
+        store_path,
+        "INSERT INTO category (name, kind, description, asset_id) VALUES "
+        "('Casa', 'expense', 'Del piso.', (SELECT id FROM asset LIMIT 1))",
+    )
+    casa = category_id(api, "Casa")
+
+    assert retire(api, "Casa", "Otros").status_code == 409
+    assert (
+        api.patch(f"/api/categories/{casa}", json={"name": "Hogar 2"}).status_code
+        == 409
+    )
+    listed = {c["name"]: c for c in api.get("/api/categories").json()["categories"]}
+    assert listed["Casa"]["fixed"] is True
+
+
+def test_the_proposals_of_a_retired_category_follow_its_movements(
+    api: TestClient, store_path: Path, ai: Any, capture: Any
+) -> None:
+    ai.answer = "Hogar"
+    movement = capture(HOGAR_BILL).json()["movement_id"]
+    hogar, otros = category_id(api, "Hogar"), category_id(api, "Otros")
+    in_hogar = "SELECT count(*) FROM proposal WHERE movement_id = ? AND category_id = ?"
+    assert raw(store_path, in_hogar, movement, hogar) != [(0,)]
+
+    change = retire(api, "Hogar", "Otros").json()["change_id"]
+
+    assert raw(
+        store_path, "SELECT count(*) FROM proposal WHERE category_id = ?", hogar
+    ) == [(0,)]
+    assert raw(store_path, in_hogar, movement, otros) != [(0,)]
+    api.post(f"/api/changes/{change}/undo")
+    assert raw(store_path, in_hogar, movement, hogar) != [(0,)]
+
+
+def test_undoing_a_delete_into_a_category_retired_since_is_refused(
+    api: TestClient, capture: Any
+) -> None:
+    movement = capture(HOGAR_BILL).json()["movement_id"]
+    api.put(f"/api/movements/{movement}/splits", json={"category": "Hogar"})
+    deleted = api.delete(f"/api/movements/{movement}").json()["change_id"]
+    retire(api, "Hogar", "Otros")
+    before = api.get("/api/changes").json()
+
+    answer = api.post(f"/api/changes/{deleted}/undo")
+
+    assert answer.status_code == 409
+    assert api.get("/api/changes").json() == before

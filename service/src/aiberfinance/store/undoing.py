@@ -60,6 +60,8 @@ class UndoStore(ChangesStore):
             return "refund_gone"
         except _RulesCollide:
             return "rules_collide"
+        except _CategoryRetired:
+            return "category_changed_after"
         except AccountsCollide as collision:
             return collision.reason
         except AccountInUse:
@@ -105,7 +107,7 @@ class UndoStore(ChangesStore):
                        (SELECT '$.movement' AS path UNION ALL SELECT '$.rule'
                         UNION ALL SELECT '$.statement_line'
                         UNION ALL SELECT '$.account' UNION ALL SELECT '$.card'
-                        UNION ALL SELECT '$.category') logged,
+                        UNION ALL SELECT '$.category' UNION ALL SELECT '$.cap') logged,
                        json_each(later.before_json, logged.path) theirs,
                        json_each(:before, logged.path) mine
                  WHERE later.id > :id
@@ -121,7 +123,7 @@ class UndoStore(ChangesStore):
                     return "rule_changed_after"
                 if touched_later["path"] == "$.statement_line":
                     return "lines_used_after"
-                if touched_later["path"] == "$.category":
+                if touched_later["path"] in ("$.category", "$.cap"):
                     return "category_changed_after"
                 return "figures_changed_after"
             if action == "undo":
@@ -222,6 +224,23 @@ class UndoStore(ChangesStore):
                         raise AccountsCollide(_UNDO_REFUSAL[problem])
             if _rules_collide(connection):
                 raise _RulesCollide
+            # A split, rule or proposal put back would sit in a category retired since.
+            if connection.execute(
+                """
+                SELECT 1
+                  FROM (SELECT value ->> '$.category_id' AS category_id
+                          FROM json_each(:before, '$.split')
+                        UNION ALL SELECT value ->> '$.category_id'
+                          FROM json_each(:before, '$.rule')
+                        UNION ALL SELECT value ->> '$.category_id'
+                          FROM json_each(:before, '$.proposal')) put_back
+                  JOIN category c ON c.id = put_back.category_id
+                 WHERE c.retired_from_month IS NOT NULL
+                 LIMIT 1
+                """,
+                {"before": before_json},
+            ).fetchone():
+                raise _CategoryRetired
             over_refunded = connection.execute(
                 f"""
                 SELECT 1 FROM movement m
@@ -250,7 +269,7 @@ def _restore_caps(connection: sqlite3.Connection, logged: list[dict[str, Any]]) 
     """Put caps back: one logged with its category and month alone was created by the
     change, so it goes."""
     for cap in logged:
-        if cap.keys() == {"category_id", "from_month"}:
+        if "amount_cents" not in cap:
             connection.execute(
                 "DELETE FROM cap WHERE category_id = ? AND from_month = ?",
                 (cap["category_id"], cap["from_month"]),
@@ -291,4 +310,8 @@ def _as_its_foreign_keys_left_it(
 
 
 class _RefundGone(Exception):
+    pass
+
+
+class _CategoryRetired(Exception):
     pass

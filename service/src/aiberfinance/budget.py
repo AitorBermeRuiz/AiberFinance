@@ -40,7 +40,12 @@ class Category(BaseModel):
     name: str
     kind: Literal["expense", "income"]
     description: str  # what goes in it, in the owner's words
-    fixed: bool  # Otros, Otros ingresos and Piso: never retired, merged or renamed
+    # Otros, Otros ingresos and what points to an asset (Piso): never retired, merged or
+    # renamed.
+    fixed: bool
+    # A category merges only into one that has an asset and counts in the totals the same way.
+    has_asset: bool
+    counts_in_totals: bool
     cap_cents: int | None  # this month's; None for income, and when there is none
 
 
@@ -58,7 +63,9 @@ def read_categories(store: Store, month: str) -> Categories:
                 name=c["name"],
                 kind=c["kind"],
                 description=c["description"],
-                fixed=bool(c["permanent"]),
+                fixed=bool(c["fixed"]),
+                has_asset=bool(c["has_asset"]),
+                counts_in_totals=bool(c["counts_in_totals"]),
                 cap_cents=caps.get(c["name"]),
             )
             for c in store.categories()

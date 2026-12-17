@@ -94,3 +94,37 @@ def test_a_flats_planned_cap_is_in_the_list_and_never_in_the_budget(
 
     assert listed["Piso"]["cap_cents"] == 30000
     assert "Piso" not in [c["category"] for c in budget["categories"]]
+
+
+def test_a_cap_is_undone_after_the_cap_of_another_month_changed(
+    api: TestClient,
+) -> None:
+    ocio = category_id(api, "Ocio")
+    first = api.put(
+        f"/api/categories/{ocio}/cap",
+        json={"amount_cents": 20150, "from_month": "2026-09"},
+    ).json()
+    api.put(
+        f"/api/categories/{ocio}/cap",
+        json={"amount_cents": 21150, "from_month": "2026-10"},
+    )
+
+    assert api.post(f"/api/changes/{first['change_id']}/undo").status_code == 200
+    assert cap_in(api, "2026-09") == 18340
+    assert cap_in(api, "2026-10") == 21150
+
+
+def test_a_cap_is_not_undone_after_the_same_month_was_set_again(
+    api: TestClient,
+) -> None:
+    ocio = category_id(api, "Ocio")
+    first = api.put(
+        f"/api/categories/{ocio}/cap",
+        json={"amount_cents": 20150, "from_month": "2026-09"},
+    ).json()
+    api.put(
+        f"/api/categories/{ocio}/cap",
+        json={"amount_cents": 21150, "from_month": "2026-09"},
+    )
+
+    assert api.post(f"/api/changes/{first['change_id']}/undo").status_code == 409
