@@ -168,9 +168,8 @@ def test_accepting_with_a_new_account_creates_it_and_imports_the_lines(
     (imported,) = answer.json()["files"]
     assert imported["outcome"] == "imported"
     assert (imported["lines_read"], len(imported["movements_created"])) == (3, 3)
-    assert {"name": "Banco Ejemplo", "kind": "bank"} in api.get("/api/accounts").json()[
-        "accounts"
-    ]
+    accounts = api.get("/api/accounts").json()["accounts"]
+    assert ("Banco Ejemplo", "bank") in [(a["name"], a["kind"]) for a in accounts]
     assert api.get("/api/statements").json()["statements"][0]["account"] == (
         "Banco Ejemplo"
     )

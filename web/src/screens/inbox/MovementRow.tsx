@@ -10,8 +10,9 @@ type Category = components["schemas"]["Category"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type RuleSuggestion = components["schemas"]["RuleSuggestion"];
 type Part = components["schemas"]["Part"];
+type Frequency = components["schemas"]["Marked"]["frequency"];
 // The forms a row opens under it.
-export type Form = "category" | "expected" | "rule" | "split" | "transfer";
+export type Form = "category" | "expected" | "repeat" | "rule" | "split" | "transfer";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
@@ -27,6 +28,7 @@ export function MovementRow({
   onTransfer,
   onSplit,
   onAddRule,
+  onRepeat,
 }: {
   movement: Movement;
   /** It sits below the expense it is proposed to pay back. */
@@ -48,6 +50,8 @@ export function MovementRow({
   /** Splits money in into parts, which confirms it; whether it did. */
   onSplit: (parts: Part[]) => Promise<boolean>;
   onAddRule: (match_text: string, category: string) => void;
+  /** Marks the expense as repeating, which makes its rule a recurring payment; whether it did. */
+  onRepeat: (frequency: Frequency) => Promise<boolean>;
 }) {
   const busy = useWriting();
   // The form open under the row, if any.
@@ -60,6 +64,9 @@ export function MovementRow({
   };
   const transfer = async (account: string) => {
     if (await onTransfer(account)) setOpen(null);
+  };
+  const repeat = async (frequency: Frequency) => {
+    if (await onRepeat(frequency)) setOpen(null);
   };
   const split = async (parts: Part[]) => {
     if (await onSplit(parts)) setOpen(null);
@@ -97,7 +104,15 @@ export function MovementRow({
   const owed = movement.owed_cents ?? 0;
   return (
     <li className={under ? "under" : undefined}>
-      <span className="merchant">{who}</span>
+      <span className="merchant">
+        {who}
+        {movement.recurring && (
+          <span className="recurring-mark" role="img" aria-label="Recurrente" title="Recurrente">
+            {" "}
+            ↻
+          </span>
+        )}
+      </span>
       <span className="amount">{formatCents(movement.amount_cents)}</span>
       <span className="muted">{movement.date}</span>
       {movement.memo && <span className="muted">{movement.memo}</span>}
@@ -156,6 +171,11 @@ export function MovementRow({
             Por cobrar
           </button>
         )}
+        {canAddRule && !movement.recurring && (
+          <button type="button" aria-expanded={open === "repeat"} onClick={() => toggle("repeat")}>
+            Se repite
+          </button>
+        )}
         {canAddRule && (
           <button type="button" aria-expanded={open === "rule"} onClick={() => toggle("rule")}>
             Añadir regla
@@ -173,6 +193,7 @@ export function MovementRow({
           onChoose={onChoose}
         />
       )}
+      {open === "repeat" && <RepeatForm onRepeat={repeat} />}
       {open === "rule" && (
         <RuleForm
           id={movement.id}
@@ -182,6 +203,37 @@ export function MovementRow({
         />
       )}
     </li>
+  );
+}
+
+/** How often an expense repeats: it becomes a recurring payment from what it already says. */
+function RepeatForm({ onRepeat }: { onRepeat: (frequency: Frequency) => void }) {
+  const busy = useWriting();
+  const [frequency, setFrequency] = useState<Frequency>("monthly");
+  return (
+    <form
+      className="actions"
+      aria-label="Se repite"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onRepeat(frequency);
+      }}
+    >
+      <label>
+        Frecuencia
+        <select
+          name="frequency"
+          value={frequency}
+          onChange={(event) => setFrequency(event.currentTarget.value as Frequency)}
+        >
+          <option value="monthly">Cada mes</option>
+          <option value="yearly">Cada año</option>
+        </select>
+      </label>
+      <button type="submit" className="primary" disabled={busy}>
+        Guardar
+      </button>
+    </form>
   );
 }
 

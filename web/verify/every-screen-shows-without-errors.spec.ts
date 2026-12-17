@@ -10,9 +10,11 @@ const screens = [
   "Bandeja",
   "Presupuesto",
   "Categorías",
+  "Recurrentes",
   "Reglas",
   "Subir extracto",
   "Cuadre",
+  "Cuentas y tarjetas",
   "Apuntar un movimiento",
 ];
 

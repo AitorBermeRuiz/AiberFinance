@@ -13,7 +13,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, StringConstraints
 
-from aiberfinance.accounts import Accounts, read_accounts
+from aiberfinance.accounts import (
+    AccountPatch,
+    Accounts,
+    AccountToAdd,
+    CannotSave,
+    CardPatch,
+    InvalidCard,
+    NewCard,
+    NoSuchAccount,
+    NoSuchCard,
+    add_account,
+    add_card,
+    change_account,
+    change_card,
+    read_accounts,
+)
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.approving_a_format import (
@@ -84,6 +99,16 @@ from aiberfinance.movements import (
 )
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
+from aiberfinance.recurring import (
+    Marked,
+    NewRecurring,
+    Recurring,
+    RecurringPatch,
+    add_recurring,
+    change_recurring,
+    mark_recurring,
+    read_recurring,
+)
 from aiberfinance.rules import (
     InvalidRule,
     NewRule,
@@ -138,6 +163,10 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchChange: 404,
     NoSuchCategory: 404,
     NoSuchRule: 404,
+    NoSuchAccount: 404,
+    NoSuchCard: 404,
+    CannotSave: 409,
+    InvalidCard: 422,
     NoSuchPreview: 404,
     NoSuchLine: 404,
     CannotMark: 409,
@@ -317,6 +346,11 @@ def create_app(
         """Separate the movement from the statement line joined to it."""
         return separate(store, movement_id, now(), ai, owner_name)
 
+    @app.post("/api/movements/{movement_id}/recurring")
+    def mark_as_recurring(movement_id: Id, marked: Marked) -> RuleChange:
+        """Make the expense a recurring payment: its rule gains the frequency."""
+        return mark_recurring(store, movement_id, marked, now(), ai)
+
     @app.get("/api/changes")
     def get_changes() -> RecentChanges:
         return read_recent_changes(store)
@@ -340,6 +374,21 @@ def create_app(
     @app.delete("/api/rules/{rule_id}")
     def remove_rule(rule_id: Id) -> Change:
         return delete_rule(store, rule_id, now())
+
+    @app.get("/api/recurring")
+    def get_recurring(
+        month: Annotated[str | None, Query(pattern=DATED_MONTH)] = None,
+    ) -> Recurring:
+        """month defaults to this month on the service's clock."""
+        return read_recurring(store, month or now().strftime("%Y-%m"))
+
+    @app.post("/api/recurring")
+    def add_recurring_payment(new: NewRecurring) -> RuleChange:
+        return add_recurring(store, new, now(), ai)
+
+    @app.patch("/api/recurring/{rule_id}")
+    def edit_recurring_payment(rule_id: Id, patch: RecurringPatch) -> RuleChange:
+        return change_recurring(store, rule_id, patch, now(), ai)
 
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:
@@ -365,6 +414,22 @@ def create_app(
     @app.get("/api/accounts")
     def get_accounts() -> Accounts:
         return read_accounts(store)
+
+    @app.post("/api/accounts")
+    def post_account(new: AccountToAdd) -> Change:
+        return add_account(store, new, now())
+
+    @app.patch("/api/accounts/{account_id}")
+    def patch_account(account_id: Id, patch: AccountPatch) -> Change:
+        return change_account(store, account_id, patch, now())
+
+    @app.post("/api/cards")
+    def post_card(new: NewCard) -> Change:
+        return add_card(store, new, now())
+
+    @app.patch("/api/cards/{card_id}")
+    def patch_card(card_id: Id, patch: CardPatch) -> Change:
+        return change_card(store, card_id, patch, now())
 
     @app.get("/api/assets")
     def get_assets() -> Assets:

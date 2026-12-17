@@ -86,6 +86,7 @@ class Movement(BaseModel):
     expected_refund_cents: int | None
     owed_cents: int | None
     reconciled: bool  # a statement line has joined it
+    recurring: bool  # an expense a recurring payment's rule classifies (the ↻ mark)
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":
@@ -310,4 +311,5 @@ def described(
 
 def euros(cents: int) -> str:
     """123456 -> '1.234,56 €', without passing through a float."""
-    return f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"
+    sign, cents = ("-", -cents) if cents < 0 else ("", cents)
+    return sign + f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"

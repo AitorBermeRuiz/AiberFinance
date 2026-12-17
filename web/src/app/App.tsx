@@ -3,12 +3,14 @@ import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
+import { AccountsScreen } from "../screens/accounts/AccountsScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { CategoriesScreen } from "../screens/categories/CategoriesScreen.tsx";
 import { Descriptions } from "../screens/categories/CategoryName.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
+import { RecurringScreen } from "../screens/recurring/RecurringScreen.tsx";
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
@@ -27,11 +29,21 @@ const screens = {
     icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
     show: CategoriesScreen,
   },
+  recurring: {
+    text: "Recurrentes",
+    icon: "M4 12a8 8 0 0 1 14-5 M20 4v4h-4 M20 12a8 8 0 0 1-14 5 M4 20v-4h4",
+    show: RecurringScreen,
+  },
   rules: { text: "Reglas", icon: "M4 7h16 M4 17h16 M9 4v6 M16 14v6", show: RulesScreen },
   reconciliation: {
     text: "Cuadre",
     icon: "M5 5h14v14H5z M8 12l3 3 5-6",
     show: ReconciliationScreen,
+  },
+  accounts: {
+    text: "Cuentas y tarjetas",
+    icon: "M3 7h18v12H3z M3 11h18 M7 15h3",
+    show: AccountsScreen,
   },
   uploadStatement: {
     text: "Subir extracto",

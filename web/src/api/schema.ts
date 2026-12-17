@@ -300,6 +300,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/movements/{movement_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark As Recurring
+         * @description Make the expense a recurring payment: its rule gains the frequency.
+         */
+        post: operations["mark_as_recurring_api_movements__movement_id__recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/changes": {
         parameters: {
             query?: never;
@@ -368,6 +388,44 @@ export interface paths {
         head?: never;
         /** Edit Rule */
         patch: operations["edit_rule_api_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recurring
+         * @description month defaults to this month on the service's clock.
+         */
+        get: operations["get_recurring_api_recurring_get"];
+        put?: never;
+        /** Add Recurring Payment */
+        post: operations["add_recurring_payment_api_recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Recurring Payment */
+        patch: operations["edit_recurring_payment_api_recurring__rule_id__patch"];
         trace?: never;
     };
     "/api/statements": {
@@ -443,11 +501,63 @@ export interface paths {
         /** Get Accounts */
         get: operations["get_accounts_api_accounts_get"];
         put?: never;
-        post?: never;
+        /** Post Account */
+        post: operations["post_account_api_accounts_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Account */
+        patch: operations["patch_account_api_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/api/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Card */
+        post: operations["post_card_api_cards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Card */
+        patch: operations["patch_card_api_cards__card_id__patch"];
         trace?: never;
     };
     "/api/assets": {
@@ -606,11 +716,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * Account
-         * @description Name and kind only: a card's digits and an account's number never leave.
-         */
+        /** Account */
         Account: {
+            /** Id */
+            id: number;
             /** Name */
             name: string;
             /**
@@ -618,6 +727,16 @@ export interface components {
              * @enum {string}
              */
             kind: "bank" | "cash" | "investments";
+            /** Bank */
+            bank: string | null;
+            /** Start Date */
+            start_date: string;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+            /** Balance Cents */
+            balance_cents: number;
+            /** Cards */
+            cards: components["schemas"]["Card"][];
         };
         /**
          * AccountChoice
@@ -626,6 +745,19 @@ export interface components {
         AccountChoice: {
             /** Account */
             account: string;
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Name */
+            name?: string | null;
+            /** Kind */
+            kind?: ("bank" | "cash" | "investments") | null;
+            /** Bank */
+            bank?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Opening Balance Cents */
+            opening_balance_cents?: number | null;
         };
         /** AccountReconciliation */
         AccountReconciliation: {
@@ -649,6 +781,28 @@ export interface components {
             movements_without_line: components["schemas"]["MovementWithoutLine"][];
             /** Corrected Amounts */
             corrected_amounts: components["schemas"]["CorrectedAmount"][];
+        };
+        /** AccountToAdd */
+        AccountToAdd: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bank" | "cash" | "investments";
+            /** Bank */
+            bank?: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Balance Cents
+             * @default 0
+             */
+            opening_balance_cents: number;
         };
         /** Accounts */
         Accounts: {
@@ -742,6 +896,39 @@ export interface components {
             status: "created" | "advance_notice" | "duplicate" | "ignored";
             /** Movement Id */
             movement_id?: number | null;
+        };
+        /**
+         * Card
+         * @description Whether its last four digits are set, never which: they leave nowhere.
+         */
+        Card: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "debit" | "credit" | "virtual";
+            /** Name */
+            name: string;
+            /** Last4 Set */
+            last4_set: boolean;
+            /** Start Date */
+            start_date: string;
+            /** Opening Cents */
+            opening_cents: number;
+        };
+        /**
+         * CardPatch
+         * @description The digits are written once, so they are not here.
+         */
+        CardPatch: {
+            /** Name */
+            name?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Opening Cents */
+            opening_cents?: number | null;
         };
         /**
          * CardReconciliation
@@ -1035,6 +1222,14 @@ export interface components {
             /** Is Undo */
             is_undo: boolean;
         };
+        /** Marked */
+        Marked: {
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+        };
         /** MissingStretch */
         MissingStretch: {
             /** After */
@@ -1105,6 +1300,8 @@ export interface components {
             owed_cents: number | null;
             /** Reconciled */
             reconciled: boolean;
+            /** Recurring */
+            recurring: boolean;
         };
         /**
          * MovementProposal
@@ -1176,6 +1373,30 @@ export interface components {
             /** From Month */
             from_month: string;
         };
+        /** NewCard */
+        NewCard: {
+            /** Account Id */
+            account_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "debit" | "credit" | "virtual";
+            /** Name */
+            name: string;
+            /** Last4 */
+            last4?: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Opening Cents
+             * @default 0
+             */
+            opening_cents: number;
+        };
         /** NewCategory */
         NewCategory: {
             /** Name */
@@ -1189,6 +1410,31 @@ export interface components {
             description: string;
             /** Cap Cents */
             cap_cents?: number | null;
+        };
+        /**
+         * NewRecurring
+         * @description A payment the system has not seen yet: expected from the month it is added.
+         */
+        NewRecurring: {
+            /** Match Text */
+            match_text: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+            /** Month */
+            month?: number | null;
+            /** Day */
+            day: number;
+            /** Category */
+            category: string;
+            /** Account */
+            account: string;
         };
         /** NewRule */
         NewRule: {
@@ -1288,6 +1534,64 @@ export interface components {
             /** Balance Equations */
             balance_equations: components["schemas"]["BalanceEquation"][];
         };
+        /** Recurring */
+        Recurring: {
+            /** Month */
+            month: string;
+            /** Payments */
+            payments: components["schemas"]["RecurringPayment"][];
+            /** Yearly */
+            yearly: components["schemas"]["RecurringPayment"][];
+            totals: components["schemas"]["Totals"];
+        };
+        /**
+         * RecurringPatch
+         * @description What changes; what it leaves out stays. A null display name clears it.
+         */
+        RecurringPatch: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /** Day */
+            day?: number | null;
+            /** Frequency */
+            frequency?: ("monthly" | "yearly") | null;
+            /** Month */
+            month?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Account */
+            account?: string | null;
+        };
+        /** RecurringPayment */
+        RecurringPayment: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "monthly" | "yearly";
+            /** Month */
+            month: number | null;
+            /** Day */
+            day: number;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Category */
+            category: string;
+            /** Account */
+            account: string | null;
+            /** Flat */
+            flat: boolean;
+            /** Status */
+            status: ("expected" | "arrived") | null;
+            /** Arrival Day */
+            arrival_day: number | null;
+        };
         /** Refusal */
         Refusal: {
             /** Detail */
@@ -1331,6 +1635,8 @@ export interface components {
             asset: string | null;
             /** Refund Merchant */
             refund_merchant: string | null;
+            /** Frequency */
+            frequency: ("monthly" | "yearly") | null;
             /** Sentence */
             sentence: string;
         };
@@ -1475,6 +1781,13 @@ export interface components {
             days: components["schemas"]["DaySpent"][];
             /** Year */
             year: components["schemas"]["MonthSummary"][];
+        };
+        /** Totals */
+        Totals: {
+            /** Personal Cents */
+            personal_cents: number;
+            /** Flat Cents */
+            flat_cents: number;
         };
         /** Transfer */
         Transfer: {
@@ -2097,6 +2410,41 @@ export interface operations {
             };
         };
     };
+    mark_as_recurring_api_movements__movement_id__recurring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Marked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     get_changes_api_changes_get: {
         parameters: {
             query?: never;
@@ -2285,6 +2633,105 @@ export interface operations {
             };
         };
     };
+    get_recurring_api_recurring_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recurring"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    add_recurring_payment_api_recurring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecurring"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    edit_recurring_payment_api_recurring__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     get_statements_api_statements_get: {
         parameters: {
             query?: never;
@@ -2433,6 +2880,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accounts"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    post_account_api_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    patch_account_api_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    post_card_api_cards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    patch_card_api_cards__card_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

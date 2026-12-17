@@ -2,7 +2,7 @@
 
 import sqlite3
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import (
@@ -13,6 +13,18 @@ from aiberfinance.store.changes import (
 )
 from aiberfinance.store.incoming_rules import MOST_SPECIFIC as INCOMING_RULE
 from aiberfinance.store.incoming_rules import Propose, give_pending_payments
+
+
+class Recurrence(NamedTuple):
+    """What makes an expense rule a recurring payment, as the owner wrote it."""
+
+    frequency: str
+    month: int | None  # yearly only
+    day: int
+    amount_cents: int
+    account: str
+    from_month: str | None  # the first month it is expected; None keeps the rule's
+
 
 # The expense rule for an expense at :merchant that cost :cost: the most specific of
 # those it matches, one with that amount before one without, then the longer text.
@@ -77,7 +89,8 @@ class RulesStore(StoreBase):
             rows = connection.execute(
                 """
                 SELECT r.id, r.kind, r.match_text, r.amount_cents, r.display_name,
-                       k.name AS category, a.name AS asset, r.refund_merchant
+                       k.name AS category, a.name AS asset, r.refund_merchant,
+                       r.frequency
                   FROM rule r
                   LEFT JOIN category k ON k.id = r.category_id
                   LEFT JOIN asset a ON a.id = r.asset_id
@@ -122,9 +135,10 @@ class RulesStore(StoreBase):
         claims: Claims,
         summary: str,
         changed_at: datetime,
+        recurrence: Recurrence | None = None,
     ) -> (
         tuple[int, int, list[int]]
-        | Literal["no_rule", "no_category", "no_asset", "collides"]
+        | Literal["no_rule", "no_category", "no_asset", "no_account", "collides"]
     ):
         """Create a rule of that kind, or change rule_id, which keeps its kind. An
         expense rule confirms the pending expenses it matches, each in the category of
@@ -133,7 +147,8 @@ class RulesStore(StoreBase):
         touched. Logs the change for undo; (change id, rule id, the movements it
         confirmed). Refused
         when another rule reads the same text, in any case, and amount: an expense
-        rule the merchant, an income or refund rule the contact."""
+        rule the merchant, an income or refund rule the contact. With a recurrence the
+        rule is also a recurring payment; without one, a rule's frequency stays as it is."""
         try:
             return self._save_rule(
                 rule_id,
@@ -142,6 +157,7 @@ class RulesStore(StoreBase):
                 claims,
                 summary,
                 changed_at,
+                recurrence,
             )
         except _RulesCollide:  # raised inside the transaction: nothing is kept
             return "collides"
@@ -154,7 +170,11 @@ class RulesStore(StoreBase):
         claims: Claims,
         summary: str,
         changed_at: datetime,
-    ) -> tuple[int, int, list[int]] | Literal["no_rule", "no_category", "no_asset"]:
+        recurrence: Recurrence | None,
+    ) -> (
+        tuple[int, int, list[int]]
+        | Literal["no_rule", "no_category", "no_asset", "no_account"]
+    ):
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -171,6 +191,14 @@ class RulesStore(StoreBase):
             ).fetchone()
             if asset is not None and owned is None:
                 return "no_asset"
+            written = (
+                recurrence
+                and connection.execute(
+                    "SELECT id FROM account WHERE name = ?", (recurrence.account,)
+                ).fetchone()
+            )
+            if recurrence and written is None:
+                return "no_account"
             values = (
                 match_text,
                 amount_cents,
@@ -201,6 +229,25 @@ class RulesStore(StoreBase):
                     "display_name = ?, category_id = ?, asset_id = ?, "
                     "refund_merchant = ? WHERE id = ?",
                     (*values, rule_id),
+                )
+            if recurrence:
+                connection.execute(
+                    "UPDATE rule SET frequency = ?, month = ?, day = ?, "
+                    "recurring_amount_cents = ?, account_id = ?, "
+                    "from_month = coalesce(?, from_month), "
+                    # Creating or marking starts it again; an edit leaves a stop alone.
+                    "until_month = CASE WHEN ? IS NULL THEN until_month END "
+                    "WHERE id = ?",
+                    (
+                        recurrence.frequency,
+                        recurrence.month,
+                        recurrence.day,
+                        recurrence.amount_cents,
+                        written and written["id"],
+                        recurrence.from_month,
+                        recurrence.from_month,
+                        rule_id,
+                    ),
                 )
             if _rules_collide(connection):
                 raise _RulesCollide

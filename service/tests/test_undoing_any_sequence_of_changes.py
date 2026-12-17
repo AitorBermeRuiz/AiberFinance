@@ -308,9 +308,68 @@ class Changes(RuleBasedStateMachine):
     def change_a_rule(self, rule: int, changes: dict[str, Any]) -> Request:
         return {"rule_id": rule}, changes
 
-    @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
-    def delete_a_rule(self, rule: int) -> Request:
-        return {"rule_id": rule}, None
+    @operation(
+        "POST",
+        "/api/accounts",
+        name=st.sampled_from(["Ahorro", "ahorro", "Efectivo"]),
+        bank=st.sampled_from([None, "ahorrobank", "openbank"]),
+        opening=st.integers(min_value=-5000, max_value=5000),
+    )
+    def add_an_account(self, name: str, bank: str | None, opening: int) -> Request:
+        return {}, {
+            "name": name,
+            "kind": "bank",
+            "bank": bank,
+            "start_date": "2026-11-01",
+            "opening_balance_cents": opening,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/accounts/{account_id}",
+        account=st.integers(min_value=1, max_value=6),
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "name": st.sampled_from(["Ahorro", "Efectivo", "Caja"]),
+                "start_date": st.sampled_from(["2026-10-01", "2026-11-04"]),
+                "opening_balance_cents": st.integers(min_value=-5000, max_value=5000),
+            },
+        ),
+    )
+    def change_an_account(self, account: int, changes: dict[str, Any]) -> Request:
+        return {"account_id": account}, changes
+
+    @operation(
+        "POST",
+        "/api/cards",
+        account=st.integers(min_value=1, max_value=6),
+        digits=st.sampled_from([None, "4821", "0001", "12"]),
+    )
+    def add_a_card(self, account: int, digits: str | None) -> Request:
+        return {}, {
+            "account_id": account,
+            "kind": "credit",
+            "name": "Segunda tarjeta",
+            "last4": digits,
+            "start_date": "2026-11-01",
+            "opening_cents": 8647,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/cards/{card_id}",
+        card=st.integers(min_value=1, max_value=7),
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "name": st.sampled_from(["Una", "Otra"]),
+                "opening_cents": st.integers(min_value=0, max_value=5000),
+            },
+        ),
+    )
+    def change_a_card(self, card: int, changes: dict[str, Any]) -> Request:
+        return {"card_id": card}, changes
 
     @operation(
         "POST",
@@ -360,6 +419,58 @@ class Changes(RuleBasedStateMachine):
     )
     def retire_a_category(self, category: int, into: int) -> Request:
         return {"category_id": category}, {"merge_into": into}
+
+    @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
+    def delete_a_rule(self, rule: int) -> Request:
+        return {"rule_id": rule}, None
+
+    @operation(
+        "POST",
+        "/api/movements/{movement_id}/recurring",
+        movement=nth,
+        frequency=st.sampled_from(["monthly", "yearly"]),
+    )
+    def mark_as_recurring(self, movement: int, frequency: str) -> Request:
+        return {"movement_id": self.movement(movement)}, {"frequency": frequency}
+
+    @operation(
+        "POST",
+        "/api/recurring",
+        text=st.sampled_from(RULE_TEXTS),
+        frequency=st.sampled_from(["monthly", "yearly"]),
+        month=st.none() | st.integers(min_value=1, max_value=12),
+        account=st.sampled_from(ACCOUNTS),
+    )
+    def add_a_recurring_payment(
+        self, text: str, frequency: str, month: int | None, account: str
+    ) -> Request:
+        return {}, {
+            "match_text": text,
+            "amount_cents": 1000,
+            "frequency": frequency,
+            "month": month,
+            "day": 5,
+            "category": "Otros",
+            "account": account,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/recurring/{rule_id}",
+        rule=rule_id,
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "day": st.integers(min_value=1, max_value=31),
+                "frequency": st.sampled_from(["monthly", "yearly"]),
+                "month": st.none() | st.integers(min_value=1, max_value=12),
+                "account": st.sampled_from(ACCOUNTS),
+                "category": st.sampled_from(EXPENSE_CATEGORIES),
+            },
+        ),
+    )
+    def change_a_recurring_payment(self, rule: int, changes: dict[str, Any]) -> Request:
+        return {"rule_id": rule}, changes
 
     @operation(
         "POST",
