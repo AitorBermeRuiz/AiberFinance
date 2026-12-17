@@ -1,8 +1,9 @@
 """Recurring payments: expense rules with a frequency, and what is expected of them month
 by month. An expected payment is computed, never stored, and is never a movement."""
 
+from calendar import monthrange
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -23,6 +24,7 @@ from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence
 
 Frequency = Literal["monthly", "yearly"]
+_BOUNDARY_DAYS = 7  # a charge this close to a due date in another month fulfils it
 
 
 class RecurringPayment(BaseModel):
@@ -38,6 +40,8 @@ class RecurringPayment(BaseModel):
     # This month: expected, or arrived; none for a yearly payment outside its month.
     status: Literal["expected", "arrived"] | None
     arrival_day: int | None  # the day of its charge, when it arrived
+    # When it arrived with another amount than the one before it: the one before.
+    previous_amount_cents: int | None = None
 
 
 class Totals(BaseModel):
@@ -238,27 +242,60 @@ def _recurrence(
     )
 
 
+def _due_month(charge_date: str, day: int, frequency: str) -> str:
+    """The month a charge fulfils: its own, unless the nearest due date of a monthly
+    payment lies in a neighbouring month within seven days (the bank booked it early or
+    late). shortcut: a yearly payment is never carried across a boundary."""
+    own = date.fromisoformat(charge_date)
+    if frequency == "yearly":
+        return charge_date[:7]
+    best = (abs((own - _due_date(own.year, own.month, day)).days), 0)
+    for step in (-1, 1):
+        year, month = divmod(own.year * 12 + own.month - 1 + step, 12)
+        gap = abs((own - _due_date(year, month + 1, day)).days)
+        if gap <= _BOUNDARY_DAYS and (gap, 1) < best:
+            best = (gap, step)
+    year, month = divmod(own.year * 12 + own.month - 1 + best[1], 12)
+    return f"{year:04}-{month + 1:02}"
+
+
+def _due_date(year: int, month: int, day: int) -> date:
+    return date(year, month, min(day, monthrange(year, month)[1]))
+
+
 def _payment(
     row: dict[str, Any], charges: list[dict[str, Any]], month: str
 ) -> RecurringPayment:
-    """Its state in month: arrived when a charge is dated in it, else expected, when the
-    payment falls due in that month. Amount, day and account follow the last charge up
-    to the end of the month; what the owner wrote holds until the first one."""
-    so_far = [c for c in charges if c["date"][:7] <= month]
-    last = so_far[-1] if so_far else None
-    arrived = next((c for c in so_far if c["date"][:7] == month), None)
+    """Its state in month: arrived when a charge fulfils it, else expected, when the
+    payment falls due in that month. Each month is fulfilled by its first charge, and
+    the row describes that one charge whole. Amount, day and account follow the latest
+    fulfilling charge up to the month; what the owner wrote holds until the first."""
+    fulfilling: dict[str, dict[str, Any]] = {}
+    for charge in charges:
+        fulfilling.setdefault(
+            _due_month(charge["date"], row["day"], row["frequency"]), charge
+        )
+    arrived = fulfilling.get(month)
+    earlier = [c for m, c in fulfilling.items() if m < month]
+    followed = arrived or (earlier[-1] if earlier else None)
+    before = earlier[-1] if earlier else None
+    previous = before["amount_cents"] if before else row["written_amount_cents"]
     due = row["frequency"] == "monthly" or row["month"] == int(month[5:])
-    arrival_day = int(arrived["date"][8:]) if arrived else None
     return RecurringPayment(
         id=row["id"],
         display_name=row["display_name"] or row["match_text"],
         frequency=row["frequency"],
         month=row["month"],
-        day=arrival_day or (int(last["date"][8:]) if last else row["day"]),
-        amount_cents=last["amount_cents"] if last else row["written_amount_cents"],
+        day=int(followed["date"][8:]) if followed else row["day"],
+        amount_cents=followed["amount_cents"]
+        if followed
+        else row["written_amount_cents"],
+        previous_amount_cents=(
+            previous if arrived and previous != arrived["amount_cents"] else None
+        ),
         category=row["category"],
-        account=last["account"] if last else row["written_account"],
+        account=followed["account"] if followed else row["written_account"],
         flat=bool(row["flat"]),
         status=("arrived" if arrived else "expected") if due else None,
-        arrival_day=arrival_day,
+        arrival_day=int(arrived["date"][8:]) if arrived else None,
     )

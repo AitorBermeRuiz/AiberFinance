@@ -4,6 +4,7 @@ import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { CategoryName } from "../categories/CategoryName.tsx";
 import { DailyLine, Figures, YearBars } from "./charts.tsx";
+import { StatementsBlock } from "./StatementsBlock.tsx";
 
 type Summary = components["schemas"]["Summary"];
 type Totals = components["schemas"]["MonthSummary"];
@@ -21,7 +22,7 @@ const COLOURS = new Map([
 const REST = "var(--ink)";
 
 /** The start screen: this month in detail, and the year it belongs to. */
-export function SummaryScreen() {
+export function SummaryScreen({ onOpenReconciliation }: { onOpenReconciliation: () => void }) {
   // No month: the service says which month is this one, on its own clock.
   const [summary] = useRead("/api/summary", "No se ha podido leer el Resumen.");
   // The month's own totals are its entry in the year: the same figures as the inbox's.
@@ -61,6 +62,7 @@ export function SummaryScreen() {
             {totals?.partial && " · * mes en curso, cifras provisionales"}
           </p>
           {totals && <MonthFigures totals={totals} />}
+          <StatementsBlock summary={summary.data} onOpenReconciliation={onOpenReconciliation} />
           <div className="summary-grid">
             <section className="card" aria-labelledby="categories-title">
               <ChartHeading
