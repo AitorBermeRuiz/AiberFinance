@@ -114,3 +114,23 @@ def test_a_change_that_changes_nothing_is_refused_and_both_changes_are_told(
     assert both.json()["summary"] == (
         "Renombrada la categoría «Ropa» a «Vestir» y cambiada su descripción."
     )
+
+
+def test_a_rename_is_not_undone_when_its_old_name_was_taken_since(
+    api: TestClient,
+) -> None:
+    hogar = category_id(api, "Hogar")
+    rename = api.patch(f"/api/categories/{hogar}", json={"name": "Casa"}).json()
+    api.post(
+        "/api/categories",
+        json={
+            "name": "hogar",
+            "kind": "expense",
+            "description": "Otra.",
+            "cap_cents": 1000,
+        },
+    )
+
+    assert api.post(f"/api/changes/{rename['change_id']}/undo").status_code == 409
+    names = [c["name"] for c in api.get("/api/categories").json()["categories"]]
+    assert "Casa" in names and "Hogar" not in names

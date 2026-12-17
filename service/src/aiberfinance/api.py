@@ -51,6 +51,7 @@ from aiberfinance.capture import (
 from aiberfinance.categories import (
     CannotChangeCategory,
     CategoryPatch,
+    CategoryRetired,
     InvalidCategory,
     NewCap,
     NewCategory,
@@ -177,6 +178,7 @@ REFUSALS: dict[type[Exception], int] = {
     NotJoined: 409,
     CannotChoose: 409,
     CannotChangeCategory: 409,
+    CategoryRetired: 409,
     CannotUndo: 409,
     CannotDelete: 409,
     RuleCollides: 409,

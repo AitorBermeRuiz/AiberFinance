@@ -60,7 +60,7 @@ class UndoStore(ChangesStore):
             return "refund_gone"
         except _RulesCollide:
             return "rules_collide"
-        except _CategoryRetired:
+        except _CategoryChanged:
             return "category_changed_after"
         except AccountsCollide as collision:
             return collision.reason
@@ -240,7 +240,13 @@ class UndoStore(ChangesStore):
                 """,
                 {"before": before_json},
             ).fetchone():
-                raise _CategoryRetired
+                raise _CategoryChanged
+            # Two names that differ only in case: a normal write refuses them, so does undo.
+            if connection.execute(
+                "SELECT 1 FROM category a JOIN category b ON a.id < b.id "
+                "AND casefold(a.name) = casefold(b.name) LIMIT 1"
+            ).fetchone():
+                raise _CategoryChanged
             over_refunded = connection.execute(
                 f"""
                 SELECT 1 FROM movement m
@@ -313,5 +319,5 @@ class _RefundGone(Exception):
     pass
 
 
-class _CategoryRetired(Exception):
+class _CategoryChanged(Exception):
     pass

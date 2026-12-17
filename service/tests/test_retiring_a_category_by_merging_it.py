@@ -203,3 +203,37 @@ def test_undoing_a_delete_into_a_category_retired_since_is_refused(
 
     assert answer.status_code == 409
     assert api.get("/api/changes").json() == before
+
+
+def test_undoing_a_correction_out_of_a_category_retired_since_is_refused(
+    api: TestClient, capture: Any
+) -> None:
+    movement = capture(HOGAR_BILL).json()["movement_id"]
+    api.put(f"/api/movements/{movement}/splits", json={"category": "Hogar"})
+    corrected = api.put(
+        f"/api/movements/{movement}/splits", json={"category": "Ocio"}
+    ).json()["change_id"]
+    retire(api, "Hogar", "Otros")
+
+    assert api.post(f"/api/changes/{corrected}/undo").status_code == 409
+    split = api.get(f"/api/movements/{movement}").json()["splits"][0]
+    assert split["category"] == "Ocio"
+
+
+def test_a_retired_category_takes_no_correction_and_no_rule(
+    api: TestClient, capture: Any
+) -> None:
+    movement = capture(HOGAR_BILL).json()["movement_id"]
+    retire(api, "Hogar", "Otros")
+    before = (api.get("/api/changes").json(), api.get("/api/rules").json())
+
+    correction = api.put(
+        f"/api/movements/{movement}/splits", json={"category": "Hogar"}
+    )
+    rule = api.post(
+        "/api/rules", json={"match_text": "FERRETERIA", "category": "Hogar"}
+    )
+
+    assert (correction.status_code, rule.status_code) == (409, 409)
+    assert "«Hogar»" in correction.json()["detail"]
+    assert (api.get("/api/changes").json(), api.get("/api/rules").json()) == before

@@ -62,6 +62,13 @@ class InvalidCategory(Exception):
     pass
 
 
+class CategoryRetired(Exception):
+    """A write that names a category retired since the screen read it."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"«{name}» se ha retirado: elige otra categoría.")
+
+
 def add_category(store: Store, new: NewCategory, now: datetime) -> Change:
     if new.kind == "expense" and new.cap_cents is None:
         raise InvalidCategory("Una categoría de gasto necesita su tope.")
