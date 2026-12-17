@@ -56,6 +56,13 @@ from aiberfinance.changes import (
     read_recent_changes,
     undo_change,
 )
+from aiberfinance.advance_notices import (
+    AdvanceNoticeAnswer,
+    NoAdvanceNoticeQuestion,
+    NoSuchAdvanceNotice,
+    accept_advance_notice,
+    ignore_advance_notice,
+)
 from aiberfinance.inbox import (
     AccountChoice,
     CannotChoose,
@@ -147,6 +154,8 @@ NO_TOKEN = "Falta el token de captura o no es el correcto."
 # Each area's refusals, by the status that answers them; the sentence is the refusal's own.
 REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
+    NoSuchAdvanceNotice: 404,
+    NoAdvanceNoticeQuestion: 409,
     NoSuchChange: 404,
     NoSuchRule: 404,
     NoSuchAccount: 404,
@@ -297,6 +306,15 @@ def create_app(
     def join_same_as(movement_id: Id, answer: SameAsAnswer) -> Change:
         """movement_id is the notice's."""
         return same_as(store, movement_id, answer, now())
+
+    @app.post("/api/advance-notices/{notice_id}/accept")
+    def accept_notice(notice_id: Id, answer: AdvanceNoticeAnswer) -> RuleChange:
+        """It repeats: add the recurring payment the notice announces."""
+        return accept_advance_notice(store, notice_id, answer, now(), ai)
+
+    @app.post("/api/advance-notices/{notice_id}/ignore")
+    def ignore_notice(notice_id: Id) -> Change:
+        return ignore_advance_notice(store, notice_id, now())
 
     @app.post("/api/movements/{movement_id}/not-same")
     def keep_both(movement_id: Id, answer: SameAsAnswer) -> Change:

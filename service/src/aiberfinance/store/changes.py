@@ -30,6 +30,7 @@ UNDOABLE_TABLES = frozenset(
         "statement",
         "account",
         "card",
+        "advance_notice",
     }
 )
 

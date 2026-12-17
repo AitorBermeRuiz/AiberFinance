@@ -42,6 +42,8 @@ class RecurringPayment(BaseModel):
     arrival_day: int | None  # the day of its charge, when it arrived
     # When it arrived with another amount than the one before it: the one before.
     previous_amount_cents: int | None = None
+    # Expected this month, with the amount and day the bank's advance notice gave.
+    announced: bool = False
 
 
 class Totals(BaseModel):
@@ -101,13 +103,33 @@ class RecurringPatch(BaseModel):
         return self
 
 
+def matching_payment(issuer: str, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The recurring payment an advance notice from this issuer is about: the one
+    whose rule text the issuer contains, the longest text when several."""
+    found = [r for r in rows if r["match_text"].casefold() in issuer.casefold()]
+    return max(found, key=lambda r: (len(r["match_text"]), -r["id"]), default=None)
+
+
+def _announcements(
+    store: Store, rows: list[dict[str, Any]]
+) -> dict[tuple[int, str], Any]:
+    """Each payment's latest advance notice, by the month it announces."""
+    announced: dict[tuple[int, str], dict[str, Any]] = {}
+    for notice in store.advance_notices():
+        if payment := matching_payment(notice["issuer"], rows):
+            announced[payment["id"], notice["due_date"][:7]] = notice
+    return announced
+
+
 def read_recurring(store: Store, month: str) -> Recurring:
     charges: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for charge in store.recurring_charges():
         charges[charge["rule_id"]].append(charge)
+    rows = store.recurring_payments()
+    announced = _announcements(store, rows)
     payments = [
-        _payment(row, charges[row["id"]], month)
-        for row in store.recurring_payments()
+        _payment(row, charges[row["id"]], month, announced.get((row["id"], month)))
+        for row in rows
         if row["from_month"] <= month and (row["until_month"] or "9999-12") > month
     ]
     monthly = sorted(
@@ -167,8 +189,13 @@ def mark_recurring(
 
 
 def add_recurring(
-    store: Store, new: NewRecurring, now: datetime, ai: AI | None
+    store: Store,
+    new: NewRecurring,
+    now: datetime,
+    ai: AI | None,
+    from_month: str | None = None,
 ) -> RuleChange:
+    """Expected from from_month, else from the month it is added."""
     rule = NewRule(
         match_text=new.match_text, category=new.category, display_name=new.display_name
     )
@@ -185,7 +212,7 @@ def add_recurring(
             new.day,
             new.amount_cents,
             new.account,
-            now.strftime("%Y-%m"),
+            from_month or now.strftime("%Y-%m"),
         ),
     )
 
@@ -263,13 +290,37 @@ def _due_date(year: int, month: int, day: int) -> date:
     return date(year, month, min(day, monthrange(year, month)[1]))
 
 
+def _day(
+    announced: dict[str, Any] | None,
+    followed: dict[str, Any] | None,
+    row: dict[str, Any],
+) -> int:
+    if announced:
+        return int(announced["due_date"][8:])
+    return int(followed["date"][8:]) if followed else int(row["day"])
+
+
+def _amount(
+    announced: dict[str, Any] | None,
+    followed: dict[str, Any] | None,
+    row: dict[str, Any],
+) -> int:
+    if announced:
+        return -int(announced["amount_cents"])
+    return int(followed["amount_cents"] if followed else row["written_amount_cents"])
+
+
 def _payment(
-    row: dict[str, Any], charges: list[dict[str, Any]], month: str
+    row: dict[str, Any],
+    charges: list[dict[str, Any]],
+    month: str,
+    notice: dict[str, Any] | None,
 ) -> RecurringPayment:
     """Its state in month: arrived when a charge fulfils it, else expected, when the
     payment falls due in that month. Each month is fulfilled by its first charge, and
     the row describes that one charge whole. Amount, day and account follow the latest
-    fulfilling charge up to the month; what the owner wrote holds until the first."""
+    fulfilling charge up to the month; what the owner wrote holds until the first. A
+    payment still expected takes the amount and day of this month's advance notice."""
     fulfilling: dict[str, dict[str, Any]] = {}
     for charge in charges:
         fulfilling.setdefault(
@@ -281,15 +332,15 @@ def _payment(
     before = earlier[-1] if earlier else None
     previous = before["amount_cents"] if before else row["written_amount_cents"]
     due = row["frequency"] == "monthly" or row["month"] == int(month[5:])
+    announced = notice if due and not arrived else None
     return RecurringPayment(
         id=row["id"],
         display_name=row["display_name"] or row["match_text"],
         frequency=row["frequency"],
         month=row["month"],
-        day=int(followed["date"][8:]) if followed else row["day"],
-        amount_cents=followed["amount_cents"]
-        if followed
-        else row["written_amount_cents"],
+        day=_day(announced, followed, row),
+        amount_cents=_amount(announced, followed, row),
+        announced=announced is not None,
         previous_amount_cents=(
             previous if arrived and previous != arrived["amount_cents"] else None
         ),
