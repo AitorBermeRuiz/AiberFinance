@@ -16,7 +16,9 @@ test("net worth at cost lists each part, says what is missing and offers its fig
   await expect(section).toBeVisible();
   const parts = section.getByRole("list", { name: /^Partes del patrimonio a / });
   for (const name of ["Openbank", "Efectivo", "Inversiones", "Piso: lo puesto"]) {
-    await expect(parts.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
+    await expect(
+      parts.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) }),
+    ).toHaveCount(1);
   }
   // The worth of the flat and of the investments is missing, never 0.
   for (const name of ["Valor del piso", "Valor de las inversiones"]) {
