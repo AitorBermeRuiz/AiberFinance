@@ -1,6 +1,6 @@
 """Assets (origen): what the owner holds that pays a rent."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -12,10 +12,25 @@ Text = Annotated[
 ]
 
 
+class LoanBalance(BaseModel):
+    date: str  # 'YYYY-MM-DD'
+    amount_cents: int
+
+
+class Repaid(BaseModel):
+    since: str  # the first balance's day
+    cents: int  # what the balance fell since then, to the latest one
+
+
 class Asset(BaseModel):
     id: int
     name: str
     fixed: bool  # the flat's: it cannot be removed
+    # What the owner writes, null until he does: the screen says «Sin apuntar», never 0.
+    capital_cents: int | None
+    deposit_cents: int | None
+    loan_balances: list[LoanBalance]  # oldest first
+    repaid: Repaid | None  # from two balances on
 
 
 class Assets(BaseModel):
@@ -43,8 +58,21 @@ def asset_problem(category: str | None, asset: str | None) -> str | None:
 
 
 def read_assets(store: Store) -> Assets:
-    """For the forms that pick an origin; the Assets screen grows it."""
-    return Assets(assets=[Asset.model_validate(a) for a in store.assets()])
+    """For the forms that pick an origin and the Piso screen's own figures."""
+    return Assets(assets=[_asset(a) for a in store.assets()])
+
+
+def _asset(stored: dict[str, Any]) -> Asset:
+    balances = stored["loan_balances"]
+    repaid = (
+        Repaid(
+            since=balances[0]["date"],
+            cents=balances[0]["amount_cents"] - balances[-1]["amount_cents"],
+        )
+        if len(balances) > 1
+        else None
+    )
+    return Asset.model_validate(stored | {"repaid": repaid})
 
 
 def add_asset(store: Store, new: NewAsset) -> Asset:
@@ -56,4 +84,12 @@ def add_asset(store: Store, new: NewAsset) -> Asset:
     outcome = None if taken else store.add_asset(new.name)
     if outcome is None or outcome == "name_taken":
         raise CannotAddAsset(f"Ya hay un origen llamado «{new.name}».")
-    return Asset(id=outcome, name=new.name, fixed=False)
+    return Asset(
+        id=outcome,
+        name=new.name,
+        fixed=False,
+        capital_cents=None,
+        deposit_cents=None,
+        loan_balances=[],
+        repaid=None,
+    )

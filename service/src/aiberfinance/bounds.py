@@ -9,8 +9,11 @@ from pydantic import Field
 # of amounts leaves the 64-bit integer SQLite keeps.
 MAX_CENTS = 10**12
 
+DATED_MONTH = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"  # 'YYYY-MM' with days: year 0 has none
+
 # A row of the store: SQLite numbers them from 1 up to its largest integer.
 Id = Annotated[int, Field(ge=1, le=2**63 - 1)]
 # Signed, as a movement's amount: negative = money out.
 Cents = Annotated[int, Field(ge=-MAX_CENTS, le=MAX_CENTS)]
+NonNegativeCents = Annotated[int, Field(ge=0, le=MAX_CENTS)]
 PositiveCents = Annotated[int, Field(gt=0, le=MAX_CENTS)]

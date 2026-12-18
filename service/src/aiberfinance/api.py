@@ -36,10 +36,8 @@ from aiberfinance.approving_a_format import (
     ChosenAccount,
     accept_format,
 )
-from aiberfinance.asset_month import AssetMonth, read_asset_month
-from aiberfinance.asset_year import AssetYear, read_asset_year
-from aiberfinance.assets import Asset, Assets, NewAsset, add_asset, read_assets
-from aiberfinance.bounds import Id
+from aiberfinance.asset_routes import add_asset_routes
+from aiberfinance.bounds import DATED_MONTH, Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
     CaptureAnswer,
@@ -145,7 +143,6 @@ from aiberfinance.summary import Summary, read_summary
 # operation is closed until it is given the token too.
 CAPTURE_DOOR = "/api/capture/"
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
-DATED_MONTH = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"  # a MONTH with days: year 0 has none
 # '<expense id>:<cents>', both within the bounds of an Id and of PositiveCents.
 TYPED = r"^\d{1,18}:\d{1,12}$"
 NO_TOKEN = "Falta el token de captura o no es el correcto."
@@ -432,29 +429,7 @@ def create_app(
     def patch_card(card_id: Id, patch: CardPatch) -> Change:
         return change_card(store, card_id, patch, now())
 
-    @app.get("/api/assets")
-    def get_assets() -> Assets:
-        return read_assets(store)
-
-    @app.post("/api/assets")
-    def post_asset(new: NewAsset) -> Asset:
-        return add_asset(store, new)
-
-    @app.get("/api/assets/{asset_id}/month")
-    def get_asset_month(
-        asset_id: Id, month: Annotated[str | None, Query(pattern=DATED_MONTH)] = None
-    ) -> AssetMonth:
-        """month defaults to this month on the service's clock."""
-        return read_asset_month(
-            store, asset_id, month or now().strftime("%Y-%m"), now().date()
-        )
-
-    @app.get("/api/assets/{asset_id}/year")
-    def get_asset_year(
-        asset_id: Id, year: Annotated[int | None, Query(ge=1000, le=9999)] = None
-    ) -> AssetYear:
-        """year defaults to this year on the service's clock."""
-        return read_asset_year(store, asset_id, year or now().year, now().date())
+    add_asset_routes(app, store, now)
 
     @app.get("/api/categories")
     def get_categories() -> Categories:

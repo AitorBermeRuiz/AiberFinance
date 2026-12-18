@@ -26,6 +26,8 @@ UNDOABLE_TABLES = frozenset(
         "account",
         "card",
         "advance_notice",
+        "asset",
+        "loan_balance",
     }
 )
 # The actions that touch categories: undoing one can meet rows added since.

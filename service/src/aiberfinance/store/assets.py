@@ -1,9 +1,12 @@
 """Assets: what the owner holds that pays a rent."""
 
 import sqlite3
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.changes import _log_change
 from aiberfinance.store.movement_reading import DISPLAY_NAME
 from aiberfinance.store.movements import REFUNDED
 from aiberfinance.store.recurring import CHARGE_OF
@@ -11,19 +14,101 @@ from aiberfinance.store.recurring import CHARGE_OF
 
 class AssetsStore(StoreBase):
     def assets(self) -> list[dict[str, Any]]:
-        """Every asset: id, name and fixed (permanent, or a category points to it: it
-        cannot be removed), in name order."""
+        """Every asset: id, name, fixed (permanent, or a category points to it: it
+        cannot be removed), the owner's capital_cents and deposit_cents (None until
+        written) and loan_balances (date and amount_cents, oldest first), in name order."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
+            balances = connection.execute(
+                "SELECT asset_id, date, amount_cents FROM loan_balance ORDER BY date"
+            ).fetchall()
             rows = connection.execute(
                 """
-                SELECT id, name,
+                SELECT id, name, capital_cents, deposit_cents,
                        permanent OR EXISTS (SELECT 1 FROM category
                                              WHERE asset_id = asset.id) AS fixed
                   FROM asset ORDER BY name
                 """
             )
-            return [dict(row) | {"fixed": bool(row["fixed"])} for row in rows]
+            return [
+                dict(row)
+                | {
+                    "fixed": bool(row["fixed"]),
+                    "loan_balances": [
+                        {"date": b["date"], "amount_cents": b["amount_cents"]}
+                        for b in balances
+                        if b["asset_id"] == row["id"]
+                    ],
+                }
+                for row in rows
+            ]
+
+    def write_asset_figures(
+        self,
+        asset_id: int,
+        figures: dict[str, int | None],
+        *,
+        summary: Callable[[str, dict[str, int | None]], str],
+        changed_at: datetime,
+    ) -> tuple[int, str] | Literal["no_asset"]:
+        """Write the owner's figures (capital_cents, deposit_cents; None unwrites one) and
+        log the change for undo; (change id, summary(asset name, figures))."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM asset WHERE id = ?", (asset_id,)
+            ).fetchone()
+            if row is None:
+                return "no_asset"
+            # Column names come from the API's own model, never from the caller's text.
+            sets = ", ".join(f"{column} = :{column}" for column in figures)
+            if sets:
+                connection.execute(
+                    f"UPDATE asset SET {sets} WHERE id = :id",
+                    {**figures, "id": asset_id},
+                )
+            text = summary(row["name"], figures)
+            change = _log_change(
+                connection, "asset", text, {"asset": [dict(row)]}, changed_at
+            )
+            return change, text
+
+    def write_loan_balance(
+        self,
+        asset_id: int,
+        day: str,
+        cents: int,
+        *,
+        summary: Callable[[str], str],
+        changed_at: datetime,
+    ) -> tuple[int, str] | Literal["no_asset"]:
+        """Write the loan balance of a day, replacing the one that day has, and log the
+        change for undo: a new entry is logged by its key alone, a replaced one whole."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            asset = connection.execute(
+                "SELECT name FROM asset WHERE id = ?", (asset_id,)
+            ).fetchone()
+            if asset is None:
+                return "no_asset"
+            old = connection.execute(
+                "SELECT * FROM loan_balance WHERE asset_id = ? AND date = ?",
+                (asset_id, day),
+            ).fetchone()
+            connection.execute(
+                "INSERT INTO loan_balance (asset_id, date, amount_cents) "
+                "VALUES (?, ?, ?) ON CONFLICT (asset_id, date) "
+                "DO UPDATE SET amount_cents = excluded.amount_cents",
+                (asset_id, day, cents),
+            )
+            logged = dict(old) if old else {"asset_id": asset_id, "date": day}
+            text = summary(asset["name"])
+            change = _log_change(
+                connection, "loan_balance", text, {"loan_balance": [logged]}, changed_at
+            )
+            return change, text
 
     def add_asset(self, name: str) -> int | Literal["name_taken"]:
         """Add an asset; its id."""

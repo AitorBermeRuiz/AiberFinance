@@ -107,7 +107,8 @@ class UndoStore(ChangesStore):
                        (SELECT '$.movement' AS path UNION ALL SELECT '$.rule'
                         UNION ALL SELECT '$.statement_line'
                         UNION ALL SELECT '$.account' UNION ALL SELECT '$.card'
-                        UNION ALL SELECT '$.category' UNION ALL SELECT '$.cap') logged,
+                        UNION ALL SELECT '$.category' UNION ALL SELECT '$.cap'
+                        UNION ALL SELECT '$.asset') logged,
                        json_each(later.before_json, logged.path) theirs,
                        json_each(:before, logged.path) mine
                  WHERE later.id > :id
@@ -125,6 +126,20 @@ class UndoStore(ChangesStore):
                     return "lines_used_after"
                 if touched_later["path"] in ("$.category", "$.cap"):
                     return "category_changed_after"
+                return "figures_changed_after"
+            if connection.execute(
+                """
+                SELECT 1
+                  FROM change_log later,
+                       json_each(later.before_json, '$.loan_balance') theirs,
+                       json_each(:before, '$.loan_balance') mine
+                 WHERE later.id > :id
+                   AND theirs.value ->> '$.asset_id' = mine.value ->> '$.asset_id'
+                   AND theirs.value ->> '$.date' = mine.value ->> '$.date'
+                 LIMIT 1
+                """,
+                {"id": change_id, "before": before_json},
+            ).fetchone():
                 return "figures_changed_after"
             if action == "undo":
                 return "is_an_undo"
@@ -171,6 +186,9 @@ class UndoStore(ChangesStore):
                     raise ValueError(f"change {change_id} holds rows of {table!r}")
                 if table == "cap":  # no id: a cap is its category and month
                     _restore_caps(connection, rows)
+                    continue
+                if table == "loan_balance":  # no id: its asset and day
+                    _restore_loan_balances(connection, rows)
                     continue
                 rows_before_undo[table] = [
                     dict(row)
@@ -287,6 +305,27 @@ def _restore_caps(connection: sqlite3.Connection, logged: list[dict[str, Any]]) 
                 "ON CONFLICT (category_id, from_month) "
                 "DO UPDATE SET amount_cents = excluded.amount_cents",
                 cap,
+            )
+
+
+def _restore_loan_balances(
+    connection: sqlite3.Connection, logged: list[dict[str, Any]]
+) -> None:
+    """Put loan balances back: one logged with its asset and day alone was created by
+    the change, so it goes."""
+    for balance in logged:
+        if "amount_cents" not in balance:
+            connection.execute(
+                "DELETE FROM loan_balance WHERE asset_id = ? AND date = ?",
+                (balance["asset_id"], balance["date"]),
+            )
+        else:
+            connection.execute(
+                "INSERT INTO loan_balance (asset_id, date, amount_cents) "
+                "VALUES (:asset_id, :date, :amount_cents) "
+                "ON CONFLICT (asset_id, date) "
+                "DO UPDATE SET amount_cents = excluded.amount_cents",
+                balance,
             )
 
 

@@ -33,7 +33,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, rule
 
 type Tables = dict[str, list[tuple[Any, ...]]]
-type Request = tuple[dict[str, int], dict[str, Any] | None]  # path values, JSON body
+type Request = tuple[dict[str, Any], dict[str, Any] | None]  # path values, JSON body
 
 UNDO = ("POST", "/api/changes/{change_id}/undo")
 # The operations the rules below exercise, as the OpenAPI document names them.
@@ -144,7 +144,7 @@ class Changes(RuleBasedStateMachine):
         self,
         method: str,
         path: str,
-        path_values: dict[str, int],
+        path_values: dict[str, Any],
         body: dict[str, Any] | None,
         then_undo: bool,
     ) -> None:
@@ -189,7 +189,7 @@ class Changes(RuleBasedStateMachine):
                 assert self.tables()[0] == before, "deleting it left the store changed"
                 self.changes.append(delete.json()["change_id"])
 
-    def may_be_undone(self, path_values: dict[str, int]) -> bool:
+    def may_be_undone(self, path_values: dict[str, Any]) -> bool:
         change = path_values["change_id"]
         return (
             change in self.changes
@@ -379,6 +379,31 @@ class Changes(RuleBasedStateMachine):
     )
     def change_an_account(self, account: int, changes: dict[str, Any]) -> Request:
         return {"account_id": account}, changes
+
+    @operation(
+        "PATCH",
+        "/api/assets/{asset_id}",
+        asset=st.integers(min_value=1, max_value=2),  # the demo has one flat
+        figures=st.fixed_dictionaries(
+            {},
+            optional={
+                "capital_cents": st.none() | cents,
+                "deposit_cents": st.none() | cents,
+            },
+        ),
+    )
+    def write_the_flats_figures(self, asset: int, figures: dict[str, Any]) -> Request:
+        return {"asset_id": asset}, figures
+
+    @operation(
+        "PUT",
+        "/api/assets/{asset_id}/loan-balances/{day}",
+        asset=st.integers(min_value=1, max_value=2),
+        day=st.sampled_from(["2026-03-01", "2026-09-01"]),  # often a date that has one
+        amount=cents,
+    )
+    def write_a_loan_balance(self, asset: int, day: str, amount: int) -> Request:
+        return {"asset_id": asset, "day": day}, {"amount_cents": amount}
 
     @operation(
         "POST",
