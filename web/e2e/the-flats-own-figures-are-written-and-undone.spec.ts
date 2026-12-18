@@ -32,14 +32,19 @@ test("the capital, the deposit and the loan balance are written by hand and undo
     await entry.getByLabel(label).fill(amount);
     await entry.getByRole("button", { name: "Guardar" }).click();
     await expect(row).toContainText(amount);
-    await page.screenshot({ path: screenshot(testInfo, `piso-${form.split(" ")[0]}`), fullPage: true });
+    await page.screenshot({
+      path: screenshot(testInfo, `piso-${label === "Lo puesto" ? "capital" : "deposit"}`),
+      fullPage: true,
+    });
     await undo.click();
     await expect(row).toHaveText(before ?? "");
   }
 
   // The loan balance: two dated entries say how much was paid back between them.
   async function writeBalance(day: string, amount: string) {
-    await figures.getByRole("button", { name: /^(Apuntar|Cambiar) la deuda del préstamo$/ }).click();
+    await figures
+      .getByRole("button", { name: /^(Apuntar|Cambiar) la deuda del préstamo$/ })
+      .click();
     const entry = page.getByRole("form", { name: "Deuda del préstamo" });
     await entry.getByLabel("Fecha del apunte").fill(day);
     await entry.getByLabel("Deuda del préstamo").fill(amount);

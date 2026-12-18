@@ -77,20 +77,22 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
   return (
     <section className="card" aria-labelledby="own-figures-title">
       <h2 id="own-figures-title">Lo que escribes tú</h2>
-      <div className="outcome-bar">
-        <p role="status">{outcome.text}</p>
-        {outcome.undo !== undefined && (
-          <button
-            type="button"
-            className="link"
-            aria-label="Deshacer el último cambio"
-            disabled={busy}
-            onClick={() => undo(outcome.undo as number)}
-          >
-            Deshacer
-          </button>
-        )}
-      </div>
+      {outcome.text !== "" && (
+        <div className="outcome-bar">
+          <p role="status">{outcome.text}</p>
+          {outcome.undo !== undefined && (
+            <button
+              type="button"
+              className="link"
+              aria-label="Deshacer el último cambio"
+              disabled={busy}
+              onClick={() => undo(outcome.undo as number)}
+            >
+              Deshacer
+            </button>
+          )}
+        </div>
+      )}
       <ul className="rows">
         {row(
           "capital",
