@@ -90,7 +90,10 @@ def test_the_years_to_pick_are_those_with_movements_of_the_flat(
     rented(api, capture)
     clock.now = NOW.replace(year=2027, month=2, day=1)
 
-    assert flat_year(api, 2026)["years"] == [2026]
+    assert flat_year(api, 2026)["years"] == [
+        2026,
+        2027,
+    ]  # and this year, with or without
 
 
 def test_a_year_ahead_is_not_one_to_pick(
@@ -100,7 +103,7 @@ def test_a_year_ahead_is_not_one_to_pick(
     rented(api, capture)  # a rent dated next year, from where the service stands
     clock.now = NOW
 
-    assert flat_year(api)["years"] == []
+    assert flat_year(api)["years"] == [2026]  # this year, which has no movement yet
 
 
 def test_an_asset_that_does_not_exist_is_refused(api: TestClient) -> None:
