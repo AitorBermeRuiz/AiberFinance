@@ -31,7 +31,9 @@ def test_a_closed_year_has_twelve_rows_that_add_up_to_the_total_and_average_over
     year = flat_year(api, 2026)
 
     assert year["asset"] == "Piso Ejemplo" and year["year"] == 2026
-    assert [m["month"] for m in year["months"]] == [f"2026-{n:02}" for n in range(1, 13)]
+    assert [m["month"] for m in year["months"]] == [
+        f"2026-{n:02}" for n in range(1, 13)
+    ]
     assert [m["in_progress"] for m in year["months"]] == [False] * 12
     assert year["total_cents"] == sum(m["result_cents"] for m in year["months"])
     assert year["total_cents"] == 64000 - 23318

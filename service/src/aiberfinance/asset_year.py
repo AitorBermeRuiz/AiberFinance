@@ -25,9 +25,7 @@ class AssetYear(BaseModel):
     average_cents: int | None  # of the months over; None while there is none
 
 
-def read_asset_year(
-    store: Store, asset_id: int, year: int, today: date
-) -> AssetYear:
+def read_asset_year(store: Store, asset_id: int, year: int, today: date) -> AssetYear:
     """Each row is that month's Month view, so the two never disagree."""
     this_month = today.strftime("%Y-%m")
     months = []
