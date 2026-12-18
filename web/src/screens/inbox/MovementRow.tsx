@@ -81,6 +81,7 @@ export function MovementRow({
   const others = accounts?.filter((account) => account !== movement.account) ?? [];
   // Money in names its contact. A transfer says neither who nor what.
   const who =
+    movement.display_name ??
     movement.merchant ??
     movement.contact ??
     (movement.amount_cents < 0 ? "Sin comercio" : "Sin contacto");
@@ -207,7 +208,7 @@ export function MovementRow({
 }
 
 /** How often an expense repeats: it becomes a recurring payment from what it already says. */
-function RepeatForm({ onRepeat }: { onRepeat: (frequency: Frequency) => void }) {
+export function RepeatForm({ onRepeat }: { onRepeat: (frequency: Frequency) => void }) {
   const busy = useWriting();
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   return (
@@ -398,7 +399,7 @@ function preselected(proposed: string | null, choices: Category[]): string | und
 
 /** A rule from an expense, shown as the service words it before it is created: the text it
  * looks for, cleaned from the bank's, and its sentence, asked again for each category picked. */
-function RuleForm({
+export function RuleForm({
   id,
   proposed,
   choices,

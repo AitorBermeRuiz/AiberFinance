@@ -41,13 +41,32 @@
   font-size: 18px;
 }
 
+/* What is still to go out sits after the spent part, dotted and in the cap's tone. */
+.track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.expected-stretch {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%; /* the whole track unless the row says otherwise */
+  background: repeating-linear-gradient(90deg, var(--leisure) 0 3px, transparent 3px 6px);
+  opacity: 0.7;
+}
+
 /* The bar's fill says its state by colour; its label says it in words too. */
 .bar {
   appearance: none;
   display: block;
   width: 100%;
-  height: 8px;
-  margin-top: 10px;
+  height: 100%;
+  margin: 0;
   border: 0;
   border-radius: 4px;
   background: var(--soft);

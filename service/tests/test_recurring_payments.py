@@ -1,56 +1,10 @@
 """Recurring payments: marked from an expense or added by hand, expected month by month."""
 
 import sqlite3
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
-import httpx2
-from conftest import CARD_PURCHASE
+from conftest import Capture, add, mark, purchase, recurring
 from fastapi.testclient import TestClient
-
-Capture = Callable[..., httpx2.Response]
-# The tests' day is 5 November 2026; CARD_PURCHASE is 12,40 EUR on the 3rd.
-MERCHANT = "SUPERMERCADO EJEMPLO ES"
-
-
-def purchase(capture: Capture, day: str, merchant: str, amount: str) -> int:
-    notice = (
-        CARD_PURCHASE.replace("03/11", day)
-        .replace(MERCHANT, merchant)
-        .replace("12,40", amount)
-    )
-    return int(capture(notice).json()["movement_id"])
-
-
-def mark(api: TestClient, movement_id: int, frequency: str = "monthly") -> Any:
-    answer = api.post(
-        f"/api/movements/{movement_id}/recurring", json={"frequency": frequency}
-    )
-    assert answer.status_code == 200, answer.text
-    return answer.json()
-
-
-def add(api: TestClient, **fields: Any) -> Any:
-    body = {
-        "match_text": "GIMNASIO EJEMPLO",
-        "display_name": "Gimnasio",
-        "amount_cents": 3500,
-        "frequency": "monthly",
-        "day": 10,
-        "category": "Ocio",
-        "account": "Openbank",
-    } | fields
-    answer = api.post("/api/recurring", json=body)
-    assert answer.status_code == 200, answer.text
-    return answer.json()
-
-
-def recurring(api: TestClient, month: str) -> dict[str, Any]:
-    answer = api.get("/api/recurring", params={"month": month})
-    assert answer.status_code == 200, answer.text
-    body: dict[str, Any] = answer.json()
-    return body
 
 
 def test_an_expense_marked_monthly_arrived_this_month_and_is_expected_the_next(
@@ -174,12 +128,17 @@ def test_the_monthly_totals_split_personal_and_flat(api: TestClient) -> None:
 
 
 def test_an_expected_payment_leaves_no_trace_in_any_figure(api: TestClient) -> None:
-    figures = ("/api/inbox", "/api/budget", "/api/summary", "/api/reconciliation")
+    figures = ("/api/inbox", "/api/summary", "/api/reconciliation")
     before = [api.get(path).json() for path in figures]
+    spent = [c["spent_cents"] for c in api.get("/api/budget").json()["categories"]]
 
     add(api)
 
     assert [api.get(path).json() for path in figures] == before
+    # The budget shows it apart (as expected), never as spent.
+    assert [
+        c["spent_cents"] for c in api.get("/api/budget").json()["categories"]
+    ] == spent
 
 
 def test_a_movement_classified_by_a_recurring_payments_rule_carries_the_mark(

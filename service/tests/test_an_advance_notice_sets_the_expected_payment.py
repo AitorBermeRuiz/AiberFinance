@@ -29,14 +29,16 @@ def announce(api: TestClient, raw_text: str = DEBIT) -> None:
     assert answer.json()["status"] == "advance_notice", answer.text
 
 
-def add_renting(api: TestClient, match_text: str = "Renting Ejemplo") -> None:
+def add_renting(
+    api: TestClient, match_text: str = "Renting Ejemplo", day: int = 14
+) -> None:
     answer = api.post(
         "/api/recurring",
         json={
             "match_text": match_text,
             "amount_cents": 31826,
             "frequency": "monthly",
-            "day": 14,
+            "day": day,
             "category": "Otros",
             "account": "Openbank",
         },
@@ -105,3 +107,26 @@ def test_the_charge_that_arrives_fulfils_the_announced_payment(
 
     (payment,) = month(api)["payments"]
     assert (payment["status"], payment["announced"]) == ("arrived", False)
+
+
+def test_the_charge_of_the_announced_date_fulfils_the_announced_month(
+    api: TestClient, capture: Callable[..., httpx2.Response]
+) -> None:
+    # Written for the 30th, announced for 3 November: by the written day the 3rd is
+    # nearer 30 October, but the notice says which month's payment it is.
+    add_renting(api, "SUSCRIPCION EJEMPLO", day=30)
+    announce(
+        api,
+        DEBIT.replace("RENTING EJEMPLO S.A.", "SUSCRIPCION EJEMPLO ES").replace(
+            "2026-11-16", "2026-11-03"
+        ),
+    )
+
+    capture(CARD_PURCHASE.replace("SUPERMERCADO EJEMPLO ES", "SUSCRIPCION EJEMPLO ES"))
+
+    (november,) = month(api)["payments"]
+    assert (november["status"], november["announced"], november["day"]) == (
+        "arrived",
+        False,
+        3,
+    )

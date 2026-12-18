@@ -31,8 +31,9 @@ def add_rule(api: TestClient, match_text: str, category: str, **fields: Any) -> 
 
 
 def movement(api: TestClient, movement_id: int) -> dict[str, Any]:
+    """As a list of movements gives it: without what only the detail adds."""
     answer: dict[str, Any] = api.get(f"/api/movements/{movement_id}").json()
-    return answer
+    return {k: v for k, v in answer.items() if k not in ("statement_line", "refunds")}
 
 
 def classified(api: TestClient, movement_id: int) -> tuple[str, str, dict[str, str]]:
@@ -137,7 +138,10 @@ def test_creating_a_rule_confirms_the_pending_expenses_it_matches_and_answers_th
             "alternative": None,
         },
     )
-    assert movement(api, corrected) == corrected_before  # confirmed: never touched
+    # confirmed: never touched, but for the name its new rule gives it
+    assert movement(api, corrected) == corrected_before | {
+        "display_name": "Supermercado Ejemplo"
+    }
     assert inbox_ids(api) == [other]
     assert api.get("/api/changes").json()["changes"][0]["summary"] == told["summary"]
 

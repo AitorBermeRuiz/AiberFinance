@@ -46,9 +46,11 @@ def test_a_hand_entry_with_its_category_is_born_confirmed_and_counts_in_the_budg
         "owed_cents": None,
         "reconciled": False,
         "recurring": False,
+        "display_name": None,
         "notice_amount_cents": None,
     }
-    assert api.get(f"/api/movements/{movement['id']}").json() == movement
+    detail = api.get(f"/api/movements/{movement['id']}").json()
+    assert detail == movement | {"statement_line": None, "refunds": []}
     assert api.get("/api/inbox").json()["count"] == 0
     spent = api.get("/api/budget", params={"month": "2026-11"}).json()["categories"]
     assert ("Ocio", 1240) in [(c["category"], c["spent_cents"]) for c in spent]

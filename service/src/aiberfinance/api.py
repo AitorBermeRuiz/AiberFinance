@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -100,10 +100,12 @@ from aiberfinance.movements import (
     HandEntry,
     InvalidEntry,
     Movement,
+    MovementDetail,
     NoSuchMovement,
     delete_movement,
     enter_movement,
-    read_movement,
+    find_movements,
+    read_movement_detail,
 )
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
@@ -284,9 +286,28 @@ def create_app(
     def get_inbox() -> Inbox:
         return read_inbox(store, now().strftime("%Y-%m"))
 
+    @app.get("/api/movements")
+    def get_movements(
+        month: Annotated[str | None, Query(pattern=MONTH)] = None,
+        account: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+        category: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+        status: Literal["pending", "confirmed"] | None = None,
+        text: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    ) -> list[Movement]:
+        """Newest first; every filter given narrows the list, none lists all. text
+        searches the merchant, contact, memo and display name."""
+        return find_movements(
+            store,
+            month=month,
+            account=account,
+            category=category,
+            status=status,
+            text=text,
+        )
+
     @app.get("/api/movements/{movement_id}")
-    def get_movement(movement_id: Id) -> Movement:
-        return read_movement(store, movement_id)
+    def get_movement(movement_id: Id) -> MovementDetail:
+        return read_movement_detail(store, movement_id)
 
     @app.post("/api/movements")
     def enter(entry: HandEntry) -> Movement:
