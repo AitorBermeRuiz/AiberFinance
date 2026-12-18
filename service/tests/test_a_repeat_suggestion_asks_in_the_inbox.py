@@ -97,3 +97,41 @@ def test_after_ya_no_lo_pago_it_comes_back_at_the_second_charge(
     assert inbox(api)["repeat_suggestions"] == []
     purchase(capture, "05/10", GYM, "8,49")
     assert len(inbox(api)["repeat_suggestions"]) == 1
+
+
+def test_a_pair_of_months_long_gone_asks_nothing(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase(capture, "05/06", GYM, "8,49")
+    purchase(capture, "05/07", GYM, "8,49")
+
+    assert inbox(api)["repeat_suggestions"] == []
+
+
+def test_no_says_it_silences_the_merchant_for_every_amount(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase(capture, "05/09", GYM, "8,49")
+    purchase(capture, "05/10", GYM, "8,49")
+
+    summary = dismiss(api).json()["summary"]
+
+    assert GYM in summary
+    assert "8,49" not in summary
+    assert "ningún importe" in summary
+
+
+def test_a_recurring_payment_of_another_amount_does_not_hide_the_card(
+    api: TestClient, capture: Capture
+) -> None:
+    api.post(
+        "/api/rules",
+        json={"match_text": "AMAZON", "category": "Otros", "amount_cents": 499},
+    )
+    mark(api, purchase(capture, "05/08", "AMAZON ES", "4,99"))
+
+    purchase(capture, "05/09", "AMAZON MARKETPLACE ES", "21,35")
+    purchase(capture, "05/10", "AMAZON MARKETPLACE ES", "21,35")
+
+    (card,) = inbox(api)["repeat_suggestions"]
+    assert card["amount_cents"] == 2135

@@ -209,7 +209,7 @@ def propose_split(
 def read_inbox(store: Store, month: str) -> Inbox:
     same_as = same_as_questions(store)
     advance_notices = advance_notice_questions(store)
-    suggestions = repeat_suggestions(store)
+    suggestions = repeat_suggestions(store, month)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
         Movement.from_store(m)

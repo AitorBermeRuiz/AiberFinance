@@ -74,15 +74,16 @@ class RecurringStore(StoreBase):
             }
             return _log_change(connection, "change_rule", summary, before, changed_at)
 
-    def expense_history(self) -> list[dict[str, Any]]:
-        """Every expense with a merchant, oldest first: its id, merchant, date and
+    def expense_history(self, since: str) -> list[dict[str, Any]]:
+        """Every expense with a merchant dated since ('YYYY-MM-DD'), oldest first: its id, merchant, date and
         amount_cents (positive). Transfers and money in are not expenses."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 "SELECT id, merchant, date, -amount_cents AS amount_cents FROM movement "
                 "WHERE amount_cents < 0 AND pair_id IS NULL AND merchant IS NOT NULL "
-                "ORDER BY date, id"
+                "AND date >= ? ORDER BY date, id",
+                (since,),
             )
             return [dict(row) for row in rows]
 

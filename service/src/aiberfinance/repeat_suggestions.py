@@ -8,7 +8,6 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from aiberfinance.changes import Change
-from aiberfinance.movements import euros
 from aiberfinance.proposals import merchant_key
 from aiberfinance.store import Store
 
@@ -42,11 +41,18 @@ def _subject(key: tuple[str, ...]) -> str:
     return " ".join(key)
 
 
-def repeat_suggestions(store: Store) -> list[RepeatSuggestion]:
-    payments = store.recurring_payments()
+def _first_day(month: int) -> str:
+    return f"{(month - 1) // 12:04}-{(month - 1) % 12 + 1:02}-01"
+
+
+def repeat_suggestions(store: Store, this_month: str) -> list[RepeatSuggestion]:
+    """The pairs of consecutive months of which the second is this month or the one
+    before: an older pair is a payment that ended, and this bounds what is read."""
+    recent = _months(this_month) - 1
+    payments = {p["id"]: p for p in store.recurring_payments()}
     dismissed = store.repeat_dismissed()
     groups: dict[tuple[tuple[str, ...], int], list[dict[str, Any]]] = {}
-    for charge in store.expense_history():
+    for charge in store.expense_history(_first_day(recent - 1)):
         pair = (merchant_key(charge["merchant"]), charge["amount_cents"])
         groups.setdefault(pair, []).append(charge)
     found = []
@@ -55,16 +61,17 @@ def repeat_suggestions(store: Store) -> list[RepeatSuggestion]:
         months = {_months(charge["date"]) for charge in group}
         # A payment covers a pair of months unless it was stopped at or before the
         # first: after «Ya no lo pago» it takes two new charges to ask again.
-        covered = [
-            p
-            for p in payments
-            if p["match_text"].casefold() in latest["merchant"].casefold()
-        ]
+        rule = store.expense_rule(latest["merchant"], amount)
+        stopped = payments.get(rule[0]) if rule else None
         if _subject(merchant) not in dismissed and any(
             month + 1 in months
-            and not any(
-                p["until_month"] is None or month < _months(p["until_month"])
-                for p in covered
+            and month + 1 >= recent
+            and not (
+                stopped
+                and (
+                    stopped["until_month"] is None
+                    or month < _months(stopped["until_month"])
+                )
             )
             for month in months
         ):
@@ -79,13 +86,13 @@ def repeat_suggestions(store: Store) -> list[RepeatSuggestion]:
 
 
 def brought_since(
-    store: Store, before: list[RepeatSuggestion]
+    store: Store, this_month: str, before: list[RepeatSuggestion]
 ) -> list[RepeatSuggestion]:
     """The suggestions now that were not asked before."""
     asked = {(merchant_key(s.merchant), s.amount_cents) for s in before}
     return [
         s
-        for s in repeat_suggestions(store)
+        for s in repeat_suggestions(store, this_month)
         if (merchant_key(s.merchant), s.amount_cents) not in asked
     ]
 
@@ -97,16 +104,14 @@ def dismiss_repeat_suggestion(
     asked = next(
         (
             s
-            for s in repeat_suggestions(store)
+            for s in repeat_suggestions(store, now.strftime("%Y-%m"))
             if merchant_key(s.merchant) == merchant_key(dismissal.merchant)
         ),
         None,
     )
     if asked is None:
         raise NoRepeatSuggestion("Ese pago no tiene ninguna pregunta de si se repite.")
-    summary = (
-        f"Anotado que {asked.merchant} no se repite ({euros(asked.amount_cents)})."
-    )
+    summary = f"Anotado que {asked.merchant} no se repite, con ningún importe."
     change_id = store.dismiss_repeat(
         _subject(merchant_key(asked.merchant)), summary=summary, changed_at=now
     )

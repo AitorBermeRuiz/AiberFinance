@@ -201,13 +201,18 @@ class Changes(RuleBasedStateMachine):
         "POST",
         "/api/capture/notices",
         notice=st.sampled_from(NOTICES),
-        amount=cents,
+        # A fixed amount and two earlier months let a merchant repeat: a card to answer.
+        amount=cents | st.just(849),
         merchant=st.sampled_from(["SUPERMERCADO", "RESTAURANTE"]),
+        month=st.sampled_from(["09", "10", "11"]),
     )
-    def capture_a_notice(self, notice: str, amount: int, merchant: str) -> Request:
+    def capture_a_notice(
+        self, notice: str, amount: int, merchant: str, month: str
+    ) -> Request:
         for made_up in ("12,40", "25,00", "59,90"):
             notice = notice.replace(made_up, written(amount))
         text = notice.replace("SUPERMERCADO", merchant).replace("ZAPATERIA", merchant)
+        text = text.replace("03/11", f"03/{month}")
         return {}, {"source": "openbank", "raw_text": text}
 
     @operation("POST", "/api/capture/cash", amount=cents)
@@ -272,8 +277,7 @@ class Changes(RuleBasedStateMachine):
         merchant=st.sampled_from(["SUPERMERCADO", "RESTAURANTE"]),
     )
     def dismiss_a_repeat_suggestion(self, merchant: str) -> Request:
-        # Every capture is dated today, so a suggestion seldom exists: a refusal changes
-        # nothing, and a «No» that is accepted must be undone.
+        # A refusal changes nothing, and a «No» that is accepted must be undone.
         return {}, {"merchant": merchant}
 
     @operation("POST", "/api/movements/{movement_id}/not-same", notice=nth, entered=nth)

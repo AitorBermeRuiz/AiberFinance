@@ -233,7 +233,8 @@ def _upload(
         _next_month(covers_until[:7]),
     )
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
-    suggested_before = repeat_suggestions(store)
+    this_month = now.strftime("%Y-%m")
+    suggested_before = repeat_suggestions(store, this_month)
     change_id, counted = _answered_first(upload, answers, ai)
     # A file with no new line changed nothing: what others wrote meanwhile is not its.
     added = counted.read > counted.already_uploaded
@@ -258,7 +259,7 @@ def _upload(
         or None,
         recurring_missed=missed,
         recurring_changed=changed,
-        repeat_suggestions=brought_since(store, suggested_before),
+        repeat_suggestions=brought_since(store, this_month, suggested_before),
     )
 
 
