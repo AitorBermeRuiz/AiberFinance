@@ -19,7 +19,7 @@ from aiberfinance.proposals import (
     _LINKING_WORDS,
     OTROS_INGRESOS,
     Proposal,
-    _merchant_key,
+    merchant_key,
     merchant_name,
 )
 from aiberfinance.splitting import split_payment
@@ -279,13 +279,13 @@ def _contact_memory(
         return Proposal(category, "contact_memory")
     if merchant is None:  # its expense has no merchant, or is gone
         return None
-    key = _merchant_key(merchant)
+    key = merchant_key(merchant)
     return _refund_of_the_latest(
         "contact_memory",
         (
             expense
             for expense in store.refund_candidates(day, amount_cents)
-            if expense["merchant"] and _merchant_key(expense["merchant"]) == key
+            if expense["merchant"] and merchant_key(expense["merchant"]) == key
         ),
     )
 

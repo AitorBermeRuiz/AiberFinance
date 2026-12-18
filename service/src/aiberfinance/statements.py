@@ -28,6 +28,11 @@ from aiberfinance.openbank_lines import LineShape
 from aiberfinance.own_transfers import propose_own_transfer
 from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.recurring import RecurringChange, declared_by_uploads, read_recurring
+from aiberfinance.repeat_suggestions import (
+    RepeatSuggestion,
+    brought_since,
+    repeat_suggestions,
+)
 from aiberfinance.same_as import CannotJoin
 from aiberfinance.statement_formats import (
     NeedsReviewFile,
@@ -78,6 +83,7 @@ class ImportedFile(Change):
     warning: str | None
     recurring_missed: list[RecurringChange]  # payments this upload declared «No llegó»
     recurring_changed: list[RecurringChange]  # whose charge arrived with another amount
+    repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?» it brought
 
 
 class Separated(Change):
@@ -218,6 +224,7 @@ def _upload(
         months[0] if lines else covers_until[:7], covers_until[:7]
     )
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
+    suggested_before = repeat_suggestions(store)
     change_id, counted = _answered_first(upload, answers, ai)
     # A file with no new line changed nothing: what others wrote meanwhile is not its.
     added = counted.read > counted.already_uploaded
@@ -242,6 +249,7 @@ def _upload(
         or None,
         recurring_missed=missed,
         recurring_changed=changed,
+        repeat_suggestions=brought_since(store, suggested_before),
     )
 
 

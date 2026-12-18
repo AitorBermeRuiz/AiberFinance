@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repeat-suggestions/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Suggestion
+         * @description «No»: the merchant does not repeat; its card never comes back.
+         */
+        post: operations["dismiss_suggestion_api_repeat_suggestions_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/movements/{movement_id}/not-same": {
         parameters: {
             query?: never;
@@ -1256,6 +1276,8 @@ export interface components {
             recurring_missed: components["schemas"]["RecurringChange"][];
             /** Recurring Changed */
             recurring_changed: components["schemas"]["RecurringChange"][];
+            /** Repeat Suggestions */
+            repeat_suggestions: components["schemas"]["RepeatSuggestion"][];
         };
         /** Inbox */
         Inbox: {
@@ -1267,6 +1289,8 @@ export interface components {
             same_as: components["schemas"]["SameAsQuestion"][];
             /** Advance Notices */
             advance_notices: components["schemas"]["AdvanceNoticeQuestion"][];
+            /** Repeat Suggestions */
+            repeat_suggestions: components["schemas"]["RepeatSuggestion"][];
             /** By Expense */
             by_expense: components["schemas"]["ExpenseGroup"][];
             /** Others */
@@ -1807,6 +1831,26 @@ export interface components {
             outcome: "refused";
             /** Detail */
             detail: string;
+        };
+        /**
+         * RepeatDismissal
+         * @description «No»: the merchant of the card the owner answers.
+         */
+        RepeatDismissal: {
+            /** Merchant */
+            merchant: string;
+        };
+        /**
+         * RepeatSuggestion
+         * @description «¿Se repite cada mes?» for a merchant and amount.
+         */
+        RepeatSuggestion: {
+            /** Merchant */
+            merchant: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Movement Id */
+            movement_id: number;
         };
         /** Retirement */
         Retirement: {
@@ -2475,6 +2519,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    dismiss_suggestion_api_repeat_suggestions_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatDismissal"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
