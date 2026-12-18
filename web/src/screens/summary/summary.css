@@ -391,3 +391,12 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+/* What is left to review: small print under the squared state, not part of it. */
+.apart {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--soft);
+  font-size: 13px;
+  color: var(--muted);
+}

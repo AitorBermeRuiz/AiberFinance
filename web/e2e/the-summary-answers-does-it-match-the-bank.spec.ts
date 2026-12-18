@@ -69,5 +69,6 @@ test("a squared month reads Cuadrado, and what is left to review stays apart fro
 
   const state = page.getByRole("region", { name: "Cuadre con el banco" });
   await expect(state).toContainText("Cuadrado · extractos hasta el 5/11");
-  await expect(page.getByText(/Por revisar, aparte del cuadre: \d+/)).toBeVisible();
+  await expect(state.getByText(/Por revisar, aparte del cuadre: \d+/)).toBeVisible();
+  await expect(state.locator("summary")).not.toContainText("Por revisar");
 });

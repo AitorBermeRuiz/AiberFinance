@@ -3,13 +3,13 @@ import { useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { spanishMonth } from "../../format/month.ts";
 import { CategoryName } from "../categories/CategoryName.tsx";
 import { type BarState, barState } from "./barState.ts";
 
 type Budget = components["schemas"]["Budget"];
 type Category = Budget["categories"][number];
 
-const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const stateWords: Record<BarState, string> = {
   normal: "Dentro del tope",
   warning: "Cerca del tope",
@@ -185,7 +185,6 @@ function describe(budget: Read<Budget>): string {
     case "failed":
       return budget.why;
     case "read":
-      // Noon, so no time zone moves the first of the month into the month before.
-      return `Gastado en ${monthName.format(new Date(`${budget.data.month}-01T12:00`))}`;
+      return `Gastado en ${spanishMonth(budget.data.month)}`;
   }
 }
