@@ -2,6 +2,7 @@
 
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from conftest import Capture, add, mark, purchase, recurring
 from fastapi.testclient import TestClient
@@ -129,12 +130,20 @@ def test_the_monthly_totals_split_personal_and_flat(api: TestClient) -> None:
 
 def test_an_expected_payment_leaves_no_trace_in_any_figure(api: TestClient) -> None:
     figures = ("/api/inbox", "/api/summary", "/api/reconciliation")
-    before = [api.get(path).json() for path in figures]
+
+    def read() -> list[Any]:
+        # The Summary shows it apart as expected_cents, the one field that may change.
+        return [
+            {k: v for k, v in api.get(path).json().items() if k != "expected_cents"}
+            for path in figures
+        ]
+
+    before = read()
     spent = [c["spent_cents"] for c in api.get("/api/budget").json()["categories"]]
 
     add(api)
 
-    assert [api.get(path).json() for path in figures] == before
+    assert read() == before
     # The budget shows it apart (as expected), never as spent.
     assert [
         c["spent_cents"] for c in api.get("/api/budget").json()["categories"]

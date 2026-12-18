@@ -901,6 +901,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AssetResult */
+        AssetResult: {
+            /** Asset */
+            asset: string;
+            /** Cents */
+            cents: number;
+        };
         /** Assets */
         Assets: {
             /** Assets */
@@ -1165,6 +1172,18 @@ export interface components {
             spent_cents: number;
         };
         /**
+         * Difference
+         * @description Income less expenses of the month, never called savings.
+         */
+        Difference: {
+            /** Personal Cents */
+            personal_cents: number;
+            /** Flat Cents */
+            flat_cents: number;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /**
          * ExpectedRefund
          * @description How much of an expense the owner expects back: a fraction of what it cost, or an
          *     amount. Neither clears the mark.
@@ -1248,6 +1267,15 @@ export interface components {
             /** Others */
             others: components["schemas"]["Movement"][];
             month: components["schemas"]["MonthTotals"];
+        };
+        /** IncomeCategory */
+        IncomeCategory: {
+            /** Category */
+            category: string;
+            /** Cents */
+            cents: number;
+            /** Assets */
+            assets: components["schemas"]["AssetResult"][];
         };
         /** JoinByHand */
         JoinByHand: {
@@ -1953,6 +1981,15 @@ export interface components {
             days: components["schemas"]["DaySpent"][];
             /** Year */
             year: components["schemas"]["MonthSummary"][];
+            /** Expected Cents */
+            expected_cents: number;
+            difference: components["schemas"]["Difference"];
+            /** Income By Category */
+            income_by_category: components["schemas"]["IncomeCategory"][];
+            /** Asset Results */
+            asset_results: components["schemas"]["AssetResult"][];
+            /** Pending Expenses */
+            pending_expenses: number;
             /** Squared */
             squared: boolean;
             /** Statements Until */

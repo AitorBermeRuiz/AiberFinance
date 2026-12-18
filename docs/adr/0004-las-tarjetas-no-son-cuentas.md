@@ -10,7 +10,7 @@ Una compra con la tarjeta de crédito o con la tarjeta virtual de prepago es un 
 
 ## Considered Options
 
-- **La tarjeta de crédito como cuenta con saldo propio y la liquidación como traspaso.** Es el modelo habitual: cada línea de cada extracto sería un movimiento y el saldo de cada cuenta sería el del banco. Descartado por el dueño el 2026-11-29. Los gastos, ingresos y ahorro del mes son idénticos en los dos modelos; solo cambian los saldos.
+- **La tarjeta de crédito como cuenta con saldo propio y la liquidación como traspaso.** Es el modelo habitual: cada línea de cada extracto sería un movimiento y el saldo de cada cuenta sería el del banco. Descartado por el dueño el 2026-11-29. Los gastos, ingresos y diferencia del mes son idénticos en los dos modelos; solo cambian los saldos.
 - **Juntar cada carga de la tarjeta virtual con su compra por el importe.** Descartado: falla si se carga una cifra distinta de la compra, y puede haber una compra pequeña sin ninguna carga en el extracto.
 
 ## Consequences
