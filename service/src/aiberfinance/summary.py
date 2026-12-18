@@ -63,38 +63,42 @@ class Summary(BaseModel):
     balance_equations: list[BalanceEquation]  # every bank account, cards or none
 
 
-# shortcut: the rent category is not stored apart, so an asset that only paid this month
-# is listed under the built-in name; when the owner can rename it, store it.
-RENT_CATEGORY = "Rentas"
-
-
 def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], int]:
-    """The month's income by category, rent opened by asset as its result (collected
-    minus paid), and the assets' results added up. Rent put in the rent category with no
-    asset joins its one line."""
-    results: dict[str, int] = {
-        a: -paid for a, paid in store.paid_by_asset(month).items()
-    }
+    """The month's income by category, rent opened by asset as its result, and the assets'
+    results added up. An asset's rent keeps each category it came in; what the asset
+    paid is taken off once, from the category it collected most in (the first by name on
+    a tie), or, with no rent that month, from its own rent category (found by identity,
+    so a rename or a merge follows; an asset with none yet stands for itself)."""
     lines: dict[str, IncomeCategory] = {}
-    rent_category = RENT_CATEGORY
+
+    def line(category: str) -> IncomeCategory:
+        return lines.setdefault(
+            category, IncomeCategory(category=category, cents=0, assets=[])
+        )
+
+    collected: dict[str, dict[str, int]] = {}  # asset -> category -> cents
     for category, asset, cents in store.income_by_category(month):
         if asset is None:
-            line = lines.setdefault(
-                category, IncomeCategory(category=category, cents=0, assets=[])
-            )
-            line.cents += cents
+            line(category).cents += cents
         else:
-            rent_category = category
-            results[asset] = results.get(asset, 0) + cents
-    if results:
-        rent = lines.setdefault(
-            rent_category, IncomeCategory(category=rent_category, cents=0, assets=[])
-        )
-        rent.assets = [
-            AssetResult(asset=a, cents=c) for a, c in sorted(results.items())
-        ]
-        rent.cents += sum(results.values())
-    return sorted(lines.values(), key=lambda c: c.category), sum(results.values())
+            collected.setdefault(asset, {})[category] = cents
+    paid = store.paid_by_asset(month)
+    homes = store.rent_category_by_asset()
+    flat = 0
+    for asset in sorted(collected.keys() | paid.keys()):
+        by_category = dict(collected.get(asset, {}))
+        if by_category:
+            home = min(by_category, key=lambda c: (-by_category[c], c))
+        else:
+            home = homes.get(asset, asset)
+            by_category[home] = 0
+        by_category[home] -= paid.get(asset, 0)
+        for category, cents in by_category.items():
+            row = line(category)
+            row.cents += cents
+            row.assets.append(AssetResult(asset=asset, cents=cents))
+        flat += sum(by_category.values())
+    return sorted(lines.values(), key=lambda c: c.category), flat
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:

@@ -90,7 +90,10 @@ def test_a_flat_that_only_paid_still_shows_its_negative_result_under_rentas(
 
     lines = income_lines(summary(api, "2026-11"))
 
-    assert lines["Rentas"]["assets"] == [{"asset": "Piso Ejemplo", "cents": -9614}]
+    # No rent category is known for the asset yet: its own name stands for it.
+    assert lines["Piso Ejemplo"]["assets"] == [
+        {"asset": "Piso Ejemplo", "cents": -9614}
+    ]
 
 
 def test_the_count_to_review_is_the_months_pending_expenses(
@@ -108,6 +111,7 @@ def test_the_count_to_review_is_the_months_pending_expenses(
 def test_rent_entered_by_hand_and_an_assets_result_share_one_rentas_line(
     api: TestClient, capture: Capture
 ) -> None:
+    add_rule(api, TENANT, "Rentas", **RENT)  # the asset's rent category, no rent yet
     income = capture(BIZUM_RECEIVED).json()["movement_id"]
     api.put(f"/api/movements/{income}/splits", json={"category": "Rentas"})
     in_category(api, capture, "62,00", "LUZ EJEMPLO ES", "Piso")
@@ -118,3 +122,47 @@ def test_rent_entered_by_hand_and_an_assets_result_share_one_rentas_line(
     rentas = income_lines(body)["Rentas"]
     assert rentas["cents"] == 2500 - 6200
     assert rentas["assets"] == [{"asset": "Piso Ejemplo", "cents": -6200}]
+
+
+def test_a_renamed_rent_category_keeps_the_flats_negative_result(
+    api: TestClient, capture: Capture
+) -> None:
+    add_rule(api, TENANT, "Rentas", **RENT)
+    [rentas] = [
+        c
+        for c in api.get("/api/categories").json()["categories"]
+        if c["name"] == "Rentas"
+    ]
+    api.patch(f"/api/categories/{rentas['id']}", json={"name": "Alquileres"})
+    in_category(api, capture, "62,00", "LUZ EJEMPLO ES", "Piso")  # nothing collected
+
+    lines = income_lines(summary(api, "2026-11"))
+
+    assert list(lines) == ["Alquileres"]
+    assert lines["Alquileres"]["assets"] == [{"asset": "Piso Ejemplo", "cents": -6200}]
+
+
+def test_each_income_category_of_an_asset_keeps_its_own_amount(
+    api: TestClient, capture: Capture
+) -> None:
+    api.post(
+        "/api/categories",
+        json={
+            "name": "Alquiler temporal",
+            "kind": "income",
+            "description": "Estancias.",
+        },
+    )
+    add_rule(api, TENANT, "Rentas", **RENT)
+    add_rule(api, "Luis Pérez M.", "Alquiler temporal", **RENT)
+    bizum(capture, "300,00")
+    bizum(capture, "100,00", "Luis Pérez M.")
+    in_category(api, capture, "62,00", "LUZ EJEMPLO ES", "Piso")
+
+    body = summary(api, "2026-11")
+    lines = income_lines(body)
+
+    # What the asset paid is taken off its largest income category, once.
+    assert lines["Alquiler temporal"]["cents"] == 10000
+    assert lines["Rentas"]["cents"] == 30000 - 6200
+    assert body["difference"]["flat_cents"] == 40000 - 6200

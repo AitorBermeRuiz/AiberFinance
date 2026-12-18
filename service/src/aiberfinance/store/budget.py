@@ -152,6 +152,29 @@ class BudgetStore(StoreBase):
                 {"month": month},
             ).fetchall()
 
+    def rent_category_by_asset(self) -> dict[str, str]:
+        """Each asset's income category, by identity: the one its latest rent split went
+        to (a rename or a merge follows), else the one its latest income rule points to.
+        An asset with neither is missing."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT a.name,
+                       coalesce(
+                         (SELECT c.name FROM split s
+                            JOIN movement m ON m.id = s.movement_id
+                            JOIN category c ON c.id = s.category_id
+                           WHERE s.asset_id = a.id AND s.kind = 'income'
+                           ORDER BY m.date DESC, s.id DESC LIMIT 1),
+                         (SELECT k.name FROM rule r
+                            JOIN category k ON k.id = r.category_id
+                           WHERE r.asset_id = a.id AND r.kind = 'income'
+                           ORDER BY r.id DESC LIMIT 1))
+                  FROM asset a
+                """
+            )
+            return {asset: category for asset, category in rows if category}
+
     def paid_by_asset(self, month: str) -> dict[str, int]:
         """What each asset's expenses dated in this month ('YYYY-MM') cost once their
         refunds are taken off: the part of its result that goes out."""
