@@ -120,18 +120,27 @@ function AddForm({
   onAdd: (category: NewCategory) => Promise<boolean>;
   onOutcome: (text: string) => void;
 }) {
-  const blank = { name: "", kind: "expense" as NewCategory["kind"], description: "", cap: "" };
+  const blank = {
+    name: "",
+    kind: "expense" as NewCategory["kind"],
+    description: "",
+    cap: "",
+    outsideTotals: false,
+  };
   const [fields, setFields] = useState(blank);
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
   const expense = fields.kind === "expense";
+  // A category that counts in nothing has no cap: nothing in it is budgeted.
+  const capped = expense && !fields.outsideTotals;
   async function send() {
-    const cents = expense ? asCap(fields.cap, onOutcome) : null;
-    if (expense && cents === null) return;
+    const cents = capped ? asCap(fields.cap, onOutcome) : null;
+    if (capped && cents === null) return;
     const made = await onAdd({
       name: fields.name,
       kind: fields.kind,
       description: fields.description,
       cap_cents: cents,
+      counts_in_totals: !(expense && fields.outsideTotals),
     });
     if (made) setFields(blank);
   }
@@ -168,6 +177,21 @@ function AddForm({
         <small className="muted">{DESCRIPTION_NOTE}</small>
       </label>
       {expense && (
+        <label>
+          <input
+            name="outsideTotals"
+            type="checkbox"
+            checked={fields.outsideTotals}
+            onChange={(event) => set({ outsideTotals: event.currentTarget.checked })}
+          />
+          No cuenta en ningún total
+          <small className="muted">
+            Para dinero que se guarda y se devuelve, como una fianza que pasa por el banco: solo
+            mueve el saldo de la cuenta.
+          </small>
+        </label>
+      )}
+      {capped && (
         <label>
           Tope mensual
           <input

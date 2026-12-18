@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { screenshot } from "./screenshot.ts";
+import { captureNotice, openInbox } from "./service.ts";
+
+test("an origin is added and a Rentas income is confirmed with it", async ({
+  page,
+  request,
+}, testInfo) => {
+  // Every spec, screen size and run shares one store, and an origin is never removed: a name
+  // and a contact only this run has. Letters only: the capture trims numbers from a contact.
+  const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
+  const origin = `Cuenta remunerada ${run}`;
+  const payer = `Banco Ejemplo ${run}`;
+  // Bigger than every other spec's purchases together, so no expense claims it as a refund.
+  await captureNotice(request, `Has recibido un Bizum de 9.742,00  EUR de ${payer} por Intereses`);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Categorías" }).click();
+  await page.getByLabel("Nuevo origen").fill(origin);
+  await page.getByRole("button", { name: "Añadir origen" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: `Añadido el origen «${origin}».` }),
+  ).toBeVisible();
+  await expect(page.getByRole("list", { name: "Orígenes de Rentas" })).toContainText(origin);
+  await page.screenshot({ path: screenshot(testInfo, "categories-origins"), fullPage: true });
+
+  await openInbox(page);
+  const pending = page
+    .getByRole("list", { name: "Por revisar" })
+    .getByRole("listitem")
+    .filter({ hasText: payer });
+  await pending.getByRole("button", { name: "Es un ingreso" }).click();
+  await pending.getByLabel("Categoría").selectOption("Rentas");
+  await pending.getByLabel("Origen").selectOption(origin);
+  await page.screenshot({ path: screenshot(testInfo, "inbox-rentas-origin"), fullPage: true });
+  await pending.getByRole("button", { name: "Guardar y confirmar" }).click();
+  await expect(pending).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Resumen" }).click();
+  const income = page.getByRole("region", { name: "Ingresos por categoría" });
+  await income.getByText("Ver cifras").click();
+  await expect(income).toContainText(origin);
+  await page.screenshot({ path: screenshot(testInfo, "summary-income-by-origin"), fullPage: true });
+});

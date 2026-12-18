@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 import { CategoryName } from "../categories/CategoryName.tsx";
 import { SplitForm } from "./SplitForm.tsx";
 
@@ -21,6 +22,7 @@ export function MovementRow({
   under,
   startOpen = null,
   categories,
+  assets,
   accounts,
   onConfirm,
   onChoose,
@@ -38,11 +40,13 @@ export function MovementRow({
   /** Every category, of which the row offers those of the movement's direction; null until
    * they arrive, and the row then offers no change of category. */
   categories: Category[] | null;
+  /** Every asset, which an income in Rentas says it comes from; empty until they arrive. */
+  assets: Asset[];
   /** Every account's name, of which the row offers the others as a transfer's; null until they
    * arrive, and the row then offers no transfer. */
   accounts: string[] | null;
   onConfirm: () => void;
-  onChoose: (category: string, note: string) => void;
+  onChoose: (category: string, note: string, asset: string | null) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
   /** Makes the movement a transfer with that account, which does not confirm it; whether it did. */
@@ -131,7 +135,11 @@ export function MovementRow({
           Confirmar
         </button>
         {aiCategory && (
-          <button type="button" disabled={busy} onClick={() => onChoose(aiCategory.category, "")}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onChoose(aiCategory.category, "", null)}
+          >
             {aiCategory.category}, según la IA
           </button>
         )}
@@ -191,6 +199,7 @@ export function MovementRow({
           // A refund has no category, nor a transfer: the permanent one is preselected.
           proposed={movement.splits[0]?.category ?? null}
           choices={choices}
+          assets={assets}
           onChoose={onChoose}
         />
       )}
@@ -341,23 +350,27 @@ function TransferForm({
 function CategoryForm({
   proposed,
   choices,
+  assets,
   onChoose,
 }: {
   proposed: string | null;
   choices: Category[];
-  onChoose: (category: string, note: string) => void;
+  assets: Asset[];
+  onChoose: (category: string, note: string, asset: string | null) => void;
 }) {
   const busy = useWriting();
   // null until the owner picks one.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [asset, setAsset] = useState("");
   const category = picked ?? preselected(proposed, choices);
   return (
     <form
       className="actions"
       onSubmit={(event) => {
         event.preventDefault();
-        if (category !== undefined) onChoose(category, note);
+        if (category !== undefined)
+          onChoose(category, note, category === RENTAS ? asset || null : null);
       }}
     >
       <label>
@@ -374,6 +387,7 @@ function CategoryForm({
           ))}
         </select>
       </label>
+      {category === RENTAS && <AssetField assets={assets} value={asset} onChange={setAsset} />}
       <label>
         Nota
         <input

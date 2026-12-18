@@ -2,8 +2,8 @@
 
 from aiberfinance.accounts import CannotSave, InvalidCard, NoSuchAccount, NoSuchCard
 from aiberfinance.advance_notices import NoAdvanceNoticeQuestion, NoSuchAdvanceNotice
-from aiberfinance.assets import CannotAddAsset
 from aiberfinance.approving_a_format import CannotApprove, NoSuchPreview
+from aiberfinance.assets import CannotAddAsset
 from aiberfinance.categories import (
     CannotChangeCategory,
     CategoryRetired,
