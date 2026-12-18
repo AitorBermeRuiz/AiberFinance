@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { components } from "../../api/schema.ts";
 
 export type Asset = components["schemas"]["Asset"];
@@ -15,10 +16,14 @@ export function AssetField({
   value: string;
   onChange: (asset: string) => void;
 }) {
+  // It appears when Rentas is chosen: the owner's next move.
+  const field = useRef<HTMLSelectElement>(null);
+  useEffect(() => field.current?.focus(), []);
   return (
     <label>
       Origen
       <select
+        ref={field}
         name="asset"
         required
         value={value}

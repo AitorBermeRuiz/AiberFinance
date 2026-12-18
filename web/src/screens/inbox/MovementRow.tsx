@@ -107,6 +107,8 @@ export function MovementRow({
   const aiParts = alternative && "parts" in alternative ? alternative.parts : null;
   // Nothing once collected: the mark clears by itself.
   const owed = movement.owed_cents ?? 0;
+  // Rentas without its asset is refused whichever way it is confirmed: ask for the asset instead.
+  const needsAsset = canChoose && movement.splits.some((s) => s.category === RENTAS && !s.asset);
   return (
     <li className={under ? "under" : undefined}>
       <span className="merchant">
@@ -131,14 +133,23 @@ export function MovementRow({
       </div>
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={onConfirm}>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={needsAsset ? () => setOpen("category") : onConfirm}
+        >
           Confirmar
         </button>
         {aiCategory && (
           <button
             type="button"
             disabled={busy}
-            onClick={() => onChoose(aiCategory.category, "", null)}
+            onClick={() =>
+              aiCategory.category === RENTAS
+                ? setOpen("category")
+                : onChoose(aiCategory.category, "", null)
+            }
           >
             {aiCategory.category}, según la IA
           </button>
@@ -198,6 +209,7 @@ export function MovementRow({
         <CategoryForm
           // A refund has no category, nor a transfer: the permanent one is preselected.
           proposed={movement.splits[0]?.category ?? null}
+          proposedAsset={movement.splits[0]?.asset ?? ""}
           choices={choices}
           assets={assets}
           onChoose={onChoose}
@@ -349,11 +361,14 @@ function TransferForm({
  * proposed category or, when that is not one of the choices, the permanent one, listed last. */
 function CategoryForm({
   proposed,
+  proposedAsset,
   choices,
   assets,
   onChoose,
 }: {
   proposed: string | null;
+  /** The asset the proposal carries, if any. */
+  proposedAsset: string;
   choices: Category[];
   assets: Asset[];
   onChoose: (category: string, note: string, asset: string | null) => void;
@@ -362,7 +377,7 @@ function CategoryForm({
   // null until the owner picks one.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [asset, setAsset] = useState("");
+  const [asset, setAsset] = useState(proposedAsset);
   const category = picked ?? preselected(proposed, choices);
   return (
     <form

@@ -237,7 +237,9 @@ def test_a_hand_entry_with_an_asset_but_no_category_is_refused(api: TestClient) 
         answer = api.post("/api/movements", json=entry | {"amount_cents": cents})
 
         assert answer.status_code == 422, answer.text
-        assert answer.json()["detail"] == "Un origen solo se da con la categoría Rentas."
+        assert (
+            answer.json()["detail"] == "Un origen solo se da con la categoría Rentas."
+        )
 
 
 def test_rentas_cannot_be_renamed_or_retired(api: TestClient) -> None:
@@ -275,6 +277,20 @@ def test_an_asset_beside_parts_is_refused(api: TestClient, capture: Capture) -> 
     )
 
     assert answer.status_code == 422
+
+
+def test_a_movement_says_the_asset_of_its_rentas_income(api: TestClient) -> None:
+    entry = {
+        "account": "Efectivo",
+        "amount_cents": 31000,
+        "date": "2026-11-12",
+        "category": "Rentas",
+        "asset": FLAT,
+    }
+
+    entered = api.post("/api/movements", json=entry).json()
+
+    assert entered["splits"][0]["asset"] == FLAT
 
 
 def test_an_asset_named_as_another_in_any_case_is_refused(api: TestClient) -> None:

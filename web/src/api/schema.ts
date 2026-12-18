@@ -2017,6 +2017,8 @@ export interface components {
             category: string | null;
             /** Refund Of */
             refund_of: number | null;
+            /** Asset */
+            asset?: string | null;
         };
         /** SplitAlternative */
         SplitAlternative: {

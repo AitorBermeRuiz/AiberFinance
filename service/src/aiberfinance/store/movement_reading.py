@@ -111,8 +111,10 @@ class MovementReadingStore(StoreBase):
                        m.memo, m.status, m.note,
                        (SELECT json_group_array(json_object(
                                  'amount_cents', s.amount_cents, 'kind', s.kind,
-                                 'category', k.name, 'refund_of', s.refund_of_id))
+                                 'category', k.name, 'refund_of', s.refund_of_id,
+                                 'asset', a.name))
                           FROM split s LEFT JOIN category k ON k.id = s.category_id
+                          LEFT JOIN asset a ON a.id = s.asset_id
                          WHERE s.movement_id = m.id) AS splits,
                        (SELECT json_object(
                                  'basis', p.basis, 'category', k.name,

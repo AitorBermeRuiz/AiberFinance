@@ -29,6 +29,8 @@ class Split(BaseModel):
     kind: str
     category: str | None  # none for a refund: it counts in its expense's
     refund_of: int | None  # a refund's expense
+    # An income's: what paid it. Only an income in Rentas has one: the others say nothing.
+    asset: str | None = Field(default=None, exclude_if=lambda asset: asset is None)
 
 
 class Alternative(BaseModel):

@@ -132,6 +132,7 @@ function AddForm({
   const expense = fields.kind === "expense";
   // A category that counts in nothing has no cap: nothing in it is budgeted.
   const capped = expense && !fields.outsideTotals;
+  // A deposit received through the bank is income that counts in nothing, as one paid back is.
   async function send() {
     const cents = capped ? asCap(fields.cap, onOutcome) : null;
     if (capped && cents === null) return;
@@ -140,7 +141,7 @@ function AddForm({
       kind: fields.kind,
       description: fields.description,
       cap_cents: cents,
-      counts_in_totals: !(expense && fields.outsideTotals),
+      counts_in_totals: !fields.outsideTotals,
     });
     if (made) setFields(blank);
   }
@@ -176,24 +177,22 @@ function AddForm({
         />
         <small className="muted">{DESCRIPTION_NOTE}</small>
       </label>
-      {expense && (
-        <label>
-          {/* One line: a label stacks its children. */}
-          <span>
-            <input
-              name="outsideTotals"
-              type="checkbox"
-              checked={fields.outsideTotals}
-              onChange={(event) => set({ outsideTotals: event.currentTarget.checked })}
-            />
-            No cuenta en ningún total
-          </span>
-          <small className="muted">
-            Para dinero que se guarda y se devuelve, como una fianza que pasa por el banco: solo
-            mueve el saldo de la cuenta.
-          </small>
-        </label>
-      )}
+      <label>
+        {/* One line: a label stacks its children. */}
+        <span>
+          <input
+            name="outsideTotals"
+            type="checkbox"
+            checked={fields.outsideTotals}
+            onChange={(event) => set({ outsideTotals: event.currentTarget.checked })}
+          />
+          No cuenta en ningún total
+        </span>
+        <small className="muted">
+          Para dinero que se guarda y se devuelve, como una fianza que pasa por el banco: solo mueve
+          el saldo de la cuenta.
+        </small>
+      </label>
       {capped && (
         <label>
           Tope mensual
