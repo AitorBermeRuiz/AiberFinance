@@ -835,6 +835,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budget Year
+         * @description year defaults to this year on the service's clock.
+         */
+        get: operations["get_budget_year_api_budget_year_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/summary": {
         parameters: {
             query?: never;
@@ -1126,6 +1146,39 @@ export interface components {
             categories: components["schemas"]["CategoryBudget"][];
             personal: components["schemas"]["PersonalBlock"];
         };
+        /** BudgetYear */
+        BudgetYear: {
+            /** Year */
+            year: number;
+            /** Years */
+            years: number[];
+            /** Has Data */
+            has_data: boolean;
+            /** Months */
+            months: components["schemas"]["BudgetYearMonth"][];
+            figures: components["schemas"]["Figures"] | null;
+            most_spent_month: components["schemas"]["MostSpentMonth"] | null;
+            previous_year: components["schemas"]["PeriodFigures"] | null;
+            /** Categories */
+            categories: components["schemas"]["CategoryYear"][];
+            /** Closed Years */
+            closed_years: components["schemas"]["ClosedYear"][];
+            /** Average Closed Expenses Cents */
+            average_closed_expenses_cents: number | null;
+        };
+        /** BudgetYearMonth */
+        BudgetYearMonth: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** In Progress */
+            in_progress: boolean;
+            /** Cumulative Difference Cents */
+            cumulative_difference_cents: number | null;
+        };
         /**
          * Candidate
          * @description An expense a payment can be split among, with what it has left and is owed
@@ -1146,6 +1199,15 @@ export interface components {
             owed_cents: number | null;
             /** Ticked */
             ticked: boolean;
+        };
+        /** CapChange */
+        CapChange: {
+            /** From Month */
+            from_month: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Previous Cents */
+            previous_cents: number | null;
         };
         /** CaptureAnswer */
         CaptureAnswer: {
@@ -1293,6 +1355,15 @@ export interface components {
             /** Over Cap Cents */
             over_cap_cents: number | null;
         };
+        /** CategoryMonth */
+        CategoryMonth: {
+            /** Month */
+            month: string;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Cap Cents */
+            cap_cents: number | null;
+        };
         /**
          * CategoryPatch
          * @description What changes; what it leaves out stays.
@@ -1309,6 +1380,17 @@ export interface components {
             category: string;
             /** Spent Cents */
             spent_cents: number;
+        };
+        /** CategoryYear */
+        CategoryYear: {
+            /** Category */
+            category: string;
+            /** Retired */
+            retired: boolean;
+            /** Months */
+            months: components["schemas"]["CategoryMonth"][];
+            /** Cap Changes */
+            cap_changes: components["schemas"]["CapChange"][];
         };
         /**
          * Change
@@ -1340,6 +1422,21 @@ export interface components {
             category?: string | null;
             /** Asset */
             asset?: string | null;
+        };
+        /** ClosedYear */
+        ClosedYear: {
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Difference Percent */
+            difference_percent: number | null;
+            /** Year */
+            year: number;
+            /** Categories */
+            categories: components["schemas"]["CategorySpent"][];
         };
         /** Collected */
         Collected: {
@@ -1414,6 +1511,17 @@ export interface components {
             expense: components["schemas"]["Movement"];
             /** Payments */
             payments: components["schemas"]["Movement"][];
+        };
+        /** Figures */
+        Figures: {
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Difference Percent */
+            difference_percent: number | null;
         };
         /**
          * HandEntry
@@ -1601,6 +1709,13 @@ export interface components {
             expenses_cents: number;
             /** Income Cents */
             income_cents: number;
+        };
+        /** MostSpentMonth */
+        MostSpentMonth: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
         };
         /** Movement */
         Movement: {
@@ -1912,6 +2027,19 @@ export interface components {
             parts: components["schemas"]["Part"][];
             /** Split Cents */
             split_cents: number;
+        };
+        /** PeriodFigures */
+        PeriodFigures: {
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Difference Percent */
+            difference_percent: number | null;
+            /** Year */
+            year: number;
         };
         /** PersonalBlock */
         PersonalBlock: {
@@ -4125,6 +4253,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_budget_year_api_budget_year_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetYear"];
                 };
             };
             /** @description Unprocessable Content */

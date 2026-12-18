@@ -1,0 +1,5 @@
+# Resumen anual
+
+Code: `web/src/screens/annual/`; the service's `budget_year.py` (`GET /api/budget/year`).
+
+«Un año» (year picker among the years with movements, this one always): figures over the complete months («Ingresos personales», «Gastos netos», «Diferencia registrada» with its share of income, «Mes con más gasto»), the same months of the year before, bars month by month with «Ver cifras», the cumulative difference under its own «Ver cifras», and the table «Gasto por categoría y mes» with each month's cap beside what was spent and a «Total» row equal to the month's expenses. «Ver cambios» lists each cap amount with the month it started. The month in progress carries `*` and is left out of every figure; a year without movements says «Sin datos en <año>.». «Últimos 5 años»: only closed years, «Gasto medio al año», bars year by year and the category by year table. The Budget's «Ver el año» leads here. Net worth at cost is not here yet (#130 first). Look at both views at both sizes: `the-annual-summary-shows-each-month-against-its-cap-and-the-closed-years`.

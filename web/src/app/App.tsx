@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
 import { AccountsScreen } from "../screens/accounts/AccountsScreen.tsx";
+import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { CategoriesScreen } from "../screens/categories/CategoriesScreen.tsx";
 import { Descriptions } from "../screens/categories/CategoryName.tsx";
@@ -24,13 +25,22 @@ const screens = {
     icon: "M3 11l9-8 9 8 M5 10v10h14V10 M10 20v-6h4v6",
     // Its `show` is drawn below, which hands it the way to the Cuadre.
   },
+  annual: {
+    text: "Resumen anual",
+    icon: "M4 20V10 M10 20V4 M16 20v-7 M3 20h18",
+    show: AnnualScreen,
+  },
   inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
   movements: {
     text: "Movimientos",
     icon: "M4 6h16 M4 12h16 M4 18h10",
     show: MovementsScreen,
   },
-  budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
+  budget: {
+    text: "Presupuesto",
+    icon: "M5 19V9 M12 19V4 M19 19v-7",
+    // Its `show` is drawn below, which hands it the way to the Resumen anual.
+  },
   piso: {
     text: "Piso",
     icon: "M3 11l9-8 9 8 M6 9.5V20h12V9.5 M10 20v-5h4v5",
@@ -74,7 +84,7 @@ export function App() {
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary"
+      : screen === "summary" || screen === "budget"
         ? null
         : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
@@ -154,7 +164,9 @@ export function App() {
       </header>
       <main>
         <Descriptions value={descriptions}>
-          {Shown === null ? (
+          {screen === "budget" ? (
+            <BudgetScreen onOpenYear={() => open("annual")} />
+          ) : Shown === null ? (
             <SummaryScreen
               onOpenReconciliation={(month) => open("reconciliation", month)}
               onOpenInbox={() => open("inbox")}

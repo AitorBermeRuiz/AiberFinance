@@ -349,7 +349,7 @@
     min-width: 510px;
   }
 
-  .chart-scroll::after {
+  .chart-scroll[data-months]::after {
     content: "Desliza para ver los doce meses →";
     display: block;
     padding-top: 10px;
