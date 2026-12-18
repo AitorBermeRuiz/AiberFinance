@@ -85,10 +85,10 @@ export function StatementsBlock({
             Ver el detalle en el Cuadre
           </button>
         </details>
+        {inbox.state === "read" && (
+          <p className="apart">Por revisar, aparte del cuadre: {inbox.data.count}</p>
+        )}
       </section>
-      {inbox.state === "read" && (
-        <p className="muted">Por revisar, aparte del cuadre: {inbox.data.count}</p>
-      )}
     </>
   );
 }
