@@ -138,7 +138,14 @@ class RulesStore(StoreBase):
         recurrence: Recurrence | None = None,
     ) -> (
         tuple[int, int, list[int]]
-        | Literal["no_rule", "no_category", "no_asset", "no_account", "collides"]
+        | Literal[
+            "no_rule",
+            "no_category",
+            "retired_category",
+            "no_asset",
+            "no_account",
+            "collides",
+        ]
     ):
         """Create a rule of that kind, or change rule_id, which keeps its kind. An
         expense rule confirms the pending expenses it matches, each in the category of
@@ -173,7 +180,9 @@ class RulesStore(StoreBase):
         recurrence: Recurrence | None,
     ) -> (
         tuple[int, int, list[int]]
-        | Literal["no_rule", "no_category", "no_asset", "no_account"]
+        | Literal[
+            "no_rule", "no_category", "retired_category", "no_asset", "no_account"
+        ]
     ):
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
@@ -182,10 +191,13 @@ class RulesStore(StoreBase):
             kind, match_text, amount_cents, display_name, category = fields
             asset, refund_merchant, propose = income_or_refund
             chosen = connection.execute(
-                "SELECT id FROM category WHERE name = ? AND kind = ?", (category, kind)
+                "SELECT id, retired_from_month FROM category WHERE name = ? AND kind = ?",
+                (category, kind),
             ).fetchone()
             if category is not None and chosen is None:
                 return "no_category"
+            if chosen is not None and chosen["retired_from_month"] is not None:
+                return "retired_category"
             owned = connection.execute(
                 "SELECT id FROM asset WHERE name = ?", (asset,)
             ).fetchone()

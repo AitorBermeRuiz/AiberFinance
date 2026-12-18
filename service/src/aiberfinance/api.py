@@ -55,6 +55,20 @@ from aiberfinance.capture import (
     capture_cash,
     capture_notice,
 )
+from aiberfinance.categories import (
+    CannotChangeCategory,
+    CategoryPatch,
+    CategoryRetired,
+    InvalidCategory,
+    NewCap,
+    NewCategory,
+    NoSuchCategory,
+    Retirement,
+    add_category,
+    change_category,
+    retire_category,
+    set_cap,
+)
 from aiberfinance.changes import (
     CannotUndo,
     Change,
@@ -157,6 +171,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchAdvanceNotice: 404,
     NoAdvanceNoticeQuestion: 409,
     NoSuchChange: 404,
+    NoSuchCategory: 404,
     NoSuchRule: 404,
     NoSuchAccount: 404,
     NoSuchCard: 404,
@@ -171,6 +186,8 @@ REFUSALS: dict[type[Exception], int] = {
     CannotJoin: 409,
     NotJoined: 409,
     CannotChoose: 409,
+    CannotChangeCategory: 409,
+    CategoryRetired: 409,
     CannotUndo: 409,
     CannotDelete: 409,
     RuleCollides: 409,
@@ -178,6 +195,7 @@ REFUSALS: dict[type[Exception], int] = {
     InvalidChoice: 422,
     InvalidEntry: 422,
     InvalidRule: 422,
+    InvalidCategory: 422,
 }
 
 
@@ -439,7 +457,25 @@ def create_app(
 
     @app.get("/api/categories")
     def get_categories() -> Categories:
-        return read_categories(store)
+        return read_categories(store, now().strftime("%Y-%m"))
+
+    @app.post("/api/categories")
+    def new_category(new: NewCategory) -> Change:
+        return add_category(store, new, now())
+
+    @app.patch("/api/categories/{category_id}")
+    def edit_category(category_id: Id, patch: CategoryPatch) -> Change:
+        return change_category(store, category_id, patch, now())
+
+    @app.put("/api/categories/{category_id}/cap")
+    def cap_category(category_id: Id, cap: NewCap) -> Change:
+        """Valid from that month until changed; setting it again replaces it."""
+        return set_cap(store, category_id, cap, now())
+
+    @app.post("/api/categories/{category_id}/retire")
+    def retire(category_id: Id, retirement: Retirement) -> Change:
+        """Merge the category into another of the same kind and retire it."""
+        return retire_category(store, category_id, retirement, now())
 
     @app.get("/api/budget")
     def get_budget(

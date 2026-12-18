@@ -46,3 +46,11 @@ END FROM category WHERE kind = 'expense';
 
 -- The rented flat: the rent's income rule points to it.
 INSERT INTO asset (name) VALUES ('Piso Ejemplo');
+
+-- The flat's expense category: permanent, it points to the flat's asset, and its cap is the
+-- flat's planned figure, never in the budget.
+INSERT INTO category (name, kind, description, permanent, asset_id) VALUES
+  ('Piso', 'expense', 'Lo que paga el piso alquilado.', 1,
+   (SELECT id FROM asset WHERE name = 'Piso Ejemplo'));
+INSERT INTO cap (category_id, from_month, amount_cents)
+  VALUES ((SELECT id FROM category WHERE name = 'Piso'), '2020-01', 30000);

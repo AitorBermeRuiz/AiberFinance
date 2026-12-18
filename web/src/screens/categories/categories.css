@@ -1,0 +1,24 @@
+/* A category's name, its description on demand. */
+.category-name {
+  position: relative;
+}
+
+.category-tip {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  pointer-events: none; /* a tap under it still reaches what it covers */
+  left: 0;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, currentcolor);
+  border-radius: 8px;
+  background: var(--card, canvas);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.categories .caps {
+  font-variant-numeric: tabular-nums;
+}
