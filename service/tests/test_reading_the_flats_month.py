@@ -82,7 +82,7 @@ def test_a_yearly_payment_is_a_line_of_paid_and_is_noted_beside_it(
     month = flat_month(api)
 
     assert [(p["name"], p["cents"]) for p in month["paid"]] == [("IBI", 28763)]
-    assert month["yearly_paid"] == [{"name": "IBI", "cents": 28763}]
+    assert [p["yearly"] for p in month["paid"]] == [True]
     assert month["result_cents"] == 64000 - 28763
 
 

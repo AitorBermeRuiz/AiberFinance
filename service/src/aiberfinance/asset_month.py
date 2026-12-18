@@ -26,13 +26,7 @@ class Paid(BaseModel):
     name: str
     cents: int  # what it cost, before its refunds
     refunded_cents: int
-
-
-class YearlyPaid(BaseModel):
-    """A yearly payment inside paid, noted so an odd month explains itself."""
-
-    name: str
-    cents: int
+    yearly: bool  # a yearly payment: noted beside paid so an odd month explains itself
 
 
 class Expected(BaseModel):
@@ -48,7 +42,6 @@ class AssetMonth(BaseModel):
     collected: list[Collected]
     paid_cents: int  # net of refunds, whenever they arrive
     paid: list[Paid]
-    yearly_paid: list[YearlyPaid]
     planned_cents: int | None  # the cap of its categories; None when none has one
     expected_cents: int  # still to go out: listed under paid, never added to it
     expected: list[Expected]
@@ -94,11 +87,6 @@ def read_asset_month(
         collected=collected,
         paid_cents=paid_cents,
         paid=paid,
-        yearly_paid=[
-            YearlyPaid(name=p.display_name, cents=p.amount_cents)
-            for p in flat_payments
-            if p.frequency == "yearly" and p.status == "arrived"
-        ],
         planned_cents=sum(caps) if caps else None,
         expected_cents=expected_cents,
         expected=expected,

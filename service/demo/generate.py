@@ -17,6 +17,7 @@ from pathlib import Path
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.proposals import propose_expense
 from aiberfinance.recurring import NewRecurring, add_recurring
+from aiberfinance.rules import NewRule, create_rule
 from aiberfinance.statements import StatementFile, StatementUpload, upload_statements
 from aiberfinance.store import Store
 
@@ -38,9 +39,12 @@ CARDS = (
 # paid by the debit card each month or year; the direct debit only arrives with the
 # CaixaBank statement, which the demo has not uploaded, so it is always expected.
 RECURRING = (
+    ("PRESTAMO EJEMPLO ES", "Préstamo", "Piso", 23318, 1, None, "Openbank"),
     ("STREAMING EJEMPLO ES", "Streaming", "Suscripciones", 1299, 2, None, "Openbank"),
-    ("COMUNIDAD EJEMPLO ES", "Comunidad", "Piso", 6500, 5, None, "Openbank"),
+    ("SEGURO PISO EJEMPLO ES", "Seguro del piso", "Piso", 4127, 3, None, "Openbank"),
+    ("COMUNIDAD EJEMPLO ES", "Comunidad", "Piso", 1350, 5, None, "Openbank"),
     ("SEGURO EJEMPLO ES", "Seguro", "Hogar", 18900, 15, 3, "Openbank"),
+    ("AYUNTAMIENTO EJEMPLO ES", "IBI", "Piso", 28763, 16, 5, "Openbank"),
     ("RECIBO LUZ EJEMPLO", "Luz", "Hogar", 5400, 12, None, "CaixaBank"),
 )
 
@@ -137,6 +141,7 @@ def generate(path: Path, seed: int, today: date) -> None:
     on_statement += _recurring_history(
         store, today, moments[first_pending].date(), debit_card, openbank, start
     )
+    _flat_history(store, today, moments[first_pending].date())
     on_statement.sort(key=lambda purchase: purchase[0])
     if on_statement:
         _upload_statement(
@@ -196,6 +201,82 @@ def _recurring_history(
             None,
         )
     return charged
+
+
+TENANT = "Ana López G."
+RENT_CENTS = 64000
+RENT_DAY = 4
+NO_RENT_MONTHS_AGO = 3  # the month the tenant did not pay
+ADVANCED_BILL_MONTHS_AGO = 5  # the month the owner advances a bill the tenant pays back
+
+
+def _flat_history(store: Store, today: date, until: date) -> None:
+    """The flat's side of the history: the tenant's income rule (contact only), the rent
+    on the 4th of every month but one, and one month in which the owner advances a bill
+    and the tenant pays it back, all before `until` (the pending purchases stay the
+    latest). The flat's payments are recurring payments, charged
+    above; all of it lands in CaixaBank, which the demo's statement leaves out."""
+    now = datetime.combine(today, time(12), tzinfo=MADRID)
+    create_rule(
+        store,
+        NewRule(
+            kind="income", match_text=TENANT, category="Rentas", asset="Piso Ejemplo"
+        ),
+        now,
+        None,
+    )
+    (asset,) = [a["id"] for a in store.assets()]
+    card, account = _card(store, "caixabank", "0003")
+    first_day = today - timedelta(days=DAYS)
+    for months_ago in range(DAYS // 30 + 1):
+        index = today.year * 12 + today.month - 1 - months_ago
+        month = date(index // 12, index % 12 + 1, 1)
+        rent_day = month.replace(day=RENT_DAY)
+        if first_day <= rent_day < until and months_ago != NO_RENT_MONTHS_AGO:
+            store.add_movement(
+                account_id=account,
+                card_id=None,
+                day=rent_day,
+                time="09:00",
+                amount_cents=RENT_CENTS,
+                source="captured",
+                contact=TENANT,
+                category="Rentas",
+                asset_id=asset,
+                basis=None,
+                status="confirmed",
+                created_at=datetime.combine(rent_day, time(9)),
+            )
+        if months_ago == ADVANCED_BILL_MONTHS_AGO:
+            bill = month.replace(day=12)
+            bill_id = store.add_movement(
+                account_id=account,
+                card_id=card,
+                day=bill,
+                time="18:00",
+                amount_cents=-6200,
+                source="captured",
+                merchant="LUZ DEL PISO EJEMPLO ES",
+                category="Piso",
+                basis=None,
+                status="confirmed",
+                created_at=datetime.combine(bill, time(18)),
+            )
+            paid_back = month.replace(day=20)
+            store.add_movement(
+                account_id=account,
+                card_id=None,
+                day=paid_back,
+                time="10:00",
+                amount_cents=6200,
+                source="captured",
+                contact=TENANT,
+                category=None,
+                refund_of=bill_id,
+                basis=None,
+                status="confirmed",
+                created_at=datetime.combine(paid_back, time(10)),
+            )
 
 
 def _raise_a_cap(store: Store, today: date) -> None:
