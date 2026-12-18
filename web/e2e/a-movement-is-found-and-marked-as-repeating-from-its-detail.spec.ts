@@ -20,6 +20,9 @@ test("a movement is found by its text and status, opened, and marked «Se repite
   const filters = page.getByRole("form", { name: "Filtros" });
   const rows = page.getByRole("list", { name: "Movimientos" }).getByRole("listitem");
 
+  await filters.getByLabel("Mes").fill("2026-12");
+  await expect(filters.getByText("diciembre de 2026")).toBeVisible();
+  await filters.getByLabel("Mes").fill(new Date().toISOString().slice(0, 7));
   await filters.getByLabel("Texto").fill(charge);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Pendiente");

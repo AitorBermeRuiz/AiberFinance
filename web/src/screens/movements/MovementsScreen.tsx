@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { spanishMonth } from "../../format/month.ts";
 import { MovementDetail } from "./MovementDetail.tsx";
 
 type Movement = components["schemas"]["Movement"];
@@ -91,6 +92,8 @@ export function MovementsScreen() {
                 value={filters.month}
                 onChange={(e) => set("month")(e.currentTarget.value)}
               />
+              {/* The native picker writes the month in the browser's language. */}
+              {filters.month && <small className="muted">{spanishMonth(filters.month)}</small>}
             </label>
             <label>
               Cuenta

@@ -109,7 +109,7 @@ export function RecurringScreen() {
               aria-expanded={adding}
               onClick={() => setAdding(!adding)}
             >
-              +
+              + Añadir pago
             </button>
           </div>
           {recurring.state === "read" && (
