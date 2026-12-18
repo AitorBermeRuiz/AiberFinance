@@ -6,6 +6,7 @@ import { formatCents } from "../../format/cents.ts";
 import { spanishMonth } from "../../format/month.ts";
 import { FlatYear } from "./FlatYear.tsx";
 import { Heading } from "./Heading.tsx";
+import { OwnFigures } from "./OwnFigures.tsx";
 import { RentNotCollected } from "./RentNotCollected.tsx";
 import { yearlyNote } from "./yearlyNote.ts";
 
@@ -18,7 +19,7 @@ const dayAndMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.sl
 /** The rented flat as an investment, measured by the money that comes in and goes out (ADR 0006).
  * Month and Year views; the owner's figures go beside them. */
 export function PisoScreen() {
-  const [assets] = useRead("/api/assets", "No se ha podido leer el Piso.");
+  const [assets, readAssets] = useRead("/api/assets", "No se ha podido leer el Piso.");
   // One flat: the fixed asset, the one a category points to. The owner's other origins (an
   // account that pays interest) have no expenses to measure and sort before it by name.
   const flat = assets.state === "read" ? assets.data.assets.find((a) => a.fixed) : undefined;
@@ -29,21 +30,24 @@ export function PisoScreen() {
   return (
     <section aria-busy={assets.state === "reading"}>
       {assets.state === "read" && flat ? (
-        view === "month" ? (
-          <FlatMonth
-            assetId={flat.id}
-            chosen={month}
-            onChoose={setMonth}
-            views={<Views view={view} onChange={setView} />}
-          />
-        ) : (
-          <FlatYear
-            assetId={flat.id}
-            chosen={year}
-            onChoose={setYear}
-            views={<Views view={view} onChange={setView} />}
-          />
-        )
+        <>
+          {view === "month" ? (
+            <FlatMonth
+              assetId={flat.id}
+              chosen={month}
+              onChoose={setMonth}
+              views={<Views view={view} onChange={setView} />}
+            />
+          ) : (
+            <FlatYear
+              assetId={flat.id}
+              chosen={year}
+              onChoose={setYear}
+              views={<Views view={view} onChange={setView} />}
+            />
+          )}
+          <OwnFigures flat={flat} readAgain={readAssets} />
+        </>
       ) : (
         <>
           <Heading />

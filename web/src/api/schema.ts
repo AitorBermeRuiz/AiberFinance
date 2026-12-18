@@ -660,6 +660,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Asset
+         * @description The owner's capital and deposit held: written by hand, in no total.
+         */
+        patch: operations["patch_asset_api_assets__asset_id__patch"];
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/loan-balances/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Loan Balance
+         * @description The loan balance on a day, replacing the one that day has.
+         */
+        put: operations["put_loan_balance_api_assets__asset_id__loan_balances__day__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{asset_id}/month": {
         parameters: {
             query?: never;
@@ -1003,6 +1043,23 @@ export interface components {
             name: string;
             /** Fixed */
             fixed: boolean;
+            /** Capital Cents */
+            capital_cents: number | null;
+            /** Deposit Cents */
+            deposit_cents: number | null;
+            /** Loan Balances */
+            loan_balances: components["schemas"]["LoanBalance"][];
+            repaid: components["schemas"]["Repaid"] | null;
+        };
+        /**
+         * AssetFigures
+         * @description What the owner writes; one left out stays, a null unwrites it.
+         */
+        AssetFigures: {
+            /** Capital Cents */
+            capital_cents?: number | null;
+            /** Deposit Cents */
+            deposit_cents?: number | null;
         };
         /** AssetMonth */
         AssetMonth: {
@@ -1590,6 +1647,18 @@ export interface components {
             /** Amount Cents */
             amount_cents: number;
         };
+        /** LoanBalance */
+        LoanBalance: {
+            /** Date */
+            date: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /** LoanBalanceToWrite */
+        LoanBalanceToWrite: {
+            /** Amount Cents */
+            amount_cents: number;
+        };
         /** LoggedChange */
         LoggedChange: {
             /** Id */
@@ -2128,6 +2197,13 @@ export interface components {
             outcome: "refused";
             /** Detail */
             detail: string;
+        };
+        /** Repaid */
+        Repaid: {
+            /** Since */
+            since: string;
+            /** Cents */
+            cents: number;
         };
         /**
          * RepeatDismissal
@@ -3842,6 +3918,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    patch_asset_api_assets__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFigures"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    put_loan_balance_api_assets__asset_id__loan_balances__day__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanBalanceToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

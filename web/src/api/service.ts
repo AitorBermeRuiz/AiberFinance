@@ -4,9 +4,10 @@ import type { paths } from "./schema.ts";
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
 // to change. Addresses, bodies and answers are typed from the service's own description.
 
-/** A path of the service as an address to ask: each {parameter} is a number. */
-type Address<Path> = Path extends `${infer Before}{${string}}${infer After}`
-  ? `${Before}${number}${Address<After>}`
+/** A path of the service as an address to ask: each {..._id} is a number, any other
+ * {parameter} (a day) is text. */
+type Address<Path> = Path extends `${infer Before}{${infer Name}}${infer After}`
+  ? `${Before}${Name extends `${string}_id` ? number : string}${Address<After>}`
   : Path;
 /** An address to read may carry a query, like ?category=Ocio. The query is not checked against
  * the parameters the service declares: a misspelt name compiles and is ignored. */

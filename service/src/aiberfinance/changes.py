@@ -83,8 +83,8 @@ def undo_change(store: Store, change_id: int, now: datetime) -> Change:
         )
     if outcome == "figures_changed_after":
         raise CannotUndo(
-            "No se puede deshacer: la cuenta o la tarjeta ha cambiado después de ese "
-            "cambio."
+            "No se puede deshacer: la cuenta, la tarjeta o el piso ha cambiado después "
+            "de ese cambio."
         )
     if outcome == "used_after":
         raise CannotUndo(
