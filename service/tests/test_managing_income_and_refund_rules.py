@@ -133,7 +133,7 @@ def test_the_same_contact_with_another_amount_or_none_is_another_rule(
 @pytest.mark.parametrize(
     ("body", "detail"),
     [
-        (RENT | {"category": "Ocio"}, "No hay ninguna categoría de ingreso «Ocio»."),
+        (RENT | {"category": "Ocio", "asset": None}, "No hay ninguna categoría de ingreso «Ocio»."),
         (RENT | {"asset": "Casa Ejemplo"}, "No hay ningún origen «Casa Ejemplo»."),
         (
             RENT | {"match_text": "  "},

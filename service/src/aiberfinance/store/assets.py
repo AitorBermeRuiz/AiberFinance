@@ -6,7 +6,8 @@ from typing import Any, Literal
 from aiberfinance.store.base import StoreBase
 
 # The income category whose every income carries an asset (glossary: Rentas). Owner's
-# start-up data names it, not the schema, so a rename would turn the rule off.
+# start-up data names it, not the schema, so it is kept fixed in code (no rename, no
+# retiring). shortcut: Rentas is found by name, until a category flag in the schema.
 RENTAS = "Rentas"
 
 

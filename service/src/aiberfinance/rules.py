@@ -269,10 +269,8 @@ def _checked(fields: dict[str, Any]) -> dict[str, Any]:
         raise InvalidRule("Solo una regla de ingreso lleva origen.")
     if kind != "refund" and fields["category"] is None:
         raise InvalidRule("Una regla de gasto o de ingreso necesita su categoría.")
-    if (
-        kind == "income"
-        and fields["asset"] is None
-        and (wrong := asset_problem(fields["category"], None))
+    if kind == "income" and (
+        wrong := asset_problem(fields["category"], fields["asset"])
     ):
         raise InvalidRule(wrong)
     if kind == "refund" and (fields["category"] or fields["asset"]) is not None:

@@ -228,3 +228,87 @@ def balance(api: TestClient, account: str) -> int:
     ]
     cents: int = found["balance_cents"]
     return cents
+
+
+def test_a_hand_entry_with_an_asset_but_no_category_is_refused(api: TestClient) -> None:
+    entry = {"account": "Efectivo", "date": "2026-11-12", "asset": FLAT}
+
+    for cents in (-1240, 31000):
+        answer = api.post("/api/movements", json=entry | {"amount_cents": cents})
+
+        assert answer.status_code == 422, answer.text
+        assert answer.json()["detail"] == "Un origen solo se da con la categoría Rentas."
+
+
+def test_rentas_cannot_be_renamed_or_retired(api: TestClient) -> None:
+    categories = api.get("/api/categories").json()["categories"]
+    rentas = next(c for c in categories if c["name"] == "Rentas")
+    nomina = next(c for c in categories if c["name"] == "Nómina")
+
+    renamed = api.patch(f"/api/categories/{rentas['id']}", json={"name": "Alquileres"})
+    retired = api.post(
+        f"/api/categories/{rentas['id']}/retire", json={"merge_into": nomina["id"]}
+    )
+
+    assert rentas["fixed"] is True
+    assert renamed.status_code == retired.status_code == 409
+    assert "fija" in renamed.json()["detail"]
+
+
+def test_an_income_rule_with_an_asset_outside_rentas_is_refused(
+    api: TestClient,
+) -> None:
+    rule = {"kind": "income", "category": "Nómina", "match_text": TENANT}
+
+    answer = api.post("/api/rules", json=rule | {"asset": FLAT})
+
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == "Solo un ingreso de Rentas lleva origen."
+
+
+def test_an_asset_beside_parts_is_refused(api: TestClient, capture: Capture) -> None:
+    income = pending_income(capture)
+    parts = [{"amount_cents": 2500, "category": "Rentas", "asset": FLAT}]
+
+    answer = api.put(
+        f"/api/movements/{income}/splits", json={"parts": parts, "asset": FLAT}
+    )
+
+    assert answer.status_code == 422
+
+
+def test_an_asset_named_as_another_in_any_case_is_refused(api: TestClient) -> None:
+    answer = api.post("/api/assets", json={"name": FLAT.upper()})
+
+    assert answer.status_code == 409
+
+
+def test_an_income_category_counting_in_nothing_is_kept_out_of_the_figures(
+    api: TestClient,
+) -> None:
+    added = api.post(
+        "/api/categories",
+        json={
+            "name": "Fianza recibida",
+            "kind": "income",
+            "description": "La fianza que paga el inquilino y se guarda.",
+            "counts_in_totals": False,
+        },
+    )
+    assert added.status_code == 200, added.text
+    before = flat_apart.month(api)
+    cash_before = balance(api, "Efectivo")
+
+    entered = api.post(
+        "/api/movements",
+        json={
+            "account": "Efectivo",
+            "amount_cents": 31000,
+            "date": "2026-11-12",
+            "category": "Fianza recibida",
+        },
+    )
+
+    assert entered.status_code == 200, entered.text
+    assert flat_apart.month(api) == before
+    assert balance(api, "Efectivo") == cash_before + 31000

@@ -50,7 +50,10 @@ def read_assets(store: Store) -> Assets:
 def add_asset(store: Store, new: NewAsset) -> Asset:
     """Its income counts whole: only the flat's measures a result. Not undoable, and
     nothing removes one, so a typo is a name the owner lives with."""
-    outcome = store.add_asset(new.name)
-    if outcome == "name_taken":
+    # shortcut: compared by code over every asset, a handful; a unique index on the
+    # folded name would need a schema change.
+    taken = any(a["name"].casefold() == new.name.casefold() for a in store.assets())
+    outcome = None if taken else store.add_asset(new.name)
+    if outcome is None or outcome == "name_taken":
         raise CannotAddAsset(f"Ya hay un origen llamado «{new.name}».")
     return Asset(id=outcome, name=new.name, fixed=False)

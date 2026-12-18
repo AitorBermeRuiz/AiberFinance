@@ -5,6 +5,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any, Literal
 
+from aiberfinance.store.assets import RENTAS
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 
@@ -20,9 +21,9 @@ class CategoriesStore(StoreBase):
             connection.row_factory = sqlite3.Row
             row = connection.execute(
                 "SELECT id, name, kind, description, asset_id, counts_in_totals, "
-                "permanent OR asset_id IS NOT NULL AS fixed FROM category "
+                "permanent OR asset_id IS NOT NULL OR name = ? AS fixed FROM category "
                 "WHERE id = ? AND retired_from_month IS NULL",
-                (category_id,),
+                (RENTAS, category_id),
             ).fetchone()
             return dict(row) if row else None
 
@@ -177,7 +178,7 @@ class CategoriesStore(StoreBase):
             target = _live(connection, into_id)
             if target is None or into_id == category_id:
                 return "no_target"
-            if row["permanent"] or row["asset_id"] is not None:
+            if row["permanent"] or row["asset_id"] is not None or row["name"] == RENTAS:
                 return "fixed"
             if target["kind"] != row["kind"]:
                 return "other_kind"

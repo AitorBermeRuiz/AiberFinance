@@ -109,6 +109,8 @@ class SplitChoice(BaseModel):
     def one_choice(self) -> Self:
         if [self.category, self.refund_of, self.parts].count(None) != 2:
             raise ValueError("choose a category, the expense it pays back or parts")
+        if self.parts is not None and self.asset is not None:
+            raise ValueError("an asset goes in each part, not beside them")
         return self
 
 

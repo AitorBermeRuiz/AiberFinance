@@ -262,6 +262,8 @@ def enter_movement(
         raise InvalidEntry(
             "En Inversiones no se apunta a mano: lo que entra y sale son traspasos."
         )
+    if entry.asset is not None and not entry.category:
+        raise InvalidEntry("Un origen solo se da con la categoría Rentas.")
     if entry.category and (wrong := asset_problem(entry.category, entry.asset)):
         raise InvalidEntry(wrong)
     asset_id = None
