@@ -69,6 +69,11 @@ test("a bar reads normal, warning or over, and a month not squared says why", as
   await expect(page.getByLabel("Ocio: Dentro del tope")).toBeVisible();
   await expect(page.getByLabel("Ropa: Cerca del tope")).toBeVisible();
   await expect(page.getByLabel("Hogar: Por encima del tope")).toBeVisible();
+  // The over-cap figure is drawn in --danger (#ef9a92); one inside its cap is not.
+  const amount = (name: string) =>
+    page.getByRole("listitem").filter({ hasText: name }).locator(".amount");
+  await expect(amount("Hogar")).toHaveCSS("color", "rgb(239, 154, 146)");
+  await expect(amount("Ocio")).not.toHaveCSS("color", "rgb(239, 154, 146)");
   await page.screenshot({ path: screenshot(testInfo, "budget-bars"), fullPage: true });
 });
 

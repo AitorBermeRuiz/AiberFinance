@@ -16,6 +16,10 @@
   font-size: 15px;
 }
 
+.budget .amount[data-state="over"] {
+  color: var(--danger);
+}
+
 .budget details p {
   margin: 8px 0 0;
 }
@@ -94,9 +98,9 @@
 }
 
 .bar[data-state="over"]::-webkit-progress-value {
-  background: var(--ink);
+  background: var(--danger);
 }
 
 .bar[data-state="over"]::-moz-progress-bar {
-  background: var(--ink);
+  background: var(--danger);
 }
