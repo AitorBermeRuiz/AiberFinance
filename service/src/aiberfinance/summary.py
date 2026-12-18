@@ -154,6 +154,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         rent_not_collected=any(
             rent_not_collected(store, asset["id"], month, today)
             for asset in store.assets()
+            if asset["fixed"]
         ),
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),

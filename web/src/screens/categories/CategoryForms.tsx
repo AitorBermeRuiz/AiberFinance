@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { RENTAS } from "../assets/AssetField.tsx";
 
 export type Category = components["schemas"]["Category"];
 type NewCategory = components["schemas"]["NewCategory"];
@@ -325,6 +326,7 @@ function RetireForm({
     (c) =>
       c.kind === category.kind &&
       c.id !== category.id &&
+      c.name !== RENTAS &&
       c.has_asset === category.has_asset &&
       c.counts_in_totals === category.counts_in_totals,
   );
