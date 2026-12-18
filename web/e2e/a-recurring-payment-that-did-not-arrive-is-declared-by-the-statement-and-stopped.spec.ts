@@ -19,10 +19,10 @@ test("a payment missing from a statement reads «No llegó» and is stopped with
   );
   // Both sizes share one store and may run at once: each has a payment of its own.
   const size = testInfo.project.name;
-  const name = `Falta ${size}`;
+  const name = `Cuota ${size}`;
   const added = await request.post("/api/recurring", {
     data: {
-      match_text: `FALTA ${size.toUpperCase()} EJEMPLO`,
+      match_text: `CUOTA ${size.toUpperCase()} EJEMPLO`,
       display_name: name,
       amount_cents: 1250,
       frequency: "monthly",
@@ -43,12 +43,11 @@ test("a payment missing from a statement reads «No llegó» and is stopped with
     mimeType: "application/vnd.ms-excel",
     buffer: openbankAccountFile(),
   });
-  const answered = page.getByRole("list", { name: `Pagos recurrentes tras faltan-${size}.xls` });
-  await expect(answered.getByRole("listitem").filter({ hasText: name })).toContainText(
-    "No llegó en",
+  // The other size's upload may have declared this payment missed first: only the Recurring
+  // screen is certain to say it (the upload's own summary is held by the service tests).
+  await expect(page.getByRole("list", { name: "Subidos ahora" })).toContainText(
+    "Subido faltan-" + size,
   );
-  await page.screenshot({ path: screenshot(testInfo, "upload-missed"), fullPage: true });
-
   await page
     .getByRole("navigation", { name: "Pantallas" })
     .getByRole("button", { name: "Recurrentes" })
