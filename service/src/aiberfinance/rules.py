@@ -7,6 +7,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
+from aiberfinance.assets import asset_problem
 from aiberfinance.bounds import PositiveCents
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
@@ -268,6 +269,12 @@ def _checked(fields: dict[str, Any]) -> dict[str, Any]:
         raise InvalidRule("Solo una regla de ingreso lleva origen.")
     if kind != "refund" and fields["category"] is None:
         raise InvalidRule("Una regla de gasto o de ingreso necesita su categoría.")
+    if (
+        kind == "income"
+        and fields["asset"] is None
+        and (wrong := asset_problem(fields["category"], None))
+    ):
+        raise InvalidRule(wrong)
     if kind == "refund" and (fields["category"] or fields["asset"]) is not None:
         raise InvalidRule(
             "Una regla de reembolso no lleva categoría ni origen: cuenta en su gasto."

@@ -19,7 +19,7 @@ class CorrectionsStore(StoreBase):
         self,
         movement_id: int,
         *,
-        parts: list[tuple[str | None, int | None, int]],
+        parts: list[tuple[str | None, int | None, int, str | None]],
         note: str | None,
         claims: Claims,
         summary: str,
@@ -28,14 +28,20 @@ class CorrectionsStore(StoreBase):
         int
         | Literal["no_movement", "transfer"]
         | tuple[
-            Literal["no_category", "retired_category", "no_expense", "does_not_fit"],
+            Literal[
+                "no_category",
+                "retired_category",
+                "no_asset",
+                "no_expense",
+                "does_not_fit",
+            ],
             int,
         ]
     ):
         """Make the splits of a movement the parts the owner chose and confirm the
         movement with the owner's note, pending or not, logging the change for undo;
         the change id, or what is wrong with a part and its index. Each part is
-        (category, refund_of, amount_cents): a category of the movement's direction,
+        (category, refund_of, amount_cents, asset): a category of the movement's direction,
         expense for money out and income for money in, or refund_of: the expense it
         pays back, which needs that much left besides what this payment paid of it.
         A captured transfer side stops being one: its created side is removed."""
@@ -57,8 +63,8 @@ class CorrectionsStore(StoreBase):
             ):
                 return "transfer"
             kind = "expense" if found["amount_cents"] < 0 else "income"
-            splits: list[tuple[int, str, int | None, int | None]] = []
-            for index, (category, refund_of, cents) in enumerate(parts):
+            splits: list[tuple[int, str, int | None, int | None, int | None]] = []
+            for index, (category, refund_of, cents, asset) in enumerate(parts):
                 if refund_of is None:
                     chosen = connection.execute(
                         "SELECT id, retired_from_month FROM category "
@@ -69,7 +75,15 @@ class CorrectionsStore(StoreBase):
                         return "no_category", index
                     if chosen["retired_from_month"] is not None:
                         return "retired_category", index
-                    splits.append((cents, kind, chosen["id"], None))
+                    asset_id = None
+                    if asset is not None:
+                        owned = connection.execute(
+                            "SELECT id FROM asset WHERE name = ?", (asset,)
+                        ).fetchone()
+                        if owned is None:
+                            return "no_asset", index
+                        asset_id = owned["id"]
+                    splits.append((cents, kind, chosen["id"], None, asset_id))
                     continue
                 expense = connection.execute(
                     f"""
@@ -84,7 +98,7 @@ class CorrectionsStore(StoreBase):
                     return "no_expense", index
                 if expense["left"] < cents:
                     return "does_not_fit", index
-                splits.append((cents, "refund", None, refund_of))
+                splits.append((cents, "refund", None, refund_of, None))
             before = _rows_of(connection, movement_id)
             if pair is not None:
                 before["movement"] += _rows_of(connection, found["pair_id"])["movement"]
@@ -103,7 +117,7 @@ class CorrectionsStore(StoreBase):
             for split in splits:
                 cursor = connection.execute(
                     "INSERT INTO split (movement_id, amount_cents, kind, category_id, "
-                    "refund_of_id) VALUES (?, ?, ?, ?, ?)",
+                    "refund_of_id, asset_id) VALUES (?, ?, ?, ?, ?, ?)",
                     (movement_id, *split),
                 )
                 # Logged by its id alone, undo deletes it: this change created it.

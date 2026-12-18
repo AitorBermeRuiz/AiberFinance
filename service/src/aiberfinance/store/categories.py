@@ -32,6 +32,7 @@ class CategoriesStore(StoreBase):
         name: str,
         kind: str,
         description: str,
+        counts_in_totals: bool = True,
         cap: tuple[str, int] | None,
         summary: str,
         changed_at: datetime,
@@ -43,8 +44,9 @@ class CategoriesStore(StoreBase):
             if connection.execute(_NAME_TAKEN, (name, 0)).fetchone():
                 return "name_taken"
             cursor = connection.execute(
-                "INSERT INTO category (name, kind, description) VALUES (?, ?, ?)",
-                (name, kind, description),
+                "INSERT INTO category (name, kind, description, counts_in_totals) "
+                "VALUES (?, ?, ?, ?)",
+                (name, kind, description, counts_in_totals),
             )
             category_id = cursor.lastrowid
             assert category_id is not None

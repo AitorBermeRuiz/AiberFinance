@@ -113,7 +113,10 @@ def test_rent_entered_by_hand_and_an_assets_result_share_one_rentas_line(
 ) -> None:
     add_rule(api, TENANT, "Rentas", **RENT)  # the asset's rent category, no rent yet
     income = capture(BIZUM_RECEIVED).json()["movement_id"]
-    api.put(f"/api/movements/{income}/splits", json={"category": "Rentas"})
+    api.put(
+        f"/api/movements/{income}/splits",
+        json={"category": "Rentas", "asset": "Piso Ejemplo"},
+    )
     in_category(api, capture, "62,00", "LUZ EJEMPLO ES", "Piso")
 
     body = summary(api, "2026-11")
@@ -121,7 +124,7 @@ def test_rent_entered_by_hand_and_an_assets_result_share_one_rentas_line(
     assert [c["category"] for c in body["income_by_category"]] == ["Rentas"]
     rentas = income_lines(body)["Rentas"]
     assert rentas["cents"] == 2500 - 6200
-    assert rentas["assets"] == [{"asset": "Piso Ejemplo", "cents": -6200}]
+    assert rentas["assets"] == [{"asset": "Piso Ejemplo", "cents": 2500 - 6200}]
 
 
 def test_a_renamed_rent_category_keeps_the_flats_negative_result(
