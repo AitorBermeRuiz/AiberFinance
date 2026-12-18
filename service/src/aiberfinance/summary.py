@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
-from aiberfinance.budget import CategorySpent
+from aiberfinance.budget import CategorySpent, read_budget
 from aiberfinance.reconciliation import (
     BalanceEquation,
     Reconciliation,
@@ -28,16 +28,70 @@ class MonthSummary(BaseModel):
     partial: bool  # the month in progress
 
 
+class Difference(BaseModel):
+    """Income less expenses of the month, never called savings."""
+
+    personal_cents: int  # income without the assets' results, minus the expenses
+    flat_cents: int  # the assets' result: collected minus paid, below zero too
+    total_cents: int
+
+
+class AssetResult(BaseModel):
+    asset: str
+    cents: int  # collected minus paid
+
+
+class IncomeCategory(BaseModel):
+    category: str
+    cents: int  # with assets: their results added up, so below zero if they lost
+    assets: list[AssetResult]  # only rent income is opened by asset
+
+
 class Summary(BaseModel):
     month: str  # 'YYYY-MM'
     categories: list[CategorySpent]
     days: list[DaySpent]
     year: list[MonthSummary]
+    expected_cents: int  # still to go out: personal, apart from what already happened
+    difference: Difference
+    income_by_category: list[IncomeCategory]
+    pending_expenses: int  # the month's personal expenses still to review
     # Does it match the bank? Apart from what is left to review.
     squared: bool
     statements_until: str | None  # 'YYYY-MM-DD'
     reconciliation: Reconciliation  # the Reconciliation screen's own figures
     balance_equations: list[BalanceEquation]  # every bank account, cards or none
+
+
+# shortcut: the rent category is not stored apart, so an asset that only paid this month
+# is listed under the built-in name; when the owner can rename it, store it.
+RENT_CATEGORY = "Rentas"
+
+
+def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], int]:
+    """The month's income by category, rent opened by asset as its result (collected
+    minus paid), and the assets' results added up."""
+    results: dict[str, int] = {
+        a: -paid for a, paid in store.paid_by_asset(month).items()
+    }
+    plain: list[IncomeCategory] = []
+    rent_category = RENT_CATEGORY
+    for category, asset, cents in store.income_by_category(month):
+        if asset is None:
+            plain.append(IncomeCategory(category=category, cents=cents, assets=[]))
+        else:
+            rent_category = category
+            results[asset] = results.get(asset, 0) + cents
+    if results:
+        assets = [AssetResult(asset=a, cents=c) for a, c in sorted(results.items())]
+        plain.append(
+            IncomeCategory(
+                category=rent_category,
+                cents=sum(a.cents for a in assets),
+                assets=assets,
+            )
+        )
+    return sorted(plain, key=lambda c: c.category), sum(results.values())
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:
@@ -67,11 +121,22 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         CategorySpent.model_validate(c) for c in store.spent_by_category(month)
     ]
     reconciliation = read_reconciliation(store, month)
+    budget = read_budget(store, month)
+    income_lines, flat = income_by_category(store, month)
+    expenses, income = store.month_totals(month)
     return Summary(
         month=month,
         categories=categories,
         days=days,
         year=year,
+        expected_cents=budget.personal.expected_cents,
+        difference=Difference(
+            personal_cents=income - flat - expenses,
+            flat_cents=flat,
+            total_cents=income - expenses,
+        ),
+        income_by_category=income_lines,
+        pending_expenses=sum(c.pending_count for c in budget.categories),
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),
         reconciliation=reconciliation,

@@ -114,6 +114,45 @@ class BudgetStore(StoreBase):
             )
             return dict(rows.fetchall())
 
+    def income_by_category(self, month: str) -> list[tuple[str, str | None, int]]:
+        """The income splits dated in this month ('YYYY-MM'), pending or confirmed, as
+        (category, asset, cents): the asset only on rent income. Rows of a category
+        counting in nothing are left out, as in month_totals."""
+        with self._connect() as connection:
+            return connection.execute(
+                """
+                SELECT c.name, a.name, sum(s.amount_cents)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                  LEFT JOIN asset a ON a.id = s.asset_id
+                 WHERE s.kind = 'income' AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1
+                 GROUP BY c.name, a.name
+                 ORDER BY c.name, a.name
+                """,
+                {"month": month},
+            ).fetchall()
+
+    def paid_by_asset(self, month: str) -> dict[str, int]:
+        """What each asset's expenses dated in this month ('YYYY-MM') cost once their
+        refunds are taken off: the part of its result that goes out."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT a.name, sum(s.amount_cents - {REFUNDED})
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                  JOIN asset a ON a.id = c.asset_id
+                 WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1
+                 GROUP BY a.name
+                """,
+                {"month": month},
+            )
+            return dict(rows.fetchall())
+
     def month_totals(self, month: str) -> tuple[int, int]:
         """What the personal expenses dated in this month ('YYYY-MM') cost once their
         refunds are taken off, and the income dated in it: pending or confirmed, both.
