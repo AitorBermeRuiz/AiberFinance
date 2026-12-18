@@ -2,7 +2,7 @@ import "./summary.css";
 import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
-import { DailyLine, Figures, Ring, YearBars } from "./charts.tsx";
+import { DailyLine, Figures, percent, Ring, SERIES, YearBars } from "./charts.tsx";
 import { IncomeBlock } from "./IncomeBlock.tsx";
 import { StatementsBlock } from "./StatementsBlock.tsx";
 
@@ -11,15 +11,14 @@ type Totals = components["schemas"]["MonthSummary"];
 
 const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
-const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
 // Each category keeps one colour in every chart (tokens.css); the rest are added up in --ink.
 const COLOURS = new Map([
-  ["Alimentación", "var(--accent)"],
-  ["Transporte", "var(--transport)"],
-  ["Ocio", "var(--leisure)"],
-  ["Salud", "var(--health)"],
+  ["Alimentación", SERIES[0]],
+  ["Transporte", SERIES[1]],
+  ["Ocio", SERIES[2]],
+  ["Salud", SERIES[3]],
 ]);
-const REST = "var(--ink)";
+const REST = SERIES[4];
 
 /** The start screen: this month in detail, and the year it belongs to. */
 export function SummaryScreen({

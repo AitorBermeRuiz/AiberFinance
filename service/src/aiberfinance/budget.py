@@ -82,6 +82,16 @@ def read_categories(store: Store, month: str) -> Categories:
     )
 
 
+def expected_by_category(store: Store, month: str) -> dict[str, int]:
+    """What is still to go out this month per personal category: the flat's apart."""
+    recurring = read_recurring(store, month)
+    expected: dict[str, int] = {}
+    for p in recurring.payments + recurring.yearly:
+        if p.status == "expected" and not p.flat:
+            expected[p.category] = expected.get(p.category, 0) + p.amount_cents
+    return expected
+
+
 def read_budget(store: Store, month: str) -> Budget:
     """Pending expenses count under their proposed category: the split holds it."""
     year = month[:4]
@@ -93,11 +103,7 @@ def read_budget(store: Store, month: str) -> Budget:
         for c in store.spent_by_category(month, since=f"{year}-01")
     }
     year_caps = [store.caps(f"{year}-{n:02}") for n in range(1, int(month[5:]) + 1)]
-    recurring = read_recurring(store, month)
-    expected: dict[str, int] = {}
-    for p in recurring.payments + recurring.yearly:
-        if p.status == "expected" and not p.flat:
-            expected[p.category] = expected.get(p.category, 0) + p.amount_cents
+    expected = expected_by_category(store, month)
     categories = [
         CategoryBudget(
             category=c["category"],

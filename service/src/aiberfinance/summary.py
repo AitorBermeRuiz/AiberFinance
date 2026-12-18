@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
-from aiberfinance.budget import CategorySpent, read_budget
+from aiberfinance.budget import CategorySpent, expected_by_category
 from aiberfinance.reconciliation import (
     BalanceEquation,
     Reconciliation,
@@ -70,28 +70,31 @@ RENT_CATEGORY = "Rentas"
 
 def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], int]:
     """The month's income by category, rent opened by asset as its result (collected
-    minus paid), and the assets' results added up."""
+    minus paid), and the assets' results added up. Rent put in the rent category with no
+    asset joins its one line."""
     results: dict[str, int] = {
         a: -paid for a, paid in store.paid_by_asset(month).items()
     }
-    plain: list[IncomeCategory] = []
+    lines: dict[str, IncomeCategory] = {}
     rent_category = RENT_CATEGORY
     for category, asset, cents in store.income_by_category(month):
         if asset is None:
-            plain.append(IncomeCategory(category=category, cents=cents, assets=[]))
+            line = lines.setdefault(
+                category, IncomeCategory(category=category, cents=0, assets=[])
+            )
+            line.cents += cents
         else:
             rent_category = category
             results[asset] = results.get(asset, 0) + cents
     if results:
-        assets = [AssetResult(asset=a, cents=c) for a, c in sorted(results.items())]
-        plain.append(
-            IncomeCategory(
-                category=rent_category,
-                cents=sum(a.cents for a in assets),
-                assets=assets,
-            )
+        rent = lines.setdefault(
+            rent_category, IncomeCategory(category=rent_category, cents=0, assets=[])
         )
-    return sorted(plain, key=lambda c: c.category), sum(results.values())
+        rent.assets = [
+            AssetResult(asset=a, cents=c) for a, c in sorted(results.items())
+        ]
+        rent.cents += sum(results.values())
+    return sorted(lines.values(), key=lambda c: c.category), sum(results.values())
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:
@@ -121,7 +124,6 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         CategorySpent.model_validate(c) for c in store.spent_by_category(month)
     ]
     reconciliation = read_reconciliation(store, month)
-    budget = read_budget(store, month)
     income_lines, flat = income_by_category(store, month)
     expenses, income = store.month_totals(month)
     return Summary(
@@ -129,14 +131,14 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         categories=categories,
         days=days,
         year=year,
-        expected_cents=budget.personal.expected_cents,
+        expected_cents=sum(expected_by_category(store, month).values()),
         difference=Difference(
             personal_cents=income - flat - expenses,
             flat_cents=flat,
             total_cents=income - expenses,
         ),
         income_by_category=income_lines,
-        pending_expenses=sum(c.pending_count for c in budget.categories),
+        pending_expenses=store.pending_expense_count(month),
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),
         reconciliation=reconciliation,

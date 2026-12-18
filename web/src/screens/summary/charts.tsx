@@ -236,7 +236,18 @@ export function YearBars({ summary }: { summary: Summary }) {
   );
 }
 
-const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+export const percent = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+/** The chart colours in order, tokens of tokens.css; the last one adds up the rest. */
+export const SERIES = [
+  "var(--accent)",
+  "var(--transport)",
+  "var(--leisure)",
+  "var(--health)",
+  "var(--ink)",
+] as const;
 
 /** A ring of positive amounts with its legend: each slice's name, share and figure. */
 export function Ring({

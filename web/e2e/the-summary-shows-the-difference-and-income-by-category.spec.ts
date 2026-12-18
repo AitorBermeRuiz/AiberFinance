@@ -83,7 +83,7 @@ test("a month where the flat subtracts draws only the positive income and says w
   const legend = income.getByRole("list", { name: "Categorías de ingreso" });
   await expect(legend).toContainText("Nómina");
   await expect(legend).not.toContainText("Rentas");
-  await expect(income).toContainText("El piso restó 96,14");
+  await expect(income).toContainText("Piso Ejemplo restó 96,14");
   const lines = page.getByRole("region", { name: "La diferencia en tres líneas" });
   await expect(lines).toContainText(/Piso\s*-96,14/);
   await page.screenshot({ path: screenshot(testInfo, "summary-flat-subtracts"), fullPage: true });

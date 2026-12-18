@@ -103,3 +103,18 @@ def test_the_count_to_review_is_the_months_pending_expenses(
     in_category(api, capture, "21,35", "CAFE EJEMPLO ES", "Ocio")  # confirmed
 
     assert summary(api, "2026-11")["pending_expenses"] == 1
+
+
+def test_rent_entered_by_hand_and_an_assets_result_share_one_rentas_line(
+    api: TestClient, capture: Capture
+) -> None:
+    income = capture(BIZUM_RECEIVED).json()["movement_id"]
+    api.put(f"/api/movements/{income}/splits", json={"category": "Rentas"})
+    in_category(api, capture, "62,00", "LUZ EJEMPLO ES", "Piso")
+
+    body = summary(api, "2026-11")
+
+    assert [c["category"] for c in body["income_by_category"]] == ["Rentas"]
+    rentas = income_lines(body)["Rentas"]
+    assert rentas["cents"] == 2500 - 6200
+    assert rentas["assets"] == [{"asset": "Piso Ejemplo", "cents": -6200}]

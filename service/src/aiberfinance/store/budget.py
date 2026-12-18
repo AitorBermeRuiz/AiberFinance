@@ -95,6 +95,24 @@ class BudgetStore(StoreBase):
             )
             return {name: (net, count) for name, net, count in rows}
 
+    def pending_expense_count(self, month: str) -> int:
+        """How many personal expenses dated in this month ('YYYY-MM') are still pending:
+        the ones spent_by_category counts, whichever category they are in."""
+        with self._connect() as connection:
+            [count] = connection.execute(
+                """
+                SELECT count(DISTINCT m.id)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND m.status = 'pending'
+                   AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                """,
+                {"month": month},
+            ).fetchone()
+            return int(count)
+
     def spent_by_day(self, month: str) -> dict[str, int]:
         """What the personal expenses of each day of this month ('YYYY-MM') with any
         cost once their refunds are taken off, whenever those arrive; the same expenses
