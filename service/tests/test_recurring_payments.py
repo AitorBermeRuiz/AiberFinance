@@ -173,12 +173,17 @@ def test_the_monthly_totals_split_personal_and_flat(api: TestClient) -> None:
 
 
 def test_an_expected_payment_leaves_no_trace_in_any_figure(api: TestClient) -> None:
-    figures = ("/api/inbox", "/api/budget", "/api/summary", "/api/reconciliation")
+    figures = ("/api/inbox", "/api/summary", "/api/reconciliation")
     before = [api.get(path).json() for path in figures]
+    spent = [c["spent_cents"] for c in api.get("/api/budget").json()["categories"]]
 
     add(api)
 
     assert [api.get(path).json() for path in figures] == before
+    # The budget shows it apart (as expected), never as spent.
+    assert [
+        c["spent_cents"] for c in api.get("/api/budget").json()["categories"]
+    ] == spent
 
 
 def test_a_movement_classified_by_a_recurring_payments_rule_carries_the_mark(

@@ -67,6 +67,7 @@ export function BudgetScreen() {
 
 function PersonalBlock({ budget }: { budget: Budget }) {
   const { personal } = budget;
+  const over = personal.total_with_expected_cents - personal.budget_cents;
   return (
     <section className="card personal" aria-label="Personal">
       <div className="panel-header">
@@ -83,10 +84,25 @@ function PersonalBlock({ budget }: { budget: Budget }) {
           <dd>{formatCents(personal.budget_cents)}</dd>
         </div>
         <div>
+          <dt>Esperado</dt>
+          <dd>{formatCents(personal.expected_cents)}</dd>
+        </div>
+        <div>
+          <dt>Total con lo esperado</dt>
+          <dd>{formatCents(personal.total_with_expected_cents)}</dd>
+        </div>
+        <div>
           <dt>Neto por revisar</dt>
           <dd>{formatCents(personal.net_to_review_cents)}</dd>
         </div>
+        {personal.surplus_cents !== null && (
+          <div>
+            <dt>Excedente</dt>
+            <dd>{formatCents(personal.surplus_cents)}</dd>
+          </div>
+        )}
       </dl>
+      {over > 0 && <p role="status">Si llega lo esperado, te pasas {formatCents(over)}.</p>}
     </section>
   );
 }
@@ -94,6 +110,12 @@ function PersonalBlock({ budget }: { budget: Budget }) {
 function CategoryRow({ row }: { row: Category }) {
   const cap = row.cap_cents;
   const state = cap === null ? null : barState(row.spent_cents, cap);
+  // Room for the dotted stretch past the spent part; the cap alone when nothing is expected.
+  const scale = Math.max(
+    cap ?? 1,
+    1,
+    row.expected_cents > 0 ? row.spent_cents + row.expected_cents : 0,
+  );
   return (
     <li>
       <details>
@@ -104,15 +126,30 @@ function CategoryRow({ row }: { row: Category }) {
           <span className="amount">
             {formatCents(row.spent_cents)}
             {cap !== null && <span className="muted"> de {formatCents(cap)}</span>}
+            {row.expected_cents > 0 && (
+              <span className="muted"> · {formatCents(row.expected_cents)} esperado</span>
+            )}
           </span>
           {state !== null && cap !== null && (
-            <progress
-              className="bar"
-              data-state={state}
-              max={Math.max(cap, 1)}
-              value={row.spent_cents}
-              aria-label={`${row.category}: ${stateWords[state]}`}
-            />
+            <span className="track">
+              <progress
+                className="bar"
+                data-state={state}
+                max={scale}
+                value={row.spent_cents}
+                aria-label={`${row.category}: ${stateWords[state]}`}
+              />
+              {row.expected_cents > 0 && (
+                <span
+                  className="expected-stretch"
+                  data-testid="expected-stretch"
+                  style={{
+                    left: `${(Math.max(row.spent_cents, 0) / scale) * 100}%`,
+                    width: `${(row.expected_cents / scale) * 100}%`,
+                  }}
+                />
+              )}
+            </span>
           )}
         </summary>
         {row.pending_count > 0 && (

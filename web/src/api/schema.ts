@@ -1008,6 +1008,8 @@ export interface components {
             net_to_review_cents: number;
             /** Pending Count */
             pending_count: number;
+            /** Expected Cents */
+            expected_cents: number;
             /** Year To Date Spent Cents */
             year_to_date_spent_cents: number;
             /** Year To Date Cap Cents */
@@ -1508,6 +1510,12 @@ export interface components {
             budget_cents: number;
             /** Net To Review Cents */
             net_to_review_cents: number;
+            /** Expected Cents */
+            expected_cents: number;
+            /** Total With Expected Cents */
+            total_with_expected_cents: number;
+            /** Surplus Cents */
+            surplus_cents: number | null;
             /** Squared */
             squared: boolean;
         };

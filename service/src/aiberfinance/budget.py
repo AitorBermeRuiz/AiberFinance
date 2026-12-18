@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from aiberfinance.reconciliation import is_squared, read_reconciliation
+from aiberfinance.recurring import read_recurring
 from aiberfinance.store import Store
 
 
@@ -18,6 +19,7 @@ class CategoryBudget(CategorySpent):
     cap_cents: int | None  # None: no cap row for the month, never 0
     net_to_review_cents: int  # of the pending expenses, part of spent
     pending_count: int
+    expected_cents: int  # still to go out: personal recurring payments, never spent
     year_to_date_spent_cents: int  # from January to the month
     year_to_date_cap_cents: int  # the sum of the caps of those months
 
@@ -26,6 +28,11 @@ class PersonalBlock(BaseModel):
     spent_cents: int
     budget_cents: int  # the sum of the caps of the categories listed
     net_to_review_cents: int
+    expected_cents: int
+    total_with_expected_cents: int  # spent plus expected
+    surplus_cents: (
+        int | None
+    )  # budget less the total with expected; None when not above 0
     squared: bool  # every bank account and credit card squared for the month
 
 
@@ -84,6 +91,11 @@ def read_budget(store: Store, month: str) -> Budget:
         for c in store.spent_by_category(month, since=f"{year}-01")
     }
     year_caps = [store.caps(f"{year}-{n:02}") for n in range(1, int(month[5:]) + 1)]
+    recurring = read_recurring(store, month)
+    expected: dict[str, int] = {}
+    for p in recurring.payments + recurring.yearly:
+        if p.status == "expected" and not p.flat:
+            expected[p.category] = expected.get(p.category, 0) + p.amount_cents
     categories = [
         CategoryBudget(
             category=c["category"],
@@ -91,6 +103,7 @@ def read_budget(store: Store, month: str) -> Budget:
             description=descriptions.get(c["category"], ""),
             cap_cents=caps.get(c["category"]),
             net_to_review_cents=review.get(c["category"], (0, 0))[0],
+            expected_cents=expected.get(c["category"], 0),
             pending_count=review.get(c["category"], (0, 0))[1],
             year_to_date_spent_cents=year_spent[c["category"]],
             year_to_date_cap_cents=sum(m.get(c["category"], 0) for m in year_caps),
@@ -98,13 +111,20 @@ def read_budget(store: Store, month: str) -> Budget:
         for c in store.spent_by_category(month)
     ]
     reconciliation = read_reconciliation(store, month)
+    spent = sum(c.spent_cents for c in categories)
+    budgeted = sum(c.cap_cents or 0 for c in categories)
+    total_expected = sum(c.expected_cents for c in categories)
+    surplus = budgeted - spent - total_expected
     return Budget(
         month=month,
         categories=categories,
         personal=PersonalBlock(
-            spent_cents=sum(c.spent_cents for c in categories),
-            budget_cents=sum(c.cap_cents or 0 for c in categories),
+            spent_cents=spent,
+            budget_cents=budgeted,
             net_to_review_cents=sum(c.net_to_review_cents for c in categories),
+            expected_cents=total_expected,
+            total_with_expected_cents=spent + total_expected,
+            surplus_cents=surplus if surplus > 0 else None,
             squared=is_squared(reconciliation),
         ),
     )
