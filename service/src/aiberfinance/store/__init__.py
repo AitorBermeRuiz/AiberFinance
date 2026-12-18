@@ -9,6 +9,7 @@ from aiberfinance.store.built_in_rules import BuiltInRulesStore
 from aiberfinance.store.categories import CategoriesStore
 from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.joining import JoiningStore
+from aiberfinance.store.movement_reading import MovementReadingStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.own_transfers import OwnTransfersStore
 from aiberfinance.store.pay_back import PayBackStore
@@ -34,6 +35,7 @@ class Store(
     CategoriesStore,
     CorrectionsStore,
     JoiningStore,
+    MovementReadingStore,
     MovementsStore,
     OwnTransfersStore,
     PayBackStore,

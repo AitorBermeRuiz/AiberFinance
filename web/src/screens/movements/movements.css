@@ -1,0 +1,11 @@
+/* The filters of the list side by side, wrapping on narrow screens. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.filters label {
+  min-width: 140px;
+}

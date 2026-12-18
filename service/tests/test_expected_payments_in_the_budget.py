@@ -2,8 +2,8 @@
 
 from typing import Any
 
+from conftest import Capture, add, mark, purchase
 from fastapi.testclient import TestClient
-from test_recurring_payments import Capture, add, mark, purchase
 
 
 def budget(api: TestClient, month: str = "2026-11") -> dict[str, Any]:
@@ -50,6 +50,31 @@ def test_when_expected_passes_the_budget_there_is_no_surplus(api: TestClient) ->
     personal = budget(api)["personal"]
     assert personal["total_with_expected_cents"] > personal["budget_cents"]
     assert personal["surplus_cents"] is None
+    assert (
+        personal["expected_overage_cents"]
+        == personal["total_with_expected_cents"] - personal["budget_cents"]
+    )
+
+
+def test_spent_alone_over_the_budget_is_not_an_overage_by_what_is_expected(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase(capture, "03/11", "TIENDA EJEMPLO ES", "99999,00")
+    add(api, amount_cents=1000, category="Ocio", day=28)
+
+    personal = budget(api)["personal"]
+    assert personal["spent_cents"] > personal["budget_cents"]
+    assert personal["surplus_cents"] is None
+    assert personal["expected_overage_cents"] is None
+
+
+def test_a_category_says_when_its_expected_payments_take_it_past_its_cap(
+    api: TestClient,
+) -> None:
+    add(api, amount_cents=9_999_900, category="Ocio", day=28)
+
+    assert row(api, "Ocio")["expected_passes_cap"] is True
+    assert row(api, "Alimentación")["expected_passes_cap"] is False
 
 
 def test_an_expected_payment_of_the_flat_changes_nothing_here(api: TestClient) -> None:

@@ -15,7 +15,8 @@ export function SameAsCard({
   onTwo: () => void;
 }) {
   const busy = useWriting();
-  const who = notice.merchant ?? notice.contact ?? notice.memo ?? "Sin comercio";
+  const who =
+    notice.display_name ?? notice.merchant ?? notice.contact ?? notice.memo ?? "Sin comercio";
   return (
     <li aria-label={`¿Es el que apuntaste? ${who}`}>
       <h2 className="wide">¿Es el que apuntaste?</h2>

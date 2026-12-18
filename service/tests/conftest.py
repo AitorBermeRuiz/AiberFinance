@@ -5,6 +5,7 @@ import os
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx2
@@ -307,3 +308,47 @@ def upload(api: TestClient, *files: tuple[str, bytes]) -> httpx2.Response:
             ]
         },
     )
+
+
+Capture = Callable[..., httpx2.Response]
+# The tests' day is 5 November 2026; CARD_PURCHASE is 12,40 EUR on the 3rd.
+MERCHANT = "SUPERMERCADO EJEMPLO ES"
+
+
+def purchase(capture: Capture, day: str, merchant: str, amount: str) -> int:
+    notice = (
+        CARD_PURCHASE.replace("03/11", day)
+        .replace(MERCHANT, merchant)
+        .replace("12,40", amount)
+    )
+    return int(capture(notice).json()["movement_id"])
+
+
+def mark(api: TestClient, movement_id: int, frequency: str = "monthly") -> Any:
+    answer = api.post(
+        f"/api/movements/{movement_id}/recurring", json={"frequency": frequency}
+    )
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def add(api: TestClient, **fields: Any) -> Any:
+    body = {
+        "match_text": "GIMNASIO EJEMPLO",
+        "display_name": "Gimnasio",
+        "amount_cents": 3500,
+        "frequency": "monthly",
+        "day": 10,
+        "category": "Ocio",
+        "account": "Openbank",
+    } | fields
+    answer = api.post("/api/recurring", json=body)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def recurring(api: TestClient, month: str) -> dict[str, Any]:
+    answer = api.get("/api/recurring", params={"month": month})
+    assert answer.status_code == 200, answer.text
+    body: dict[str, Any] = answer.json()
+    return body

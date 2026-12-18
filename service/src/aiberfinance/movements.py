@@ -87,6 +87,7 @@ class Movement(BaseModel):
     owed_cents: int | None
     reconciled: bool  # a statement line has joined it
     recurring: bool  # an expense a recurring payment's rule classifies (the ↻ mark)
+    display_name: str | None  # the owner's name for the merchant, from its rule
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":
@@ -115,6 +116,28 @@ class Movement(BaseModel):
         return cls.model_validate(
             row | {"proposal": proposed, "remaining_cents": remaining}
         )
+
+
+class StatementLineRef(BaseModel):
+    """The line of the bank's statement joined to a movement."""
+
+    text: str
+    booking_date: str
+    value_date: str | None
+
+
+class Refund(BaseModel):
+    """A payment received that pays back part of an expense."""
+
+    movement_id: int
+    date: str
+    amount_cents: int
+    who: str | None  # its contact or memo
+
+
+class MovementDetail(Movement):
+    statement_line: StatementLineRef | None
+    refunds: list[Refund]  # on an expense: what paid it back, pending ones too
 
 
 class NoSuchMovement(Exception):
@@ -147,6 +170,35 @@ def read_movement(store: Store, movement_id: int) -> Movement:
     if movement is None:
         raise NoSuchMovement("Ese movimiento no existe.")
     return Movement.from_store(movement)
+
+
+def read_movement_detail(store: Store, movement_id: int) -> MovementDetail:
+    movement = read_movement(store, movement_id)
+    return MovementDetail.model_validate(
+        movement.model_dump()
+        | {
+            "statement_line": store.statement_line_of(movement_id),
+            "refunds": store.refunds_of(movement_id),
+        }
+    )
+
+
+def find_movements(
+    store: Store,
+    *,
+    month: str | None,
+    account: str | None,
+    category: str | None,
+    status: str | None,
+    text: str | None,
+) -> list[Movement]:
+    """The movements that meet every filter given, newest first."""
+    return [
+        Movement.from_store(row)
+        for row in store.find_movements(
+            month=month, account=account, category=category, status=status, text=text
+        )
+    ]
 
 
 def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Proposal:

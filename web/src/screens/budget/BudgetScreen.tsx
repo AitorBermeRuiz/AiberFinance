@@ -67,7 +67,6 @@ export function BudgetScreen() {
 
 function PersonalBlock({ budget }: { budget: Budget }) {
   const { personal } = budget;
-  const over = personal.total_with_expected_cents - personal.budget_cents;
   return (
     <section className="card personal" aria-label="Personal">
       <div className="panel-header">
@@ -102,7 +101,11 @@ function PersonalBlock({ budget }: { budget: Budget }) {
           </div>
         )}
       </dl>
-      {over > 0 && <p role="status">Si llega lo esperado, te pasas {formatCents(over)}.</p>}
+      {personal.expected_overage_cents !== null && (
+        <p role="status">
+          Si llega lo esperado, te pasas {formatCents(personal.expected_overage_cents)}.
+        </p>
+      )}
     </section>
   );
 }
@@ -110,12 +113,10 @@ function PersonalBlock({ budget }: { budget: Budget }) {
 function CategoryRow({ row }: { row: Category }) {
   const cap = row.cap_cents;
   const state = cap === null ? null : barState(row.spent_cents, cap);
-  // Room for the dotted stretch past the spent part; the cap alone when nothing is expected.
-  const scale = Math.max(
-    cap ?? 1,
-    1,
-    row.expected_cents > 0 ? row.spent_cents + row.expected_cents : 0,
-  );
+  // The bar's end is the cap: the dotted stretch starts where spent ends and the track clips it.
+  const scale = Math.max(cap ?? 1, 1);
+  const barLabel = (state: BarState) =>
+    `${row.category}: ${stateWords[state]}${row.expected_passes_cap ? ", con lo esperado por encima del tope" : ""}`;
   return (
     <li>
       <details>
@@ -137,7 +138,7 @@ function CategoryRow({ row }: { row: Category }) {
                 data-state={state}
                 max={scale}
                 value={row.spent_cents}
-                aria-label={`${row.category}: ${stateWords[state]}`}
+                aria-label={barLabel(state)}
               />
               {row.expected_cents > 0 && (
                 <span
@@ -149,6 +150,15 @@ function CategoryRow({ row }: { row: Category }) {
                   }}
                 />
               )}
+            </span>
+          )}
+          {cap === null && row.expected_cents > 0 && (
+            <span
+              className="track"
+              role="img"
+              aria-label={`${row.category}: sin tope, ${formatCents(row.expected_cents)} esperado`}
+            >
+              <span className="expected-stretch" data-testid="expected-stretch" />
             </span>
           )}
         </summary>
