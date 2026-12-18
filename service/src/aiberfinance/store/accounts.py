@@ -120,7 +120,10 @@ class AccountsStore(StoreBase):
         *,
         summary: Callable[[dict[str, Any] | None], str],
         changed_at: datetime,
-    ) -> tuple[int, str] | Literal["no_card", "no_account", "digits_taken"]:
+    ) -> (
+        tuple[int, str]
+        | Literal["no_card", "no_account", "digits_taken", "second_card"]
+    ):
         """Create a card (None; fields account_id, kind, name, last4, start_date,
         opening_cents) or apply fields (name, start_date, opening_cents) to card_id,
         read inside the transaction, whose digits are written once. Logs the change
@@ -151,6 +154,17 @@ class AccountsStore(StoreBase):
                 ).fetchone()
                 if bank is None:
                     return "no_account"
+                # shortcut: one credit and one virtual card per account, as the
+                # statements are matched to the only one; upgrade when a bank's
+                # statements say which card they are for.
+                if (
+                    fields["kind"] != "debit"
+                    and connection.execute(
+                        "SELECT 1 FROM card WHERE account_id = ? AND kind = ?",
+                        (fields["account_id"], fields["kind"]),
+                    ).fetchone()
+                ):
+                    return "second_card"
                 if (
                     fields["last4"]
                     and connection.execute(

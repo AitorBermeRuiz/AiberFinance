@@ -169,6 +169,28 @@ def test_a_charge_fulfilling_next_months_payment_is_listed_with_its_changed_amou
     ]
 
 
+def test_a_late_charge_that_fulfils_the_previous_month_is_listed_for_that_month(
+    api: TestClient,
+) -> None:
+    add(api, day=28)
+    downloaded(api, "10/12/2026")  # empty: November is declared missed
+
+    file = downloaded(
+        api,
+        "10/12/2026",
+        card_purchase_line("04/12/2026", "GIMNASIO EJEMPLO", "-36,00", "964,00"),
+    )
+
+    assert file["recurring_changed"] == [
+        {
+            "month": "2026-11",
+            "display_name": "Gimnasio",
+            "amount_cents": 3600,
+            "previous_amount_cents": 3500,
+        }
+    ]
+
+
 def stop(api: TestClient, rule_id: int, month: str) -> Any:
     return api.post(f"/api/recurring/{rule_id}/stop", json={"month": month})
 

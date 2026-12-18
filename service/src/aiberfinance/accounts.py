@@ -196,6 +196,11 @@ def add_card(store: Store, new: NewCard, now: datetime) -> Change:
     )
     if outcome == "no_account":
         raise NoSuchAccount("Esa cuenta no existe.")
+    if outcome == "second_card":
+        raise CannotSave(
+            "Esa cuenta ya tiene una tarjeta de ese tipo: de momento los extractos "
+            "solo se pueden emparejar con una tarjeta de crédito y una virtual por cuenta."
+        )
     if outcome == "digits_taken":
         raise CannotSave("Ya hay una tarjeta de ese banco con esas cifras.")
     assert not isinstance(outcome, str)

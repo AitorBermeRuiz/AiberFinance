@@ -17,7 +17,7 @@ def openbank(api: TestClient) -> dict[str, Any]:
 def new_card(api: TestClient, **fields: object) -> httpx2.Response:
     card = {
         "account_id": openbank(api)["id"],
-        "kind": "credit",
+        "kind": "debit",
         "name": "Segunda tarjeta de crédito",
         "last4": "4821",
         "start_date": "2026-11-01",
@@ -26,7 +26,7 @@ def new_card(api: TestClient, **fields: object) -> httpx2.Response:
     return api.post("/api/cards", json=card | fields)
 
 
-def test_a_second_credit_card_takes_the_purchase_a_notice_names_by_its_digits(
+def test_a_second_debit_card_takes_the_purchase_a_notice_names_by_its_digits(
     api: TestClient, capture: Capture
 ) -> None:
     added = new_card(api)
@@ -39,12 +39,23 @@ def test_a_second_credit_card_takes_the_purchase_a_notice_names_by_its_digits(
     cards = openbank(api)["cards"]
     assert cards[-1] | {"id": 0} == {
         "id": 0,
-        "kind": "credit",
+        "kind": "debit",
         "name": "Segunda tarjeta de crédito",
         "last4_set": True,
         "start_date": "2026-11-01",
-        "opening_cents": 8647,
+        "opening_cents": 0,
     }
+
+
+def test_a_second_credit_or_virtual_card_of_an_account_is_refused_and_nothing_is_saved(
+    api: TestClient,
+) -> None:
+    for kind in ("credit", "virtual"):
+        answer = new_card(api, kind=kind)
+
+        assert answer.status_code == 409
+        assert "solo se pueden emparejar" in answer.json()["detail"]
+    assert len(openbank(api)["cards"]) == 3
 
 
 def test_a_card_can_be_edited_but_not_its_digits_and_the_edit_undone(

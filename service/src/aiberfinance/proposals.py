@@ -79,6 +79,11 @@ def propose_expense(
         answer = ask_expense_category(ai, question)
     except AIUnavailable:
         answer, fallback = None, AI_UNAVAILABLE
+    # The owner may have retired the category while the AI thought: it answered from the
+    # categories it was sent, and a retired one cannot be written.
+    live = {c["name"] for c in store.categories() if c["kind"] == "expense"}
+    if answer not in live:
+        answer = None
     if remembered := _memory(store, merchant, memo):
         return remembered._replace(ai=answer)
     return Proposal(answer, "ai") if answer else fallback

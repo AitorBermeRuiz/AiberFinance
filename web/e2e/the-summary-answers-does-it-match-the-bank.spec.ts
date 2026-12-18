@@ -59,6 +59,9 @@ test("the squared state and how far the statements reach show without opening, a
 
   await state.getByRole("button", { name: "Ver el detalle en el Cuadre" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Cuadre" })).toBeVisible();
+  // The month the Summary squared, not the Cuadre's own start at last month.
+  const shown = (await (await page.request.get("/api/summary")).json()).reconciliation.month;
+  await expect(page.getByLabel("Mes")).toHaveValue(shown);
 });
 
 test("a squared month reads Cuadrado, and what is left to review stays apart from it", async ({

@@ -61,6 +61,8 @@ type Screen = keyof typeof screens | "newMovement";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("summary");
+  // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
+  const [reconciliationMonth, setReconciliationMonth] = useState("");
   // The Summary is drawn in place below: a component made here would be a new one on every
   // render, and the inbox count's read would remount it.
   const Shown =
@@ -101,8 +103,9 @@ export function App() {
     }
   }, [busy, readInbox, readCategories]);
   const pending = inbox.state === "read" ? inbox.data.count : 0;
-  const open = (next: Screen) => {
+  const open = (next: Screen, month = "") => {
     setScreen(next);
+    setReconciliationMonth(month);
     void readInbox();
   };
   return (
@@ -147,9 +150,11 @@ export function App() {
         <Descriptions value={descriptions}>
           {Shown === null ? (
             <SummaryScreen
-              onOpenReconciliation={() => open("reconciliation")}
+              onOpenReconciliation={(month) => open("reconciliation", month)}
               onOpenInbox={() => open("inbox")}
             />
+          ) : screen === "reconciliation" ? (
+            <ReconciliationScreen initialMonth={reconciliationMonth} />
           ) : (
             <Shown />
           )}

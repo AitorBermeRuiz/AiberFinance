@@ -27,7 +27,12 @@ from aiberfinance.movements import (
 from aiberfinance.openbank_lines import LineShape
 from aiberfinance.own_transfers import propose_own_transfer
 from aiberfinance.proposals import Proposal, propose_expense
-from aiberfinance.recurring import RecurringChange, declared_by_uploads, read_recurring
+from aiberfinance.recurring import (
+    BOUNDARY_DAYS,
+    RecurringChange,
+    declared_by_uploads,
+    read_recurring,
+)
 from aiberfinance.repeat_suggestions import (
     RepeatSuggestion,
     brought_since,
@@ -219,16 +224,23 @@ def _upload(
         }
     )
     spent_before = _spent(store, months)
-    # Recurring payments read over the months this upload can change: from the first line's,
-    # and from the month of the day five days before the coverage so far (a payment due
+    # Recurring payments read over the months this upload can change: from the one a
+    # first line fulfils (up to a week before it, as a late charge fulfils the month
+    # before), and from the month of the day five days before the coverage so far (a payment due
     # after that day is newly past its five days), to the download day's.
     covered_before = next(
         (a["uploaded_until"] for a in store.bank_accounts() if a["id"] == account_id),
         None,
     )
     reach = date.fromisoformat(covered_before or covers_until) - timedelta(days=5)
+    fulfilled_from = [
+        (date.fromisoformat(line["day"]) - timedelta(days=BOUNDARY_DAYS)).isoformat()[
+            :7
+        ]
+        for line in sorted(lines, key=lambda line: line["day"])[:1]
+    ]
     recurring_months = _months_between(
-        min([reach.isoformat()[:7], *months[:1]]),
+        min([reach.isoformat()[:7], *fulfilled_from]),
         # A charge up to a week past the download day may fulfil the next month's payment.
         _next_month(covers_until[:7]),
     )

@@ -16,7 +16,7 @@ export function StatementsBlock({
   onOpenReconciliation,
 }: {
   summary: Summary;
-  onOpenReconciliation: () => void;
+  onOpenReconciliation: (month: string) => void;
 }) {
   const { reconciliation } = summary;
   const [inbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
@@ -81,7 +81,7 @@ export function StatementsBlock({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={onOpenReconciliation}>
+          <button type="button" onClick={() => onOpenReconciliation(reconciliation.month)}>
             Ver el detalle en el Cuadre
           </button>
         </details>

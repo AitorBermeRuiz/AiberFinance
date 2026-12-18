@@ -25,7 +25,7 @@ export function SummaryScreen({
   onOpenReconciliation,
   onOpenInbox,
 }: {
-  onOpenReconciliation: () => void;
+  onOpenReconciliation: (month: string) => void;
   onOpenInbox: () => void;
 }) {
   // No month: the service says which month is this one, on its own clock.
