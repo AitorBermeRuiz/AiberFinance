@@ -222,7 +222,9 @@ def _upload(
     )
     reach = date.fromisoformat(covered_before or covers_until) - timedelta(days=5)
     recurring_months = _months_between(
-        min([reach.isoformat()[:7], *months[:1]]), covers_until[:7]
+        min([reach.isoformat()[:7], *months[:1]]),
+        # A charge up to a week past the download day may fulfil the next month's payment.
+        _next_month(covers_until[:7]),
     )
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     change_id, counted = _answered_first(upload, answers, ai)
@@ -250,6 +252,11 @@ def _upload(
         recurring_missed=missed,
         recurring_changed=changed,
     )
+
+
+def _next_month(month: str) -> str:
+    year, number = int(month[:4]), int(month[5:])
+    return f"{year + (number == 12):04}-{number % 12 + 1:02}"
 
 
 def _months_between(first: str, last: str) -> list[str]:
