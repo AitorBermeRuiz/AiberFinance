@@ -137,7 +137,9 @@ function PaymentRow({ payment }: { payment: Payment }) {
                 : ` · antes ${formatCents(payment.previous_amount_cents)}`
             }`
           : payment.status === "expected"
-            ? "Esperado"
+            ? payment.announced
+              ? `Anunciado por el banco · día ${payment.day} · ${formatCents(payment.amount_cents)}`
+              : "Esperado"
             : ""}
       </span>
     </li>

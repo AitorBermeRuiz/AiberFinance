@@ -55,7 +55,13 @@ then_undo = st.booleans()
 ACCOUNTS = ["Efectivo", "Openbank", "No such account"]
 EXPENSE_CATEGORIES = ["Alimentación", "Otros", "No such category"]
 CATEGORIES = [*EXPENSE_CATEGORIES, "Otros ingresos"]
-NOTICES = [CARD_PURCHASE, BIZUM_RECEIVED, CARD_REFUND]
+# The last is the advance notice of a direct debit by one of the merchants below.
+ADVANCE_NOTICE = (
+    "Te informamos de que recibirás un cargo por importe de 59,90 EUR de SUPERMERCADO "
+    "EJEMPLO S.A. en tu cuenta acabada en  ***0000 el día 2026-11-16. +info: 900 000 "
+    "000 o 910 000 000"
+)
+NOTICES = [CARD_PURCHASE, BIZUM_RECEIVED, CARD_REFUND, ADVANCE_NOTICE]
 # Two that differ only in case collide; a blank one is refused.
 RULE_TEXTS = ["SUPERMERCADO", "RESTAURANTE", "supermercado", " "]
 # Rules are numbered from 1 and few are made, so a drawn one often exists.
@@ -239,6 +245,26 @@ class Changes(RuleBasedStateMachine):
         return {"movement_id": self.movement(notice)}, {
             "entered": self.movement(entered)
         }
+
+    @operation(
+        "POST",
+        "/api/advance-notices/{notice_id}/accept",
+        notice=st.integers(min_value=1, max_value=3),
+        category=st.sampled_from(EXPENSE_CATEGORIES),
+        frequency=st.sampled_from(["monthly", "yearly"]),
+    )
+    def accept_an_advance_notice(
+        self, notice: int, category: str, frequency: str
+    ) -> Request:
+        return {"notice_id": notice}, {"category": category, "frequency": frequency}
+
+    @operation(
+        "POST",
+        "/api/advance-notices/{notice_id}/ignore",
+        notice=st.integers(min_value=1, max_value=3),
+    )
+    def ignore_an_advance_notice(self, notice: int) -> Request:
+        return {"notice_id": notice}, None
 
     @operation("POST", "/api/movements/{movement_id}/not-same", notice=nth, entered=nth)
     def not_same(self, notice: int, entered: int) -> Request:

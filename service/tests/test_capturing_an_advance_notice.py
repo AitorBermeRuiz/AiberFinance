@@ -35,7 +35,7 @@ def test_a_direct_debit_advance_notice_is_stored_and_creates_no_movement(
     answer = capture(api, DIRECT_DEBIT)
 
     assert answer == {"status": "advance_notice", "movement_id": None}
-    assert api.get("/api/inbox").json()["count"] == 0
+    assert api.get("/api/inbox").json()["movements"] == []
     with sqlite3.connect(store_path) as connection:
         stored = connection.execute(
             "SELECT account.name, issuer, amount_cents, due_date, received_at, "

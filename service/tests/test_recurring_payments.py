@@ -28,6 +28,7 @@ def test_an_expense_marked_monthly_arrived_this_month_and_is_expected_the_next(
         "status": "arrived",
         "arrival_day": 3,
         "previous_amount_cents": None,
+        "announced": False,
     }
     (expected,) = recurring(api, "2026-12")["payments"]
     assert (expected["status"], expected["day"], expected["arrival_day"]) == (

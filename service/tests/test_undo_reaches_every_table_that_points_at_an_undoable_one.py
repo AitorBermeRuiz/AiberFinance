@@ -11,7 +11,7 @@ from aiberfinance.store.changes import UNDOABLE_TABLES
 
 # Tables that may point at an undoable one without being undoable: they only keep it in use,
 # and undoing the creation of an account or card that anything points at is refused.
-KEEPS_IN_USE = {"advance_notice": {"account"}}
+KEEPS_IN_USE: dict[str, set[str]] = {}
 
 
 def test_every_table_that_points_at_an_undoable_table_is_undoable_too() -> None:
