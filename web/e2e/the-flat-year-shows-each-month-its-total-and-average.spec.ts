@@ -13,7 +13,9 @@ async function openYear(page: Page, year?: number) {
     .click();
   await page.getByRole("button", { name: "Año" }).click();
   if (year !== undefined) await page.getByLabel("Año").selectOption(String(year));
-  await expect(page.getByRole("heading", { level: 2, name: String(year ?? "") })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: year === undefined ? /^\d{4}$/ : String(year) }),
+  ).toBeVisible();
 }
 
 const rowOf = (page: Page, name: string) =>

@@ -68,6 +68,14 @@ def rent_not_collected(store: Store, asset_id: int, month: str, today: date) -> 
     )
 
 
+def asset_result_cents(store: Store, asset_id: int, month: str) -> int:
+    """Collected minus paid: the month's result without what is expected, which is the
+    costly part of the whole month."""
+    collected: int = sum(c["cents"] for c in store.asset_income(asset_id, month))
+    paid: int = sum(p["cents"] for p in store.asset_expenses(asset_id, month))
+    return collected - paid
+
+
 def read_asset_month(
     store: Store, asset_id: int, month: str, today: date
 ) -> AssetMonth:
@@ -92,7 +100,7 @@ def read_asset_month(
         if p.status == "expected"
     ]
     expected_cents = sum(e.cents for e in expected)
-    result = collected_cents - paid_cents
+    result = asset_result_cents(store, asset_id, month)
     return AssetMonth(
         asset=name,
         month=month,

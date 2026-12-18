@@ -13,6 +13,7 @@ from aiberfinance.asset_figures import (
     write_loan_balance,
 )
 from aiberfinance.asset_month import AssetMonth, read_asset_month
+from aiberfinance.asset_return import AssetReturn, read_asset_return
 from aiberfinance.asset_year import AssetYear, read_asset_year
 from aiberfinance.assets import Asset, Assets, NewAsset, add_asset, read_assets
 from aiberfinance.bounds import DATED_MONTH, Id
@@ -49,6 +50,11 @@ def add_asset_routes(app: FastAPI, store: Store, now: Callable[[], datetime]) ->
         return read_asset_month(
             store, asset_id, month or now().strftime("%Y-%m"), now().date()
         )
+
+    @app.get("/api/assets/{asset_id}/return")
+    def get_asset_return(asset_id: Id) -> AssetReturn:
+        """The last twelve complete months' result over the capital, on the service's clock."""
+        return read_asset_return(store, asset_id, now().date())
 
     @app.get("/api/assets/{asset_id}/year")
     def get_asset_year(
