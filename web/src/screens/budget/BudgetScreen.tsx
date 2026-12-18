@@ -124,7 +124,7 @@ function CategoryRow({ row }: { row: Category }) {
           <span className="name">
             <CategoryName name={row.category} />
           </span>
-          <span className="amount">
+          <span className="amount" data-state={state ?? undefined}>
             {formatCents(row.spent_cents)}
             {cap !== null && <span className="muted"> de {formatCents(cap)}</span>}
             {row.expected_cents > 0 && (
