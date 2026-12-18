@@ -720,6 +720,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{asset_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Asset Return
+         * @description The last twelve complete months' result over the capital, on the service's clock.
+         */
+        get: operations["get_asset_return_api_assets__asset_id__return_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{asset_id}/year": {
         parameters: {
             query?: never;
@@ -1094,6 +1114,21 @@ export interface components {
             asset: string;
             /** Cents */
             cents: number;
+        };
+        /** AssetReturn */
+        AssetReturn: {
+            /** Months */
+            months: string[];
+            /** Months Missing */
+            months_missing: number;
+            /** Capital Cents */
+            capital_cents: number | null;
+            /** Result Cents */
+            result_cents: number | null;
+            /** Percent */
+            percent: number | null;
+            /** Not Squared */
+            not_squared: string[];
         };
         /** AssetYear */
         AssetYear: {
@@ -4022,6 +4057,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetMonth"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_asset_return_api_assets__asset_id__return_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetReturn"];
                 };
             };
             /** @description Unprocessable Content */

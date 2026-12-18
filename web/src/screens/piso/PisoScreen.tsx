@@ -4,6 +4,7 @@ import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { spanishMonth } from "../../format/month.ts";
+import { FlatReturn } from "./FlatReturn.tsx";
 import { FlatYear } from "./FlatYear.tsx";
 import { Heading } from "./Heading.tsx";
 import { OwnFigures } from "./OwnFigures.tsx";
@@ -46,6 +47,8 @@ export function PisoScreen() {
               views={<Views view={view} onChange={setView} />}
             />
           )}
+          {/* Keyed by the capital: writing or undoing it reads the return anew. */}
+          <FlatReturn key={flat.capital_cents} assetId={flat.id} />
           <OwnFigures flat={flat} readAgain={readAssets} />
         </>
       ) : (
