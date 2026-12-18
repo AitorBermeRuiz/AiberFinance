@@ -1,14 +1,20 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, openInbox, today } from "./service.ts";
+import { captureNotice, openInbox } from "./service.ts";
 
-// This month's day and the first of the month before, as a notice writes them ("08/12", "01/11").
-const previousMonth = Number(today.slice(3)) === 1 ? 12 : Number(today.slice(3)) - 1;
-const lastMonth = `01/${String(previousMonth).padStart(2, "0")}`;
+// The 1st of the month three months ago and of the month after it, as a notice writes them
+// ("01/09", "01/10"): the Reconciliation spec reads last month and this one, which the lineless
+// purchases of these would spoil.
+const firstOf = (monthsAgo: number) => {
+  const month = new Date(`${new Date().toISOString().slice(0, 7)}-01T12:00:00Z`);
+  month.setUTCMonth(month.getUTCMonth() - monthsAgo);
+  return `01/${month.toISOString().slice(5, 7)}`;
+};
+const twoMonthsRunning = [firstOf(3), firstOf(2)];
 
 /** Two charges of the same merchant and amount in two consecutive months. */
 async function chargedTwoMonthsRunning(request: APIRequestContext, merchant: string, paid: string) {
-  for (const day of [lastMonth, today]) {
+  for (const day of twoMonthsRunning) {
     await captureNotice(
       request,
       `Openbank info: pago con tu tarjeta **0000 el ${day} 09:00 por ${paid} EUR en ${merchant}.`,
