@@ -5,7 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from aiberfinance.asset_month import NoSuchAsset, read_asset_month
+from aiberfinance.asset_month import NoSuchAsset, asset_result_cents
 from aiberfinance.reconciliation import is_squared, read_reconciliation
 from aiberfinance.store import Store
 
@@ -63,9 +63,7 @@ def read_asset_return(store: Store, asset_id: int, today: date) -> AssetReturn:
             percent=None,
             not_squared=[],
         )
-    result = sum(
-        read_asset_month(store, asset_id, m, today).result_cents for m in months
-    )
+    result = sum(asset_result_cents(store, asset_id, m) for m in months)
     return AssetReturn(
         months=months,
         months_missing=0,
