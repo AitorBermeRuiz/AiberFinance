@@ -1,16 +1,9 @@
 """The budget shows what is still to go out apart from what was spent, and the surplus."""
 
-from pathlib import Path
 from typing import Any
 
-import pytest
 from conftest import Capture, add, mark, purchase
 from fastapi.testclient import TestClient
-
-
-@pytest.fixture
-def startup_data(flat_startup_data: Path) -> Path:
-    return flat_startup_data
 
 
 def budget(api: TestClient, month: str = "2026-11") -> dict[str, Any]:

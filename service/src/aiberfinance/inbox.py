@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
 from aiberfinance.bounds import Id, PositiveCents
+from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
 from aiberfinance.movements import (
     Movement,
@@ -315,6 +316,8 @@ def choose_split(
         return Change(change_id=outcome, summary=summary)
     problem, index = outcome
     part = parts[index]
+    if problem == "retired_category":
+        raise CategoryRetired(part.category or "")
     if problem == "no_category":
         direction = "gasto" if chosen.amount_cents < 0 else "ingreso"
         raise InvalidChoice(

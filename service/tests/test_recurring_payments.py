@@ -3,15 +3,8 @@
 import sqlite3
 from pathlib import Path
 
-import pytest
 from conftest import Capture, add, mark, purchase, recurring
 from fastapi.testclient import TestClient
-
-
-@pytest.fixture
-def startup_data(flat_startup_data: Path) -> Path:
-    """These tests' service has the flat's expense category, Piso."""
-    return flat_startup_data
 
 
 def test_an_expense_marked_monthly_arrived_this_month_and_is_expected_the_next(

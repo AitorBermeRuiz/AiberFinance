@@ -204,7 +204,6 @@ def demo_app(
     ai: AI | None = None,
     clock: Clock | None = None,
     owner_name: str = "",
-    startup_data: Path = DEMO_STARTUP_DATA,
 ) -> FastAPI:
     """The service every test drives: the demo's start-up data and a clock that moves
     only when the test moves it."""
@@ -212,7 +211,7 @@ def demo_app(
     return create_app(
         store_path,
         capture_token=CAPTURE_TOKEN,
-        startup_data=startup_data,
+        startup_data=DEMO_STARTUP_DATA,
         now=lambda: moved.now,
         ai=ai,
         owner_name=owner_name,
@@ -220,32 +219,8 @@ def demo_app(
 
 
 @pytest.fixture
-def startup_data() -> Path:
-    """The start-up data the service begins with; a test module overrides it."""
-    return DEMO_STARTUP_DATA
-
-
-@pytest.fixture
-def flat_startup_data(tmp_path: Path) -> Path:
-    """The demo's start-up data plus the flat's expense category, Piso."""
-    startup = tmp_path / "startup.sql"
-    startup.write_text(
-        DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso Ejemplo'));",
-        encoding="utf-8",
-    )
-    return startup
-
-
-@pytest.fixture
-def api(
-    store_path: Path, ai: FakeAI, clock: Clock, startup_data: Path
-) -> Iterator[TestClient]:
-    with TestClient(
-        demo_app(store_path, ai, clock, startup_data=startup_data)
-    ) as client:
+def api(store_path: Path, ai: FakeAI, clock: Clock) -> Iterator[TestClient]:
+    with TestClient(demo_app(store_path, ai, clock)) as client:
         yield client
 
 

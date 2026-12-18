@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
 from aiberfinance.bounds import PositiveCents
+from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements import Movement, euros, on_claim, read_movement
@@ -218,6 +219,8 @@ def save_rule(
     )
     if outcome == "no_rule":  # deleted between the read and the change
         raise NoSuchRule("Esa regla no existe.")
+    if outcome == "retired_category":
+        raise CategoryRetired(category or "")
     if outcome == "no_category":
         kind = "gasto" if fields["kind"] == "expense" else "ingreso"
         raise InvalidRule(f"No hay ninguna categoría de {kind} «{category}».")

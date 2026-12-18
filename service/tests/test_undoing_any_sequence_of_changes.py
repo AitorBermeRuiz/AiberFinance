@@ -61,6 +61,9 @@ RULE_TEXTS = ["SUPERMERCADO", "RESTAURANTE", "supermercado", " "]
 # Rules are numbered from 1 and few are made, so a drawn one often exists.
 rule_id = st.integers(min_value=1, max_value=5)
 rule_amount = st.none() | cents
+# The demo's categories are numbered from 1 to 12 (Piso last); new ones follow.
+category_id = st.integers(min_value=1, max_value=16)
+CATEGORY_NAMES = ["Mascotas", "Regalos", "mascotas", "Ocio"]
 
 
 def written(amount_cents: int) -> str:
@@ -367,6 +370,55 @@ class Changes(RuleBasedStateMachine):
     )
     def change_a_card(self, card: int, changes: dict[str, Any]) -> Request:
         return {"card_id": card}, changes
+
+    @operation(
+        "POST",
+        "/api/categories",
+        name=st.sampled_from(CATEGORY_NAMES),
+        kind=st.sampled_from(["expense", "income"]),
+        cap=st.none() | cents,
+    )
+    def add_a_category(self, name: str, kind: str, cap: int | None) -> Request:
+        return {}, {
+            "name": name,
+            "kind": kind,
+            "description": "Made up.",
+            "cap_cents": cap,
+        }
+
+    @operation(
+        "PATCH",
+        "/api/categories/{category_id}",
+        category=category_id,
+        changes=st.fixed_dictionaries(
+            {},
+            optional={
+                "name": st.sampled_from(CATEGORY_NAMES),
+                "description": st.just("Described."),
+            },
+        ),
+    )
+    def change_a_category(self, category: int, changes: dict[str, Any]) -> Request:
+        return {"category_id": category}, changes
+
+    @operation(
+        "PUT",
+        "/api/categories/{category_id}/cap",
+        category=category_id,
+        amount=cents,
+        month=st.sampled_from(["2026-09", "2026-11", "2026-12"]),
+    )
+    def cap_a_category(self, category: int, amount: int, month: str) -> Request:
+        return {"category_id": category}, {"amount_cents": amount, "from_month": month}
+
+    @operation(
+        "POST",
+        "/api/categories/{category_id}/retire",
+        category=category_id,
+        into=category_id,
+    )
+    def retire_a_category(self, category: int, into: int) -> Request:
+        return {"category_id": category}, {"merge_into": into}
 
     @operation("DELETE", "/api/rules/{rule_id}", rule=rule_id)
     def delete_a_rule(self, rule: int) -> Request:
