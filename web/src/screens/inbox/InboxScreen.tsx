@@ -15,6 +15,7 @@ import { MonthTotals } from "./MonthTotals.tsx";
 import { type Form, MovementRow } from "./MovementRow.tsx";
 import { OneByOneView } from "./OneByOneView.tsx";
 import { RecentChanges } from "./RecentChanges.tsx";
+import { RepeatSuggestionCard } from "./RepeatSuggestionCard.tsx";
 import { SameAsCard } from "./SameAsCard.tsx";
 
 type Inbox = components["schemas"]["Inbox"];
@@ -80,6 +81,21 @@ export function InboxScreen() {
     change(
       true,
       write("POST", `/api/advance-notices/${id}/ignore`, "No se ha podido ignorar el aviso."),
+    );
+  // «Sí» is «Se repite» on the latest charge; «No» is remembered by merchant.
+  const repeats = (movementId: number) =>
+    change(
+      true,
+      write("POST", `/api/movements/${movementId}/recurring`, "No se ha podido añadir el pago.", {
+        frequency: "monthly",
+      }),
+    );
+  const doesNotRepeat = (merchant: string) =>
+    change(
+      true,
+      write("POST", "/api/repeat-suggestions/dismiss", "No se ha podido guardar la respuesta.", {
+        merchant,
+      }),
     );
   const choose = (id: number, category: string, note: string) =>
     change(
@@ -196,7 +212,9 @@ export function InboxScreen() {
             )}
           </div>
           {inbox.state === "read" &&
-            (inbox.data.same_as.length > 0 || inbox.data.advance_notices.length > 0) && (
+            (inbox.data.same_as.length > 0 ||
+              inbox.data.advance_notices.length > 0 ||
+              inbox.data.repeat_suggestions.length > 0) && (
               <ul className="rows" aria-label="Preguntas">
                 {inbox.data.advance_notices.map((question) => (
                   <AdvanceNoticeCard
@@ -211,6 +229,14 @@ export function InboxScreen() {
                       acceptNotice(question.id, { category, frequency })
                     }
                     onIgnore={() => ignoreNotice(question.id)}
+                  />
+                ))}
+                {inbox.data.repeat_suggestions.map((suggestion) => (
+                  <RepeatSuggestionCard
+                    key={`repeat-${suggestion.merchant}-${suggestion.amount_cents}`}
+                    suggestion={suggestion}
+                    onYes={() => repeats(suggestion.movement_id)}
+                    onNo={() => doesNotRepeat(suggestion.merchant)}
                   />
                 ))}
                 {inbox.data.same_as.map((question) => (
