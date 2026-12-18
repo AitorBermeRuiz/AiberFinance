@@ -234,7 +234,9 @@ def _upload(
     )
     reach = date.fromisoformat(covered_before or covers_until) - timedelta(days=5)
     fulfilled_from = [
-        (date.fromisoformat(line["day"]) - timedelta(days=BOUNDARY_DAYS)).isoformat()[:7]
+        (date.fromisoformat(line["day"]) - timedelta(days=BOUNDARY_DAYS)).isoformat()[
+            :7
+        ]
         for line in sorted(lines, key=lambda line: line["day"])[:1]
     ]
     recurring_months = _months_between(

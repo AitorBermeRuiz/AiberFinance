@@ -120,7 +120,10 @@ class AccountsStore(StoreBase):
         *,
         summary: Callable[[dict[str, Any] | None], str],
         changed_at: datetime,
-    ) -> tuple[int, str] | Literal["no_card", "no_account", "digits_taken", "second_card"]:
+    ) -> (
+        tuple[int, str]
+        | Literal["no_card", "no_account", "digits_taken", "second_card"]
+    ):
         """Create a card (None; fields account_id, kind, name, last4, start_date,
         opening_cents) or apply fields (name, start_date, opening_cents) to card_id,
         read inside the transaction, whose digits are written once. Logs the change
