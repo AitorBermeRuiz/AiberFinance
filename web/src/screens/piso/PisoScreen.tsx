@@ -19,8 +19,9 @@ const dayAndMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.sl
  * Month and Year views; the owner's figures go beside them. */
 export function PisoScreen() {
   const [assets] = useRead("/api/assets", "No se ha podido leer el Piso.");
-  // One flat: the first asset. A second one would need a choice here.
-  const flat = assets.state === "read" ? assets.data.assets[0] : undefined;
+  // One flat: the fixed asset, the one a category points to. The owner's other origins (an
+  // account that pays interest) have no expenses to measure and sort before it by name.
+  const flat = assets.state === "read" ? assets.data.assets.find((a) => a.fixed) : undefined;
   const [view, setView] = useState<View>("month");
   // Each view keeps what was chosen in it while the other is shown. Empty: the service's own.
   const [month, setMonth] = useState("");
