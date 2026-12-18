@@ -88,9 +88,8 @@ def _months(year: int, up_to: str) -> list[str]:
 
 def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
     this_month = today.strftime("%Y-%m")
-    years = sorted(
-        {y for y in store.movement_years() if y <= today.year} | {today.year}
-    )
+    with_movements = {y for y in store.movement_years() if y <= today.year}
+    years = sorted(with_movements | {today.year})
     totals = {m: store.month_totals(m) for m in _months(year, this_month)}
     complete = [m for m in totals if m != this_month]
     running = 0
@@ -170,17 +169,17 @@ def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
     return BudgetYear(
         year=year,
         years=years,
-        has_data=year in years,
+        has_data=year in with_movements,
         months=months,
         figures=_figures(
             sum(totals[m][0] for m in complete), sum(totals[m][1] for m in complete)
         )
-        if complete and year in years
+        if complete and year in with_movements
         else None,
         most_spent_month=MostSpentMonth(
             month=most_spent.month, expenses_cents=most_spent.expenses_cents
         )
-        if most_spent and year in years and most_spent.expenses_cents
+        if most_spent and year in with_movements and most_spent.expenses_cents
         else None,
         previous_year=PeriodFigures(
             year=previous,
@@ -188,7 +187,7 @@ def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
                 sum(e for e, _ in previous_totals), sum(i for _, i in previous_totals)
             ).model_dump(),
         )
-        if complete and previous in years
+        if complete and previous in with_movements
         else None,
         categories=categories,
         closed_years=closed,

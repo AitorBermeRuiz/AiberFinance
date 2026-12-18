@@ -199,3 +199,15 @@ def test_a_year_whose_income_is_below_zero_has_no_share_of_it(
 
     assert figures["income_cents"] == -1240
     assert figures["difference_percent"] is None
+
+
+def test_this_year_is_offered_but_has_no_data_until_it_has_a_movement(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    empty = year_view(api)
+    assert empty["years"] == [2026] and empty["has_data"] is False
+    assert empty["figures"] is None
+
+    spend(api, capture, clock, NOW.replace(month=9, day=3), "12,40", "Ocio")
+
+    assert year_view(api)["has_data"] is True
