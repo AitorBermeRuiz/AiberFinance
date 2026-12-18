@@ -10,6 +10,7 @@ import { Descriptions } from "../screens/categories/CategoryName.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { MovementsScreen } from "../screens/movements/MovementsScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
+import { PisoScreen } from "../screens/piso/PisoScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { RecurringScreen } from "../screens/recurring/RecurringScreen.tsx";
 import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
@@ -30,6 +31,11 @@ const screens = {
     show: MovementsScreen,
   },
   budget: { text: "Presupuesto", icon: "M5 19V9 M12 19V4 M19 19v-7", show: BudgetScreen },
+  piso: {
+    text: "Piso",
+    icon: "M3 11l9-8 9 8 M6 9.5V20h12V9.5 M10 20v-5h4v5",
+    show: PisoScreen,
+  },
   categories: {
     text: "Categorías",
     icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",

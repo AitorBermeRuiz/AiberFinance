@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from aiberfinance.store import Store
-from aiberfinance.store.assets import RENTAS
+from aiberfinance.store.base import RENTAS
 
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)

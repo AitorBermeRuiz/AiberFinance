@@ -3,8 +3,7 @@
 import sqlite3
 from typing import Any
 
-from aiberfinance.store.assets import RENTAS
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 from aiberfinance.store.movements import REFUNDED
 
 

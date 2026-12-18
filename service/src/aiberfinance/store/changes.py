@@ -6,8 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
-from aiberfinance.store.assets import RENTAS
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 
 type Claims = Callable[
     [sqlite3.Connection, list[int], datetime, dict[str, list[dict[str, Any]]]], None

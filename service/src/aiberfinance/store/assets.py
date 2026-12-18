@@ -4,11 +4,9 @@ import sqlite3
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-
-# The income category whose every income carries an asset (glossary: Rentas). Owner's
-# start-up data names it, not the schema, so it is kept fixed in code (no rename, no
-# retiring). shortcut: Rentas is found by name, until a category flag in the schema.
-RENTAS = "Rentas"
+from aiberfinance.store.movement_reading import DISPLAY_NAME
+from aiberfinance.store.movements import REFUNDED
+from aiberfinance.store.recurring import CHARGE_OF
 
 
 class AssetsStore(StoreBase):
@@ -38,3 +36,83 @@ class AssetsStore(StoreBase):
                 return "name_taken"
             assert cursor.lastrowid is not None
             return cursor.lastrowid
+
+    def asset_name(self, asset_id: int) -> str | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT name FROM asset WHERE id = ?", (asset_id,)
+            ).fetchone()
+            return row[0] if row else None
+
+    def asset_income(self, asset_id: int, month: str) -> list[dict[str, Any]]:
+        """The asset's income splits dated in this month ('YYYY-MM'), pending or
+        confirmed: date, category and cents, oldest first. Categories counting in
+        nothing are left out, as in the month's totals."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                """
+                SELECT m.date, c.name AS category, s.amount_cents AS cents
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'income' AND s.asset_id = :asset
+                   AND substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
+                 ORDER BY m.date, m.id, s.id
+                """,
+                {"asset": asset_id, "month": month},
+            )
+            return [dict(row) for row in rows]
+
+    def asset_expenses(self, asset_id: int, month: str) -> list[dict[str, Any]]:
+        """What the asset's categories spent in this month ('YYYY-MM'), one row per
+        expense split, oldest first: date, the owner's name for it, its cost net of
+        refunds (cents), its cost before them (cost_cents), what was paid back
+        (refunded_cents), and whether a yearly payment's rule classifies it.
+        """
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                f"""
+                SELECT m.date,
+                       coalesce({DISPLAY_NAME}, m.merchant, m.contact, m.memo, '')
+                         AS name,
+                       s.amount_cents - {REFUNDED} AS cents,
+                       s.amount_cents AS cost_cents, {REFUNDED} AS refunded_cents,
+                       EXISTS (SELECT 1 FROM rule r
+                                WHERE r.frequency = 'yearly' AND {CHARGE_OF}) AS yearly
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND c.asset_id = :asset
+                   AND substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
+                 ORDER BY m.date, m.id, s.id
+                """,
+                {"asset": asset_id, "month": month},
+            )
+            return [dict(row) for row in rows]
+
+    def asset_category_names(self, asset_id: int) -> set[str]:
+        """The categories that point to this asset: what it pays."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT name FROM category WHERE asset_id = ?", (asset_id,)
+            )
+            return {name for (name,) in rows}
+
+    def first_income_month(self, asset_id: int) -> str | None:
+        """The month ('YYYY-MM') of the asset's first income, pending or confirmed, in
+        the categories asset_income reads; None when it has none."""
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT min(substr(m.date, 1, 7))
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'income' AND s.asset_id = ? AND c.counts_in_totals = 1
+                """,
+                (asset_id,),
+            ).fetchone()
+            first: str | None = row[0]
+            return first

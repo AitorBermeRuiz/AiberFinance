@@ -3,6 +3,7 @@
 from aiberfinance.accounts import CannotSave, InvalidCard, NoSuchAccount, NoSuchCard
 from aiberfinance.advance_notices import NoAdvanceNoticeQuestion, NoSuchAdvanceNotice
 from aiberfinance.approving_a_format import CannotApprove, NoSuchPreview
+from aiberfinance.asset_month import NoSuchAsset
 from aiberfinance.assets import CannotAddAsset
 from aiberfinance.categories import (
     CannotChangeCategory,
@@ -22,6 +23,7 @@ from aiberfinance.statements import NotJoined
 # Each area's refusals, by the status that answers them; the sentence is the refusal's own.
 REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
+    NoSuchAsset: 404,
     NoSuchAdvanceNotice: 404,
     NoAdvanceNoticeQuestion: 409,
     NoRepeatSuggestion: 409,

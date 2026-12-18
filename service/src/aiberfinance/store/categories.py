@@ -5,8 +5,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any, Literal
 
-from aiberfinance.store.assets import RENTAS
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 from aiberfinance.store.changes import _log_change
 
 # Compared in any case, retired ones too: the name column is unique across them.

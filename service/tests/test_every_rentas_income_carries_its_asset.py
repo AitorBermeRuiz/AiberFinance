@@ -328,3 +328,32 @@ def test_an_income_category_counting_in_nothing_is_kept_out_of_the_figures(
     assert entered.status_code == 200, entered.text
     assert flat_apart.month(api) == before
     assert balance(api, "Efectivo") == cash_before + 31000
+
+
+def test_the_deposit_the_owner_keeps_is_collected_on_the_flats_month(
+    api: TestClient, capture: Capture
+) -> None:
+    add_rule(api, TENANT, "Rentas", **RENT)
+    bizum(capture, "650,00")  # the rent
+    before = collected(api)
+
+    api.post(
+        "/api/movements",
+        json={
+            "account": "Efectivo",
+            "amount_cents": 31000,
+            "date": "2026-11-12",
+            "category": "Rentas",
+            "asset": FLAT,
+            "memo": "Fianza que me quedo",
+        },
+    )
+
+    assert collected(api) == before + 31000
+
+
+def collected(api: TestClient) -> int:
+    flat_id = api.get("/api/assets").json()["assets"][0]["id"]
+    month = api.get(f"/api/assets/{flat_id}/month", params={"month": "2026-11"})
+    cents: int = month.json()["collected_cents"]
+    return cents

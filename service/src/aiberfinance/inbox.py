@@ -26,7 +26,7 @@ from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
-from aiberfinance.store.assets import RENTAS
+from aiberfinance.store.base import RENTAS
 from aiberfinance.trimming import trimmed
 
 

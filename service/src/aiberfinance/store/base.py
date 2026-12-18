@@ -13,6 +13,12 @@ SCHEMA_VERSION = 3
 SCHEMA_SHA256 = "b2cb51782891f6fa977ea93c645339a4492b140ed41a5c72b61a1e3b3a0b51f7"
 
 
+# The income category whose every income carries an asset (glossary: Rentas). Owner's
+# start-up data names it, not the schema, so it is kept fixed in code (no rename, no
+# retiring). shortcut: Rentas is found by name, until a category flag in the schema.
+RENTAS = "Rentas"
+
+
 class StoreBase:
     def __init__(self, path: Path) -> None:
         self._path = path
