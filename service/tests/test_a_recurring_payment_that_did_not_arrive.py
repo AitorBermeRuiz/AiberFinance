@@ -5,9 +5,15 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx2
-from conftest import card_purchase_line, openbank_account_file, upload
+from conftest import (
+    add,
+    card_purchase_line,
+    openbank_account_file,
+    purchase,
+    recurring,
+    upload,
+)
 from fastapi.testclient import TestClient
-from test_recurring_payments import add, purchase, recurring
 
 Capture = Callable[..., httpx2.Response]
 
