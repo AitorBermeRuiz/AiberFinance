@@ -33,15 +33,15 @@ def _previous_months(today: date) -> list[str]:
 
 
 def _data_starts(store: Store, asset_id: int) -> str:
-    """The first day ('YYYY-MM-DD') the flat's data covers whole: the earliest bank
-    account's start date, or the first day of the month of a movement of the flat
-    loaded from before it. After every day when no account starts: nothing is covered."""
-    starts = [a["start_date"] for a in store.bank_accounts()]
-    if not starts:
-        return "9999-12-31"
-    start = min(str(s) for s in starts)
-    loaded = store.first_asset_month(asset_id)
-    return f"{loaded}-01" if loaded is not None and f"{loaded}-01" < start else start
+    """The first day ('YYYY-MM-DD') the flat's data covers whole: the latest start date
+    among the bank accounts that hold its movements (all of them while it has none).
+    After every day when no account starts: nothing is covered."""
+    # shortcut: no historical load yet, until milestone 6's history load sets its first month.
+    holding = store.asset_account_ids(asset_id)
+    accounts = [a for a in store.bank_accounts() if a["id"] in holding] or (
+        store.bank_accounts()
+    )
+    return max((str(a["start_date"]) for a in accounts), default="9999-12-31")
 
 
 def read_asset_return(store: Store, asset_id: int, today: date) -> AssetReturn:

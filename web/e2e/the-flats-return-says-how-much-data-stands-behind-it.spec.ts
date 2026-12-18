@@ -14,7 +14,7 @@ test("the return card reads a percentage or points to the capital to write", asy
 
   const card = page.getByRole("region", { name: "Rendimiento" });
   await expect(card.locator(".total")).toHaveText(
-    /^(\d+,\d{2} %|Apunta lo puesto para ver el rendimiento)$/,
+    /^(-?\d+,\d{2} %|Apunta lo puesto para ver el rendimiento)$/,
   );
   await expect(card).not.toContainText("Faltan");
   await page.screenshot({ path: screenshot(testInfo, "piso-return"), fullPage: true });

@@ -207,12 +207,12 @@ class AssetsStore(StoreBase):
             )
             return [year for (year,) in rows]
 
-    def first_asset_month(self, asset_id: int) -> str | None:
-        """The month ('YYYY-MM') of the asset's first movement, income or expense."""
+    def asset_account_ids(self, asset_id: int) -> set[int]:
+        """The accounts that hold any movement of the asset, income or expense."""
         with self._connect() as connection:
-            row = connection.execute(
+            rows = connection.execute(
                 """
-                SELECT min(substr(m.date, 1, 7))
+                SELECT DISTINCT m.account_id
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
@@ -221,9 +221,8 @@ class AssetsStore(StoreBase):
                     OR (s.kind = 'expense' AND c.asset_id = :asset))
                 """,
                 {"asset": asset_id},
-            ).fetchone()
-            first: str | None = row[0]
-            return first
+            )
+            return {account for (account,) in rows}
 
     def first_income_month(self, asset_id: int) -> str | None:
         """The month ('YYYY-MM') of the asset's first income, pending or confirmed, in

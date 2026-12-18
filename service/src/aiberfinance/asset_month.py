@@ -100,7 +100,7 @@ def read_asset_month(
         if p.status == "expected"
     ]
     expected_cents = sum(e.cents for e in expected)
-    result = collected_cents - paid_cents
+    result = asset_result_cents(store, asset_id, month)
     return AssetMonth(
         asset=name,
         month=month,

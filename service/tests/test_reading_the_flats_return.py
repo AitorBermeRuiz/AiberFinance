@@ -1,6 +1,6 @@
 """The Piso screen's return: twelve complete months of result over the capital. A month
-counts once it has ended and begins on or after the day the data starts (the earliest bank
-account's start date, or the first day of an earlier loaded movement's month)."""
+counts once it has ended and begins on or after the day the data starts (the latest start
+date among the bank accounts that hold the flat's movements)."""
 
 from datetime import datetime
 from typing import Any
@@ -104,15 +104,46 @@ def test_the_first_month_counts_when_the_data_starts_on_its_first_day(
     assert read_on(api, clock, 2027, 10)["months_missing"] == 1
 
 
-def test_a_movement_loaded_from_before_the_accounts_start_moves_the_data_start_back(
+def test_a_flat_movement_from_before_the_accounts_start_does_not_make_those_months_complete(
     api: TestClient, capture: Capture, clock: Clock
 ) -> None:
-    collect(api, capture, clock, months_from(2026, 9, 12))  # from before 2026-11-01
+    collect(api, capture, clock, months_from(2026, 9, 12))  # two before 2026-11-01
     write_capital(api, CAPITAL)
 
-    answer = read_on(api, clock, 2027, 9)
+    answer = read_on(api, clock, 2027, 9)  # the twelve are 2026-09 to 2027-08
 
-    assert answer["months"][0] == "2026-09" and answer["months_missing"] == 0
+    assert answer["months_missing"] == 2 and answer["percent"] is None
+
+
+def test_a_later_account_that_holds_flat_movements_moves_the_data_start_to_its_own(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    collect(api, capture, clock, months_from(2026, 12, 12))
+    api.post(
+        "/api/accounts",
+        json={"name": "Ahorro", "kind": "bank", "start_date": "2027-03-01"},
+    )
+    clock.now = clock.now.replace(year=2027, month=3, day=6)
+    moved = bizum(capture, "10,00")
+    api.put(f"/api/movements/{moved}/account", json={"account": "Ahorro"})
+    write_capital(api, CAPITAL)
+
+    answer = read_on(api, clock, 2027, 12)
+
+    assert answer["months_missing"] == 3  # 2026-12 to 2027-02 are before it
+
+
+def test_a_later_account_without_flat_movements_is_ignored(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    collect(api, capture, clock, months_from(2026, 12, 12))
+    api.post(
+        "/api/accounts",
+        json={"name": "Ahorro", "kind": "bank", "start_date": "2027-03-01"},
+    )
+    write_capital(api, CAPITAL)
+
+    assert read_on(api, clock, 2027, 12)["months_missing"] == 0
 
 
 def test_without_capital_there_is_no_percentage_but_the_result_stays(
