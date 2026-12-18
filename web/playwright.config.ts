@@ -22,6 +22,10 @@ export default defineConfig({
   testDir: "e2e",
   // Always, not only in CI: a stray test.only would let a local `make check` pass on one test.
   forbidOnly: true,
+  // One worker: every spec reads and changes the one demo store (Inbox counts, "the first card",
+  // the Budget), so two specs at once saw each other's movements. Serial order is fixed, so a
+  // run is the same every time.
+  workers: 1,
   // The owner's zone, as the service's clock: a runner in UTC would date entries in another month.
   use: { baseURL: web, timezoneId: "Europe/Madrid" },
   projects: sizes,
