@@ -242,9 +242,10 @@ _English_: `month expenses`
 Suma de los ingresos con fecha en el mes, sin el alquiler, más el resultado del piso de ese mes, que resta si es negativo. Sin reembolsos ni traspasos.
 _English_: `month income`
 
-**Ahorro del mes**:
-Ingresos del mes menos gastos del mes. Lleva dentro el resultado del piso. Un traspaso a Inversiones no lo cambia.
-_English_: `month savings`
+**Diferencia del mes**:
+Ingresos del mes menos gastos del mes, en tres líneas: la personal (los ingresos sin el resultado del piso, menos los gastos), la del piso (su resultado) y el total. No es saldo ni ahorro: lo que aún ha de salir va aparte y no la cambia. Un traspaso a Inversiones no la cambia.
+_English_: `month difference`
+_Avoid_: ahorro del mes
 
 ### Categorías y presupuesto
 
@@ -278,7 +279,7 @@ _Avoid_: arrastre, saldo de la categoría
 **Sobrante**:
 El presupuesto menos los gastos del mes y menos los esperados de ese mes que no son del piso, cuando es mayor que cero. Lo que una categoría pasa de su tope se compensa con lo que otra no gasta.
 _English_: `surplus`
-_Avoid_: ahorro del mes (eso es ingresos menos gastos), remanente
+_Avoid_: ahorro del mes, diferencia del mes (eso es ingresos menos gastos), remanente
 
 **Gastado**:
 Lo que una categoría de gasto lleva en un mes: sus gastos con fecha en ese mes menos sus reembolsos. Los pendientes cuentan con la categoría propuesta. Ni los traspasos ni los ingresos lo cambian.

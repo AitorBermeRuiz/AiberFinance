@@ -219,9 +219,18 @@ def _upload(
         }
     )
     spent_before = _spent(store, months)
-    # Recurring payments read from the first month of a line to the download day's.
+    # Recurring payments read over the months this upload can change: from the first line's,
+    # and from the month of the day five days before the coverage so far (a payment due
+    # after that day is newly past its five days), to the download day's.
+    covered_before = next(
+        (a["uploaded_until"] for a in store.bank_accounts() if a["id"] == account_id),
+        None,
+    )
+    reach = date.fromisoformat(covered_before or covers_until) - timedelta(days=5)
     recurring_months = _months_between(
-        months[0] if lines else covers_until[:7], covers_until[:7]
+        min([reach.isoformat()[:7], *months[:1]]),
+        # A charge up to a week past the download day may fulfil the next month's payment.
+        _next_month(covers_until[:7]),
     )
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     suggested_before = repeat_suggestions(store)
@@ -251,6 +260,11 @@ def _upload(
         recurring_changed=changed,
         repeat_suggestions=brought_since(store, suggested_before),
     )
+
+
+def _next_month(month: str) -> str:
+    year, number = int(month[:4]), int(month[5:])
+    return f"{year + (number == 12):04}-{number % 12 + 1:02}"
 
 
 def _months_between(first: str, last: str) -> list[str]:

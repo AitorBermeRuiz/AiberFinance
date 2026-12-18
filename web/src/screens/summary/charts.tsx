@@ -1,5 +1,6 @@
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
+import { CategoryName } from "../categories/CategoryName.tsx";
 
 type Summary = components["schemas"]["Summary"];
 
@@ -232,5 +233,77 @@ export function YearBars({ summary }: { summary: Summary }) {
         />
       </div>
     </>
+  );
+}
+
+export const percent = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+/** The chart colours in order, tokens of tokens.css; the last one adds up the rest. */
+export const SERIES = [
+  "var(--accent)",
+  "var(--transport)",
+  "var(--leisure)",
+  "var(--health)",
+  "var(--ink)",
+] as const;
+
+/** A ring of positive amounts with its legend: each slice's name, share and figure. */
+export function Ring({
+  slices,
+  total,
+  ringLabel,
+  centre,
+  legendLabel,
+}: {
+  slices: { name: string; cents: number; colour: string }[];
+  total: number;
+  ringLabel: string;
+  centre: string;
+  legendLabel: string;
+}) {
+  let before = 0;
+  return (
+    <div className="donut-layout">
+      <div className="donut">
+        <svg viewBox="0 0 280 280" role="img" aria-label={ringLabel}>
+          {slices.map((slice) => {
+            const share = (slice.cents * 100) / total;
+            const offset = -before;
+            before += share;
+            return (
+              <circle
+                key={slice.name}
+                cx={140}
+                cy={140}
+                r={105}
+                pathLength={100}
+                stroke={slice.colour}
+                strokeDasharray={`${share} ${100 - share}`}
+                strokeDashoffset={offset}
+                transform="rotate(-90 140 140)"
+              />
+            );
+          })}
+        </svg>
+        <p className="donut-center">
+          <span>{centre}</span>
+          <strong>{formatCents(total)}</strong>
+        </p>
+      </div>
+      <ul className="legend" aria-label={legendLabel}>
+        {slices.map((slice) => (
+          <li key={slice.name}>
+            <span className="swatch" style={{ background: slice.colour }} />
+            <span>
+              <CategoryName name={slice.name} />
+              <small>{percent.format(slice.cents / total)}</small>
+            </span>
+            <strong>{formatCents(slice.cents)}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

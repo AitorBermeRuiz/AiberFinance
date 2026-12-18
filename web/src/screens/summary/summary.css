@@ -365,3 +365,29 @@
     overflow-x: auto;
   }
 }
+
+/* The difference in three lines, and what is still to go out beside it. */
+.difference {
+  margin-bottom: 24px;
+}
+
+.to-go-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.to-go-out small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
