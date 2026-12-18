@@ -29,6 +29,13 @@ from aiberfinance.accounts import (
     change_card,
     read_accounts,
 )
+from aiberfinance.advance_notices import (
+    AdvanceNoticeAnswer,
+    NoAdvanceNoticeQuestion,
+    NoSuchAdvanceNotice,
+    accept_advance_notice,
+    ignore_advance_notice,
+)
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.approving_a_format import (
@@ -107,10 +114,12 @@ from aiberfinance.recurring import (
     NewRecurring,
     Recurring,
     RecurringPatch,
+    Stop,
     add_recurring,
     change_recurring,
     mark_recurring,
     read_recurring,
+    stop_recurring,
 )
 from aiberfinance.rules import (
     InvalidRule,
@@ -163,6 +172,8 @@ NO_TOKEN = "Falta el token de captura o no es el correcto."
 # Each area's refusals, by the status that answers them; the sentence is the refusal's own.
 REFUSALS: dict[type[Exception], int] = {
     NoSuchMovement: 404,
+    NoSuchAdvanceNotice: 404,
+    NoAdvanceNoticeQuestion: 409,
     NoSuchChange: 404,
     NoSuchCategory: 404,
     NoSuchRule: 404,
@@ -337,6 +348,15 @@ def create_app(
         """movement_id is the notice's."""
         return same_as(store, movement_id, answer, now())
 
+    @app.post("/api/advance-notices/{notice_id}/accept")
+    def accept_notice(notice_id: Id, answer: AdvanceNoticeAnswer) -> RuleChange:
+        """It repeats: add the recurring payment the notice announces."""
+        return accept_advance_notice(store, notice_id, answer, now(), ai)
+
+    @app.post("/api/advance-notices/{notice_id}/ignore")
+    def ignore_notice(notice_id: Id) -> Change:
+        return ignore_advance_notice(store, notice_id, now())
+
     @app.post("/api/movements/{movement_id}/not-same")
     def keep_both(movement_id: Id, answer: SameAsAnswer) -> Change:
         """movement_id is the notice's."""
@@ -412,6 +432,11 @@ def create_app(
     @app.patch("/api/recurring/{rule_id}")
     def edit_recurring_payment(rule_id: Id, patch: RecurringPatch) -> RuleChange:
         return change_recurring(store, rule_id, patch, now(), ai)
+
+    @app.post("/api/recurring/{rule_id}/stop")
+    def stop_recurring_payment(rule_id: Id, stop: Stop) -> Change:
+        """«Ya no lo pago»: not expected from stop.month on."""
+        return stop_recurring(store, rule_id, stop, now())
 
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:

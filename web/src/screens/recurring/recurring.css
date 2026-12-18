@@ -3,6 +3,11 @@
   padding: 18px 0;
 }
 
+.recurring .missed-chip {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .totals {
   display: flex;
   gap: 24px;

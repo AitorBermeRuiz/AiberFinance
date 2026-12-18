@@ -25,6 +25,7 @@ UNDOABLE_TABLES = frozenset(
         "cap",
         "account",
         "card",
+        "advance_notice",
     }
 )
 # The actions that touch categories: undoing one can meet rows added since.

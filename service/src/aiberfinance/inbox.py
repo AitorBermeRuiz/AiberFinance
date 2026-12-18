@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_questions
 from aiberfinance.ai import AI
 from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.categories import CategoryRetired
@@ -46,6 +47,7 @@ class Inbox(BaseModel):
     count: int  # things to do: the pending movements and the cards that are not one
     movements: list[Movement]  # every pending movement, oldest first
     same_as: list[SameAsQuestion]  # its two movements are not in movements
+    advance_notices: list[AdvanceNoticeQuestion]  # announced charges: no movement
     # The view by expense: the pending movements again, grouped. A payment split among
     # several expenses waits under each; the others are what no expense holds.
     by_expense: list[ExpenseGroup]
@@ -204,6 +206,7 @@ def propose_split(
 
 def read_inbox(store: Store, month: str) -> Inbox:
     same_as = same_as_questions(store)
+    advance_notices = advance_notice_questions(store)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
         Movement.from_store(m)
@@ -223,9 +226,10 @@ def read_inbox(store: Store, month: str) -> Inbox:
             others.append(movement)
     expenses_cents, income_cents = store.month_totals(month)
     return Inbox(
-        count=len(movements) + len(same_as),
+        count=len(movements) + len(same_as) + len(advance_notices),
         movements=movements,
         same_as=same_as,
+        advance_notices=advance_notices,
         by_expense=[
             ExpenseGroup(expense=e, payments=payments[e.id])
             for e in sorted(expenses.values(), key=lambda e: (e.date, e.time or ""))
