@@ -12,7 +12,7 @@ test("the app opens on the summary, which shows the month, its categories, its d
 
   const screens = page.getByRole("navigation", { name: "Pantallas" });
   await expect(screens.getByRole("button").first()).toHaveAccessibleName("Resumen");
-  await expect(screens.getByRole("button", { name: "Resumen" })).toHaveAttribute(
+  await expect(screens.getByRole("button", { name: "Resumen", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

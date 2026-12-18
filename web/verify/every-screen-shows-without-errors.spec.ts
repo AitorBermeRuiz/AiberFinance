@@ -7,6 +7,7 @@ import { screenshot } from "../e2e/screenshot.ts";
 // flows from. Each button is named like its screen's heading.
 const screens = [
   "Resumen",
+  "Resumen anual",
   "Bandeja",
   "Movimientos",
   "Presupuesto",

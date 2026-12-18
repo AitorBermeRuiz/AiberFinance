@@ -1,0 +1,27 @@
+/* The annual Summary: the category table has a column per month, so it scrolls sideways. */
+.annual-categories .category-months {
+  min-width: 760px;
+}
+
+.category-months tfoot th,
+.category-months tfoot td {
+  font-weight: 600;
+  border-top: 1px solid var(--muted);
+}
+
+.category-months th[scope="row"] {
+  font-weight: inherit;
+}
+
+.category-months td .muted {
+  font-size: 0.85em;
+}
+
+.cap-changes {
+  margin-top: 12px;
+}
+
+.cap-changes ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}

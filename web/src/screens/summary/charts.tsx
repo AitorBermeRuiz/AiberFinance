@@ -167,9 +167,26 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
   );
 }
 
-/** Income and expenses of each month of the year, side by side. */
-export function YearBars({ summary }: { summary: Summary }) {
-  const figures = summary.year.flatMap((m) => [m.income_cents, m.expenses_cents]);
+/** One pair of bars: what came in and what went out, under a label. */
+export type Pair = { label: string; income_cents: number; expenses_cents: number };
+
+/** Income and expenses of each month or year, side by side, with their figures as a table. */
+export function PairBars({
+  pairs,
+  ariaLabel,
+  caption,
+  firstColumn,
+  period,
+  note,
+}: {
+  pairs: Pair[];
+  ariaLabel: string;
+  caption: string;
+  firstColumn: string;
+  period: "mes" | "año";
+  note?: string;
+}) {
+  const figures = pairs.flatMap((m) => [m.income_cents, m.expenses_cents]);
   // Income is below zero in a month whose flat lost more than the rest brought in (ADR 0006):
   // its bar goes down from zero, with as many grid steps under zero as it needs.
   const lowest = Math.min(0, ...figures);
@@ -182,17 +199,17 @@ export function YearBars({ summary }: { summary: Summary }) {
     y: cents > 0 ? zero - cents * unit : zero,
     height: Math.abs(cents) * unit,
   });
-  const slot = (right - left) / 12;
+  const slot = (right - left) / Math.max(pairs.length, 12);
   return (
     <>
       <p className="chart-key">
         <span>
           <i className="income-key" />
-          Ingresos del mes
+          Ingresos del {period}
         </span>
         <span>
           <i className="expense-key" />
-          Gastos del mes
+          Gastos del {period}
         </span>
       </p>
       <div className="chart-scroll">
@@ -200,17 +217,17 @@ export function YearBars({ summary }: { summary: Summary }) {
           className="barchart"
           viewBox="0 0 850 250"
           role="img"
-          aria-label={`Ingresos y gastos de cada mes de ${summary.month.slice(0, 4)}. Las cifras están en la tabla.`}
+          aria-label={`${ariaLabel}. Las cifras están en la tabla.`}
         >
           <Grid step={step} below={below} left={left} right={right} bottom={bottom} top={top} />
-          {summary.year.map((m, i) => {
+          {pairs.map((m, i) => {
             const x = left + i * slot + 17;
             return (
-              <g key={m.month}>
+              <g key={m.label}>
                 <rect className="income" x={x} {...bar(m.income_cents)} width={13} rx={3} />
                 <rect className="expense" x={x + 17} {...bar(m.expenses_cents)} width={13} rx={3} />
                 <text x={x + 15} y={235} textAnchor="middle">
-                  {monthLabel(m)}
+                  {m.label}
                 </text>
               </g>
             );
@@ -218,14 +235,12 @@ export function YearBars({ summary }: { summary: Summary }) {
         </svg>
       </div>
       <div className="chart-foot">
-        {summary.year.some((m) => m.partial) && (
-          <span>* Mes en curso: no se compara como un mes cerrado.</span>
-        )}
+        {note && <span>{note}</span>}
         <Figures
-          caption={summary.month.slice(0, 4)}
-          head={["Mes", "Ingresos", "Gastos", "Diferencia"]}
-          rows={summary.year.map((m) => [
-            monthLabel(m),
+          caption={caption}
+          head={[firstColumn, "Ingresos", "Gastos", "Diferencia"]}
+          rows={pairs.map((m) => [
+            m.label,
             formatCents(m.income_cents),
             formatCents(m.expenses_cents),
             formatCents(m.income_cents - m.expenses_cents),
@@ -233,6 +248,24 @@ export function YearBars({ summary }: { summary: Summary }) {
         />
       </div>
     </>
+  );
+}
+
+/** Income and expenses of each month of the Summary's year. */
+export function YearBars({ summary }: { summary: Summary }) {
+  return (
+    <PairBars
+      pairs={summary.year.map((m) => ({ ...m, label: monthLabel(m) }))}
+      ariaLabel={`Ingresos y gastos de cada mes de ${summary.month.slice(0, 4)}`}
+      caption={summary.month.slice(0, 4)}
+      firstColumn="Mes"
+      period="mes"
+      note={
+        summary.year.some((m) => m.partial)
+          ? "* Mes en curso: no se compara como un mes cerrado."
+          : undefined
+      }
+    />
   );
 }
 

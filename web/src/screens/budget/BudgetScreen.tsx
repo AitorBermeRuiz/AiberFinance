@@ -18,7 +18,7 @@ const stateWords: Record<BarState, string> = {
 
 /** The Month view: the owner's monthly check. Each personal expense category against its cap,
  * what is still to review, and, opened, its description and its year to date. */
-export function BudgetScreen() {
+export function BudgetScreen({ onOpenYear }: { onOpenYear: () => void }) {
   // Empty: the service says which month is this one, on its own clock.
   const [chosen, setChosen] = useState("");
   const [budget] = useRead(
@@ -42,6 +42,9 @@ export function BudgetScreen() {
             onChange={(event) => setChosen(event.currentTarget.value)}
           />
         </label>
+        <button type="button" onClick={onOpenYear}>
+          Ver el año
+        </button>
       </div>
       {budget.state === "read" && <PersonalBlock budget={budget.data} />}
       <div className="splitview">
