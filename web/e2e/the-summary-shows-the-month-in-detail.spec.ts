@@ -68,6 +68,7 @@ test("a month with nothing spent yet says so, and a month whose flat lost money 
         expected_cents: 0,
         difference: { personal_cents: 0, flat_cents: 0, total_cents: 0 },
         income_by_category: [],
+        asset_results: [],
         pending_expenses: 0,
         squared: false,
         statements_until: null,
