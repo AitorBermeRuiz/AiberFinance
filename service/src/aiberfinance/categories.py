@@ -9,6 +9,7 @@ from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros
 from aiberfinance.store import Store
+from aiberfinance.store.base import RENTAS
 
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -159,6 +160,10 @@ def retire_category(
         raise CannotChangeCategory(
             "Solo se fusiona con otra categoría del mismo tipo: gasto con gasto "
             "e ingreso con ingreso."
+        )
+    if target["name"] == RENTAS:
+        raise CannotChangeCategory(
+            f"Nada se fusiona con «{RENTAS}»: cada ingreso suyo dice de qué origen viene."
         )
     summary = (
         f"Retirada la categoría «{category['name']}»: sus movimientos y reglas "

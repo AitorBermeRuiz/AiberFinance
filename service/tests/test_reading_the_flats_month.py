@@ -3,7 +3,7 @@
 from typing import Any
 
 import test_measuring_the_flat_apart_from_the_month as flat_apart
-from conftest import Clock, add
+from conftest import BIZUM_RECEIVED, Clock, add
 from fastapi.testclient import TestClient
 from test_managing_expense_rules import add_rule
 from test_measuring_the_flat_apart_from_the_month import in_category
@@ -145,6 +145,21 @@ def test_the_rent_is_not_collected_from_the_tenth_when_none_is_dated_in_the_mont
     clock.now = clock.now.replace(day=10)
     assert flat_month(api)["rent_not_collected"] is True
     assert summary(api, "2026-11")["rent_not_collected"] is True
+
+
+def test_an_income_of_another_asset_does_not_raise_the_rent_notice(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    api.post("/api/assets", json={"name": "Cuenta remunerada Ejemplo"})
+    clock.now = clock.now.replace(month=10)
+    income = capture(BIZUM_RECEIVED).json()["movement_id"]
+    api.put(
+        f"/api/movements/{income}/splits",
+        json={"category": "Rentas", "asset": "Cuenta remunerada Ejemplo"},
+    )
+    clock.now = clock.now.replace(month=11, day=10)
+
+    assert summary(api, "2026-11")["rent_not_collected"] is False
 
 
 def test_a_month_before_the_first_rent_has_no_notice(
