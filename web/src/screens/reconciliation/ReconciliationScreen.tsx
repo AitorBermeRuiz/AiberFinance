@@ -16,8 +16,8 @@ type Sent = Promise<Written<Change> | null>;
  * join was wrong, the choices for a movement still without a line five days after the
  * statement reached it, each credit card's checks, the balance equation of each account with
  * such cards, and the month to look at (the service starts at last month). */
-export function ReconciliationScreen() {
-  const [chosen, setChosen] = useState("");
+export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: string }) {
+  const [chosen, setChosen] = useState(initialMonth);
   const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
   // Bumped after a change, to read the month again.
   const [changes, setChanges] = useState(0);
