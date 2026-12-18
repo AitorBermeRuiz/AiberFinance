@@ -6,6 +6,7 @@ import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 type ImportedFile = components["schemas"]["ImportedFile"];
+type RecurringChange = components["schemas"]["RecurringChange"];
 
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
  * order, and reads what became of each; below, the files uploaded so far. */
@@ -79,6 +80,7 @@ export function UploadStatementScreen() {
                       <span className="wide">{file.warning}</span>
                     )}
                     {file.outcome === "imported" && <BudgetChanges file={file} />}
+                    {file.outcome === "imported" && <RecurringChanges file={file} />}
                   </li>
                 ),
               )}
@@ -123,6 +125,34 @@ function BudgetChanges({ file }: { file: ImportedFile }) {
           {changed.over_cap_cents !== null && (
             <span className="wide">Pasa su tope en {formatCents(changed.over_cap_cents)}</span>
           )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The recurring payments the upload declared «No llegó», and those whose charge arrived with
+ * another amount. */
+function RecurringChanges({ file }: { file: ImportedFile }) {
+  const month = (change: RecurringChange) => change.month.split("-").reverse().join("/");
+  if (file.recurring_missed.length + file.recurring_changed.length === 0) return null;
+  return (
+    <ul className="rows wide" aria-label={`Pagos recurrentes tras ${file.file_name}`}>
+      {file.recurring_missed.map((change) => (
+        <li key={`missed${change.month}${change.display_name}`}>
+          <span className="merchant">{change.display_name}</span>
+          <span className="amount">{formatCents(change.amount_cents)}</span>
+          <span className="wide">No llegó en {month(change)}</span>
+        </li>
+      ))}
+      {file.recurring_changed.map((change) => (
+        <li key={`changed${change.month}${change.display_name}`}>
+          <span className="merchant">{change.display_name}</span>
+          <span className="amount">{formatCents(change.amount_cents)}</span>
+          <span className="wide">
+            Llegó con otro importe en {month(change)} · antes{" "}
+            {formatCents(change.previous_amount_cents ?? 0)}
+          </span>
         </li>
       ))}
     </ul>

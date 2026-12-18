@@ -149,7 +149,9 @@ def read_recurring(store: Store, month: str) -> Recurring:
     rows = store.recurring_payments()
     announced = _announcements(store, rows)
     covered = {
-        a["name"]: a["uploaded_until"] for a in store.bank_accounts() if a["uploaded_until"]
+        a["name"]: a["uploaded_until"]
+        for a in store.bank_accounts()
+        if a["uploaded_until"]
     }
     payments = [
         _payment(
@@ -436,7 +438,11 @@ def _payment(
         status = "arrived" if arrived else "expected"
         due_day = _due_date(int(month[:4]), int(month[5:]), day)
         deadline = due_day + timedelta(days=_MISSED_AFTER_DAYS)
-        if not arrived and account in covered and deadline.isoformat() <= covered[account]:
+        if (
+            not arrived
+            and account in covered
+            and deadline.isoformat() <= covered[account]
+        ):
             status = "missed"
     return RecurringPayment(
         id=row["id"],

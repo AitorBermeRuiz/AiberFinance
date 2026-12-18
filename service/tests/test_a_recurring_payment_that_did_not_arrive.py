@@ -96,7 +96,9 @@ def test_the_upload_summary_lists_a_charge_that_arrived_with_another_amount(
     add(api, day=4)
 
     file = downloaded(
-        api, "09/11/2026", card_purchase_line("04/11/2026", "GIMNASIO EJEMPLO", "-36,00", "964,00")
+        api,
+        "09/11/2026",
+        card_purchase_line("04/11/2026", "GIMNASIO EJEMPLO", "-36,00", "964,00"),
     )
 
     assert file["recurring_missed"] == []
