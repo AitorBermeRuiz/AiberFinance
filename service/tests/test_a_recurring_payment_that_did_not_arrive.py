@@ -118,6 +118,36 @@ def test_the_upload_summary_lists_a_charge_that_arrived_with_another_amount(
     ]
 
 
+def test_the_summary_reaches_the_earlier_months_a_later_download_day_crosses(
+    api: TestClient,
+) -> None:
+    add(api, day=28)
+    assert downloaded(api, "30/11/2026")["recurring_missed"] == []
+
+    # No line of November, yet five days past the 28th now lie behind this download day.
+    file = downloaded(api, "06/12/2026")
+
+    assert [(m["month"], m["display_name"]) for m in file["recurring_missed"]] == [
+        ("2026-11", "Gimnasio")
+    ]
+    assert only(api, "2026-11")["status"] == "missed"
+
+
+def test_the_summary_reaches_earlier_months_when_the_lines_are_only_recent(
+    api: TestClient,
+) -> None:
+    add(api, day=28)
+    downloaded(api, "30/11/2026")
+
+    file = downloaded(
+        api,
+        "06/12/2026",
+        card_purchase_line("05/12/2026", "SUPERMERCADO EJEMPLO", "-1,10", "998,90"),
+    )
+
+    assert [m["month"] for m in file["recurring_missed"]] == ["2026-11"]
+
+
 def stop(api: TestClient, rule_id: int, month: str) -> Any:
     return api.post(f"/api/recurring/{rule_id}/stop", json={"month": month})
 
