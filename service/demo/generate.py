@@ -203,7 +203,7 @@ def _recurring_history(
     return charged
 
 
-TENANT = "Ana López G."
+TENANT = "Carmen Vidal R."  # not the contact the end-to-end tests receive Bizums from
 RENT_CENTS = 64000
 RENT_DAY = 4
 NO_RENT_MONTHS_AGO = 3  # the month the tenant did not pay
