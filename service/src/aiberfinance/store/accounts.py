@@ -24,18 +24,19 @@ class AccountsStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
-    def account_figures(self) -> list[dict[str, Any]]:
+    def account_figures(self, as_of: str | None = None) -> list[dict[str, Any]]:
         """Every account with its start date, its opening balance and its balance: the
         opening balance plus the movements dated from the start date, which no
-        settlement or top-up is."""
+        settlement or top-up is. With as_of ('YYYY-MM-DD'), only those up to that day."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 "SELECT a.id, a.name, a.kind, a.bank, a.start_date, "
                 "a.opening_balance_cents, a.opening_balance_cents + "
                 "coalesce((SELECT sum(amount_cents) FROM movement m "
-                "WHERE m.account_id = a.id AND m.date >= a.start_date), 0) "
-                "AS balance_cents FROM account a ORDER BY a.id"
+                "WHERE m.account_id = a.id AND m.date >= a.start_date AND m.date <= ?), 0) "
+                "AS balance_cents FROM account a ORDER BY a.id",
+                (as_of or "9999-12-31",),
             )
             return [dict(row) for row in rows]
 

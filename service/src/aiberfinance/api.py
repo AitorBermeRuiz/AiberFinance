@@ -40,6 +40,7 @@ from aiberfinance.asset_routes import add_asset_routes
 from aiberfinance.bounds import DATED_MONTH, Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.budget_year import BudgetYear, read_budget_year
+from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.capture import (
     CaptureAnswer,
     Cash,
@@ -468,6 +469,11 @@ def create_app(
         """year defaults to this year on the service's clock."""
         moment = now()
         return read_budget_year(store, year or moment.year, moment.date())
+
+    @app.get("/api/net-worth")
+    def get_net_worth() -> NetWorth:
+        """Each year's end, or today for this year on the service's clock."""
+        return read_net_worth(store, now().date())
 
     @app.get("/api/summary")
     def get_summary(

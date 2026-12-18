@@ -855,6 +855,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/net-worth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Net Worth
+         * @description Each year's end, or today for this year on the service's clock.
+         */
+        get: operations["get_net_worth_api_net_worth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/summary": {
         parameters: {
             query?: never;
@@ -1854,6 +1874,42 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["PreviewLine"][];
             suggested_account: components["schemas"]["SuggestedAccount"];
+        };
+        /** NetWorth */
+        NetWorth: {
+            /** Years */
+            years: components["schemas"]["NetWorthYear"][];
+        };
+        /** NetWorthPart */
+        NetWorthPart: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bank" | "cash" | "investments" | "flat_capital" | "loan_repaid";
+            /** Cents */
+            cents: number | null;
+            /** Missing */
+            missing: ("unwritten" | "before_start") | null;
+            /** Start Date */
+            start_date: string | null;
+        };
+        /** NetWorthYear */
+        NetWorthYear: {
+            /** Year */
+            year: number;
+            /** As Of */
+            as_of: string;
+            /** In Progress */
+            in_progress: boolean;
+            /** Parts */
+            parts: components["schemas"]["NetWorthPart"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Missing Values */
+            missing_values: ("flat_value" | "investments_value")[];
         };
         /**
          * NewAccount
@@ -4284,6 +4340,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetYear"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_net_worth_api_net_worth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetWorth"];
                 };
             };
             /** @description Unprocessable Content */
