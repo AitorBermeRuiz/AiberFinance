@@ -22,13 +22,26 @@ export function PisoScreen() {
   // One flat: the first asset. A second one would need a choice here.
   const flat = assets.state === "read" ? assets.data.assets[0] : undefined;
   const [view, setView] = useState<View>("month");
+  // Each view keeps what was chosen in it while the other is shown. Empty: the service's own.
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
   return (
     <section aria-busy={assets.state === "reading"}>
       {assets.state === "read" && flat ? (
         view === "month" ? (
-          <FlatMonth assetId={flat.id} views={<Views view={view} onChange={setView} />} />
+          <FlatMonth
+            assetId={flat.id}
+            chosen={month}
+            onChoose={setMonth}
+            views={<Views view={view} onChange={setView} />}
+          />
         ) : (
-          <FlatYear assetId={flat.id} views={<Views view={view} onChange={setView} />} />
+          <FlatYear
+            assetId={flat.id}
+            chosen={year}
+            onChoose={setYear}
+            views={<Views view={view} onChange={setView} />}
+          />
         )
       ) : (
         <>
@@ -66,9 +79,17 @@ function Views({ view, onChange }: { view: View; onChange: (view: View) => void 
   );
 }
 
-function FlatMonth({ assetId, views }: { assetId: number; views: React.ReactNode }) {
-  // Empty: the service says which month is this one, on its own clock.
-  const [chosen, setChosen] = useState("");
+function FlatMonth({
+  assetId,
+  chosen,
+  onChoose,
+  views,
+}: {
+  assetId: number;
+  chosen: string;
+  onChoose: (month: string) => void;
+  views: React.ReactNode;
+}) {
   const [read] = useRead(
     chosen === "" ? `/api/assets/${assetId}/month` : `/api/assets/${assetId}/month?month=${chosen}`,
     "No se ha podido leer el Piso.",
@@ -79,7 +100,7 @@ function FlatMonth({ assetId, views }: { assetId: number; views: React.ReactNode
       <input
         type="month"
         value={chosen === "" && read.state === "read" ? read.data.month : chosen}
-        onChange={(event) => setChosen(event.currentTarget.value)}
+        onChange={(event) => onChoose(event.currentTarget.value)}
       />
     </label>
   );

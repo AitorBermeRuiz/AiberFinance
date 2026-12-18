@@ -1,5 +1,5 @@
 import type React from "react";
-import { useState } from "react";
+import { useRef } from "react";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { monthName } from "../../format/month.ts";
@@ -9,18 +9,31 @@ const signed = (cents: number) => (cents > 0 ? "+" : "") + formatCents(cents);
 
 /** The flat's year, month by month. A yearly payment counts whole in its month, so a month
  * is read against the year's total and monthly average. */
-export function FlatYear({ assetId, views }: { assetId: number; views: React.ReactNode }) {
-  // Empty: the service says which year is this one, on its own clock.
-  const [chosen, setChosen] = useState("");
+export function FlatYear({
+  assetId,
+  chosen,
+  onChoose,
+  views,
+}: {
+  assetId: number;
+  chosen: string;
+  onChoose: (year: string) => void;
+  views: React.ReactNode;
+}) {
+  // The years last read: the picker stays while a year is read and when it cannot be.
+  const lastYears = useRef<number[]>([]);
   const [read] = useRead(
     chosen === "" ? `/api/assets/${assetId}/year` : `/api/assets/${assetId}/year?year=${chosen}`,
     "No se ha podido leer el Piso.",
   );
-  const picker = read.state === "read" && (
+  if (read.state === "read") lastYears.current = read.data.years;
+  // Empty: the service says which year is this one, on its own clock.
+  const shown = read.state === "read" ? read.data.year : Number(chosen || new Date().getFullYear());
+  const picker = (
     <label>
       Año
-      <select value={read.data.year} onChange={(event) => setChosen(event.currentTarget.value)}>
-        {[...new Set([...read.data.years, read.data.year])].sort().map((year) => (
+      <select value={shown} onChange={(event) => onChoose(event.currentTarget.value)}>
+        {[...new Set([...lastYears.current, shown])].sort().map((year) => (
           <option key={year} value={year}>
             {year}
           </option>
@@ -76,11 +89,11 @@ export function FlatYear({ assetId, views }: { assetId: number; views: React.Rea
           <dl className="year-totals">
             <div>
               <dt>Total del año</dt>
-              <dd>{signed(read.data.total_cents)}</dd>
+              <dd data-gain={read.data.total_cents > 0}>{signed(read.data.total_cents)}</dd>
             </div>
             <div>
               <dt>Media mensual</dt>
-              <dd>
+              <dd data-gain={(read.data.average_cents ?? 0) > 0}>
                 {read.data.average_cents === null
                   ? "Aún sin meses cerrados"
                   : signed(read.data.average_cents)}

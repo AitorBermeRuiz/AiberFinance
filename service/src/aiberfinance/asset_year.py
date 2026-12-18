@@ -19,7 +19,9 @@ class YearMonth(BaseModel):
 class AssetYear(BaseModel):
     asset: str
     year: int
-    years: list[int]  # those with movements of the asset: the picker's options
+    years: list[
+        int
+    ]  # those up to this one with movements of the asset: the picker's options
     months: list[YearMonth]  # up to the month in progress: none ahead
     total_cents: int  # of every row shown, the month in progress included
     average_cents: int | None  # of the months over; None while there is none
@@ -50,7 +52,7 @@ def read_asset_year(store: Store, asset_id: int, year: int, today: date) -> Asse
     return AssetYear(
         asset=name,
         year=year,
-        years=store.asset_years(asset_id),
+        years=[y for y in store.asset_years(asset_id) if y <= today.year],
         months=months,
         total_cents=sum(m.result_cents for m in months),
         average_cents=round(sum(over) / len(over)) if over else None,

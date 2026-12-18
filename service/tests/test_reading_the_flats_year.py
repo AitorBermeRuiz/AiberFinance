@@ -93,5 +93,15 @@ def test_the_years_to_pick_are_those_with_movements_of_the_flat(
     assert flat_year(api, 2026)["years"] == [2026]
 
 
+def test_a_year_ahead_is_not_one_to_pick(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    clock.now = NOW.replace(year=2027, month=3, day=1)
+    rented(api, capture)  # a rent dated next year, from where the service stands
+    clock.now = NOW
+
+    assert flat_year(api)["years"] == []
+
+
 def test_an_asset_that_does_not_exist_is_refused(api: TestClient) -> None:
     assert api.get("/api/assets/999/year").status_code == 404

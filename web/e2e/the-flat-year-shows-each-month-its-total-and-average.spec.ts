@@ -55,3 +55,28 @@ test("the month without rent collects nothing and has a negative result", async 
   await expect(row.getByRole("cell").last()).toContainText("-");
   await page.screenshot({ path: screenshot(testInfo, "piso-year-without-rent"), fullPage: true });
 });
+
+test("a year that cannot be read can be left, and the choices survive switching views", async ({
+  page,
+}) => {
+  const failing = new Date().getFullYear() - 1;
+  await page.route(`**/api/assets/*/year?year=${failing}`, (route) =>
+    route.fulfill({ status: 500, json: { detail: "boom" } }),
+  );
+  await openYear(page);
+  const picker = page.getByLabel("Año");
+
+  await picker.selectOption(String(failing));
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveValue(String(failing));
+  await picker.selectOption(String(new Date().getFullYear() - 2));
+  await expect(page.getByRole("heading", { level: 2, name: String(failing - 1) })).toBeVisible();
+
+  await page.getByRole("button", { name: "Mes" }).click();
+  await page.getByLabel("Mes", { exact: true }).fill("2025-06");
+  await page.getByRole("button", { name: "Año" }).click();
+  await expect(page.getByLabel("Año")).toHaveValue(String(failing - 1));
+  await page.getByRole("button", { name: "Mes" }).click();
+  await expect(page.getByLabel("Mes", { exact: true })).toHaveValue("2025-06");
+});
