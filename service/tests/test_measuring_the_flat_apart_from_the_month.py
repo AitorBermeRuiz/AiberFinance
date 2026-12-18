@@ -20,14 +20,11 @@ from aiberfinance.api import create_app
 def api(
     store_path: Path, tmp_path: Path, ai: FakeAI, clock: Clock
 ) -> Iterator[TestClient]:
-    """The demo service with the flat's expense category and one that counts in nothing."""
+    """The demo service with one more category, which counts in nothing."""
     startup = tmp_path / "startup.sql"
     startup.write_text(
         DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso Ejemplo'));"
-        "INSERT INTO category (name, kind, description, counts_in_totals) VALUES "
+        + "INSERT INTO category (name, kind, description, counts_in_totals) VALUES "
         "('Fianza', 'expense', 'La fianza que se guarda y se devuelve.', 0);",
         encoding="utf-8",
     )

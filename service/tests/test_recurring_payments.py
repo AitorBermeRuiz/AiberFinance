@@ -1,44 +1,17 @@
 """Recurring payments: marked from an expense or added by hand, expected month by month."""
 
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx2
-import pytest
-from conftest import CAPTURE_TOKEN, CARD_PURCHASE, DEMO_STARTUP_DATA, Clock, FakeAI
+from conftest import CARD_PURCHASE
 from fastapi.testclient import TestClient
-
-from aiberfinance.api import create_app
 
 Capture = Callable[..., httpx2.Response]
 # The tests' day is 5 November 2026; CARD_PURCHASE is 12,40 EUR on the 3rd.
 MERCHANT = "SUPERMERCADO EJEMPLO ES"
-
-
-@pytest.fixture
-def api(
-    store_path: Path, tmp_path: Path, ai: FakeAI, clock: Clock
-) -> Iterator[TestClient]:
-    """The demo service with the flat's expense category, Piso."""
-    startup = tmp_path / "startup.sql"
-    startup.write_text(
-        DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso Ejemplo'));",
-        encoding="utf-8",
-    )
-    app = create_app(
-        store_path,
-        capture_token=CAPTURE_TOKEN,
-        startup_data=startup,
-        now=lambda: clock.now,
-        ai=ai,
-    )
-    with TestClient(app) as client:
-        yield client
 
 
 def purchase(capture: Capture, day: str, merchant: str, amount: str) -> int:

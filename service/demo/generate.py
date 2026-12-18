@@ -11,7 +11,6 @@ one is not and neither is CaixaBank's.
 import argparse
 import base64
 import random
-import tempfile
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -22,7 +21,6 @@ from aiberfinance.statements import StatementFile, StatementUpload, upload_state
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")
-FLAT_DATA = Path(__file__).with_name("flat.sql")
 DAYS = 3 * 365
 PENDING = 8  # the most recent purchases, still waiting in the inbox
 
@@ -79,12 +77,7 @@ def generate(path: Path, seed: int, today: date) -> None:
         raise FileExistsError(f"{path} already exists")
     rng = random.Random(seed)
     store = Store(path)
-    with tempfile.TemporaryDirectory() as folder:
-        startup = Path(folder) / "startup.sql"
-        startup.write_text(
-            STARTUP_DATA.read_text("utf-8") + FLAT_DATA.read_text("utf-8"), "utf-8"
-        )
-        store.open(startup)
+    store.open(STARTUP_DATA)
     _raise_a_cap(store, today)
     cards = [_card(store, bank, last4) for bank, last4, _ in CARDS]
     card_weights = [weight for *_, weight in CARDS]

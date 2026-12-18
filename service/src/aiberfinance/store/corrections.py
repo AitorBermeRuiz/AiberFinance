@@ -27,7 +27,10 @@ class CorrectionsStore(StoreBase):
     ) -> (
         int
         | Literal["no_movement", "transfer"]
-        | tuple[Literal["no_category", "no_expense", "does_not_fit"], int]
+        | tuple[
+            Literal["no_category", "retired_category", "no_expense", "does_not_fit"],
+            int,
+        ]
     ):
         """Make the splits of a movement the parts the owner chose and confirm the
         movement with the owner's note, pending or not, logging the change for undo;
@@ -58,11 +61,14 @@ class CorrectionsStore(StoreBase):
             for index, (category, refund_of, cents) in enumerate(parts):
                 if refund_of is None:
                     chosen = connection.execute(
-                        "SELECT id FROM category WHERE name = ? AND kind = ?",
+                        "SELECT id, retired_from_month FROM category "
+                        "WHERE name = ? AND kind = ?",
                         (category, kind),
                     ).fetchone()
                     if chosen is None:
                         return "no_category", index
+                    if chosen["retired_from_month"] is not None:
+                        return "retired_category", index
                     splits.append((cents, kind, chosen["id"], None))
                     continue
                 expense = connection.execute(
