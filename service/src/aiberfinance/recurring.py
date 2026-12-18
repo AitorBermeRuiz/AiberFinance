@@ -266,6 +266,10 @@ def mark_rule(
     its month for a yearly payment, and the first month the payment is expected."""
     found = store.expense_rule(bank_text, cost)
     rule = read_rule(store, found[0]) if found else None
+    running = rule is not None and any(
+        p["id"] == rule.id and p["until_month"] is None
+        for p in store.recurring_payments()
+    )
     return save_rule(
         store,
         found[0] if found else None,
@@ -279,8 +283,9 @@ def mark_rule(
             int(day[8:]),
             cost,
             account,
-            # Already recurring: it keeps the month it started, and any stop.
-            None if rule and rule.frequency else day[:7],
+            # Running already: it keeps the month it started. Otherwise (new, or stopped
+            # by «Ya no lo pago») it starts, or restarts, from this charge's month.
+            None if running else day[:7],
         ),
     )
 

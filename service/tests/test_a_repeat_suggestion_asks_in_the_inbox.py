@@ -135,3 +135,26 @@ def test_a_recurring_payment_of_another_amount_does_not_hide_the_card(
 
     (card,) = inbox(api)["repeat_suggestions"]
     assert card["amount_cents"] == 2135
+
+
+def test_si_for_a_stopped_payment_restarts_it_from_the_latest_charge_and_undo_stops_it(
+    api: TestClient, capture: Capture
+) -> None:
+    mark(api, purchase(capture, "05/07", GYM, "8,49"))
+    purchase(capture, "05/08", GYM, "8,49")
+    (payment,) = recurring(api, "2026-08")["payments"]
+    api.post(f"/api/recurring/{payment['id']}/stop", json={"month": "2026-09"})
+    purchase(capture, "05/09", GYM, "8,49")
+    latest = purchase(capture, "05/10", GYM, "8,49")
+    (card,) = inbox(api)["repeat_suggestions"]
+    assert card["movement_id"] == latest
+
+    change = mark(api, card["movement_id"])
+
+    assert inbox(api)["repeat_suggestions"] == []
+    assert recurring(api, "2026-09")["payments"] == []  # from the latest charge on
+    (running,) = recurring(api, "2026-11")["payments"]
+    assert running["id"] == payment["id"]
+    assert api.post(f"/api/changes/{change['change_id']}/undo").status_code == 200
+    assert recurring(api, "2026-11")["payments"] == []
+    assert len(inbox(api)["repeat_suggestions"]) == 1
