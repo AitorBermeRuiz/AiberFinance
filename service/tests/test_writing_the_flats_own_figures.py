@@ -151,3 +151,33 @@ def test_a_figure_that_cannot_be_kept_is_refused(api: TestClient) -> None:
         ).status_code
         == 404
     )
+
+
+def test_a_write_that_changes_nothing_is_refused_and_logs_no_change(
+    api: TestClient,
+) -> None:
+    asset = f"/api/assets/{flat(api)['id']}"
+    real = api.patch(asset, json={"capital_cents": 100})
+    changes = api.get("/api/changes").json()
+
+    for body in ({}, {"capital_cents": 100}):
+        assert api.patch(asset, json=body).status_code == 422
+
+    assert api.get("/api/changes").json() == changes
+    assert api.post(f"/api/changes/{real.json()['change_id']}/undo").status_code == 200
+
+
+def test_a_loan_balance_for_a_day_still_to_come_is_refused(api: TestClient) -> None:
+    # The test clock stands on 2026-11-05.
+    assert put_balance(api, "2026-11-06", 1).status_code == 422
+    assert put_balance(api, "2026-11-05", 1).status_code == 200
+    assert [b["date"] for b in flat(api)["loan_balances"]] == ["2026-11-05"]
+
+
+def test_a_loan_balance_that_rose_reads_as_a_negative_repayment(
+    api: TestClient,
+) -> None:
+    put_balance(api, "2026-03-01", 100_000)
+    put_balance(api, "2026-09-01", 150_000)
+
+    assert flat(api)["repaid"] == {"since": "2026-03-01", "cents": -50_000}

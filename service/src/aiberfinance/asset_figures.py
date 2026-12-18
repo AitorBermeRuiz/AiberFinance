@@ -12,6 +12,10 @@ from aiberfinance.movements import euros
 from aiberfinance.store import Store
 
 
+class InvalidFigure(Exception):
+    pass
+
+
 class AssetFigures(BaseModel):
     """What the owner writes; one left out stays, a null unwrites it."""
 
@@ -46,12 +50,18 @@ def write_figures(
     )
     if outcome == "no_asset":
         raise NoSuchAsset("Ese origen no existe.")
+    if outcome == "no_change":
+        raise InvalidFigure("Eso ya está apuntado así: no hay nada que cambiar.")
     return Change(change_id=outcome[0], summary=outcome[1])
 
 
 def write_loan_balance(
     store: Store, asset_id: int, day: date, written: LoanBalanceToWrite, now: datetime
 ) -> Change:
+    if day > now.date():
+        raise InvalidFigure(
+            "No se puede apuntar la deuda de un día que aún no ha llegado."
+        )
     outcome = store.write_loan_balance(
         asset_id,
         day.isoformat(),

@@ -30,15 +30,16 @@ class AssetsStore(StoreBase):
                   FROM asset ORDER BY name
                 """
             )
+            by_asset: dict[int, list[dict[str, Any]]] = {}
+            for b in balances:
+                by_asset.setdefault(b["asset_id"], []).append(
+                    {"date": b["date"], "amount_cents": b["amount_cents"]}
+                )
             return [
                 dict(row)
                 | {
                     "fixed": bool(row["fixed"]),
-                    "loan_balances": [
-                        {"date": b["date"], "amount_cents": b["amount_cents"]}
-                        for b in balances
-                        if b["asset_id"] == row["id"]
-                    ],
+                    "loan_balances": by_asset.get(row["id"], []),
                 }
                 for row in rows
             ]
@@ -50,9 +51,10 @@ class AssetsStore(StoreBase):
         *,
         summary: Callable[[str, dict[str, int | None]], str],
         changed_at: datetime,
-    ) -> tuple[int, str] | Literal["no_asset"]:
+    ) -> tuple[int, str] | Literal["no_asset", "no_change"]:
         """Write the owner's figures (capital_cents, deposit_cents; None unwrites one) and
-        log the change for undo; (change id, summary(asset name, figures))."""
+        log the change for undo; (change id, summary(asset name, figures)). Nothing is
+        logged when no figure differs from what is written: "no_change"."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -61,6 +63,8 @@ class AssetsStore(StoreBase):
             ).fetchone()
             if row is None:
                 return "no_asset"
+            if all(row[column] == value for column, value in figures.items()):
+                return "no_change"
             # Column names come from the API's own model, never from the caller's text.
             sets = ", ".join(f"{column} = :{column}" for column in figures)
             if sets:

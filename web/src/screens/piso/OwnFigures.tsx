@@ -121,7 +121,10 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
       </ul>
       {flat.repaid && (
         <p>
-          Has devuelto {formatCents(flat.repaid.cents)} desde {formatDay(flat.repaid.since)}
+          {flat.repaid.cents >= 0
+            ? `Has devuelto ${formatCents(flat.repaid.cents)}`
+            : `La deuda ha subido ${formatCents(-flat.repaid.cents)}`}{" "}
+          desde {formatDay(flat.repaid.since)}
         </p>
       )}
       {open === "capital" && (
