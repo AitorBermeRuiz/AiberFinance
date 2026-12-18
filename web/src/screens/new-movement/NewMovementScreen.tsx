@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, write } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 
 type Account = components["schemas"]["Account"];
 type Category = components["schemas"]["Category"];
@@ -12,14 +13,18 @@ type Movement = components["schemas"]["Movement"];
 export function NewMovementScreen() {
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
+  const [assets] = useRead("/api/assets", "No se han podido leer los orígenes.");
   const [outcome, setOutcome] = useState("");
   const failed =
     accounts.state === "failed"
       ? accounts.why
       : categories.state === "failed"
         ? categories.why
-        : null;
-  const reading = accounts.state === "reading" || categories.state === "reading";
+        : assets.state === "failed"
+          ? assets.why
+          : null;
+  const reading =
+    accounts.state === "reading" || categories.state === "reading" || assets.state === "reading";
 
   return (
     <section aria-busy={failed === null && reading}>
@@ -35,11 +40,12 @@ export function NewMovementScreen() {
       <p role="status">{failed ?? outcome}</p>
       {/* The form alone, as wide as the board's left column. */}
       <div className="splitview">
-        {accounts.state === "read" && categories.state === "read" && (
+        {accounts.state === "read" && categories.state === "read" && assets.state === "read" && (
           <EntryForm
             // Inversiones only moves by transfers: nothing is typed into it.
             accounts={accounts.data.accounts.filter((account) => account.kind !== "investments")}
             categories={categories.data.categories}
+            assets={assets.data.assets}
             onOutcome={setOutcome}
           />
         )}
@@ -53,10 +59,12 @@ export function NewMovementScreen() {
 function EntryForm({
   accounts,
   categories,
+  assets,
   onOutcome,
 }: {
   accounts: Account[];
   categories: Category[];
+  assets: Asset[];
   onOutcome: (text: string) => void;
 }) {
   const blank = {
@@ -66,6 +74,7 @@ function EntryForm({
     date: today(),
     memo: "",
     category: "",
+    asset: "",
   };
   const [fields, setFields] = useState(blank);
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
@@ -84,6 +93,7 @@ function EntryForm({
       date: fields.date,
       memo: fields.memo || null,
       category: fields.category || null,
+      asset: fields.category === RENTAS ? fields.asset || null : null,
     });
     if (answer === null) return;
     if ("made" in answer) {
@@ -118,7 +128,9 @@ function EntryForm({
           name="direction"
           value={fields.moneyOut ? "out" : "in"}
           // The other direction has other categories: the one chosen no longer applies.
-          onChange={(event) => set({ moneyOut: event.currentTarget.value === "out", category: "" })}
+          onChange={(event) =>
+            set({ moneyOut: event.currentTarget.value === "out", category: "", asset: "" })
+          }
         >
           <option value="out">Salida</option>
           <option value="in">Entrada</option>
@@ -172,6 +184,9 @@ function EntryForm({
             ))}
         </select>
       </label>
+      {fields.category === RENTAS && (
+        <AssetField assets={assets} value={fields.asset} onChange={(asset) => set({ asset })} />
+      )}
       <button type="submit" className="primary" disabled={busy}>
         Apuntar
       </button>

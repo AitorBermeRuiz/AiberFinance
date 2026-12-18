@@ -4,6 +4,7 @@ from aiberfinance.accounts import CannotSave, InvalidCard, NoSuchAccount, NoSuch
 from aiberfinance.advance_notices import NoAdvanceNoticeQuestion, NoSuchAdvanceNotice
 from aiberfinance.approving_a_format import CannotApprove, NoSuchPreview
 from aiberfinance.asset_month import NoSuchAsset
+from aiberfinance.assets import CannotAddAsset
 from aiberfinance.categories import (
     CannotChangeCategory,
     CategoryRetired,
@@ -52,4 +53,5 @@ REFUSALS: dict[type[Exception], int] = {
     InvalidEntry: 422,
     InvalidRule: 422,
     InvalidCategory: 422,
+    CannotAddAsset: 409,
 }

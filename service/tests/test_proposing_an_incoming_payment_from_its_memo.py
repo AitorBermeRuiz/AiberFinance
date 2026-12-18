@@ -94,6 +94,7 @@ def test_the_display_name_of_an_income_rule_names_no_merchant(
             "match_text": "GRUPO HOSTELERO",
             "display_name": "Asador Ejemplo",
             "category": "Rentas",
+            "asset": "Piso Ejemplo",
         },
     )
     assert answer.status_code == 200

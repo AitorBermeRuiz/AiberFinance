@@ -3,7 +3,7 @@
 import sqlite3
 from typing import Any
 
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 from aiberfinance.store.movements import REFUNDED
 
 
@@ -15,9 +15,10 @@ class BudgetStore(StoreBase):
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 "SELECT id, name, kind, description, "
-                "permanent OR asset_id IS NOT NULL AS fixed, "
+                "permanent OR asset_id IS NOT NULL OR name = ? AS fixed, "
                 "asset_id IS NOT NULL AS has_asset, counts_in_totals FROM category "
-                "WHERE retired_from_month IS NULL ORDER BY kind, permanent, name"
+                "WHERE retired_from_month IS NULL ORDER BY kind, permanent, name",
+                (RENTAS,),
             )
             return [dict(row) for row in rows]
 

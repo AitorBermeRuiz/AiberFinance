@@ -652,7 +652,8 @@ export interface paths {
         /** Get Assets */
         get: operations["get_assets_api_assets_get"];
         put?: never;
-        post?: never;
+        /** Post Asset */
+        post: operations["post_asset_api_assets_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -960,6 +961,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Fixed */
+            fixed: boolean;
         };
         /** AssetMonth */
         AssetMonth: {
@@ -1235,6 +1238,17 @@ export interface components {
             /** Account */
             account?: string | null;
         };
+        /** ChosenPart */
+        ChosenPart: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Refund Of */
+            refund_of?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Asset */
+            asset?: string | null;
+        };
         /** Collected */
         Collected: {
             /** Date */
@@ -1328,6 +1342,8 @@ export interface components {
             memo?: string | null;
             /** Category */
             category?: string | null;
+            /** Asset */
+            asset?: string | null;
         };
         /** ImportedFile */
         ImportedFile: {
@@ -1638,6 +1654,11 @@ export interface components {
              */
             opening_balance_cents: number;
         };
+        /** NewAsset */
+        NewAsset: {
+            /** Name */
+            name: string;
+        };
         /** NewCap */
         NewCap: {
             /** Amount Cents */
@@ -1682,6 +1703,11 @@ export interface components {
             description: string;
             /** Cap Cents */
             cap_cents?: number | null;
+            /**
+             * Counts In Totals
+             * @default true
+             */
+            counts_in_totals: boolean;
         };
         /**
          * NewRecurring
@@ -2071,6 +2097,8 @@ export interface components {
             category: string | null;
             /** Refund Of */
             refund_of: number | null;
+            /** Asset */
+            asset?: string | null;
         };
         /** SplitAlternative */
         SplitAlternative: {
@@ -2089,7 +2117,9 @@ export interface components {
             /** Refund Of */
             refund_of?: number | null;
             /** Parts */
-            parts?: components["schemas"]["Part"][] | null;
+            parts?: components["schemas"]["ChosenPart"][] | null;
+            /** Asset */
+            asset?: string | null;
             /** Note */
             note?: string | null;
         };
@@ -3603,6 +3633,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Assets"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    post_asset_api_assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAsset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
                 };
             };
             /** @description Unprocessable Content */

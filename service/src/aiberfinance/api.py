@@ -37,7 +37,7 @@ from aiberfinance.approving_a_format import (
     accept_format,
 )
 from aiberfinance.asset_month import AssetMonth, read_asset_month
-from aiberfinance.assets import Assets, read_assets
+from aiberfinance.assets import Asset, Assets, NewAsset, add_asset, read_assets
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.capture import (
@@ -434,6 +434,10 @@ def create_app(
     @app.get("/api/assets")
     def get_assets() -> Assets:
         return read_assets(store)
+
+    @app.post("/api/assets")
+    def post_asset(new: NewAsset) -> Asset:
+        return add_asset(store, new)
 
     @app.get("/api/assets/{asset_id}/month")
     def get_asset_month(

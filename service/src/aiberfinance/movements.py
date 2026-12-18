@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai import AI
+from aiberfinance.assets import asset_problem
 from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
@@ -28,6 +29,8 @@ class Split(BaseModel):
     kind: str
     category: str | None  # none for a refund: it counts in its expense's
     refund_of: int | None  # a refund's expense
+    # An income's: what paid it. Only an income in Rentas has one: the others say nothing.
+    asset: str | None = Field(default=None, exclude_if=lambda asset: asset is None)
 
 
 class Alternative(BaseModel):
@@ -163,6 +166,7 @@ class HandEntry(BaseModel):
     date: date
     memo: str | None = Field(default=None, max_length=500)
     category: str | None = None
+    asset: str | None = None  # of income in Rentas: what paid it
 
 
 def read_movement(store: Store, movement_id: int) -> Movement:
@@ -260,6 +264,17 @@ def enter_movement(
         raise InvalidEntry(
             "En Inversiones no se apunta a mano: lo que entra y sale son traspasos."
         )
+    if entry.asset is not None and not entry.category:
+        raise InvalidEntry("Un origen solo se da con la categoría Rentas.")
+    if entry.category and (wrong := asset_problem(entry.category, entry.asset)):
+        raise InvalidEntry(wrong)
+    asset_id = None
+    if entry.asset is not None:
+        asset_id = next(
+            (a["id"] for a in store.assets() if a["name"] == entry.asset), None
+        )
+        if asset_id is None:
+            raise InvalidEntry(f"No hay ningún origen «{entry.asset}».")
     memo = trimmed(entry.memo)
     category: str | None
     basis: str | None = None
@@ -306,6 +321,7 @@ def enter_movement(
             refund_of=refund_of,
             parts=parts,
             basis=basis,
+            asset_id=asset_id,
             ai=alternative,
             ai_parts=ai_parts,
             status=status,

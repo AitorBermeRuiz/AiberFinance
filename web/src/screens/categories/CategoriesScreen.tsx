@@ -6,6 +6,7 @@ import { formatCents } from "../../format/cents.ts";
 import { RecentChanges } from "../inbox/RecentChanges.tsx";
 import { type Category, CategoryForm, type Mode } from "./CategoryForms.tsx";
 import { CategoryName } from "./CategoryName.tsx";
+import { Origins } from "./Origins.tsx";
 
 type Change = components["schemas"]["Change"];
 
@@ -20,6 +21,7 @@ export function CategoriesScreen() {
     "/api/changes",
     "No se han podido leer los cambios recientes.",
   );
+  const [assets, readAssets] = useRead("/api/assets", "No se han podido leer los orígenes.");
   const [outcome, setOutcome] = useState("");
   const [mode, setMode] = useState<Mode>({ form: "new" });
   const busy = useWriting();
@@ -41,6 +43,16 @@ export function CategoriesScreen() {
     if (made) setMode({ form: "new" });
     return made;
   };
+  // Adding an origin is no change to undo: the service answers the asset, not a change.
+  async function addOrigin(name: string) {
+    const answer = await write("POST", "/api/assets", "No se ha podido añadir el origen.", {
+      name,
+    });
+    if (answer === null) return false;
+    setOutcome("made" in answer ? `Añadido el origen «${answer.made.name}».` : answer.refused);
+    await whileReadAgain(readAssets());
+    return "made" in answer;
+  }
   const undo = (id: number) =>
     change(write("POST", `/api/changes/${id}/undo`, "No se ha podido deshacer."));
 
@@ -76,6 +88,8 @@ export function CategoriesScreen() {
               busy={busy}
               onMode={setMode}
             />
+            <h3>Orígenes de Rentas</h3>
+            <Origins assets={assets.state === "read" ? assets.data.assets : []} onAdd={addOrigin} />
           </section>
         </div>
         <aside>

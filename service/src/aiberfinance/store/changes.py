@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Literal
 
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 
 type Claims = Callable[
     [sqlite3.Connection, list[int], datetime, dict[str, list[dict[str, Any]]]], None
@@ -37,9 +37,10 @@ CATEGORY_ACTIONS = frozenset(
 class ChangesStore(StoreBase):
     def confirm(
         self, movement_id: int, *, summary: str, changed_at: datetime, claims: Claims
-    ) -> int | None:
+    ) -> int | Literal["needs_asset"] | None:
         """Confirm a pending movement, and the other side of a transfer with it, and
-        log the change for undo; the change id, or None when it is not pending."""
+        log the change for undo; the change id, None when it is not pending, or
+        "needs_asset" when an income of it is in Rentas without its asset."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             # The write lock from the start, so nothing changes the row once read.
@@ -50,6 +51,12 @@ class ChangesStore(StoreBase):
             ).fetchone()
             if row is None:
                 return None
+            if connection.execute(
+                "SELECT 1 FROM split s JOIN category k ON k.id = s.category_id "
+                "WHERE s.movement_id = ? AND k.name = ? AND s.asset_id IS NULL",
+                (movement_id, RENTAS),
+            ).fetchone():
+                return "needs_asset"
             pair = connection.execute(
                 "SELECT * FROM movement WHERE id = ?", (row["pair_id"],)
             ).fetchall()

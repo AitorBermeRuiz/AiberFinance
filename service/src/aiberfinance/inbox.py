@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_questions
 from aiberfinance.ai import AI
+from aiberfinance.assets import asset_problem
 from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
@@ -25,6 +26,7 @@ from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
+from aiberfinance.store.base import RENTAS
 from aiberfinance.trimming import trimmed
 
 
@@ -86,6 +88,10 @@ class Part(BaseModel):
         return self
 
 
+class ChosenPart(Part):
+    asset: str | None = None  # what paid it: its income in Rentas always has one
+
+
 class SplitChoice(BaseModel):
     """What the owner chose for a movement, and why if they wish: a category of its
     direction (an income category says money in is income), or, for money in, the
@@ -95,13 +101,16 @@ class SplitChoice(BaseModel):
 
     category: str | None = None
     refund_of: Id | None = None  # the expense it pays back
-    parts: list[Part] | None = None
+    parts: list[ChosenPart] | None = None
+    asset: str | None = None  # of a category's income, as a part's is
     note: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def one_choice(self) -> Self:
         if [self.category, self.refund_of, self.parts].count(None) != 2:
             raise ValueError("choose a category, the expense it pays back or parts")
+        if self.parts is not None and self.asset is not None:
+            raise ValueError("an asset goes in each part, not beside them")
         return self
 
 
@@ -254,6 +263,8 @@ def confirm_movement(
     )
     if change_id is None:
         raise NotPending("Ese movimiento ya está confirmado.")
+    if change_id == "needs_asset":
+        raise InvalidChoice(asset_problem(RENTAS, None) or "")
     return Change(change_id=change_id, summary=summary)
 
 
@@ -268,14 +279,16 @@ def choose_split(
         raise CannotChoose(
             "Ese lado del traspaso lo creó la app: se corrige con su pareja."
         )
+    parts: list[ChosenPart]
     if choice.parts is None:
         if choice.refund_of is not None and chosen.amount_cents < 0:
             raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
         parts = [
-            Part(
+            ChosenPart(
                 amount_cents=abs(chosen.amount_cents),
                 refund_of=choice.refund_of,
                 category=choice.category,
+                asset=choice.asset,
             )
         ]
     else:
@@ -291,6 +304,9 @@ def choose_split(
         expenses = [part.refund_of for part in parts if part.refund_of is not None]
         if len(set(expenses)) < len(expenses):
             raise InvalidChoice("Un gasto no puede estar en dos partes.")
+    for part in parts:
+        if wrong := asset_problem(part.category, part.asset):
+            raise InvalidChoice(wrong)
     kind = "expense" if chosen.amount_cents < 0 else "income"
     undone = (
         f"; deja de ser un traspaso con {chosen.transfer.other_account}"
@@ -310,7 +326,10 @@ def choose_split(
     summary = f"Confirmado {describe(chosen)}{undone}."
     outcome = store.choose_split(
         movement_id,
-        parts=[(part.category, part.refund_of, part.amount_cents) for part in parts],
+        parts=[
+            (part.category, part.refund_of, part.amount_cents, part.asset)
+            for part in parts
+        ],
         note=trimmed(choice.note),
         claims=on_claim(ai),
         summary=summary,
@@ -331,6 +350,8 @@ def choose_split(
         raise InvalidChoice(
             f"No hay ninguna categoría de {direction} «{part.category}»."
         )
+    if problem == "no_asset":
+        raise InvalidChoice(f"No hay ningún origen «{part.asset}».")
     if problem == "no_expense":
         raise InvalidChoice("No hay ningún gasto con ese número.")
     assert part.refund_of is not None  # does_not_fit
