@@ -24,6 +24,9 @@ class NewCategory(BaseModel):
     kind: Literal["expense", "income"]
     description: Text  # what the AI reads to classify, and the owner on hover
     cap_cents: PositiveCents | None = None  # an expense category's, from this month
+    # False: what is in it counts in no expense, income, budget or asset figure, only
+    # in balances (a deposit that passes through the bank).
+    counts_in_totals: bool = True
 
 
 class CategoryPatch(BaseModel):
@@ -70,10 +73,12 @@ class CategoryRetired(Exception):
 
 
 def add_category(store: Store, new: NewCategory, now: datetime) -> Change:
-    if new.kind == "expense" and new.cap_cents is None:
+    if new.kind == "expense" and new.counts_in_totals and new.cap_cents is None:
         raise InvalidCategory("Una categoría de gasto necesita su tope.")
-    if new.kind == "income" and new.cap_cents is not None:
-        raise InvalidCategory("Una categoría de ingresos no tiene tope.")
+    if (new.kind == "income" or not new.counts_in_totals) and new.cap_cents is not None:
+        raise InvalidCategory(
+            "Una categoría de ingresos, o que no cuenta en ningún total, no tiene tope."
+        )
     month = now.strftime("%Y-%m")
     cap = (month, new.cap_cents) if new.cap_cents is not None else None
     summary = f"Añadida la categoría «{new.name}»" + (
@@ -83,6 +88,7 @@ def add_category(store: Store, new: NewCategory, now: datetime) -> Change:
         name=new.name,
         kind=new.kind,
         description=new.description,
+        counts_in_totals=new.counts_in_totals,
         cap=cap,
         summary=summary,
         changed_at=now,

@@ -1,7 +1,7 @@
 """Assets: what the owner holds that pays a rent."""
 
 import sqlite3
-from typing import Any
+from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.movement_reading import DISPLAY_NAME
@@ -11,11 +11,31 @@ from aiberfinance.store.recurring import CHARGE_OF
 
 class AssetsStore(StoreBase):
     def assets(self) -> list[dict[str, Any]]:
-        """Every asset: id and name, in name order."""
+        """Every asset: id, name and fixed (permanent, or a category points to it: it
+        cannot be removed), in name order."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
-            rows = connection.execute("SELECT id, name FROM asset ORDER BY name")
-            return [dict(row) for row in rows]
+            rows = connection.execute(
+                """
+                SELECT id, name,
+                       permanent OR EXISTS (SELECT 1 FROM category
+                                             WHERE asset_id = asset.id) AS fixed
+                  FROM asset ORDER BY name
+                """
+            )
+            return [dict(row) | {"fixed": bool(row["fixed"])} for row in rows]
+
+    def add_asset(self, name: str) -> int | Literal["name_taken"]:
+        """Add an asset; its id."""
+        with self._connect() as connection, connection:  # the second commits all
+            try:
+                cursor = connection.execute(
+                    "INSERT INTO asset (name) VALUES (?)", (name,)
+                )
+            except sqlite3.IntegrityError:
+                return "name_taken"
+            assert cursor.lastrowid is not None
+            return cursor.lastrowid
 
     def asset_name(self, asset_id: int) -> str | None:
         with self._connect() as connection:

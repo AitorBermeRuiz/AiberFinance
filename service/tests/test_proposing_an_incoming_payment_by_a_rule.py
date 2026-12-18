@@ -60,7 +60,7 @@ def income(cents: int, category: str) -> dict[str, Any]:
         "kind": "income",
         "category": category,
         "refund_of": None,
-    }
+    } | ({"asset": "Piso Ejemplo"} if category == "Rentas" else {})
 
 
 def refund(cents: int, expense: int) -> dict[str, Any]:

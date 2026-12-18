@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any, Literal
 
-from aiberfinance.store.base import StoreBase
+from aiberfinance.store.base import RENTAS, StoreBase
 from aiberfinance.store.changes import _log_change
 
 # Compared in any case, retired ones too: the name column is unique across them.
@@ -20,9 +20,9 @@ class CategoriesStore(StoreBase):
             connection.row_factory = sqlite3.Row
             row = connection.execute(
                 "SELECT id, name, kind, description, asset_id, counts_in_totals, "
-                "permanent OR asset_id IS NOT NULL AS fixed FROM category "
+                "permanent OR asset_id IS NOT NULL OR name = ? AS fixed FROM category "
                 "WHERE id = ? AND retired_from_month IS NULL",
-                (category_id,),
+                (RENTAS, category_id),
             ).fetchone()
             return dict(row) if row else None
 
@@ -32,6 +32,7 @@ class CategoriesStore(StoreBase):
         name: str,
         kind: str,
         description: str,
+        counts_in_totals: bool = True,
         cap: tuple[str, int] | None,
         summary: str,
         changed_at: datetime,
@@ -43,8 +44,9 @@ class CategoriesStore(StoreBase):
             if connection.execute(_NAME_TAKEN, (name, 0)).fetchone():
                 return "name_taken"
             cursor = connection.execute(
-                "INSERT INTO category (name, kind, description) VALUES (?, ?, ?)",
-                (name, kind, description),
+                "INSERT INTO category (name, kind, description, counts_in_totals) "
+                "VALUES (?, ?, ?, ?)",
+                (name, kind, description, counts_in_totals),
             )
             category_id = cursor.lastrowid
             assert category_id is not None
@@ -175,7 +177,7 @@ class CategoriesStore(StoreBase):
             target = _live(connection, into_id)
             if target is None or into_id == category_id:
                 return "no_target"
-            if row["permanent"] or row["asset_id"] is not None:
+            if row["permanent"] or row["asset_id"] is not None or row["name"] == RENTAS:
                 return "fixed"
             if target["kind"] != row["kind"]:
                 return "other_kind"

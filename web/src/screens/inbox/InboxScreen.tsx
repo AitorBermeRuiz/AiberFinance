@@ -34,6 +34,7 @@ export function InboxScreen() {
   // Never shown failed: without them the owner can still confirm what is proposed.
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
   // Nor these: without them the owner can still do everything but make a transfer.
+  const [assets] = useRead("/api/assets", "No se han podido leer los orígenes.");
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
@@ -97,12 +98,13 @@ export function InboxScreen() {
         merchant,
       }),
     );
-  const choose = (id: number, category: string, note: string) =>
+  const choose = (id: number, category: string, note: string, asset: string | null) =>
     change(
       true,
       write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar la categoría.", {
         category,
         note,
+        asset,
       }),
     );
   const expect = (id: number, expected: ExpectedRefund) =>
@@ -155,8 +157,9 @@ export function InboxScreen() {
       startOpen={startOpen}
       movement={movement}
       categories={categories.state === "read" ? categories.data.categories : null}
+      assets={assets.state === "read" ? assets.data.assets : []}
       onConfirm={() => confirm(movement.id)}
-      onChoose={(category, note) => choose(movement.id, category, note)}
+      onChoose={(category, note, asset) => choose(movement.id, category, note, asset)}
       accounts={
         accounts.state === "read" ? accounts.data.accounts.map((account) => account.name) : null
       }

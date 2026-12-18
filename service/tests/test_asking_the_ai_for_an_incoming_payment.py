@@ -347,7 +347,10 @@ def test_not_a_refund_agrees_with_an_income_category_the_code_proposed(
 ) -> None:
     notice = "Has recibido un Bizum de 31,47  EUR de Luis Pérez M. por alquiler"
     first = capture(notice).json()["movement_id"]
-    api.put(f"/api/movements/{first}/splits", json={"category": "Rentas"})
+    api.put(
+        f"/api/movements/{first}/splits",
+        json={"category": "Rentas", "asset": "Piso Ejemplo"},
+    )
     ai.refund = []  # the AI never said Otros ingresos, only that it is no refund
 
     again = capture(notice).json()["movement_id"]

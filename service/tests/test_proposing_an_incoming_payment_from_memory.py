@@ -58,7 +58,10 @@ def test_a_contact_paying_the_same_again_is_proposed_in_the_same_income_category
     api: TestClient, capture: Capture
 ) -> None:
     first = bizum(capture, "31,47", "Luis Pérez M.")
-    api.put(f"/api/movements/{first}/splits", json={"category": "Rentas"})
+    api.put(
+        f"/api/movements/{first}/splits",
+        json={"category": "Rentas", "asset": "Piso Ejemplo"},
+    )
     purchase(capture, "04/11", "41,13", "CINES EJEMPLO ES")  # 31,47 € fit in it
 
     again = bizum(capture, "31,47", "Luis Pérez M.")
