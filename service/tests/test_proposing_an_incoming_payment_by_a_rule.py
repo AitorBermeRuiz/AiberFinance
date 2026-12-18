@@ -25,19 +25,11 @@ PAYBACK: dict[str, Any] = {
 def api(
     store_path: Path, tmp_path: Path, ai: FakeAI, clock: Clock
 ) -> Iterator[TestClient]:
-    """The demo service with an expense category of its made-up asset."""
-    startup = tmp_path / "startup.sql"
-    startup.write_text(
-        DEMO_STARTUP_DATA.read_text("utf-8")
-        + "INSERT INTO category (name, kind, description, asset_id) VALUES "
-        "('Piso', 'expense', 'Lo que paga el piso alquilado.', "
-        "(SELECT id FROM asset WHERE name = 'Piso Ejemplo'));",
-        encoding="utf-8",
-    )
+    """The demo service: its start-up data has Piso, the category of its made-up asset."""
     app = create_app(
         store_path,
         capture_token=CAPTURE_TOKEN,
-        startup_data=startup,
+        startup_data=DEMO_STARTUP_DATA,
         now=lambda: clock.now,
         ai=ai,
     )

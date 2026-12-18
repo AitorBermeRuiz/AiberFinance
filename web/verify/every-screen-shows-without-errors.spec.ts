@@ -10,6 +10,7 @@ const screens = [
   "Bandeja",
   "Movimientos",
   "Presupuesto",
+  "Categorías",
   "Recurrentes",
   "Reglas",
   "Subir extracto",

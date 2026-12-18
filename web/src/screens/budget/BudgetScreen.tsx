@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { CategoryName } from "../categories/CategoryName.tsx";
 import { type BarState, barState } from "./barState.ts";
 
 type Budget = components["schemas"]["Budget"];
@@ -97,7 +98,9 @@ function CategoryRow({ row }: { row: Category }) {
     <li>
       <details>
         <summary>
-          <span className="name">{row.category}</span>
+          <span className="name">
+            <CategoryName name={row.category} />
+          </span>
           <span className="amount">
             {formatCents(row.spent_cents)}
             {cap !== null && <span className="muted"> de {formatCents(cap)}</span>}

@@ -6,7 +6,7 @@ from aiberfinance.store.advance_notices import AdvanceNoticesStore
 from aiberfinance.store.assets import AssetsStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.built_in_rules import BuiltInRulesStore
-from aiberfinance.store.changes import ChangesStore
+from aiberfinance.store.categories import CategoriesStore
 from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.joining import JoiningStore
 from aiberfinance.store.movement_reading import MovementReadingStore
@@ -23,6 +23,7 @@ from aiberfinance.store.separating import SeparatingStore
 from aiberfinance.store.statement_formats import StatementFormatsStore
 from aiberfinance.store.statements import StatementsStore
 from aiberfinance.store.transfers import TransfersStore
+from aiberfinance.store.undoing import UndoStore
 
 
 class Store(
@@ -31,7 +32,7 @@ class Store(
     AssetsStore,
     BudgetStore,
     BuiltInRulesStore,
-    ChangesStore,
+    CategoriesStore,
     CorrectionsStore,
     JoiningStore,
     MovementReadingStore,
@@ -48,5 +49,6 @@ class Store(
     StatementFormatsStore,
     StatementsStore,
     TransfersStore,
+    UndoStore,
 ):
     pass

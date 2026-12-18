@@ -39,7 +39,7 @@ def write_splits(
             split = connection.execute(
                 "INSERT INTO split (movement_id, amount_cents, kind, "
                 "category_id, asset_id) SELECT ?, ?, ?, id, ? FROM category "
-                "WHERE name = ? AND kind = ?",
+                "WHERE name = ? AND kind = ? AND retired_from_month IS NULL",
                 (movement_id, cents, kind, asset_id, category, kind),
             )
         if split.rowcount != 1:  # raising rolls the movement back too
@@ -234,6 +234,7 @@ def insert_movement(
             "kind, category_id, created_at) "
             "SELECT s.movement_id, 'ai', 'ai', s.amount_cents, s.kind, k.id, ? "
             "FROM split s JOIN category k ON k.name = ? AND k.kind = s.kind "
+            "AND k.retired_from_month IS NULL "
             "WHERE s.id = ?",
             (created, ai, split.lastrowid),
         )

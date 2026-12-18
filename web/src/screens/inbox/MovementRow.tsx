@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useWriting } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { CategoryName } from "../categories/CategoryName.tsx";
 import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
@@ -73,7 +74,10 @@ export function MovementRow({
   // A transfer has no splits: it says the other account instead.
   const proposed = movement.transfer
     ? `Traspaso ${movement.transfer.direction === "out" ? "a" : "desde"} ${movement.transfer.other_account}`
-    : movement.splits.map((split) => split.category ?? "Reembolso").join(", ");
+    : movement.splits.flatMap((split, index) => [
+        index > 0 ? ", " : "",
+        split.category ? <CategoryName key={index} name={split.category} /> : "Reembolso",
+      ]);
   const others = accounts?.filter((account) => account !== movement.account) ?? [];
   // Money in names its contact. A transfer says neither who nor what.
   const who =
