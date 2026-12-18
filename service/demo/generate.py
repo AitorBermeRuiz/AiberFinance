@@ -214,8 +214,8 @@ def _flat_history(store: Store, today: date, until: date) -> None:
     """The flat's side of the history: the tenant's income rule (contact only), the rent
     on the 4th of every month but one, and one month in which the owner advances a bill
     and the tenant pays it back, all before `until` (the pending purchases stay the
-    latest). The flat's payments are recurring payments, charged
-    above; all of it lands in CaixaBank, which the demo's statement leaves out."""
+    latest). The flat's payments are recurring payments, charged above; all of it lands
+    in CaixaBank, which the demo's statement leaves out."""
     now = datetime.combine(today, time(12), tzinfo=MADRID)
     create_rule(
         store,

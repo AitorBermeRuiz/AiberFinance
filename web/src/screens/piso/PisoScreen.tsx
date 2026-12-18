@@ -96,8 +96,10 @@ function Month({ month }: { month: AssetMonth }) {
             <p className="total">{formatCents(month.collected_cents)}</p>
           </div>
           <ul className="rows">
-            {month.collected.map((line) => (
-              <li key={`${line.date}-${line.cents}`}>
+            {month.collected.map((line, index) => (
+              <li // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id and never reorder
+                key={index}
+              >
                 <span className="merchant">
                   {line.category} <span className="muted">· {dayAndMonth(line.date)}</span>
                 </span>
@@ -116,8 +118,10 @@ function Month({ month }: { month: AssetMonth }) {
           )}
           {note && <p className="muted">{note}</p>}
           <ul className="rows">
-            {month.paid.map((line) => (
-              <li key={`${line.date}-${line.name}-${line.cost_cents}`}>
+            {month.paid.map((line, index) => (
+              <li // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id and never reorder
+                key={index}
+              >
                 <span className="merchant">
                   {line.name}
                   {line.yearly && <span className="muted"> · cada año</span>}
@@ -143,8 +147,10 @@ function Month({ month }: { month: AssetMonth }) {
             </div>
             <p className="muted">Aún no ha salido del banco; no cuenta en lo pagado.</p>
             <ul className="rows">
-              {month.expected.map((line) => (
-                <li key={line.name}>
+              {month.expected.map((line, index) => (
+                <li // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id and never reorder
+                  key={index}
+                >
                   <span className="merchant">
                     {line.name} <span className="muted">· día {line.day}</span>
                   </span>

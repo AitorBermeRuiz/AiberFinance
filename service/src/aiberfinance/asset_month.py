@@ -56,6 +56,18 @@ def rent_is_late(month: str, today: date) -> bool:
     return today.isoformat() >= f"{month}-{RENT_DUE_DAY:02}"
 
 
+def rent_not_collected(store: Store, asset_id: int, month: str, today: date) -> bool:
+    """Its due day has passed and no income of the asset is dated in the month. Only for
+    months from the asset's first income on: before it there was no rent to collect."""
+    first = store.first_income_month(asset_id)
+    return (
+        first is not None
+        and first < month
+        and rent_is_late(month, today)
+        and not store.asset_income(asset_id, month)
+    )
+
+
 def read_asset_month(
     store: Store, asset_id: int, month: str, today: date
 ) -> AssetMonth:
@@ -73,7 +85,7 @@ def read_asset_month(
         cap for category, cap in store.caps(month).items() if category in categories
     ]
     flat = read_recurring(store, month)
-    flat_payments = [p for p in flat.payments + flat.yearly if p.flat]
+    flat_payments = [p for p in flat.payments + flat.yearly if p.category in categories]
     expected = [
         Expected(name=p.display_name, day=p.day, cents=p.amount_cents)
         for p in flat_payments
@@ -93,5 +105,5 @@ def read_asset_month(
         expected=expected,
         result_cents=result,
         result_with_expected_cents=result - expected_cents,
-        rent_not_collected=not collected and rent_is_late(month, today),
+        rent_not_collected=rent_not_collected(store, asset_id, month, today),
     )

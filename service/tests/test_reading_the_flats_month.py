@@ -127,9 +127,17 @@ def test_a_bill_the_tenant_pays_back_leaves_paid_unchanged_once_refunded(
     assert month["result_cents"] == 64000
 
 
+def last_month_was_rented(api: TestClient, capture: Capture, clock: Clock) -> None:
+    """A rent dated 5 October; the clock goes on to November."""
+    clock.now = clock.now.replace(month=10)
+    rented(api, capture)
+    clock.now = clock.now.replace(month=11)
+
+
 def test_the_rent_is_not_collected_from_the_tenth_when_none_is_dated_in_the_month(
-    api: TestClient, clock: Clock
+    api: TestClient, capture: Capture, clock: Clock
 ) -> None:
+    last_month_was_rented(api, capture, clock)
     clock.now = clock.now.replace(day=9)
     assert flat_month(api)["rent_not_collected"] is False
     assert summary(api, "2026-11")["rent_not_collected"] is False
@@ -139,10 +147,28 @@ def test_the_rent_is_not_collected_from_the_tenth_when_none_is_dated_in_the_mont
     assert summary(api, "2026-11")["rent_not_collected"] is True
 
 
+def test_a_month_before_the_first_rent_has_no_notice(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    last_month_was_rented(api, capture, clock)
+    clock.now = clock.now.replace(day=10)
+
+    assert flat_month(api, "2026-09")["rent_not_collected"] is False
+    assert summary(api, "2026-09")["rent_not_collected"] is False
+    assert flat_month(api, "2026-10")["rent_not_collected"] is False
+
+
+def test_a_flat_never_rented_has_no_notice(api: TestClient, clock: Clock) -> None:
+    clock.now = clock.now.replace(day=10)
+
+    assert flat_month(api)["rent_not_collected"] is False
+    assert summary(api, "2026-11")["rent_not_collected"] is False
+
+
 def test_a_pending_rent_dated_in_the_month_silences_the_notice(
     api: TestClient, capture: Capture, clock: Clock
 ) -> None:
-    add_rule(api, TENANT, "Rentas", **RENT)
+    last_month_was_rented(api, capture, clock)
     power = in_category(api, capture, "58,40", "LUZ EJEMPLO ES", "Piso")
     marked = api.put(
         f"/api/movements/{power}/expected-refund", json={"amount_cents": 5840}

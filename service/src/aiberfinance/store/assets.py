@@ -46,8 +46,10 @@ class AssetsStore(StoreBase):
 
     def asset_expenses(self, asset_id: int, month: str) -> list[dict[str, Any]]:
         """What the asset's categories spent in this month ('YYYY-MM'), one row per
-        expense split, oldest first: date, the owner's name for it, what it cost net of
-        its refunds, what it cost before them, what was paid back of it, and whether a yearly payment's rule classifies it."""
+        expense split, oldest first: date, the owner's name for it, its cost net of
+        refunds (cents), its cost before them (cost_cents), what was paid back
+        (refunded_cents), and whether a yearly payment's rule classifies it.
+        """
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
@@ -78,19 +80,19 @@ class AssetsStore(StoreBase):
             )
             return {name for (name,) in rows}
 
-    def assets_without_rent(self, month: str) -> list[str]:
-        """The assets with no income dated in this month ('YYYY-MM'), pending or
-        confirmed: the ones whose rent has not come."""
+    def first_income_month(self, asset_id: int) -> str | None:
+        """The month ('YYYY-MM') of the asset's first income, pending or confirmed, in
+        the categories asset_income reads; None when it has none."""
         with self._connect() as connection:
-            rows = connection.execute(
+            row = connection.execute(
                 """
-                SELECT a.name FROM asset a
-                 WHERE NOT EXISTS (
-                   SELECT 1 FROM split s JOIN movement m ON m.id = s.movement_id
-                    WHERE s.asset_id = a.id AND s.kind = 'income'
-                      AND substr(m.date, 1, 7) = ?)
-                 ORDER BY a.name
+                SELECT min(substr(m.date, 1, 7))
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'income' AND s.asset_id = ? AND c.counts_in_totals = 1
                 """,
-                (month,),
-            )
-            return [name for (name,) in rows]
+                (asset_id,),
+            ).fetchone()
+            first: str | None = row[0]
+            return first
