@@ -100,6 +100,24 @@ class AssetsStore(StoreBase):
             )
             return {name for (name,) in rows}
 
+    def asset_years(self, asset_id: int) -> list[int]:
+        """The years with a movement of the asset, income or expense, oldest first."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT CAST(substr(m.date, 1, 4) AS INTEGER) AS year
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE c.counts_in_totals = 1 AND (
+                       (s.kind = 'income' AND s.asset_id = :asset)
+                    OR (s.kind = 'expense' AND c.asset_id = :asset))
+                 ORDER BY year
+                """,
+                {"asset": asset_id},
+            )
+            return [year for (year,) in rows]
+
     def first_income_month(self, asset_id: int) -> str | None:
         """The month ('YYYY-MM') of the asset's first income, pending or confirmed, in
         the categories asset_income reads; None when it has none."""

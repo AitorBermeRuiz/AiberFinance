@@ -680,6 +680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{asset_id}/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Asset Year
+         * @description year defaults to this year on the service's clock.
+         */
+        get: operations["get_asset_year_api_assets__asset_id__year_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -997,6 +1017,21 @@ export interface components {
             asset: string;
             /** Cents */
             cents: number;
+        };
+        /** AssetYear */
+        AssetYear: {
+            /** Asset */
+            asset: string;
+            /** Year */
+            year: number;
+            /** Years */
+            years: number[];
+            /** Months */
+            months: components["schemas"]["YearMonth"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Average Cents */
+            average_cents: number | null;
         };
         /** Assets */
         Assets: {
@@ -2250,6 +2285,19 @@ export interface components {
             covers_until: string;
             /** Uploaded At */
             uploaded_at: string;
+        };
+        /** YearMonth */
+        YearMonth: {
+            /** Month */
+            month: string;
+            /** Collected Cents */
+            collected_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Result Cents */
+            result_cents: number;
+            /** In Progress */
+            in_progress: boolean;
         };
     };
     responses: never;
@@ -3699,6 +3747,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetMonth"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_asset_year_api_assets__asset_id__year_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetYear"];
                 };
             };
             /** @description Unprocessable Content */

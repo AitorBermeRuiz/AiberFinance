@@ -1,5 +1,7 @@
 # Piso
 
-Code: `web/src/screens/piso/`; the service's `asset_month.py` and `store/assets.py`.
+Code: `web/src/screens/piso/`; the service's `asset_month.py`, `asset_year.py` and `store/assets.py`.
 
 The rented flat's month (Month view), measured by the money that comes in and goes out: «Cobrado» with its rent lines, «Pagado» line by line with «Previsto» and, in a month with a yearly payment, «Incluye <nombre> anual: X», «Esperado» listed apart and never in paid, and «Resultado» (with «Con lo esperado» when something is expected). Below zero too. «Alquiler de <mes> sin cobrar» shows here and on the Resumen from the 10th when no rent is dated in the month. The demo has a normal month, a yearly one (May), a bill the tenant paid back (June) and one without rent (three months ago): `the-flat-month-shows-collected-paid-expected-and-the-result`.
+
+The Year view («Año» beside «Mes», a year picker among the years with movements): a row per month with cobrado, pagado and resultado, each equal to that month's Month view, a yearly payment whole in its month, the month in progress starred and left out of «Media mensual», and no months after it. «Total del año» adds every row shown. Look at the current year (starred last row) and the previous one (twelve rows, May's IBI): `the-flat-year-shows-each-month-its-total-and-average`.

@@ -32,3 +32,50 @@
   border-radius: 12px;
   color: var(--accent);
 }
+
+/* The year: a row per month, then its total and average. */
+.year-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-table th,
+.year-table td {
+  padding: 8px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--soft);
+}
+
+.year-table th:first-child {
+  text-align: left;
+}
+
+.year-table .month-name {
+  font-weight: inherit;
+}
+
+.year-table .month-name::first-letter {
+  text-transform: uppercase;
+}
+
+.year-table td[data-gain="true"],
+.year-totals dd[data-gain="true"] {
+  color: var(--accent);
+}
+
+.year-totals {
+  display: flex;
+  gap: 32px;
+  margin: 16px 0 0;
+}
+
+.year-totals dt {
+  color: var(--muted);
+}
+
+.year-totals dd {
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
