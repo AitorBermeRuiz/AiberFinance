@@ -77,6 +77,71 @@ class BudgetStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
+    def personal_expense_categories(self) -> list[tuple[str, bool]]:
+        """Every personal expense category as (name, retired), retired ones too, Otros
+        last: the rows the Year view can show."""
+        with self._connect() as connection:
+            return [
+                (name, retired)
+                for name, retired in connection.execute(
+                    """
+                    SELECT name, retired_from_month IS NOT NULL FROM category
+                     WHERE kind = 'expense' AND counts_in_totals = 1
+                       AND asset_id IS NULL
+                     ORDER BY permanent, name
+                    """
+                )
+            ]
+
+    def spent_by_category_and_month(
+        self, first_month: str, last_month: str
+    ) -> dict[tuple[str, str], int]:
+        """What each personal expense category cost in each month ('YYYY-MM') from the
+        first to the last, refunds taken off, as spent_by_category counts it; retired
+        categories too. Only the pairs with an expense appear."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT c.name, substr(m.date, 1, 7) AS month,
+                       sum(s.amount_cents - {REFUNDED})
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND c.counts_in_totals = 1
+                   AND c.asset_id IS NULL
+                   AND month BETWEEN :first AND :last
+                 GROUP BY c.name, month
+                """,
+                {"first": first_month, "last": last_month},
+            )
+            return {(name, month): cents for name, month, cents in rows}
+
+    def cap_history(self) -> dict[str, list[tuple[str, int]]]:
+        """Every cap row of each category, retired ones too, as (from month, cents),
+        oldest first."""
+        with self._connect() as connection:
+            history: dict[str, list[tuple[str, int]]] = {}
+            for name, from_month, cents in connection.execute(
+                """
+                SELECT c.name, p.from_month, p.amount_cents
+                  FROM cap p JOIN category c ON c.id = p.category_id
+                 ORDER BY c.name, p.from_month
+                """
+            ):
+                history.setdefault(name, []).append((from_month, cents))
+            return history
+
+    def movement_years(self) -> list[int]:
+        """The years with a movement, oldest first."""
+        with self._connect() as connection:
+            return [
+                year
+                for (year,) in connection.execute(
+                    "SELECT DISTINCT CAST(substr(date, 1, 4) AS INTEGER) AS year "
+                    "FROM movement ORDER BY year"
+                )
+            ]
+
     def to_review(self, month: str) -> dict[str, tuple[int, int]]:
         """Per category, what is left of its pending expenses dated in this month
         ('YYYY-MM') once their refunds (pending too) are taken off, and how many they
