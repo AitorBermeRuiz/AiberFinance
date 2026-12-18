@@ -112,12 +112,12 @@ def matching_payment(issuer: str, rows: list[dict[str, Any]]) -> dict[str, Any] 
 
 def _announcements(
     store: Store, rows: list[dict[str, Any]]
-) -> dict[tuple[int, str], Any]:
-    """Each payment's latest advance notice, by the month it announces."""
-    announced: dict[tuple[int, str], dict[str, Any]] = {}
+) -> dict[int, dict[str, dict[str, Any]]]:
+    """Each payment's latest advance notice by the month it announces, by payment."""
+    announced: dict[int, dict[str, dict[str, Any]]] = defaultdict(dict)
     for notice in store.advance_notices():
         if payment := matching_payment(notice["issuer"], rows):
-            announced[payment["id"], notice["due_date"][:7]] = notice
+            announced[payment["id"]][notice["due_date"][:7]] = notice
     return announced
 
 
@@ -128,7 +128,7 @@ def read_recurring(store: Store, month: str) -> Recurring:
     rows = store.recurring_payments()
     announced = _announcements(store, rows)
     payments = [
-        _payment(row, charges[row["id"]], month, announced.get((row["id"], month)))
+        _payment(row, charges[row["id"]], month, announced[row["id"]])
         for row in rows
         if row["from_month"] <= month and (row["until_month"] or "9999-12") > month
     ]
@@ -303,6 +303,20 @@ def _due_month(charge_date: str, day: int, frequency: str) -> str:
     return f"{year:04}-{month + 1:02}"
 
 
+def _fulfilled_month(
+    charge: dict[str, Any], row: dict[str, Any], notices: dict[str, dict[str, Any]]
+) -> str:
+    """The month a charge fulfils: that of the announced date it is within a week of,
+    the nearest, else the one the written day gives."""
+    own = date.fromisoformat(charge["date"])
+    gaps = [
+        (abs((own - date.fromisoformat(n["due_date"])).days), month)
+        for month, n in notices.items()
+    ]
+    near = min((g for g in gaps if g[0] <= _BOUNDARY_DAYS), default=None)
+    return near[1] if near else _due_month(charge["date"], row["day"], row["frequency"])
+
+
 def _due_date(year: int, month: int, day: int) -> date:
     return date(year, month, min(day, monthrange(year, month)[1]))
 
@@ -331,25 +345,24 @@ def _payment(
     row: dict[str, Any],
     charges: list[dict[str, Any]],
     month: str,
-    notice: dict[str, Any] | None,
+    notices: dict[str, dict[str, Any]],
 ) -> RecurringPayment:
     """Its state in month: arrived when a charge fulfils it, else expected, when the
     payment falls due in that month. Each month is fulfilled by its first charge, and
     the row describes that one charge whole. Amount, day and account follow the latest
     fulfilling charge up to the month; what the owner wrote holds until the first. A
-    payment still expected takes the amount and day of this month's advance notice."""
+    payment still expected takes the amount and day of this month's advance notice (the
+    notices, by month); a charge within a week of an announced date fulfils its month."""
     fulfilling: dict[str, dict[str, Any]] = {}
     for charge in charges:
-        fulfilling.setdefault(
-            _due_month(charge["date"], row["day"], row["frequency"]), charge
-        )
+        fulfilling.setdefault(_fulfilled_month(charge, row, notices), charge)
     arrived = fulfilling.get(month)
     earlier = [c for m, c in fulfilling.items() if m < month]
     followed = arrived or (earlier[-1] if earlier else None)
     before = earlier[-1] if earlier else None
     previous = before["amount_cents"] if before else row["written_amount_cents"]
     due = row["frequency"] == "monthly" or row["month"] == int(month[5:])
-    announced = notice if due and not arrived else None
+    announced = notices.get(month) if due and not arrived else None
     return RecurringPayment(
         id=row["id"],
         display_name=row["display_name"] or row["match_text"],

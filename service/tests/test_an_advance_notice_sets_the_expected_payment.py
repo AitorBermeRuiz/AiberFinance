@@ -105,3 +105,32 @@ def test_the_charge_that_arrives_fulfils_the_announced_payment(
 
     (payment,) = month(api)["payments"]
     assert (payment["status"], payment["announced"]) == ("arrived", False)
+
+
+def test_the_charge_of_the_announced_date_fulfils_the_announced_month(
+    api: TestClient, capture: Callable[..., httpx2.Response]
+) -> None:
+    # Due on the 1st, announced for the 30th: the 30th is nearer the next month's 1st.
+    add_renting(api, "SUSCRIPCION EJEMPLO")
+    api.patch("/api/recurring/1", json={"day": 1})
+    announce(
+        api,
+        DEBIT.replace("RENTING EJEMPLO S.A.", "SUSCRIPCION EJEMPLO ES").replace(
+            "2026-11-16", "2026-11-30"
+        ),
+    )
+
+    capture(
+        CARD_PURCHASE.replace(
+            "SUPERMERCADO EJEMPLO ES", "SUSCRIPCION EJEMPLO ES"
+        ).replace("03/11", "30/11")
+    )
+
+    (november,) = month(api)["payments"]
+    (december,) = month(api, "2026-12")["payments"]
+    assert (november["status"], november["announced"], november["day"]) == (
+        "arrived",
+        False,
+        30,
+    )
+    assert (december["status"], december["announced"]) == ("expected", False)
