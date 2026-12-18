@@ -465,6 +465,26 @@ export interface paths {
         patch: operations["edit_recurring_payment_api_recurring__rule_id__patch"];
         trace?: never;
     };
+    "/api/recurring/{rule_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Recurring Payment
+         * @description «Ya no lo pago»: not expected from stop.month on.
+         */
+        post: operations["stop_recurring_payment_api_recurring__rule_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/statements": {
         parameters: {
             query?: never;
@@ -1223,6 +1243,10 @@ export interface components {
             categories_changed: components["schemas"]["CategoryChanged"][];
             /** Warning */
             warning: string | null;
+            /** Recurring Missed */
+            recurring_missed: components["schemas"]["RecurringChange"][];
+            /** Recurring Changed */
+            recurring_changed: components["schemas"]["RecurringChange"][];
         };
         /** Inbox */
         Inbox: {
@@ -1617,6 +1641,21 @@ export interface components {
             totals: components["schemas"]["Totals"];
         };
         /**
+         * RecurringChange
+         * @description What an upload did to a recurring payment: it did not arrive, or it arrived with
+         *     another amount (previous_amount_cents).
+         */
+        RecurringChange: {
+            /** Month */
+            month: string;
+            /** Display Name */
+            display_name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Previous Amount Cents */
+            previous_amount_cents: number | null;
+        };
+        /**
          * RecurringPatch
          * @description What changes; what it leaves out stays. A null display name clears it.
          */
@@ -1660,7 +1699,7 @@ export interface components {
             /** Flat */
             flat: boolean;
             /** Status */
-            status: ("expected" | "arrived") | null;
+            status: ("expected" | "arrived" | "missed") | null;
             /** Arrival Day */
             arrival_day: number | null;
             /** Previous Amount Cents */
@@ -1840,6 +1879,14 @@ export interface components {
         Statements: {
             /** Statements */
             statements: components["schemas"]["UploadedStatement"][];
+        };
+        /**
+         * Stop
+         * @description «Ya no lo pago»: not expected from this month on.
+         */
+        Stop: {
+            /** Month */
+            month: string;
         };
         /** SuggestedAccount */
         SuggestedAccount: {
@@ -2871,6 +2918,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    stop_recurring_payment_api_recurring__rule_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Stop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

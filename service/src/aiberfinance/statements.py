@@ -27,6 +27,7 @@ from aiberfinance.movements import (
 from aiberfinance.openbank_lines import LineShape
 from aiberfinance.own_transfers import propose_own_transfer
 from aiberfinance.proposals import Proposal, propose_expense
+from aiberfinance.recurring import RecurringChange, declared_by_uploads, read_recurring
 from aiberfinance.same_as import CannotJoin
 from aiberfinance.statement_formats import (
     NeedsReviewFile,
@@ -75,6 +76,8 @@ class ImportedFile(Change):
     categories_changed: list[CategoryChanged]  # by month, then category
     # The stretches this upload left missing, where its balances do not chain.
     warning: str | None
+    recurring_missed: list[RecurringChange]  # payments this upload declared «No llegó»
+    recurring_changed: list[RecurringChange]  # whose charge arrived with another amount
 
 
 class Separated(Change):
@@ -181,13 +184,14 @@ def _upload(
         if card_id is None:
             return refused("No hay una sola tarjeta de esa cuenta a la que subirlo.")
     lines = [_line(store, bank, account_id, line, card_id) for line in read.lines]
+    covers_until = read.covers_until or now.date().isoformat()
     answers = AnsweredBefore()
     upload = partial(
         store.import_statement,
         account_id=account_id,
         template_id=template["id"],
         file_name=file_name,
-        covers_until=read.covers_until or now.date().isoformat(),
+        covers_until=covers_until,
         lines=lines,
         summary=lambda counted: _summary(file_name, account, counted),
         changed_at=now,
@@ -209,10 +213,16 @@ def _upload(
         }
     )
     spent_before = _spent(store, months)
+    # Recurring payments read from the first month of a line to the download day's.
+    recurring_months = _months_between(
+        months[0] if lines else covers_until[:7], covers_until[:7]
+    )
+    recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     change_id, counted = _answered_first(upload, answers, ai)
     # A file with no new line changed nothing: what others wrote meanwhile is not its.
     added = counted.read > counted.already_uploaded
     opened = _stretches(store, account_id) - missing_before if added else Counter()
+    missed, changed = declared_by_uploads(store, recurring_months, recurring_before)
     return ImportedFile(
         file_name=file_name,
         outcome="imported",
@@ -230,7 +240,20 @@ def _upload(
             for after, before in sorted(opened.elements())
         )
         or None,
+        recurring_missed=missed,
+        recurring_changed=changed,
     )
+
+
+def _months_between(first: str, last: str) -> list[str]:
+    """'2026-09', '2026-11' as ['2026-09', '2026-10', '2026-11']; just first when it
+    is after last."""
+    year, month = int(first[:4]), int(first[5:])
+    months = []
+    while f"{year:04}-{month:02}" <= max(first, last):
+        months.append(f"{year:04}-{month:02}")
+        year, month = year + (month == 12), month % 12 + 1
+    return months
 
 
 def _line(
