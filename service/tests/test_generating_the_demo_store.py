@@ -225,7 +225,11 @@ def test_the_demo_flat_has_a_normal_month_a_yearly_one_a_bill_paid_back_and_one_
 
     advanced = flat_month(demo, "2026-06")
     bill = next(p for p in advanced["paid"] if p["name"] == "LUZ DEL PISO EJEMPLO ES")
-    assert bill["cents"] == bill["refunded_cents"] == 6200
+    assert (bill["cents"], bill["cost_cents"], bill["refunded_cents"]) == (
+        0,
+        6200,
+        6200,
+    )
     assert advanced["paid_cents"] == normal["paid_cents"]
 
     empty = flat_month(demo, "2026-08")

@@ -121,7 +121,9 @@ def test_a_bill_the_tenant_pays_back_leaves_paid_unchanged_once_refunded(
     month = flat_month(api)
 
     assert month["paid_cents"] == 0
-    assert [(p["cents"], p["refunded_cents"]) for p in month["paid"]] == [(5840, 5840)]
+    assert [
+        (p["cents"], p["cost_cents"], p["refunded_cents"]) for p in month["paid"]
+    ] == [(0, 5840, 5840)]
     assert month["result_cents"] == 64000
 
 

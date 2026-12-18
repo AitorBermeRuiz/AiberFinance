@@ -1749,6 +1749,8 @@ export interface components {
             name: string;
             /** Cents */
             cents: number;
+            /** Cost Cents */
+            cost_cents: number;
             /** Refunded Cents */
             refunded_cents: number;
             /** Yearly */

@@ -46,8 +46,8 @@ class AssetsStore(StoreBase):
 
     def asset_expenses(self, asset_id: int, month: str) -> list[dict[str, Any]]:
         """What the asset's categories spent in this month ('YYYY-MM'), one row per
-        expense split, oldest first: date, the owner's name for it, what it cost and
-        what was paid back of it, and whether a yearly payment's rule classifies it."""
+        expense split, oldest first: date, the owner's name for it, what it cost net of
+        its refunds, what it cost before them, what was paid back of it, and whether a yearly payment's rule classifies it."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
@@ -55,7 +55,8 @@ class AssetsStore(StoreBase):
                 SELECT m.date,
                        coalesce({DISPLAY_NAME}, m.merchant, m.contact, m.memo, '')
                          AS name,
-                       s.amount_cents AS cents, {REFUNDED} AS refunded_cents,
+                       s.amount_cents - {REFUNDED} AS cents,
+                       s.amount_cents AS cost_cents, {REFUNDED} AS refunded_cents,
                        EXISTS (SELECT 1 FROM rule r
                                 WHERE r.frequency = 'yearly' AND {CHARGE_OF}) AS yearly
                   FROM split s

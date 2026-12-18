@@ -24,7 +24,8 @@ class Collected(BaseModel):
 class Paid(BaseModel):
     date: str  # 'YYYY-MM-DD'
     name: str
-    cents: int  # what it cost, before its refunds
+    cents: int  # what it cost once its refunds are taken off
+    cost_cents: int  # before them
     refunded_cents: int
     yearly: bool  # a yearly payment: noted beside paid so an odd month explains itself
 
@@ -66,7 +67,7 @@ def read_asset_month(
     ]
     paid = [Paid.model_validate(p) for p in store.asset_expenses(asset_id, month)]
     collected_cents = sum(c.cents for c in collected)
-    paid_cents = sum(p.cents - p.refunded_cents for p in paid)
+    paid_cents = sum(p.cents for p in paid)
     categories = store.asset_category_names(asset_id)
     caps = [
         cap for category, cap in store.caps(month).items() if category in categories
