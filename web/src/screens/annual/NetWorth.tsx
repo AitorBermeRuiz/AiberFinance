@@ -15,7 +15,12 @@ const said = (part: Part) =>
     ? formatCents(part.cents)
     : part.missing === "before_start"
       ? `antes del arranque (${formatDay(part.start_date ?? "")})`
-      : "Sin apuntar";
+      : part.missing === "before_flat"
+        ? "antes del piso"
+        : "Sin apuntar";
+
+/** What identifies a part from year to year: its visible name may change. */
+const keyOf = (part: Part) => `${part.kind}:${part.name}`;
 
 /** Net worth at cost at the chosen year's end (today, starred, for the year in progress):
  * what was put in, not what it is worth, which waits for #103. */
@@ -28,7 +33,12 @@ export function NetWorth({ year }: { year: number }) {
       </p>
     );
   const shown = read.data.years.find((y) => y.year === year);
-  if (!shown) return null;
+  if (!shown)
+    return (
+      <p className="card muted" role="status">
+        Sin datos en {year}.
+      </p>
+    );
   return (
     <section className="card net-worth" aria-labelledby="net-worth-title">
       <div className="chart-heading">
@@ -45,8 +55,9 @@ export function NetWorth({ year }: { year: number }) {
         className="net-worth-parts"
         aria-label={`Partes del patrimonio a ${formatDay(shown.as_of)}`}
       >
-        {shown.parts.map((p) => (
-          <li key={p.name} className={p.cents === null ? "muted" : undefined}>
+        {shown.parts.map((p, i) => (
+          <li key={keyOf(p)} className={p.cents === null ? "muted" : undefined}>
+            <span className={`swatch part-${i}`} aria-hidden="true" />
             <span>{p.name}</span> <strong>{said(p)}</strong>
           </li>
         ))}
@@ -64,8 +75,9 @@ export function NetWorth({ year }: { year: number }) {
         </li>
       </ul>
       <p className="muted">
-        Lo puesto en el piso es la cifra de hoy, sin fecha. De la deuda solo cuenta lo devuelto
-        desde el primer apunte.
+        La barra solo dibuja las partes positivas; la lista y la tabla llevan todas las cifras. Lo
+        puesto en el piso es la cifra de hoy, sin fecha. De la deuda solo cuenta lo devuelto desde
+        el primer apunte.
       </p>
       <div className="chart-scroll">
         <Figures
@@ -73,8 +85,11 @@ export function NetWorth({ year }: { year: number }) {
           head={["Año", ...shown.parts.map((p) => p.name), "Total"]}
           rows={read.data.years.map((y) => [
             `${y.year}${y.in_progress ? "*" : ""}`,
-            ...shown.parts.map((p) => said(y.parts.find((q) => q.name === p.name) ?? p)),
-            formatCents(y.total_cents),
+            ...shown.parts.map((p) => {
+              const found = y.parts.find((q) => keyOf(q) === keyOf(p));
+              return found ? said(found) : "—";
+            }),
+            `${formatCents(y.total_cents)}${y.uses_todays_capital ? " (con lo puesto de hoy)" : ""}`,
           ])}
         />
       </div>
@@ -88,10 +103,10 @@ function StackedBar({ year }: { year: NetWorthYear }) {
   const sum = known.reduce((total, p) => total + (p.cents ?? 0), 0);
   return (
     <div className="net-worth-bar" aria-hidden="true">
-      {known.map((p, i) => (
+      {known.map((p) => (
         <span
-          key={p.name}
-          className={`net-worth-segment part-${i % 6}`}
+          key={keyOf(p)}
+          className={`net-worth-segment part-${year.parts.indexOf(p) % 6}`}
           style={{ width: `${((p.cents ?? 0) * 100) / sum}%` }}
         />
       ))}

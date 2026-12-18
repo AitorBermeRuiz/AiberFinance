@@ -3,8 +3,9 @@ end (or today for the year in progress), adding up from its parts."""
 
 from typing import Any
 
-from conftest import NOW, Clock
+from conftest import NOW, Clock, purchase
 from fastapi.testclient import TestClient
+from test_proposing_an_incoming_payment import Capture
 
 
 def net_worth(api: TestClient) -> list[dict[str, Any]]:
@@ -21,6 +22,12 @@ def parts(year: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def flat_id(api: TestClient) -> int:
     assets = api.get("/api/assets").json()["assets"]
     return int(next(a for a in assets if a["fixed"])["id"])
+
+
+def flat_expense(api: TestClient, capture: Capture, day: str) -> None:
+    """A made-up card purchase on that day (dd/mm, this year) paid for the flat."""
+    movement = purchase(capture, day, "SEGUROS EJEMPLO ES", "41,27")
+    api.put(f"/api/movements/{movement}/splits", json={"category": "Piso"})
 
 
 def cash(api: TestClient, day: str, cents: int) -> None:
@@ -72,9 +79,10 @@ def test_the_flats_capital_and_loan_are_sin_apuntar_until_written_never_zero(
 
 
 def test_the_capital_and_the_loan_paid_back_count_once_written(
-    api: TestClient, clock: Clock
+    api: TestClient, capture: Capture, clock: Clock
 ) -> None:
     flat = flat_id(api)
+    flat_expense(api, capture, "04/11")
     api.patch(f"/api/assets/{flat}", json={"capital_cents": 4_137_015})
     api.put(
         f"/api/assets/{flat}/loan-balances/2026-03-01",
@@ -113,7 +121,6 @@ def test_the_loan_is_read_up_to_the_date_and_unwritten_before_its_first_entry(
     )
     cash(api, "2025-06-01", -100)  # 2025 and 2026 are years with movements
     cash(api, "2026-11-04", -100)
-    clock.now = NOW.replace(year=2027, month=2, day=1)
 
     by_year = {y["year"]: parts(y)["Piso: préstamo amortizado"] for y in net_worth(api)}
 
@@ -141,3 +148,39 @@ def test_the_flat_and_the_investments_value_are_not_part_of_the_total_and_say_wh
     year = net_worth(api)[-1]
 
     assert year["missing_values"] == ["flat_value", "investments_value"]
+
+
+def test_the_capital_counts_from_the_year_of_the_flats_first_movement_and_closed_years_say_it_is_todays(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    flat = flat_id(api)
+    api.patch(f"/api/assets/{flat}", json={"capital_cents": 4_137_015})
+    cash(api, "2025-06-01", -100)  # a year before the flat has any movement
+    flat_expense(api, capture, "04/11")
+    clock.now = NOW.replace(year=2027, month=2, day=1)
+
+    by_year = {y["year"]: y for y in net_worth(api)}
+
+    before = by_year[2025]
+    assert parts(before)["Piso: lo puesto"]["cents"] is None
+    assert parts(before)["Piso: lo puesto"]["missing"] == "before_flat"
+    assert before["uses_todays_capital"] is False
+    assert before["total_cents"] == 0  # no account had started either
+    assert parts(by_year[2026])["Piso: lo puesto"]["cents"] == 4_137_015
+    assert by_year[2026]["uses_todays_capital"] is True
+    assert parts(by_year[2027])["Piso: lo puesto"]["cents"] == 4_137_015
+    assert by_year[2027]["uses_todays_capital"] is False  # it is today's own
+
+
+def test_a_balance_is_read_up_to_the_years_last_day_and_today_ignores_what_is_dated_ahead(
+    api: TestClient, clock: Clock
+) -> None:
+    clock.now = NOW.replace(year=2027, month=2, day=1)
+    cash(api, "2026-12-31", -100)  # the boundary: still 2026
+    cash(api, "2027-01-01", -50)
+    cash(api, "2027-03-01", -25)  # dated ahead of today
+
+    by_year = {y["year"]: parts(y)["Efectivo"]["cents"] for y in net_worth(api)}
+
+    assert by_year[2026] == 5000 - 100
+    assert by_year[2027] == 5000 - 100 - 50

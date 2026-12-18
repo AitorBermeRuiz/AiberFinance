@@ -47,32 +47,41 @@
   gap: 2px;
 }
 
-.net-worth-segment {
+/* One colour per part, by its place in the list: the bar and the list's swatches share them. */
+.part-0 {
   background: var(--accent);
 }
 
-.net-worth-segment.part-0 {
-  background: var(--accent);
+.part-1 {
+  background: var(--leisure);
 }
 
-.net-worth-segment.part-1 {
-  opacity: 0.9;
+.part-2 {
+  background: var(--ink);
 }
 
-.net-worth-segment.part-2 {
-  opacity: 0.75;
+.part-3 {
+  background: var(--soft);
 }
 
-.net-worth-segment.part-3 {
-  opacity: 0.6;
+.part-4 {
+  background: var(--muted);
 }
 
-.net-worth-segment.part-4 {
-  opacity: 0.45;
+.part-5 {
+  background: var(--danger);
 }
 
-.net-worth-segment.part-5 {
-  opacity: 0.3;
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 3px;
+}
+
+.net-worth-parts li > span:not(.swatch) {
+  flex: 1;
 }
 
 .net-worth .chart-scroll {

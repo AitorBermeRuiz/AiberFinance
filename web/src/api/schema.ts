@@ -1892,7 +1892,7 @@ export interface components {
             /** Cents */
             cents: number | null;
             /** Missing */
-            missing: ("unwritten" | "before_start") | null;
+            missing: ("unwritten" | "before_start" | "before_flat") | null;
             /** Start Date */
             start_date: string | null;
         };
@@ -1906,6 +1906,8 @@ export interface components {
             in_progress: boolean;
             /** Parts */
             parts: components["schemas"]["NetWorthPart"][];
+            /** Uses Todays Capital */
+            uses_todays_capital: boolean;
             /** Total Cents */
             total_cents: number;
             /** Missing Values */

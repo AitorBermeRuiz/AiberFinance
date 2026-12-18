@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from aiberfinance.assets import Asset, read_assets
 from aiberfinance.store import Store
 
-Missing = Literal["unwritten", "before_start"]
+Missing = Literal["unwritten", "before_start", "before_flat"]
 
 
 class NetWorthPart(BaseModel):
@@ -28,6 +28,9 @@ class NetWorthYear(BaseModel):
     as_of: str  # 'YYYY-MM-DD': 31 December, or today for the year in progress
     in_progress: bool  # carries `*`
     parts: list[NetWorthPart]
+    # A closed year whose total carries the flat's capital as written today: the capital
+    # has no date of its own.
+    uses_todays_capital: bool
     total_cents: int  # what is known: the parts that are not missing
     # Worth the screen says it lacks, pointing to #103.
     missing_values: list[Literal["flat_value", "investments_value"]]
@@ -49,10 +52,16 @@ def read_net_worth(store: Store, today: date) -> NetWorth:
         {y for y in store.movement_years() if y <= today.year} | {today.year}
     )
     flat = next((a for a in read_assets(store).assets if a.fixed), None)
-    return NetWorth(years=[_year(store, flat, y, today) for y in years])
+    # The capital counts from the year of the flat's first movement; a flat with none
+    # yet cannot be dated, so it counts in every year shown.
+    flat_years = store.asset_years(flat.id) if flat else []
+    capital_from = flat_years[0] if flat_years else years[0]
+    return NetWorth(years=[_year(store, flat, y, today, capital_from) for y in years])
 
 
-def _year(store: Store, flat: Asset | None, year: int, today: date) -> NetWorthYear:
+def _year(
+    store: Store, flat: Asset | None, year: int, today: date, capital_from: int
+) -> NetWorthYear:
     in_progress = year == today.year
     as_of = today.isoformat() if in_progress else f"{year}-12-31"
     parts = [
@@ -63,16 +72,21 @@ def _year(store: Store, flat: Asset | None, year: int, today: date) -> NetWorthY
             missing="before_start" if a["start_date"] > as_of else None,
             start_date=a["start_date"] if a["start_date"] > as_of else None,
         )
-        for a in store.account_figures(None if in_progress else as_of)
+        for a in store.account_figures(as_of)
     ]
-    capital = flat.capital_cents if flat else None
+    before_flat = year < capital_from
+    capital = None if before_flat or not flat else flat.capital_cents
     repaid = _loan_repaid(flat, as_of)
     parts += [
         NetWorthPart(
             name="Piso: lo puesto",
             kind="flat_capital",
             cents=capital,
-            missing=None if capital is not None else "unwritten",
+            missing="before_flat"
+            if before_flat
+            else None
+            if capital is not None
+            else "unwritten",
             start_date=None,
         ),
         NetWorthPart(
@@ -88,6 +102,7 @@ def _year(store: Store, flat: Asset | None, year: int, today: date) -> NetWorthY
         as_of=as_of,
         in_progress=in_progress,
         parts=parts,
+        uses_todays_capital=capital is not None and not in_progress,
         total_cents=sum(p.cents for p in parts if p.cents is not None),
         missing_values=["flat_value", "investments_value"],
     )
