@@ -29,14 +29,16 @@ def announce(api: TestClient, raw_text: str = DEBIT) -> None:
     assert answer.json()["status"] == "advance_notice", answer.text
 
 
-def add_renting(api: TestClient, match_text: str = "Renting Ejemplo") -> None:
+def add_renting(
+    api: TestClient, match_text: str = "Renting Ejemplo", day: int = 14
+) -> None:
     answer = api.post(
         "/api/recurring",
         json={
             "match_text": match_text,
             "amount_cents": 31826,
             "frequency": "monthly",
-            "day": 14,
+            "day": day,
             "category": "Otros",
             "account": "Openbank",
         },
@@ -110,27 +112,21 @@ def test_the_charge_that_arrives_fulfils_the_announced_payment(
 def test_the_charge_of_the_announced_date_fulfils_the_announced_month(
     api: TestClient, capture: Callable[..., httpx2.Response]
 ) -> None:
-    # Due on the 1st, announced for the 30th: the 30th is nearer the next month's 1st.
-    add_renting(api, "SUSCRIPCION EJEMPLO")
-    api.patch("/api/recurring/1", json={"day": 1})
+    # Written for the 30th, announced for 3 November: by the written day the 3rd is
+    # nearer 30 October, but the notice says which month's payment it is.
+    add_renting(api, "SUSCRIPCION EJEMPLO", day=30)
     announce(
         api,
         DEBIT.replace("RENTING EJEMPLO S.A.", "SUSCRIPCION EJEMPLO ES").replace(
-            "2026-11-16", "2026-11-30"
+            "2026-11-16", "2026-11-03"
         ),
     )
 
-    capture(
-        CARD_PURCHASE.replace(
-            "SUPERMERCADO EJEMPLO ES", "SUSCRIPCION EJEMPLO ES"
-        ).replace("03/11", "30/11")
-    )
+    capture(CARD_PURCHASE.replace("SUPERMERCADO EJEMPLO ES", "SUSCRIPCION EJEMPLO ES"))
 
     (november,) = month(api)["payments"]
-    (december,) = month(api, "2026-12")["payments"]
     assert (november["status"], november["announced"], november["day"]) == (
         "arrived",
         False,
-        30,
+        3,
     )
-    assert (december["status"], december["announced"]) == ("expected", False)
