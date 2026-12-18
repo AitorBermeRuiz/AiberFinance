@@ -8,6 +8,7 @@ import { screenshot } from "../e2e/screenshot.ts";
 const screens = [
   "Resumen",
   "Bandeja",
+  "Movimientos",
   "Presupuesto",
   "Categorías",
   "Recurrentes",
