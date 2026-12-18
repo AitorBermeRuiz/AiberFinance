@@ -2,9 +2,11 @@
 fulfil them."""
 
 import sqlite3
+from datetime import datetime
 from typing import Any
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.changes import _log_change
 
 # A fragment of SQL: expense m is a charge of recurring rule r, which is the rule that
 # classifies it: it matches (the merchant contains the text, and the amount is the
@@ -47,6 +49,30 @@ class RecurringStore(StoreBase):
                 """
             )
             return [dict(row) for row in rows]
+
+    def stop_recurring(
+        self, rule_id: int, month: str, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Not expected from this month on, logged with the rule as it was; the change
+        id, or None when no recurring payment has this id."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            rule = connection.execute(
+                "SELECT * FROM rule WHERE id = ? AND frequency IS NOT NULL", (rule_id,)
+            ).fetchone()
+            if rule is None:
+                return None
+            connection.execute(
+                "UPDATE rule SET until_month = ? WHERE id = ?", (month, rule_id)
+            )
+            before: dict[str, list[dict[str, Any]]] = {
+                "rule": [dict(rule)],
+                "movement": [],
+                "split": [],
+                "proposal": [],
+            }
+            return _log_change(connection, "change_rule", summary, before, changed_at)
 
     def recurring_charges(self) -> list[dict[str, Any]]:
         """The expenses each recurring payment's rule classifies, oldest first:

@@ -114,10 +114,12 @@ from aiberfinance.recurring import (
     NewRecurring,
     Recurring,
     RecurringPatch,
+    Stop,
     add_recurring,
     change_recurring,
     mark_recurring,
     read_recurring,
+    stop_recurring,
 )
 from aiberfinance.rules import (
     InvalidRule,
@@ -430,6 +432,11 @@ def create_app(
     @app.patch("/api/recurring/{rule_id}")
     def edit_recurring_payment(rule_id: Id, patch: RecurringPatch) -> RuleChange:
         return change_recurring(store, rule_id, patch, now(), ai)
+
+    @app.post("/api/recurring/{rule_id}/stop")
+    def stop_recurring_payment(rule_id: Id, stop: Stop) -> Change:
+        """«Ya no lo pago»: not expected from stop.month on."""
+        return stop_recurring(store, rule_id, stop, now())
 
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:

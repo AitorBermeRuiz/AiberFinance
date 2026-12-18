@@ -500,6 +500,15 @@ class Changes(RuleBasedStateMachine):
 
     @operation(
         "POST",
+        "/api/recurring/{rule_id}/stop",
+        rule=rule_id,
+        month=st.sampled_from(["2026-10", "2026-11", "2026-12"]),
+    )
+    def stop_a_recurring_payment(self, rule: int, month: str) -> Request:
+        return {"rule_id": rule}, {"month": month}
+
+    @operation(
+        "POST",
         "/api/statements/previews/{preview_id}/accept",
         # Approving saves a template and may create an account, which undo does not take
         # back (it undoes the upload); with no AI here no file awaits approval, so this

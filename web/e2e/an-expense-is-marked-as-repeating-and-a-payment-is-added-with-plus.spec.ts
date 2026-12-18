@@ -47,7 +47,7 @@ test("an expense marked «Se repite» and a payment added with + are both on the
   await form.getByLabel("Texto del cargo").fill(added);
   await form.getByLabel("Nombre a mostrar").fill(`Alta ${size}`);
   await form.getByLabel("Importe").fill("9,99");
-  await form.getByLabel("Día").fill("20");
+  await form.getByLabel("Día").fill("28");
   await page.screenshot({ path: screenshot(testInfo, "recurring-adding"), fullPage: true });
   await form.getByRole("button", { name: "Añadir pago" }).click();
 

@@ -68,3 +68,30 @@ export async function openInbox(page: Page) {
     .getByRole("button", { name: "Bandeja" })
     .click();
 }
+
+/** Today in Madrid as a statement writes it ("08/12/2026"). */
+export const statementDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(
+  new Date(),
+);
+
+/** A made-up Openbank account statement in the exact shape the bank exports it, abridged: an
+ * HTML table with an .xls extension in ISO-8859-1, downloaded today, with one line of today per
+ * [text, amount] given (none is a file without movements). */
+export function openbankAccountFile(...lines: [text: string, amount: string][]): Buffer {
+  const cell = (value: string) =>
+    `<td id="TDListadoBorderBottom" align="center"><font id="CuerpoDetalle">${value}</font></td><td id="TDListadoBorderBottom" />`;
+  const header = ["Fecha Operación", "Fecha Valor", "Concepto", "Importe", "Saldo"]
+    .map((name) => `<td id="TDSeparadorInicial" /><td><font><b>${name}</b></font></td>`)
+    .join("");
+  const rows = lines.map(
+    ([text, amount]) =>
+      `<tr><td id="TDSeparadorInicial" />${cell(statementDay)}${cell(statementDay)}${cell(text.padEnd(100))}${cell(amount)}${cell("1.234,56")}</tr>`,
+  );
+  return Buffer.from(
+    `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="es" lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" /></head><body><table>` +
+      `<tr><td id="TDSeparadorInicial" /><td id="TDNoWrappedRight"><font id="CabeceraFechaDescarga">Fecha de descarga: <b>${statementDay} 9:30h</b></font></td></tr>` +
+      `<tr><td id="TDSeparadorInicial" /><td id="TDNoWrappedLeft">Titular:</td><td><b>LÓPEZ GARCÍA ANA</b></td></tr>` +
+      `<tr>${header}</tr>${rows.join("")}</table></body></html>`,
+    "latin1",
+  );
+}

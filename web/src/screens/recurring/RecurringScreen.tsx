@@ -21,6 +21,9 @@ export function RecurringScreen() {
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const [outcome, setOutcome] = useState("");
+  // The change the last answer made, while it can be undone (an undo cannot).
+  const [undo, setUndo] = useState<number | undefined>();
+  const busy = useWriting();
   const [adding, setAdding] = useState(false);
 
   async function add(payment: NewRecurring) {
@@ -32,10 +35,36 @@ export function RecurringScreen() {
     );
     if (answer === null) return false;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo("made" in answer ? answer.made.change_id : undefined);
     // After every change, refused ones too: only the service knows what is expected now.
     await whileReadAgain(readRecurring());
     if ("made" in answer) setAdding(false);
     return "made" in answer;
+  }
+
+  async function stop(payment: Payment, month: string) {
+    const answer = await write(
+      "POST",
+      `/api/recurring/${payment.id}/stop`,
+      "No se ha podido dejar de esperar el pago.",
+      { month },
+    );
+    if (answer === null) return;
+    setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo("made" in answer ? answer.made.change_id : undefined);
+    await whileReadAgain(readRecurring());
+  }
+
+  async function undoLast(changeId: number) {
+    const answer = await write(
+      "POST",
+      `/api/changes/${changeId}/undo`,
+      "No se ha podido deshacer.",
+    );
+    if (answer === null) return;
+    setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo(undefined);
+    await whileReadAgain(readRecurring());
   }
 
   return (
@@ -62,6 +91,17 @@ export function RecurringScreen() {
                     ? accounts.why
                     : outcome}
             </p>
+            {undo !== undefined && (
+              <button
+                type="button"
+                className="link"
+                aria-label="Deshacer el último cambio"
+                disabled={busy}
+                onClick={() => undoLast(undo)}
+              >
+                Deshacer
+              </button>
+            )}
             <button
               type="button"
               className="primary"
@@ -76,7 +116,12 @@ export function RecurringScreen() {
             <>
               <ul className="rows recurring" aria-label="Pagos recurrentes">
                 {recurring.data.payments.map((payment) => (
-                  <PaymentRow key={payment.id} payment={payment} />
+                  <PaymentRow
+                    key={payment.id}
+                    payment={payment}
+                    month={recurring.data.month}
+                    onStop={() => stop(payment, recurring.data.month)}
+                  />
                 ))}
               </ul>
               {recurring.data.payments.length === 0 && (
@@ -95,7 +140,12 @@ export function RecurringScreen() {
                   <h2>Cada año</h2>
                   <ul className="rows recurring" aria-label="Cada año">
                     {recurring.data.yearly.map((payment) => (
-                      <PaymentRow key={payment.id} payment={payment} />
+                      <PaymentRow
+                        key={payment.id}
+                        payment={payment}
+                        month={recurring.data.month}
+                        onStop={() => stop(payment, recurring.data.month)}
+                      />
                     ))}
                   </ul>
                 </>
@@ -118,9 +168,19 @@ export function RecurringScreen() {
   );
 }
 
-function PaymentRow({ payment }: { payment: Payment }) {
+function PaymentRow({
+  payment,
+  month,
+  onStop,
+}: {
+  payment: Payment;
+  month: string;
+  onStop: () => void;
+}) {
+  const monthIndex = Number(month.slice(5)) - 1;
+  const missed = payment.status === "missed";
   return (
-    <li>
+    <li className={missed ? "missed" : undefined}>
       <span className="merchant">{payment.display_name}</span>
       <span className="amount">{formatCents(payment.amount_cents)}</span>
       <span className="muted">
@@ -129,7 +189,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
           : `Día ${payment.day}`}
       </span>
       <span className="muted">{payment.category}</span>
-      <span className="muted">
+      <span className={missed ? "missed-chip" : "muted"}>
         {payment.status === "arrived"
           ? `Llegó el ${payment.arrival_day}${
               payment.previous_amount_cents === null || payment.previous_amount_cents === undefined
@@ -140,8 +200,18 @@ function PaymentRow({ payment }: { payment: Payment }) {
             ? payment.announced
               ? `Anunciado por el banco · día ${payment.day} · ${formatCents(payment.amount_cents)}`
               : "Esperado"
-            : ""}
+            : missed
+              ? `No llegó en ${monthOnly.format(new Date(2026, monthIndex, 1))}`
+              : ""}
       </span>
+      <button
+        type="button"
+        className={missed ? "primary" : undefined}
+        aria-label={`Ya no lo pago ${payment.display_name}`}
+        onClick={onStop}
+      >
+        Ya no lo pago
+      </button>
     </li>
   );
 }
