@@ -17,7 +17,8 @@ export function IncomeBlock({ summary }: { summary: Summary }) {
       colour: SERIES[i % SERIES.length] ?? "",
     }));
   const total = slices.reduce((sum, s) => sum + s.cents, 0);
-  const lost = lines.flatMap((c) => c.assets).filter((a) => a.cents < 0);
+  // An entry can be below zero while its asset made money: the note is the asset's whole result.
+  const lost = summary.asset_results.filter((a) => a.cents < 0);
   return (
     <section className="card" aria-labelledby="income-title">
       <div className="chart-heading">

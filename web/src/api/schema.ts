@@ -1913,6 +1913,8 @@ export interface components {
             difference: components["schemas"]["Difference"];
             /** Income By Category */
             income_by_category: components["schemas"]["IncomeCategory"][];
+            /** Asset Results */
+            asset_results: components["schemas"]["AssetResult"][];
             /** Pending Expenses */
             pending_expenses: number;
             /** Squared */

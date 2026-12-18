@@ -55,6 +55,7 @@ class Summary(BaseModel):
     expected_cents: int  # still to go out: personal, apart from what already happened
     difference: Difference
     income_by_category: list[IncomeCategory]
+    asset_results: list[AssetResult]  # each asset's whole result, all its categories
     pending_expenses: int  # the month's personal expenses still to review
     # Does it match the bank? Apart from what is left to review.
     squared: bool
@@ -63,7 +64,9 @@ class Summary(BaseModel):
     balance_equations: list[BalanceEquation]  # every bank account, cards or none
 
 
-def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], int]:
+def income_by_category(
+    store: Store, month: str
+) -> tuple[list[IncomeCategory], list[AssetResult]]:
     """The month's income by category, rent opened by asset as its result, and the assets'
     results added up. An asset's rent keeps each category it came in; what the asset
     paid is taken off once, from the category it collected most in (the first by name on
@@ -84,7 +87,7 @@ def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], 
             collected.setdefault(asset, {})[category] = cents
     paid = store.paid_by_asset(month)
     homes = store.rent_category_by_asset()
-    flat = 0
+    results: list[AssetResult] = []
     for asset in sorted(collected.keys() | paid.keys()):
         by_category = dict(collected.get(asset, {}))
         if by_category:
@@ -97,8 +100,8 @@ def income_by_category(store: Store, month: str) -> tuple[list[IncomeCategory], 
             row = line(category)
             row.cents += cents
             row.assets.append(AssetResult(asset=asset, cents=cents))
-        flat += sum(by_category.values())
-    return sorted(lines.values(), key=lambda c: c.category), flat
+        results.append(AssetResult(asset=asset, cents=sum(by_category.values())))
+    return sorted(lines.values(), key=lambda c: c.category), results
 
 
 def read_summary(store: Store, month: str, today: date) -> Summary:
@@ -128,7 +131,8 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         CategorySpent.model_validate(c) for c in store.spent_by_category(month)
     ]
     reconciliation = read_reconciliation(store, month)
-    income_lines, flat = income_by_category(store, month)
+    income_lines, asset_results = income_by_category(store, month)
+    flat = sum(r.cents for r in asset_results)
     expenses, income = store.month_totals(month)
     return Summary(
         month=month,
@@ -142,6 +146,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
             total_cents=income - expenses,
         ),
         income_by_category=income_lines,
+        asset_results=asset_results,
         pending_expenses=store.pending_expense_count(month),
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),

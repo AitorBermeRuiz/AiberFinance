@@ -35,6 +35,7 @@ test("the summary splits what happened from what is still to go out, and the dif
         { category: "Nómina", cents: 189_445, assets: [] },
         { category: "Rentas", cents: 18_745, assets: [{ asset: "Piso Ejemplo", cents: 18_745 }] },
       ],
+      asset_results: [{ asset: "Piso Ejemplo", cents: 18_745 }],
     },
     { expenses_cents: 120_437, income_cents: 208_190 },
   );
@@ -74,6 +75,7 @@ test("a month where the flat subtracts draws only the positive income and says w
         { category: "Nómina", cents: 189_445, assets: [] },
         { category: "Rentas", cents: -9_614, assets: [{ asset: "Piso Ejemplo", cents: -9_614 }] },
       ],
+      asset_results: [{ asset: "Piso Ejemplo", cents: -9_614 }],
     },
     { expenses_cents: 0, income_cents: 179_831 },
   );

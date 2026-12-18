@@ -166,3 +166,27 @@ def test_each_income_category_of_an_asset_keeps_its_own_amount(
     assert lines["Alquiler temporal"]["cents"] == 10000
     assert lines["Rentas"]["cents"] == 30000 - 6200
     assert body["difference"]["flat_cents"] == 40000 - 6200
+
+
+def test_each_assets_whole_result_is_given_apart_from_its_category_entries(
+    api: TestClient, capture: Capture
+) -> None:
+    api.post(
+        "/api/categories",
+        json={
+            "name": "Alquiler temporal",
+            "kind": "income",
+            "description": "Estancias.",
+        },
+    )
+    add_rule(api, TENANT, "Rentas", **RENT)
+    add_rule(api, "Luis Pérez M.", "Alquiler temporal", **RENT)
+    bizum(capture, "300,00")
+    bizum(capture, "100,00", "Luis Pérez M.")
+    in_category(api, capture, "350,00", "REFORMA EJEMPLO ES", "Piso")
+
+    body = summary(api, "2026-11")
+
+    # An entry may be below zero (-50) while the asset made money (+50).
+    assert income_lines(body)["Rentas"]["cents"] == -5000
+    assert body["asset_results"] == [{"asset": "Piso Ejemplo", "cents": 5000}]
