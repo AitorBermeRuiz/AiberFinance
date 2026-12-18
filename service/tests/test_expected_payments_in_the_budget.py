@@ -2,11 +2,8 @@
 
 from typing import Any
 
-import test_recurring_payments as recurring
 from fastapi.testclient import TestClient
 from test_recurring_payments import Capture, add, mark, purchase
-
-api = recurring.api  # the demo service with the flat's category
 
 
 def budget(api: TestClient, month: str = "2026-11") -> dict[str, Any]:
