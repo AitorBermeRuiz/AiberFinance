@@ -41,6 +41,7 @@ from aiberfinance.asset_year import AssetYear, read_asset_year
 from aiberfinance.assets import Asset, Assets, NewAsset, add_asset, read_assets
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
+from aiberfinance.budget_year import BudgetYear, read_budget_year
 from aiberfinance.capture import (
     CaptureAnswer,
     Cash,
@@ -484,6 +485,14 @@ def create_app(
     ) -> Budget:
         """month defaults to this month on the service's clock."""
         return read_budget(store, month or now().strftime("%Y-%m"))
+
+    @app.get("/api/budget/year")
+    def get_budget_year(
+        year: Annotated[int | None, Query(ge=1000, le=9999)] = None,
+    ) -> BudgetYear:
+        """year defaults to this year on the service's clock."""
+        moment = now()
+        return read_budget_year(store, year or moment.year, moment.date())
 
     @app.get("/api/summary")
     def get_summary(
