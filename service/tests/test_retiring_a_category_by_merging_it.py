@@ -105,6 +105,24 @@ def test_the_fixed_categories_are_neither_retired_nor_merged(api: TestClient) ->
     assert (api.get("/api/categories").json(), api.get("/api/changes").json()) == before
 
 
+def test_an_ordinary_income_category_is_not_merged_into_rentas(
+    api: TestClient,
+) -> None:
+    api.post(
+        "/api/categories",
+        json={"name": "Extras", "kind": "income", "description": "Ingresos sueltos."},
+    )
+    before = (api.get("/api/categories").json(), api.get("/api/changes").json())
+
+    refused = retire(api, "Extras", "Rentas")
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "Nada se fusiona con «Rentas»: cada ingreso suyo dice de qué origen viene."
+    )
+    assert (api.get("/api/categories").json(), api.get("/api/changes").json()) == before
+
+
 def test_a_category_merges_only_into_another_of_its_kind(api: TestClient) -> None:
     assert retire(api, "Hogar", "Nómina").status_code == 409
     assert retire(api, "Hogar", "Hogar").status_code == 404
