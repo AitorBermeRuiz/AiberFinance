@@ -3,14 +3,13 @@
 from typing import Any
 
 import test_measuring_the_flat_apart_from_the_month as flat_apart
-from conftest import BIZUM_RECEIVED
+from conftest import BIZUM_RECEIVED, add
 from fastapi.testclient import TestClient
 from test_managing_expense_rules import add_rule
 from test_measuring_the_flat_apart_from_the_month import in_category
 from test_proposing_an_incoming_payment import Capture, purchase
 from test_proposing_an_incoming_payment_by_a_rule import RENT, TENANT, bizum
 from test_reading_the_summary import summary
-from test_recurring_payments import add
 
 api = flat_apart.api  # its fixture: the demo with the flat's category and Fianza
 

@@ -2,6 +2,7 @@
 
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from conftest import Capture, add, mark, purchase, recurring
 from fastapi.testclient import TestClient
