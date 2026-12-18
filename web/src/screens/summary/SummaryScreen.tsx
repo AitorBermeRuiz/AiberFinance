@@ -2,6 +2,7 @@ import "./summary.css";
 import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { RentNotCollected } from "../piso/RentNotCollected.tsx";
 import { DailyLine, Figures, percent, Ring, SERIES, YearBars } from "./charts.tsx";
 import { IncomeBlock } from "./IncomeBlock.tsx";
 import { StatementsBlock } from "./StatementsBlock.tsx";
@@ -66,6 +67,7 @@ export function SummaryScreen({
             Con lo pendiente como propuesto
             {totals?.partial && " · * mes en curso, cifras provisionales"}
           </p>
+          {summary.data.rent_not_collected && <RentNotCollected month={summary.data.month} />}
           {totals && (
             <MonthFigures summary={summary.data} totals={totals} onOpenInbox={onOpenInbox} />
           )}

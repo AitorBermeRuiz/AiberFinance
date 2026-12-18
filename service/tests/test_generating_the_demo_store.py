@@ -8,6 +8,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import CAPTURE_TOKEN, NOW
@@ -165,11 +166,22 @@ def test_the_demo_has_recurring_payments_in_each_state(demo: TestClient) -> None
     # The direct debit only arrives with the CaixaBank statement; the others are charged by
     # the debit card, so which have arrived depends on the day the store is made.
     states = {p["display_name"]: p["status"] for p in recurring["payments"]}
-    assert list(states) == ["Streaming", "Comunidad", "Luz"]
+    assert list(states) == [
+        "Préstamo",
+        "Streaming",
+        "Seguro del piso",
+        "Comunidad",
+        "Luz",
+    ]
     assert states["Luz"] == "expected"
-    assert [p["flat"] for p in recurring["payments"]] == [False, True, False]
+    assert {p["display_name"] for p in recurring["payments"] if p["flat"]} == {
+        "Préstamo",
+        "Seguro del piso",
+        "Comunidad",
+    }
     assert [(p["display_name"], p["month"]) for p in recurring["yearly"]] == [
-        ("Seguro", 3)
+        ("Seguro", 3),
+        ("IBI", 5),
     ]
 
 
@@ -189,3 +201,37 @@ def test_every_expense_category_has_a_cap_and_ocio_changed_part_way(
         for month in ("2025-01", "2026-10")
     }
     assert ocio == {"2025-01": 18340, "2026-10": 24175}
+
+
+def flat_month(demo: TestClient, month: str) -> dict[str, Any]:
+    flat_id = demo.get("/api/assets").json()["assets"][0]["id"]
+    return demo.get(f"/api/assets/{flat_id}/month", params={"month": month}).json()  # type: ignore[no-any-return]
+
+
+def test_the_demo_flat_has_a_normal_month_a_yearly_one_a_bill_paid_back_and_one_without_rent(
+    demo: TestClient,
+) -> None:
+    normal = flat_month(demo, "2026-10")
+    assert normal["collected_cents"] == 64000
+    assert [p["name"] for p in normal["paid"]] == [
+        "Préstamo",
+        "Seguro del piso",
+        "Comunidad",
+    ]
+    assert not any(p["yearly"] for p in normal["paid"])
+
+    yearly = flat_month(demo, "2026-05")
+    assert [p["name"] for p in yearly["paid"] if p["yearly"]] == ["IBI"]
+
+    advanced = flat_month(demo, "2026-06")
+    bill = next(p for p in advanced["paid"] if p["name"] == "LUZ DEL PISO EJEMPLO ES")
+    assert (bill["cents"], bill["cost_cents"], bill["refunded_cents"]) == (
+        0,
+        6200,
+        6200,
+    )
+    assert advanced["paid_cents"] == normal["paid_cents"]
+
+    empty = flat_month(demo, "2026-08")
+    assert empty["collected"] == [] and empty["rent_not_collected"] is True
+    assert empty["result_cents"] == -empty["paid_cents"] < 0

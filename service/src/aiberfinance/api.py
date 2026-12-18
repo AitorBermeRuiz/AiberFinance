@@ -36,6 +36,7 @@ from aiberfinance.approving_a_format import (
     ChosenAccount,
     accept_format,
 )
+from aiberfinance.asset_month import AssetMonth, read_asset_month
 from aiberfinance.assets import Assets, read_assets
 from aiberfinance.bounds import Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
@@ -433,6 +434,15 @@ def create_app(
     @app.get("/api/assets")
     def get_assets() -> Assets:
         return read_assets(store)
+
+    @app.get("/api/assets/{asset_id}/month")
+    def get_asset_month(
+        asset_id: Id, month: Annotated[str | None, Query(pattern=DATED_MONTH)] = None
+    ) -> AssetMonth:
+        """month defaults to this month on the service's clock."""
+        return read_asset_month(
+            store, asset_id, month or now().strftime("%Y-%m"), now().date()
+        )
 
     @app.get("/api/categories")
     def get_categories() -> Categories:

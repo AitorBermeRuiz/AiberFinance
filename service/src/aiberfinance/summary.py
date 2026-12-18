@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
+from aiberfinance.asset_month import rent_not_collected
 from aiberfinance.budget import CategorySpent, expected_by_category
 from aiberfinance.reconciliation import (
     BalanceEquation,
@@ -57,6 +58,8 @@ class Summary(BaseModel):
     income_by_category: list[IncomeCategory]
     asset_results: list[AssetResult]  # each asset's whole result, all its categories
     pending_expenses: int  # the month's personal expenses still to review
+    # The month has no rent dated in it and its due day has passed.
+    rent_not_collected: bool
     # Does it match the bank? Apart from what is left to review.
     squared: bool
     statements_until: str | None  # 'YYYY-MM-DD'
@@ -148,6 +151,10 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         income_by_category=income_lines,
         asset_results=asset_results,
         pending_expenses=store.pending_expense_count(month),
+        rent_not_collected=any(
+            rent_not_collected(store, asset["id"], month, today)
+            for asset in store.assets()
+        ),
         squared=is_squared(reconciliation),
         statements_until=statements_until(store),
         reconciliation=reconciliation,

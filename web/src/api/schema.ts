@@ -659,6 +659,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{asset_id}/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Asset Month
+         * @description month defaults to this month on the service's clock.
+         */
+        get: operations["get_asset_month_api_assets__asset_id__month_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -941,6 +961,33 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AssetMonth */
+        AssetMonth: {
+            /** Asset */
+            asset: string;
+            /** Month */
+            month: string;
+            /** Collected Cents */
+            collected_cents: number;
+            /** Collected */
+            collected: components["schemas"]["Collected"][];
+            /** Paid Cents */
+            paid_cents: number;
+            /** Paid */
+            paid: components["schemas"]["Paid"][];
+            /** Planned Cents */
+            planned_cents: number | null;
+            /** Expected Cents */
+            expected_cents: number;
+            /** Expected */
+            expected: components["schemas"]["Expected"][];
+            /** Result Cents */
+            result_cents: number;
+            /** Result With Expected Cents */
+            result_with_expected_cents: number;
+            /** Rent Not Collected */
+            rent_not_collected: boolean;
+        };
         /** AssetResult */
         AssetResult: {
             /** Asset */
@@ -1188,6 +1235,15 @@ export interface components {
             /** Account */
             account?: string | null;
         };
+        /** Collected */
+        Collected: {
+            /** Date */
+            date: string;
+            /** Category */
+            category: string;
+            /** Cents */
+            cents: number;
+        };
         /**
          * CorrectedAmount
          * @description A movement whose statement line joined it with another amount, which it took.
@@ -1222,6 +1278,15 @@ export interface components {
             flat_cents: number;
             /** Total Cents */
             total_cents: number;
+        };
+        /** Expected */
+        Expected: {
+            /** Name */
+            name: string;
+            /** Day */
+            day: number;
+            /** Cents */
+            cents: number;
         };
         /**
          * ExpectedRefund
@@ -1676,6 +1741,21 @@ export interface components {
             /** Received At */
             received_at?: string | null;
         };
+        /** Paid */
+        Paid: {
+            /** Date */
+            date: string;
+            /** Name */
+            name: string;
+            /** Cents */
+            cents: number;
+            /** Cost Cents */
+            cost_cents: number;
+            /** Refunded Cents */
+            refunded_cents: number;
+            /** Yearly */
+            yearly: boolean;
+        };
         /**
          * Part
          * @description A part of an incoming payment: the refund of an expense, or income in an income
@@ -2081,6 +2161,8 @@ export interface components {
             asset_results: components["schemas"]["AssetResult"][];
             /** Pending Expenses */
             pending_expenses: number;
+            /** Rent Not Collected */
+            rent_not_collected: boolean;
             /** Squared */
             squared: boolean;
             /** Statements Until */
@@ -3521,6 +3603,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Assets"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_asset_month_api_assets__asset_id__month_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMonth"];
                 };
             };
             /** @description Unprocessable Content */
