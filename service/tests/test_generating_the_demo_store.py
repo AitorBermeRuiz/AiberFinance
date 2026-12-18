@@ -46,7 +46,8 @@ def demo(demo_path: Path) -> Iterator[TestClient]:
 def test_the_most_recent_purchases_wait_in_the_inbox(demo: TestClient) -> None:
     inbox = demo.get("/api/inbox").json()
 
-    assert inbox["count"] == 8
+    # The made-up purchases repeat an amount in two months by chance: each is a card.
+    assert inbox["count"] == 8 + len(inbox["repeat_suggestions"])
     for movement in inbox["movements"]:
         assert movement["date"] < "2026-11-05"  # today is not over yet
         assert movement["amount_cents"] < 0

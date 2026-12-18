@@ -135,7 +135,13 @@ function BudgetChanges({ file }: { file: ImportedFile }) {
  * another amount. */
 function RecurringChanges({ file }: { file: ImportedFile }) {
   const month = (change: RecurringChange) => change.month.split("-").reverse().join("/");
-  if (file.recurring_missed.length + file.recurring_changed.length === 0) return null;
+  if (
+    file.recurring_missed.length +
+      file.recurring_changed.length +
+      file.repeat_suggestions.length ===
+    0
+  )
+    return null;
   return (
     <ul className="rows wide" aria-label={`Pagos recurrentes tras ${file.file_name}`}>
       {file.recurring_missed.map((change) => (
@@ -143,6 +149,13 @@ function RecurringChanges({ file }: { file: ImportedFile }) {
           <span className="merchant">{change.display_name}</span>
           <span className="amount">{formatCents(change.amount_cents)}</span>
           <span className="wide">No llegó en {month(change)}</span>
+        </li>
+      ))}
+      {file.repeat_suggestions.map((suggestion) => (
+        <li key={`repeat${suggestion.merchant}${suggestion.amount_cents}`}>
+          <span className="merchant">{suggestion.merchant}</span>
+          <span className="amount">{formatCents(suggestion.amount_cents)}</span>
+          <span className="wide">¿Se repite cada mes? Responde en la bandeja</span>
         </li>
       ))}
       {file.recurring_changed.map((change) => (

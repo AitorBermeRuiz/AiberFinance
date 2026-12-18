@@ -17,12 +17,8 @@ from aiberfinance.accounts import (
     AccountPatch,
     Accounts,
     AccountToAdd,
-    CannotSave,
     CardPatch,
-    InvalidCard,
     NewCard,
-    NoSuchAccount,
-    NoSuchCard,
     add_account,
     add_card,
     change_account,
@@ -31,17 +27,13 @@ from aiberfinance.accounts import (
 )
 from aiberfinance.advance_notices import (
     AdvanceNoticeAnswer,
-    NoAdvanceNoticeQuestion,
-    NoSuchAdvanceNotice,
     accept_advance_notice,
     ignore_advance_notice,
 )
 from aiberfinance.ai import AI
 from aiberfinance.ai_providers import ai_from_env
 from aiberfinance.approving_a_format import (
-    CannotApprove,
     ChosenAccount,
-    NoSuchPreview,
     accept_format,
 )
 from aiberfinance.assets import Assets, read_assets
@@ -56,13 +48,9 @@ from aiberfinance.capture import (
     capture_notice,
 )
 from aiberfinance.categories import (
-    CannotChangeCategory,
     CategoryPatch,
-    CategoryRetired,
-    InvalidCategory,
     NewCap,
     NewCategory,
-    NoSuchCategory,
     Retirement,
     add_category,
     change_category,
@@ -70,20 +58,15 @@ from aiberfinance.categories import (
     set_cap,
 )
 from aiberfinance.changes import (
-    CannotUndo,
     Change,
-    NoSuchChange,
     RecentChanges,
     read_recent_changes,
     undo_change,
 )
 from aiberfinance.inbox import (
     AccountChoice,
-    CannotChoose,
     ExpectedRefund,
     Inbox,
-    InvalidChoice,
-    NotPending,
     PaymentSplit,
     SplitChoice,
     TransferChoice,
@@ -96,12 +79,9 @@ from aiberfinance.inbox import (
     turn_into_transfer,
 )
 from aiberfinance.movements import (
-    CannotDelete,
     HandEntry,
-    InvalidEntry,
     Movement,
     MovementDetail,
-    NoSuchMovement,
     delete_movement,
     enter_movement,
     find_movements,
@@ -121,13 +101,14 @@ from aiberfinance.recurring import (
     read_recurring,
     stop_recurring,
 )
+from aiberfinance.refusals import REFUSALS
+from aiberfinance.repeat_suggestions import (
+    RepeatDismissal,
+    dismiss_repeat_suggestion,
+)
 from aiberfinance.rules import (
-    InvalidRule,
     NewRule,
-    NoRuleFor,
-    NoSuchRule,
     RuleChange,
-    RuleCollides,
     RulePatch,
     Rules,
     RuleSuggestion,
@@ -138,17 +119,14 @@ from aiberfinance.rules import (
     suggest_rule,
 )
 from aiberfinance.same_as import (
-    CannotJoin,
-    NoQuestion,
     SameAsAnswer,
     not_same,
     same_as,
 )
 from aiberfinance.statement_formats import StatementPreviews
-from aiberfinance.statement_lines import CannotMark, LineKind, NoSuchLine, mark_line
+from aiberfinance.statement_lines import LineKind, mark_line
 from aiberfinance.statements import (
     JoinByHand,
-    NotJoined,
     Separated,
     Statements,
     StatementUpload,
@@ -169,38 +147,6 @@ DATED_MONTH = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"  # a MONTH with days: year 0 has n
 # '<expense id>:<cents>', both within the bounds of an Id and of PositiveCents.
 TYPED = r"^\d{1,18}:\d{1,12}$"
 NO_TOKEN = "Falta el token de captura o no es el correcto."
-# Each area's refusals, by the status that answers them; the sentence is the refusal's own.
-REFUSALS: dict[type[Exception], int] = {
-    NoSuchMovement: 404,
-    NoSuchAdvanceNotice: 404,
-    NoAdvanceNoticeQuestion: 409,
-    NoSuchChange: 404,
-    NoSuchCategory: 404,
-    NoSuchRule: 404,
-    NoSuchAccount: 404,
-    NoSuchCard: 404,
-    CannotSave: 409,
-    InvalidCard: 422,
-    NoSuchPreview: 404,
-    NoSuchLine: 404,
-    CannotMark: 409,
-    CannotApprove: 409,
-    NotPending: 409,
-    NoQuestion: 409,
-    CannotJoin: 409,
-    NotJoined: 409,
-    CannotChoose: 409,
-    CannotChangeCategory: 409,
-    CategoryRetired: 409,
-    CannotUndo: 409,
-    CannotDelete: 409,
-    RuleCollides: 409,
-    NoRuleFor: 409,
-    InvalidChoice: 422,
-    InvalidEntry: 422,
-    InvalidRule: 422,
-    InvalidCategory: 422,
-}
 
 
 class Refusal(BaseModel):
@@ -356,6 +302,11 @@ def create_app(
     @app.post("/api/advance-notices/{notice_id}/ignore")
     def ignore_notice(notice_id: Id) -> Change:
         return ignore_advance_notice(store, notice_id, now())
+
+    @app.post("/api/repeat-suggestions/dismiss")
+    def dismiss_suggestion(dismissal: RepeatDismissal) -> Change:
+        """«No»: the merchant does not repeat; its card never comes back."""
+        return dismiss_repeat_suggestion(store, dismissal, now())
 
     @app.post("/api/movements/{movement_id}/not-same")
     def keep_both(movement_id: Id, answer: SameAsAnswer) -> Change:

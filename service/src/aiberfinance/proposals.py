@@ -186,7 +186,7 @@ def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | 
     column: Literal["merchant", "memo"]
     key: Callable[[str], tuple[str, ...]]
     if merchant:
-        column, key, text = "merchant", _merchant_key, merchant
+        column, key, text = "merchant", merchant_key, merchant
     elif memo:
         column, key, text = "memo", _memo_key, memo
     else:
@@ -218,7 +218,7 @@ def merchant_name(merchant: str) -> str:
     return first
 
 
-def _merchant_key(merchant: str) -> tuple[str, ...]:
+def merchant_key(merchant: str) -> tuple[str, ...]:
     """Two charges are at the same merchant when their names share the words that are
     not an article or a preposition, in any case and without the '*'."""
     first, *rest = merchant_name(merchant).upper().split()

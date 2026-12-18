@@ -74,6 +74,51 @@ class RecurringStore(StoreBase):
             }
             return _log_change(connection, "change_rule", summary, before, changed_at)
 
+    def expense_history(self, since: str) -> list[dict[str, Any]]:
+        """Every expense with a merchant dated since ('YYYY-MM-DD'), oldest first: its id, merchant, date and
+        amount_cents (positive). Transfers and money in are not expenses."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT id, merchant, date, -amount_cents AS amount_cents FROM movement "
+                "WHERE amount_cents < 0 AND pair_id IS NULL AND merchant IS NOT NULL "
+                "AND date >= ? ORDER BY date, id",
+                (since,),
+            )
+            return [dict(row) for row in rows]
+
+    def repeat_dismissed(self) -> set[str]:
+        """The merchants (as subjects) the owner answered «No» to."""
+        with self._connect() as connection:
+            return {
+                subject
+                for (subject,) in connection.execute(
+                    "SELECT subject FROM remembered WHERE kind = 'repeat_dismissed'"
+                )
+            }
+
+    def dismiss_repeat(
+        self, subject: str, *, summary: str, changed_at: datetime
+    ) -> int | None:
+        """Remember the answer «No» as one undoable change, its id; None when it is
+        remembered already."""
+        with self._connect() as connection, connection:  # the second commits all
+            connection.execute("BEGIN IMMEDIATE")
+            done = connection.execute(
+                "INSERT OR IGNORE INTO remembered (kind, subject, happened_at) "
+                "VALUES ('repeat_dismissed', ?, ?)",
+                (subject, changed_at.strftime("%Y-%m-%d %H:%M")),
+            )
+            if done.rowcount == 0:
+                return None
+            return _log_change(
+                connection,
+                "repeat_dismissed",
+                summary,
+                {"remembered": [{"kind": "repeat_dismissed", "subject": subject}]},
+                changed_at,
+            )
+
     def recurring_charges(self) -> list[dict[str, Any]]:
         """The expenses each recurring payment's rule classifies, oldest first:
         its rule_id, date, amount_cents (positive) and account."""

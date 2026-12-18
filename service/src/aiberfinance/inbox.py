@@ -21,6 +21,7 @@ from aiberfinance.movements import (
     read_movement,
 )
 from aiberfinance.proposals import OTROS_INGRESOS
+from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
@@ -48,6 +49,7 @@ class Inbox(BaseModel):
     movements: list[Movement]  # every pending movement, oldest first
     same_as: list[SameAsQuestion]  # its two movements are not in movements
     advance_notices: list[AdvanceNoticeQuestion]  # announced charges: no movement
+    repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?»: no movement
     # The view by expense: the pending movements again, grouped. A payment split among
     # several expenses waits under each; the others are what no expense holds.
     by_expense: list[ExpenseGroup]
@@ -207,6 +209,7 @@ def propose_split(
 def read_inbox(store: Store, month: str) -> Inbox:
     same_as = same_as_questions(store)
     advance_notices = advance_notice_questions(store)
+    suggestions = repeat_suggestions(store, month)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
         Movement.from_store(m)
@@ -226,10 +229,11 @@ def read_inbox(store: Store, month: str) -> Inbox:
             others.append(movement)
     expenses_cents, income_cents = store.month_totals(month)
     return Inbox(
-        count=len(movements) + len(same_as) + len(advance_notices),
+        count=len(movements) + len(same_as) + len(advance_notices) + len(suggestions),
         movements=movements,
         same_as=same_as,
         advance_notices=advance_notices,
+        repeat_suggestions=suggestions,
         by_expense=[
             ExpenseGroup(expense=e, payments=payments[e.id])
             for e in sorted(expenses.values(), key=lambda e: (e.date, e.time or ""))
