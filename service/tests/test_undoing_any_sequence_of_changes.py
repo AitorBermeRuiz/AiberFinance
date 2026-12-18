@@ -266,6 +266,16 @@ class Changes(RuleBasedStateMachine):
     def ignore_an_advance_notice(self, notice: int) -> Request:
         return {"notice_id": notice}, None
 
+    @operation(
+        "POST",
+        "/api/repeat-suggestions/dismiss",
+        merchant=st.sampled_from(["SUPERMERCADO", "RESTAURANTE"]),
+    )
+    def dismiss_a_repeat_suggestion(self, merchant: str) -> Request:
+        # Every capture is dated today, so a suggestion seldom exists: a refusal changes
+        # nothing, and a «No» that is accepted must be undone.
+        return {}, {"merchant": merchant}
+
     @operation("POST", "/api/movements/{movement_id}/not-same", notice=nth, entered=nth)
     def not_same(self, notice: int, entered: int) -> Request:
         return {"movement_id": self.movement(notice)}, {
