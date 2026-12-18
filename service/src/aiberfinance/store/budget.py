@@ -95,6 +95,24 @@ class BudgetStore(StoreBase):
             )
             return {name: (net, count) for name, net, count in rows}
 
+    def pending_expense_count(self, month: str) -> int:
+        """How many personal expenses dated in this month ('YYYY-MM') are still pending:
+        the ones spent_by_category counts, whichever category they are in."""
+        with self._connect() as connection:
+            [count] = connection.execute(
+                """
+                SELECT count(DISTINCT m.id)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE s.kind = 'expense' AND m.status = 'pending'
+                   AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                """,
+                {"month": month},
+            ).fetchone()
+            return int(count)
+
     def spent_by_day(self, month: str) -> dict[str, int]:
         """What the personal expenses of each day of this month ('YYYY-MM') with any
         cost once their refunds are taken off, whenever those arrive; the same expenses
@@ -109,6 +127,68 @@ class BudgetStore(StoreBase):
                  WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
                    AND c.counts_in_totals = 1 AND c.asset_id IS NULL
                  GROUP BY m.date
+                """,
+                {"month": month},
+            )
+            return dict(rows.fetchall())
+
+    def income_by_category(self, month: str) -> list[tuple[str, str | None, int]]:
+        """The income splits dated in this month ('YYYY-MM'), pending or confirmed, as
+        (category, asset, cents): the asset only on rent income. Rows of a category
+        counting in nothing are left out, as in month_totals."""
+        with self._connect() as connection:
+            return connection.execute(
+                """
+                SELECT c.name, a.name, sum(s.amount_cents)
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                  LEFT JOIN asset a ON a.id = s.asset_id
+                 WHERE s.kind = 'income' AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1
+                 GROUP BY c.name, a.name
+                 ORDER BY c.name, a.name
+                """,
+                {"month": month},
+            ).fetchall()
+
+    def rent_category_by_asset(self) -> dict[str, str]:
+        """Each asset's income category, by identity: the one its latest rent split went
+        to (a rename or a merge follows), else the one its latest income rule points to.
+        An asset with neither is missing."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT a.name,
+                       coalesce(
+                         (SELECT c.name FROM split s
+                            JOIN movement m ON m.id = s.movement_id
+                            JOIN category c ON c.id = s.category_id
+                           WHERE s.asset_id = a.id AND s.kind = 'income'
+                           ORDER BY m.date DESC, s.id DESC LIMIT 1),
+                         (SELECT k.name FROM rule r
+                            JOIN category k ON k.id = r.category_id
+                           WHERE r.asset_id = a.id AND r.kind = 'income'
+                           ORDER BY r.id DESC LIMIT 1))
+                  FROM asset a
+                """
+            )
+            return {asset: category for asset, category in rows if category}
+
+    def paid_by_asset(self, month: str) -> dict[str, int]:
+        """What each asset's expenses dated in this month ('YYYY-MM') cost once their
+        refunds are taken off: the part of its result that goes out."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT a.name, sum(s.amount_cents - {REFUNDED})
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                  JOIN asset a ON a.id = c.asset_id
+                 WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
+                   AND c.counts_in_totals = 1
+                 GROUP BY a.name
                 """,
                 {"month": month},
             )

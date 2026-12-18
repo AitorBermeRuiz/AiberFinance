@@ -2,8 +2,8 @@ import "./summary.css";
 import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
-import { CategoryName } from "../categories/CategoryName.tsx";
-import { DailyLine, Figures, YearBars } from "./charts.tsx";
+import { DailyLine, Figures, percent, Ring, SERIES, YearBars } from "./charts.tsx";
+import { IncomeBlock } from "./IncomeBlock.tsx";
 import { StatementsBlock } from "./StatementsBlock.tsx";
 
 type Summary = components["schemas"]["Summary"];
@@ -11,18 +11,23 @@ type Totals = components["schemas"]["MonthSummary"];
 
 const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
-const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
 // Each category keeps one colour in every chart (tokens.css); the rest are added up in --ink.
 const COLOURS = new Map([
-  ["Alimentación", "var(--accent)"],
-  ["Transporte", "var(--transport)"],
-  ["Ocio", "var(--leisure)"],
-  ["Salud", "var(--health)"],
+  ["Alimentación", SERIES[0]],
+  ["Transporte", SERIES[1]],
+  ["Ocio", SERIES[2]],
+  ["Salud", SERIES[3]],
 ]);
-const REST = "var(--ink)";
+const REST = SERIES[4];
 
 /** The start screen: this month in detail, and the year it belongs to. */
-export function SummaryScreen({ onOpenReconciliation }: { onOpenReconciliation: () => void }) {
+export function SummaryScreen({
+  onOpenReconciliation,
+  onOpenInbox,
+}: {
+  onOpenReconciliation: () => void;
+  onOpenInbox: () => void;
+}) {
   // No month: the service says which month is this one, on its own clock.
   const [summary] = useRead("/api/summary", "No se ha podido leer el Resumen.");
   // The month's own totals are its entry in the year: the same figures as the inbox's.
@@ -61,7 +66,9 @@ export function SummaryScreen({ onOpenReconciliation }: { onOpenReconciliation: 
             Con lo pendiente como propuesto
             {totals?.partial && " · * mes en curso, cifras provisionales"}
           </p>
-          {totals && <MonthFigures totals={totals} />}
+          {totals && (
+            <MonthFigures summary={summary.data} totals={totals} onOpenInbox={onOpenInbox} />
+          )}
           <StatementsBlock summary={summary.data} onOpenReconciliation={onOpenReconciliation} />
           <div className="summary-grid">
             <section className="card" aria-labelledby="categories-title">
@@ -72,6 +79,7 @@ export function SummaryScreen({ onOpenReconciliation }: { onOpenReconciliation: 
               />
               <Categories summary={summary.data} />
             </section>
+            <IncomeBlock summary={summary.data} />
             <section className="card" aria-labelledby="days-title">
               <ChartHeading
                 eyebrow="El ritmo del mes"
@@ -100,30 +108,71 @@ function ChartHeading({ eyebrow, title, id }: { eyebrow: string; title: string; 
   );
 }
 
-/** Income, expenses and what is left between them: a difference, never savings. */
-function MonthFigures({ totals }: { totals: Totals }) {
-  const difference = totals.income_cents - totals.expenses_cents;
+const signed = (cents: number) => (cents > 0 ? "+" : "") + formatCents(cents);
+
+/** Income, expenses and what is left between them (a difference, never savings), in three
+ * lines; what is still to go out stays apart, added to none of them. */
+function MonthFigures({
+  summary,
+  totals,
+  onOpenInbox,
+}: {
+  summary: Summary;
+  totals: Totals;
+  onOpenInbox: () => void;
+}) {
+  const { difference, pending_expenses: pending } = summary;
   return (
-    <dl className="stats" aria-label="El mes, con lo pendiente como propuesto">
-      <div>
-        <dt className="eyebrow">Gastos del mes</dt>
-        <dd>{formatCents(totals.expenses_cents)}</dd>
-        <dd className="muted">Neto de reembolsos</dd>
-      </div>
-      <div>
-        <dt className="eyebrow">Ingresos del mes</dt>
-        <dd>{formatCents(totals.income_cents)}</dd>
-        <dd className="muted">Sin traspasos entre tus cuentas</dd>
-      </div>
-      <div>
-        <dt className="eyebrow">Diferencia</dt>
-        <dd className={difference > 0 ? "lime" : undefined}>
-          {difference > 0 ? "+" : ""}
-          {formatCents(difference)}
-        </dd>
-        <dd className="muted">Ingresos menos gastos · no es saldo</dd>
-      </div>
-    </dl>
+    <>
+      <dl className="stats" aria-label="El mes, con lo pendiente como propuesto">
+        <div>
+          <dt className="eyebrow">Gastos del mes</dt>
+          <dd>{formatCents(totals.expenses_cents)}</dd>
+          <dd className="muted">Neto de reembolsos</dd>
+          {pending > 0 && (
+            <dd className="muted">
+              <button type="button" className="link" onClick={onOpenInbox}>
+                {pending === 1
+                  ? "Revisar 1 gasto pendiente"
+                  : `Revisar ${pending} gastos pendientes`}
+              </button>
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt className="eyebrow">Ingresos del mes</dt>
+          <dd>{formatCents(totals.income_cents)}</dd>
+          <dd className="muted">Sin traspasos entre tus cuentas</dd>
+        </div>
+        <div>
+          <dt className="eyebrow">Diferencia</dt>
+          <dd className={difference.total_cents > 0 ? "lime" : undefined}>
+            {signed(difference.total_cents)}
+          </dd>
+          <dd className="muted">Ingresos menos gastos · no es saldo</dd>
+        </div>
+      </dl>
+      <section className="card difference" aria-label="La diferencia en tres líneas">
+        <ul className="rows">
+          <li>
+            <span>Personal</span>
+            <span className="amount">{signed(difference.personal_cents)}</span>
+          </li>
+          <li>
+            <span>Piso</span>
+            <span className="amount">{signed(difference.flat_cents)}</span>
+          </li>
+          <li>
+            <strong>Total</strong>
+            <strong className="amount">{signed(difference.total_cents)}</strong>
+          </li>
+        </ul>
+        <p className="to-go-out">
+          Aún por salir <strong>{formatCents(summary.expected_cents)}</strong>
+          <small>Pagos previstos del mes, aparte de las cifras de arriba</small>
+        </p>
+      </section>
+    </>
   );
 }
 
@@ -151,53 +200,15 @@ function Categories({ summary }: { summary: Summary }) {
         ]
       : []),
   ];
-  let before = 0;
   return (
     <>
-      <div className="donut-layout">
-        <div className="donut">
-          <svg
-            viewBox="0 0 280 280"
-            role="img"
-            aria-label="Reparto del gasto por categoría; las cifras están en la lista."
-          >
-            {slices.map((slice) => {
-              const share = (slice.cents * 100) / total;
-              const offset = -before;
-              before += share;
-              return (
-                <circle
-                  key={slice.name}
-                  cx={140}
-                  cy={140}
-                  r={105}
-                  pathLength={100}
-                  stroke={slice.colour}
-                  strokeDasharray={`${share} ${100 - share}`}
-                  strokeDashoffset={offset}
-                  transform="rotate(-90 140 140)"
-                />
-              );
-            })}
-          </svg>
-          <p className="donut-center">
-            <span>Gasto del mes</span>
-            <strong>{formatCents(total)}</strong>
-          </p>
-        </div>
-        <ul className="legend" aria-label="Categorías">
-          {slices.map((slice) => (
-            <li key={slice.name}>
-              <span className="swatch" style={{ background: slice.colour }} />
-              <span>
-                <CategoryName name={slice.name} />
-                <small>{percent.format(slice.cents / total)}</small>
-              </span>
-              <strong>{formatCents(slice.cents)}</strong>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Ring
+        slices={slices}
+        total={total}
+        ringLabel="Reparto del gasto por categoría; las cifras están en la lista."
+        centre="Gasto del mes"
+        legendLabel="Categorías"
+      />
       <div className="chart-foot">
         <span>Los reembolsos restan en la categoría del gasto que devuelven.</span>
         <Figures

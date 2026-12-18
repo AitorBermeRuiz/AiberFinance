@@ -146,7 +146,10 @@ export function App() {
       <main>
         <Descriptions value={descriptions}>
           {Shown === null ? (
-            <SummaryScreen onOpenReconciliation={() => open("reconciliation")} />
+            <SummaryScreen
+              onOpenReconciliation={() => open("reconciliation")}
+              onOpenInbox={() => open("inbox")}
+            />
           ) : (
             <Shown />
           )}
