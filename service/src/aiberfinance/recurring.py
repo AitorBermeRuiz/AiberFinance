@@ -25,7 +25,7 @@ from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence
 
 Frequency = Literal["monthly", "yearly"]
-_BOUNDARY_DAYS = 7  # a charge this close to a due date in another month fulfils it
+BOUNDARY_DAYS = 7  # a charge this close to a due date in another month fulfils it
 _MISSED_AFTER_DAYS = 5  # a statement this long past the due day without the charge
 
 
@@ -380,7 +380,7 @@ def _due_month(charge_date: str, day: int, frequency: str) -> str:
     for step in (-1, 1):
         year, month = divmod(own.year * 12 + own.month - 1 + step, 12)
         gap = abs((own - _due_date(year, month + 1, day)).days)
-        if gap <= _BOUNDARY_DAYS and (gap, 1) < best:
+        if gap <= BOUNDARY_DAYS and (gap, 1) < best:
             best = (gap, step)
     year, month = divmod(own.year * 12 + own.month - 1 + best[1], 12)
     return f"{year:04}-{month + 1:02}"
@@ -396,7 +396,7 @@ def _fulfilled_month(
         (abs((own - date.fromisoformat(n["due_date"])).days), month)
         for month, n in notices.items()
     ]
-    near = min((g for g in gaps if g[0] <= _BOUNDARY_DAYS), default=None)
+    near = min((g for g in gaps if g[0] <= BOUNDARY_DAYS), default=None)
     return near[1] if near else _due_month(charge["date"], row["day"], row["frequency"])
 
 
