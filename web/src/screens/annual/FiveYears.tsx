@@ -15,6 +15,7 @@ export function FiveYears({ year }: { year: BudgetYear }) {
         Aún no hay años cerrados que comparar.
       </p>
     );
+  const retired = new Set(year.categories.filter((c) => c.retired).map((c) => c.category));
   return (
     <>
       <p className="context muted">Solo años cerrados: el año en curso no se compara.</p>
@@ -65,16 +66,23 @@ export function FiveYears({ year }: { year: BudgetYear }) {
                 </tr>
               </thead>
               <tbody>
-                {closed[0]?.categories.map((c, row) => (
-                  <tr key={c.category}>
-                    <th scope="row">
-                      <CategoryName name={c.category} />
-                    </th>
-                    {closed.map((y) => (
-                      <td key={y.year}>{formatCents(y.categories[row]?.spent_cents ?? 0)}</td>
-                    ))}
-                  </tr>
-                ))}
+                {closed[0]?.categories
+                  .map((c, row) => ({ c, row }))
+                  .filter(({ row }) => closed.some((y) => y.categories[row]?.spent_cents))
+                  .map(({ c, row }) => (
+                    <tr key={c.category}>
+                      <th scope="row">
+                        {retired.has(c.category) ? (
+                          `${c.category} (retirada)`
+                        ) : (
+                          <CategoryName name={c.category} />
+                        )}
+                      </th>
+                      {closed.map((y) => (
+                        <td key={y.year}>{formatCents(y.categories[row]?.spent_cents ?? 0)}</td>
+                      ))}
+                    </tr>
+                  ))}
               </tbody>
               <tfoot>
                 <tr>

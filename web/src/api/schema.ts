@@ -1047,7 +1047,7 @@ export interface components {
             /** Years */
             years: number[];
             /** Months */
-            months: components["schemas"]["aiberfinance__asset_year__YearMonth"][];
+            months: components["schemas"]["YearMonth"][];
             /** Total Cents */
             total_cents: number;
             /** Average Cents */
@@ -1098,7 +1098,7 @@ export interface components {
             /** Has Data */
             has_data: boolean;
             /** Months */
-            months: components["schemas"]["aiberfinance__budget_year__YearMonth"][];
+            months: components["schemas"]["BudgetYearMonth"][];
             figures: components["schemas"]["Figures"] | null;
             most_spent_month: components["schemas"]["MostSpentMonth"] | null;
             previous_year: components["schemas"]["PeriodFigures"] | null;
@@ -1108,6 +1108,19 @@ export interface components {
             closed_years: components["schemas"]["ClosedYear"][];
             /** Average Closed Expenses Cents */
             average_closed_expenses_cents: number | null;
+        };
+        /** BudgetYearMonth */
+        BudgetYearMonth: {
+            /** Month */
+            month: string;
+            /** Expenses Cents */
+            expenses_cents: number;
+            /** Income Cents */
+            income_cents: number;
+            /** In Progress */
+            in_progress: boolean;
+            /** Cumulative Difference Cents */
+            cumulative_difference_cents: number | null;
         };
         /**
          * Candidate
@@ -2402,7 +2415,7 @@ export interface components {
             uploaded_at: string;
         };
         /** YearMonth */
-        aiberfinance__asset_year__YearMonth: {
+        YearMonth: {
             /** Month */
             month: string;
             /** Collected Cents */
@@ -2413,19 +2426,6 @@ export interface components {
             result_cents: number;
             /** In Progress */
             in_progress: boolean;
-        };
-        /** YearMonth */
-        aiberfinance__budget_year__YearMonth: {
-            /** Month */
-            month: string;
-            /** Expenses Cents */
-            expenses_cents: number;
-            /** Income Cents */
-            income_cents: number;
-            /** In Progress */
-            in_progress: boolean;
-            /** Cumulative Difference Cents */
-            cumulative_difference_cents: number | null;
         };
     };
     responses: never;

@@ -84,6 +84,7 @@ export function OneYear({ year }: { year: BudgetYear }) {
             caption={String(year.year)}
             firstColumn="Mes"
             period="mes"
+            minSlots={12}
           />
           <div className="chart-foot">
             <span>La diferencia se va sumando mes a mes, sin el mes en curso.</span>

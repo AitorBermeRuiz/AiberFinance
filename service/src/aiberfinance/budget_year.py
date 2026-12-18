@@ -11,7 +11,7 @@ from aiberfinance.store import Store
 FIVE = 5
 
 
-class YearMonth(BaseModel):
+class BudgetYearMonth(BaseModel):
     month: str  # 'YYYY-MM'
     expenses_cents: int
     income_cents: int
@@ -63,7 +63,7 @@ class BudgetYear(BaseModel):
     year: int
     years: list[int]  # with movements, and this one always
     has_data: bool  # false: the screen says «sin datos», never zero
-    months: list[YearMonth]  # up to the month in progress: none ahead
+    months: list[BudgetYearMonth]  # up to the month in progress: none ahead
     figures: Figures | None  # of the complete months; None while there is none
     most_spent_month: MostSpentMonth | None
     previous_year: PeriodFigures | None  # over the same complete months
@@ -78,7 +78,7 @@ def _figures(expenses: int, income: int) -> Figures:
         expenses_cents=expenses,
         income_cents=income,
         difference_cents=difference,
-        difference_percent=round(difference * 100 / income) if income else None,
+        difference_percent=round(difference * 100 / income) if income > 0 else None,
     )
 
 
@@ -99,7 +99,7 @@ def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
         in_progress = month == this_month
         running += 0 if in_progress else income - expenses
         months.append(
-            YearMonth(
+            BudgetYearMonth(
                 month=month,
                 expenses_cents=expenses,
                 income_cents=income,

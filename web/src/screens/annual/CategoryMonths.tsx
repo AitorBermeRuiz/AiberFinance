@@ -12,7 +12,7 @@ export function CategoryMonths({ year }: { year: BudgetYear }) {
   const changed = year.categories.filter((c) => c.cap_changes.length > 0);
   return (
     <>
-      <div className="chart-scroll">
+      <div className="chart-scroll" data-months>
         <table
           className="year-table category-months by-month"
           aria-label={`Gasto de cada categoría en cada mes de ${year.year}, con su tope al lado`}

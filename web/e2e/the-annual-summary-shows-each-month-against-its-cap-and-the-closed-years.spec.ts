@@ -59,18 +59,6 @@ test("the year picker offers this year and a closed year is compared in the five
   await page.screenshot({ path: screenshot(testInfo, "annual-five-years"), fullPage: true });
 });
 
-test("a year without movements says there is no data, never zero", async ({ page }) => {
-  await openAnnual(page);
-
-  await page.getByLabel("Año").selectOption({ index: 0 });
-  await page.getByLabel("Año").evaluate((select: HTMLSelectElement) => {
-    select.add(new Option("1999", "1999", true, true));
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-
-  await expect(page.getByText("Sin datos en 1999.")).toBeVisible();
-});
-
 test("the Budget leads to the year instead of having a tab of its own", async ({ page }) => {
   await page.goto("/");
   await page

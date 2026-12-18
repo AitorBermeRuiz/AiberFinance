@@ -187,3 +187,15 @@ def test_a_retired_category_still_shows_in_the_months_it_had_a_cap(
         False
     ] * 3
     assert row(year_view(api), "Otros")["retired"] is False
+
+
+def test_a_year_whose_income_is_below_zero_has_no_share_of_it(
+    api: TestClient, capture: Capture, clock: Clock
+) -> None:
+    # A flat that lost money (ADR 0006): its bill with no rent takes income below zero.
+    spend(api, capture, clock, NOW.replace(month=9, day=3), "12,40", "Piso")
+
+    figures = year_view(api)["figures"]
+
+    assert figures["income_cents"] == -1240
+    assert figures["difference_percent"] is None

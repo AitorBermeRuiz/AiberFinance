@@ -491,7 +491,8 @@ def create_app(
         year: Annotated[int | None, Query(ge=1000, le=9999)] = None,
     ) -> BudgetYear:
         """year defaults to this year on the service's clock."""
-        return read_budget_year(store, year or now().year, now().date())
+        moment = now()
+        return read_budget_year(store, year or moment.year, moment.date())
 
     @app.get("/api/summary")
     def get_summary(

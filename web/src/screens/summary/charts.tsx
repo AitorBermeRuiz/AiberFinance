@@ -177,6 +177,7 @@ export function PairBars({
   caption,
   firstColumn,
   period,
+  minSlots = 1,
   note,
 }: {
   pairs: Pair[];
@@ -184,6 +185,8 @@ export function PairBars({
   caption: string;
   firstColumn: string;
   period: "mes" | "año";
+  /** Room for at least this many pairs: 12 for the months of a year, so a short year leaves its end empty. */
+  minSlots?: number;
   note?: string;
 }) {
   const figures = pairs.flatMap((m) => [m.income_cents, m.expenses_cents]);
@@ -199,7 +202,7 @@ export function PairBars({
     y: cents > 0 ? zero - cents * unit : zero,
     height: Math.abs(cents) * unit,
   });
-  const slot = (right - left) / Math.max(pairs.length, 12);
+  const slot = (right - left) / Math.max(pairs.length, minSlots);
   return (
     <>
       <p className="chart-key">
@@ -212,7 +215,7 @@ export function PairBars({
           Gastos del {period}
         </span>
       </p>
-      <div className="chart-scroll">
+      <div className="chart-scroll" data-months={minSlots === 12 || undefined}>
         <svg
           className="barchart"
           viewBox="0 0 850 250"
@@ -260,6 +263,7 @@ export function YearBars({ summary }: { summary: Summary }) {
       caption={summary.month.slice(0, 4)}
       firstColumn="Mes"
       period="mes"
+      minSlots={12}
       note={
         summary.year.some((m) => m.partial)
           ? "* Mes en curso: no se compara como un mes cerrado."
