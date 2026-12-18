@@ -2,6 +2,7 @@ import "./annual.css";
 import { useRef, useState } from "react";
 import { useRead } from "../../api/service.ts";
 import { FiveYears } from "./FiveYears.tsx";
+import { NetWorth } from "./NetWorth.tsx";
 import { OneYear } from "./OneYear.tsx";
 
 type View = "one" | "five";
@@ -70,7 +71,7 @@ export function AnnualScreen() {
       ) : (
         <FiveYears year={read.data} />
       )}
-      {/* Net worth at cost goes here once the flat's figures are written (#108, next part). */}
+      {view === "one" && shown !== null && <NetWorth year={shown} />}
     </section>
   );
 }

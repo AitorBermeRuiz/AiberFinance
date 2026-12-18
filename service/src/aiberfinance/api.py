@@ -88,6 +88,7 @@ from aiberfinance.movements import (
     find_movements,
     read_movement_detail,
 )
+from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
 from aiberfinance.recurring import (
@@ -468,6 +469,11 @@ def create_app(
         """year defaults to this year on the service's clock."""
         moment = now()
         return read_budget_year(store, year or moment.year, moment.date())
+
+    @app.get("/api/net-worth")
+    def get_net_worth() -> NetWorth:
+        """Each year's end, or today for this year on the service's clock."""
+        return read_net_worth(store, now().date())
 
     @app.get("/api/summary")
     def get_summary(
