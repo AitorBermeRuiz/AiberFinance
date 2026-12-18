@@ -24,6 +24,17 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await expect(page.getByRole("list", { name: "Orígenes de Rentas" })).toContainText(origin);
   await page.screenshot({ path: screenshot(testInfo, "categories-origins"), fullPage: true });
 
+  // A deposit that passes through the bank goes in a category that counts in no total: no cap.
+  const deposit = `Fianza devuelta ${run}`;
+  await page.getByLabel("Nombre").fill(deposit);
+  await page.getByLabel("Descripción").fill("La fianza que paso al inquilino.");
+  await page.getByLabel("No cuenta en ningún total").check();
+  await expect(page.getByLabel("Tope mensual")).toHaveCount(0);
+  await page.getByRole("button", { name: "Añadir categoría" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: `Añadida la categoría «${deposit}».` }),
+  ).toBeVisible();
+
   await openInbox(page);
   const pending = page
     .getByRole("list", { name: "Por revisar" })

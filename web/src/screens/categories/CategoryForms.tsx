@@ -178,13 +178,16 @@ function AddForm({
       </label>
       {expense && (
         <label>
-          <input
-            name="outsideTotals"
-            type="checkbox"
-            checked={fields.outsideTotals}
-            onChange={(event) => set({ outsideTotals: event.currentTarget.checked })}
-          />
-          No cuenta en ningún total
+          {/* One line: a label stacks its children. */}
+          <span>
+            <input
+              name="outsideTotals"
+              type="checkbox"
+              checked={fields.outsideTotals}
+              onChange={(event) => set({ outsideTotals: event.currentTarget.checked })}
+            />
+            No cuenta en ningún total
+          </span>
           <small className="muted">
             Para dinero que se guarda y se devuelve, como una fianza que pasa por el banco: solo
             mueve el saldo de la cuenta.
