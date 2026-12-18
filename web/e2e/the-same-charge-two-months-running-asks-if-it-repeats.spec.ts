@@ -2,22 +2,29 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox } from "./service.ts";
 
-// The 1st of the month three months ago and of the month after it, as a notice writes them
-// ("01/09", "01/10"): the Reconciliation spec reads last month and this one, which the lineless
-// purchases of these would spoil.
+// The 1st of the month before last and of last month, as a notice writes them ("01/10", "01/11"):
+// a suggestion needs a recent pair. Their purchases have no statement line, which the
+// Reconciliation spec would read in last month, so each test deletes them when it ends.
 const firstOf = (monthsAgo: number) => {
   const month = new Date(`${new Date().toISOString().slice(0, 7)}-01T12:00:00Z`);
   month.setUTCMonth(month.getUTCMonth() - monthsAgo);
   return `01/${month.toISOString().slice(5, 7)}`;
 };
-const twoMonthsRunning = [firstOf(3), firstOf(2)];
+const twoMonthsRunning = [firstOf(2), firstOf(1)];
+const charged: number[] = [];
+
+test.afterEach(async ({ request }) => {
+  for (const id of charged.splice(0)) await request.delete(`/api/movements/${id}`);
+});
 
 /** Two charges of the same merchant and amount in two consecutive months. */
 async function chargedTwoMonthsRunning(request: APIRequestContext, merchant: string, paid: string) {
   for (const day of twoMonthsRunning) {
-    await captureNotice(
-      request,
-      `Openbank info: pago con tu tarjeta **0000 el ${day} 09:00 por ${paid} EUR en ${merchant}.`,
+    charged.push(
+      await captureNotice(
+        request,
+        `Openbank info: pago con tu tarjeta **0000 el ${day} 09:00 por ${paid} EUR en ${merchant}.`,
+      ),
     );
   }
 }
