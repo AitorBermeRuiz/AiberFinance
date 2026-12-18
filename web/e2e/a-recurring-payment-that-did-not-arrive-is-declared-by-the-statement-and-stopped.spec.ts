@@ -62,4 +62,9 @@ test("a payment missing from a statement reads «No llegó» and is stopped with
   await row.getByRole("button", { name: `Ya no lo pago ${name}` }).click();
   await expect(page.getByRole("status").filter({ hasText: `Ya no pagas «${name}»` })).toBeVisible();
   await expect(row).toHaveCount(0);
+
+  // Undo brings it back, and the button goes away.
+  await page.getByRole("button", { name: "Deshacer el último cambio" }).click();
+  await expect(row).toContainText("No llegó en");
+  await expect(page.getByRole("button", { name: "Deshacer el último cambio" })).toHaveCount(0);
 });

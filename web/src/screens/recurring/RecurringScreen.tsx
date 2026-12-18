@@ -21,6 +21,9 @@ export function RecurringScreen() {
   const [categories] = useRead("/api/categories", "No se han podido leer las categorías.");
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const [outcome, setOutcome] = useState("");
+  // The change the last answer made, while it can be undone (an undo cannot).
+  const [undo, setUndo] = useState<number | undefined>();
+  const busy = useWriting();
   const [adding, setAdding] = useState(false);
 
   async function add(payment: NewRecurring) {
@@ -32,6 +35,7 @@ export function RecurringScreen() {
     );
     if (answer === null) return false;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo("made" in answer ? answer.made.change_id : undefined);
     // After every change, refused ones too: only the service knows what is expected now.
     await whileReadAgain(readRecurring());
     if ("made" in answer) setAdding(false);
@@ -47,6 +51,19 @@ export function RecurringScreen() {
     );
     if (answer === null) return;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo("made" in answer ? answer.made.change_id : undefined);
+    await whileReadAgain(readRecurring());
+  }
+
+  async function undoLast(changeId: number) {
+    const answer = await write(
+      "POST",
+      `/api/changes/${changeId}/undo`,
+      "No se ha podido deshacer.",
+    );
+    if (answer === null) return;
+    setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    setUndo(undefined);
     await whileReadAgain(readRecurring());
   }
 
@@ -74,6 +91,17 @@ export function RecurringScreen() {
                     ? accounts.why
                     : outcome}
             </p>
+            {undo !== undefined && (
+              <button
+                type="button"
+                className="link"
+                aria-label="Deshacer el último cambio"
+                disabled={busy}
+                onClick={() => undoLast(undo)}
+              >
+                Deshacer
+              </button>
+            )}
             <button
               type="button"
               className="primary"
