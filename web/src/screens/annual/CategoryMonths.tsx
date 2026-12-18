@@ -14,7 +14,7 @@ export function CategoryMonths({ year }: { year: BudgetYear }) {
     <>
       <div className="chart-scroll">
         <table
-          className="year-table category-months"
+          className="year-table category-months by-month"
           aria-label={`Gasto de cada categoría en cada mes de ${year.year}, con su tope al lado`}
         >
           <thead>

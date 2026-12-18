@@ -1,6 +1,20 @@
-/* The annual Summary: the category table has a column per month, so it scrolls sideways. */
-.annual-categories .category-months {
-  min-width: 760px;
+/* One card under the other: the category table has a column per month, so it scrolls sideways. */
+.annual-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.annual-categories .chart-scroll {
+  overflow-x: auto;
+}
+
+.annual-categories .by-month {
+  min-width: 900px;
+}
+
+.category-months td {
+  padding-left: 10px;
 }
 
 .category-months tfoot th,
@@ -13,7 +27,9 @@
   font-weight: inherit;
 }
 
+/* The cap goes under the spent figure, so a month's column stays narrow. */
 .category-months td .muted {
+  display: block;
   font-size: 0.85em;
 }
 

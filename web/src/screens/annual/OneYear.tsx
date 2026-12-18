@@ -69,7 +69,7 @@ export function OneYear({ year }: { year: BudgetYear }) {
             Sin datos del año anterior para comparar.
           </p>
         ))}
-      <div className="summary-grid">
+      <div className="annual-grid">
         <section className="card" aria-labelledby="months-title">
           <div className="chart-heading">
             <p className="eyebrow">El año</p>
@@ -85,16 +85,19 @@ export function OneYear({ year }: { year: BudgetYear }) {
             firstColumn="Mes"
             period="mes"
           />
-          <Figures
-            caption="Diferencia acumulada de los meses cerrados"
-            head={["Mes", "Acumulada"]}
-            rows={year.months.map((m) => [
-              monthLabel({ month: m.month, partial: m.in_progress }),
-              m.cumulative_difference_cents === null
-                ? "en curso"
-                : signed(m.cumulative_difference_cents),
-            ])}
-          />
+          <div className="chart-foot">
+            <span>La diferencia se va sumando mes a mes, sin el mes en curso.</span>
+            <Figures
+              caption="Diferencia acumulada de los meses cerrados"
+              head={["Mes", "Acumulada"]}
+              rows={year.months.map((m) => [
+                monthLabel({ month: m.month, partial: m.in_progress }),
+                m.cumulative_difference_cents === null
+                  ? "en curso"
+                  : signed(m.cumulative_difference_cents),
+              ])}
+            />
+          </div>
         </section>
         <section className="card annual-categories" aria-labelledby="categories-title">
           <div className="chart-heading">

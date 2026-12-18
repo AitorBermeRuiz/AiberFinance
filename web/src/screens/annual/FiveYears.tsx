@@ -30,7 +30,7 @@ export function FiveYears({ year }: { year: BudgetYear }) {
           </div>
         ))}
       </dl>
-      <div className="summary-grid">
+      <div className="annual-grid">
         <section className="card" aria-labelledby="years-title">
           <div className="chart-heading">
             <p className="eyebrow">Los años</p>

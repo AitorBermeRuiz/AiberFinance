@@ -39,7 +39,11 @@ test("every screen shows without a browser error or a failed request", async ({
 
   await page.goto("/");
   for (const name of screens) {
-    await page.getByRole("navigation", { name: "Pantallas" }).getByRole("button", { name }).click();
+    await page
+      .getByRole("navigation", { name: "Pantallas" })
+      // Not by substring, which would take «Resumen anual» for «Resumen»; «Bandeja» may carry its count.
+      .getByRole("button", { name: new RegExp(`^${name}( \\d+)?$`) })
+      .click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const slug = name.toLowerCase().replaceAll(" ", "-");
