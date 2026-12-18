@@ -10,6 +10,7 @@
   --muted: #b0bcaf;
   --accent: #d0ed91;
   --on: #202a17;
+  --danger: #ef9a92; /* over a cap: 7.2:1 on --paper, 5.5:1 on --soft */
 
   /* Each category keeps one colour in every chart; --accent and --ink are the other two. */
   --transport: #9fbd76;
