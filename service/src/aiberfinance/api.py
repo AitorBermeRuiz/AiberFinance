@@ -40,7 +40,6 @@ from aiberfinance.asset_routes import add_asset_routes
 from aiberfinance.bounds import DATED_MONTH, Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.budget_year import BudgetYear, read_budget_year
-from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.capture import (
     CaptureAnswer,
     Cash,
@@ -89,6 +88,7 @@ from aiberfinance.movements import (
     find_movements,
     read_movement_detail,
 )
+from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.notice_reader import MADRID
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
 from aiberfinance.recurring import (
