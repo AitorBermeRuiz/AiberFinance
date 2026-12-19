@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, openInbox } from "./service.ts";
+import { captureNotice, openInbox, openSettings } from "./service.ts";
 
 test("an income rule confirms the pending rent, and a refund rule is created", async ({
   page,
@@ -22,7 +22,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
     .filter({ hasText: tenant });
   await expect(pending).toBeVisible();
 
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await page.getByLabel("Tipo de regla").selectOption("Ingreso");
   await page.getByLabel("Contacto").fill(tenant);
   await page.getByLabel("Categoría").selectOption("Rentas");
@@ -55,7 +55,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   await expect(pending).toHaveCount(0);
 
   // Gone, so the store keeps no rule of this run.
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   for (const sentence of [rent, payback]) {
     await rules.filter({ hasText: sentence }).getByRole("button", { name: "Borrar" }).click();
     await expect(rules.filter({ hasText: sentence })).toHaveCount(0);

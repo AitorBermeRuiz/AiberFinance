@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { openbankAccountFile } from "./service.ts";
+import { openbankAccountFile, openSettings } from "./service.ts";
 
 const todayNumber = Number(
   new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Madrid" }).format(
@@ -48,10 +48,7 @@ test("a payment missing from a statement reads «No llegó» and is stopped with
   await expect(page.getByRole("list", { name: "Subidos ahora" })).toContainText(
     "Subido faltan-" + size,
   );
-  await page
-    .getByRole("navigation", { name: "Pantallas" })
-    .getByRole("button", { name: "Recurrentes" })
-    .click();
+  await openSettings(page, "Recurrentes");
   const row = page
     .getByRole("list", { name: "Pagos recurrentes" })
     .getByRole("listitem")

@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, openInbox } from "./service.ts";
+import { captureNotice, openInbox, openSettings } from "./service.ts";
 
 // The 1st of the month before last and of last month, as a notice writes them ("01/10", "01/11"):
 // a suggestion needs a recent pair. Their purchases have no statement line, which the
@@ -55,10 +55,7 @@ test("«Sí» on «¿Se repite cada mes?» adds the monthly payment to the Recur
   await expect(
     page.getByRole("status").filter({ hasText: "Marcado el pago recurrente" }),
   ).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Pantallas" })
-    .getByRole("button", { name: "Recurrentes" })
-    .click();
+  await openSettings(page, "Recurrentes");
   const payments = page.getByRole("list", { name: "Pagos recurrentes" }).getByRole("listitem");
   await expect(payments.filter({ hasText: MERCHANTS[size] })).toContainText(
     `${AMOUNTS[size].yes} €`,
