@@ -46,7 +46,9 @@ export function RecentChanges({
       <summary>
         <h2>Cambios recientes</h2>
         {count !== null && <span className="muted">{count}</span>}
-        <span className="muted toggle">{open ? "Ocultar" : "Mostrar"}</span>
+        <span className="muted toggle" aria-hidden="true">
+          {open ? "Ocultar" : "Mostrar"}
+        </span>
       </summary>
       {changes.state === "failed" && <p className="muted">{changes.why}</p>}
       {changes.state === "read" &&
