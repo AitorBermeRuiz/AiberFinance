@@ -67,7 +67,8 @@
   min-width: 0;
 }
 
-.summary-grid > .annual {
+.summary-grid > .annual,
+.summary-grid > .daily {
   grid-column: 1 / -1;
 }
 
