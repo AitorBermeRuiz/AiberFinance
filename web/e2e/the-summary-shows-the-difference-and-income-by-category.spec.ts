@@ -91,6 +91,30 @@ test("a month where the flat subtracts draws only the positive income and says w
   await page.screenshot({ path: screenshot(testInfo, "summary-flat-subtracts"), fullPage: true });
 });
 
+test("a month where the flat only paid says nothing came in positive, not that nothing came in", async ({
+  page,
+}) => {
+  await withMonth(
+    page,
+    {
+      expected_cents: 0,
+      difference: { personal_cents: 0, flat_cents: -6_500, total_cents: -6_500 },
+      pending_expenses: 0,
+      income_by_category: [
+        { category: "Rentas", cents: -6_500, assets: [{ asset: "Piso Ejemplo", cents: -6_500 }] },
+      ],
+      asset_results: [{ asset: "Piso Ejemplo", cents: -6_500 }],
+    },
+    { expenses_cents: 0, income_cents: -6_500 },
+  );
+  await page.goto("/");
+
+  const income = page.getByRole("region", { name: "Ingresos por categoría" });
+  await expect(income).toContainText("Este mes no ha entrado nada en positivo.");
+  await expect(income).not.toContainText("Aún no hay ingresos este mes.");
+  await expect(income).toContainText("Piso Ejemplo restó 65,00");
+});
+
 test("the count of expenses to review leads to the inbox", async ({ page }) => {
   // Made up, so no pending expense is left in the store for the inbox's own tests.
   await withMonth(page, { pending_expenses: 3 }, { expenses_cents: 5_000, income_cents: 0 });

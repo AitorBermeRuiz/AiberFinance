@@ -81,6 +81,9 @@ test("a month with nothing spent yet says so, and a month whose flat lost money 
 
   const categories = page.getByRole("region", { name: "Gasto por categoría" });
   await expect(categories).toContainText("Aún no hay gastos este mes.");
+  await expect(page.getByRole("region", { name: "Ingresos por categoría" })).toContainText(
+    "Aún no hay ingresos este mes.",
+  );
   const year = page.getByRole("region", { name: "Ingresos y gastos, mes a mes" });
   await year.getByText("Ver cifras").click();
   await expect(year.getByRole("row", { name: /Feb/ })).toContainText("-185,30");

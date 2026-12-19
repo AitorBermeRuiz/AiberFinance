@@ -67,7 +67,8 @@
   min-width: 0;
 }
 
-.summary-grid > .annual {
+.summary-grid > .annual,
+.summary-grid > .daily {
   grid-column: 1 / -1;
 }
 
@@ -333,7 +334,7 @@
 
   /* The svg shrinks to the screen: its text is set larger so it reads at about 11px. */
   .linechart text {
-    font-size: 24px;
+    font-size: 30px;
   }
 
   .barchart text {
