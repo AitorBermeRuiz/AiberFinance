@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
+import { openSettings } from "./service.ts";
 
 test("a category is added with its cap, its cap is changed, it is merged into Otros and the merge is undone", async ({
   page,
@@ -14,7 +15,7 @@ test("a category is added with its cap, its cap is changed, it is merged into Ot
   const status = page.getByRole("status");
 
   await page.goto("/");
-  await nav.getByRole("button", { name: "Categorías" }).click();
+  await openSettings(page, "Categorías");
   await expect(page.getByRole("heading", { level: 1, name: "Categorías" })).toBeVisible();
 
   // Added with its cap, it shows in the list.
@@ -47,7 +48,7 @@ test("a category is added with its cap, its cap is changed, it is merged into Ot
   ).toContainText("41,00");
 
   // Merged into Otros, it leaves the list; undone from the recent changes, it is back.
-  await nav.getByRole("button", { name: "Categorías" }).click();
+  await openSettings(page, "Categorías");
   await mine.getByRole("button", { name: `Retirar ${name}` }).click();
   const retire = page.getByRole("form", { name: `Retirar ${name}` });
   // Otros is chosen before anything is touched, and the flat's Piso is not offered.

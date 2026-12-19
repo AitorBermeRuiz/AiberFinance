@@ -69,6 +69,21 @@ export async function openInbox(page: Page) {
     .click();
 }
 
+/** Moves to Ajustes and opens one of its tabs, each a screen used now and then. */
+export async function openSettings(
+  page: Page,
+  tab: "Categorías" | "Recurrentes" | "Reglas" | "Cuentas y tarjetas",
+) {
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Ajustes" })
+    .click();
+  await page
+    .getByRole("group", { name: "Ajustes" })
+    .getByRole("button", { name: tab, exact: true })
+    .click();
+}
+
 /** Today in Madrid as a statement writes it ("08/12/2026"). */
 export const statementDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(
   new Date(),

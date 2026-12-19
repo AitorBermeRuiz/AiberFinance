@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { captureNotice, openInbox } from "./service.ts";
+import { captureNotice, openInbox, openSettings } from "./service.ts";
 
 test("an origin is added and a Rentas income is confirmed with it", async ({
   page,
@@ -15,7 +15,7 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await captureNotice(request, `Has recibido un Bizum de 9.742,00  EUR de ${payer} por Intereses`);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Categorías" }).click();
+  await openSettings(page, "Categorías");
   await page.getByLabel("Nuevo origen").fill(origin);
   await page.getByRole("button", { name: "Añadir origen" }).click();
   await expect(

@@ -383,9 +383,16 @@ main {
   color: var(--muted);
 }
 
+/* A column as tall as the sidebar, so Ajustes sits at its foot. */
 .sidebar nav {
-  display: grid;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
+}
+
+.sidebar nav .settings {
+  margin-top: auto;
 }
 
 .sidebar nav button {
@@ -521,6 +528,7 @@ main {
 
   .sidebar nav {
     display: flex;
+    flex-direction: row;
     gap: 6px;
     overflow-x: auto;
     margin-top: 20px;
@@ -540,6 +548,10 @@ main {
 
   .sidebar nav svg {
     width: 18px;
+  }
+
+  .sidebar nav .settings {
+    margin-top: 0;
   }
 
   .sidebar nav .add {
