@@ -108,7 +108,7 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
   ).getDate();
   const last = summary.days.at(-1);
   const step = gridStep(last?.spent_cents ?? 0);
-  const [left, right, bottom, top] = [62, 646, 162, 20];
+  const [left, right, bottom, top] = [79, 820, 206, 25];
   const x = (date: string) =>
     left + ((Number(date.slice(8)) - 1) * (right - left)) / (daysInMonth - 1);
   const y = (cents: number) => bottom - (cents * (bottom - top)) / (3 * step);
@@ -126,7 +126,7 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
       )}
       <svg
         className="linechart"
-        viewBox="0 0 670 205"
+        viewBox="0 0 850 260"
         role="img"
         aria-label={`Gasto neto acumulado por día${last ? `, hasta ${formatCents(last.spent_cents)} el ${dayOf(last.date)}` : ""}. Las cifras están en la tabla.`}
       >
@@ -141,7 +141,7 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
               height={bottom - top}
             />
             {/* Only where it fits, even at the phone's larger text: not in the month's last days. */}
-            {right - x(last.date) >= 240 && (
+            {right - x(last.date) >= 305 && (
               <text x={(x(last.date) + right) / 2} y={(top + bottom) / 2} textAnchor="middle">
                 Mes por completar
               </text>
@@ -150,7 +150,7 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
         )}
         <polyline className="line" points={points} />
         {ticks.map((date) => (
-          <text key={date} x={x(date)} y={190} textAnchor="middle">
+          <text key={date} x={x(date)} y={242} textAnchor="middle">
             {dayOf(date)}
           </text>
         ))}
