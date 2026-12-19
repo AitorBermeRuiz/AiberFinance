@@ -72,9 +72,9 @@
 }
 
 /* The repaid part of the loan is a share of the whole, not a warning (--danger is for caps).
- * Striped in two neutrals, so no other part's flat colour can be mistaken for it. */
+ * Thin light lines on a dark neutral, so it never reads as the flat grey of the part before it. */
 .part-5 {
-  background: repeating-linear-gradient(45deg, var(--muted) 0 3px, var(--line) 3px 6px);
+  background: repeating-linear-gradient(45deg, var(--ink) 0 2px, var(--line) 2px 6px);
 }
 
 .swatch {

@@ -12,13 +12,13 @@
   --on: #202a17;
   --danger: #ef9a92; /* over a cap: 7.2:1 on --paper, 5.5:1 on --soft */
 
-  /* A chart's series, in this order: four hues told apart under colour blindness too, then a
-     neutral for the rest. Each is at least 4:1 on --paper. */
+  /* A chart's series, in this order: four hues, then a neutral for the rest. Every pair stays
+     apart under protanopia and deuteranopia too, and each is at least 3:1 on --paper. */
   --series-1: var(--accent);
-  --series-2: #6a9ee3;
-  --series-3: #cf8f36;
-  --series-4: #ad86e2;
-  --series-5: #7d877c;
+  --series-2: #6bccf1;
+  --series-3: #b88513;
+  --series-4: #8882db;
+  --series-5: #717171;
   /* A fill that states nothing by itself: a budget bar below its warning. */
   --fill: #81a58f;
 
