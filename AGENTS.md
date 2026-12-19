@@ -4,7 +4,7 @@ Self-hosted personal finance system for a single owner, built in this public rep
 
 ## Private data
 
-`.scratch/` and `design/` are git-ignored and hold real bank data, planning notes and design boards; `.gitignore` is the only thing keeping them out of this public repo. They stay on this machine: never add them to git or copy their contents anywhere.
+`.scratch/` and `design/` are git-ignored and hold real bank data, planning notes and design boards; `.gitignore` keeps them out of this public repo, and the pre-commit hook refuses a file staged past it. They stay on this machine: never add them to git or copy their contents anywhere.
 
 Everything committed or published to GitHub (code, tests, docs, issues, PRs) uses made-up data in the real shape: invented people ("Ana López G."), card `**0000`, generic merchants ("Supermercado Ejemplo"), invented amounts. Nothing about the server goes in either (domain, webhook path, network layout): point to `.env` or the private notes instead.
 
