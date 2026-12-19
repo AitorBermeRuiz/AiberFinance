@@ -1,11 +1,9 @@
 /* The filters of the list side by side, wrapping on narrow screens. */
+/* A grid keeps every box the same width, also on a wrapped row; fields align at the
+   top so the month's hint hangs below its box instead of lifting it out of line. */
 .filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-items: start;
   gap: 12px 16px;
-}
-
-.filters label {
-  min-width: 140px;
 }

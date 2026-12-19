@@ -22,6 +22,9 @@ test("a movement is found by its text and status, opened, and marked «Se repite
 
   await filters.getByLabel("Mes").fill("2026-12");
   await expect(filters.getByText("diciembre de 2026")).toBeVisible();
+  // The month's hint hangs below its box without lifting it out of line with the others.
+  const top = async (label: string) => (await filters.getByLabel(label).boundingBox())?.y;
+  if (testInfo.project.name === "mac") expect(await top("Mes")).toBe(await top("Cuenta")); // the iPhone stacks them
   await filters.getByLabel("Mes").fill(new Date().toISOString().slice(0, 7));
   await filters.getByLabel("Texto").fill(charge);
   await expect(rows).toHaveCount(1);
