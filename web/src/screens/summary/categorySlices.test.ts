@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { categorySlices } from "./categorySlices.ts";
 import { SERIES } from "./charts.tsx";
 
-const spent = (category: string, spent_cents: number) => ({ category, spent_cents });
+const spent = (name: string, cents: number) => ({ name, cents });
 
 test("the four categories with the most spending take the first four colours, largest first", () => {
   const slices = categorySlices([

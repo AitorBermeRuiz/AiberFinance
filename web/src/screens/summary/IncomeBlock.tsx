@@ -1,6 +1,7 @@
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
-import { Figures, percent, Ring, SERIES } from "./charts.tsx";
+import { categorySlices } from "./categorySlices.ts";
+import { Figures, percent, Ring } from "./charts.tsx";
 import { noIncomeSentence } from "./noIncomeSentence.ts";
 
 type Summary = components["schemas"]["Summary"];
@@ -10,13 +11,7 @@ type Summary = components["schemas"]["Summary"];
  * cannot be a slice, so a note says what the flat subtracted. */
 export function IncomeBlock({ summary }: { summary: Summary }) {
   const lines = summary.income_by_category;
-  const slices = lines
-    .filter((c) => c.cents > 0)
-    .map((c, i) => ({
-      name: c.category,
-      cents: c.cents,
-      colour: SERIES[i % SERIES.length] ?? "",
-    }));
+  const slices = categorySlices(lines.map((c) => ({ name: c.category, cents: c.cents })));
   const total = slices.reduce((sum, s) => sum + s.cents, 0);
   // An entry can be below zero while its asset made money: the note is the asset's whole result.
   const lost = summary.asset_results.filter((a) => a.cents < 0);

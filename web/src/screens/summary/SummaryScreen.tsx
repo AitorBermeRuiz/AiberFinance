@@ -178,7 +178,7 @@ function Categories({ summary }: { summary: Summary }) {
     .sort((a, b) => b.spent_cents - a.spent_cents);
   const total = spent.reduce((sum, c) => sum + c.spent_cents, 0);
   if (spent.length === 0) return <p className="muted">Aún no hay gastos este mes.</p>;
-  const slices = categorySlices(spent);
+  const slices = categorySlices(spent.map((c) => ({ name: c.category, cents: c.spent_cents })));
   return (
     <>
       <Ring
