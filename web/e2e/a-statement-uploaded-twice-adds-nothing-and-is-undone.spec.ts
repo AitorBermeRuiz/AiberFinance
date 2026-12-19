@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026").
@@ -66,7 +67,7 @@ test("a statement uploaded twice adds nothing the second time, its line with no 
   await expect(created).toHaveCount(1);
   await expect(created).toContainText("ANA L G");
   await expect(created).toContainText("-1.111,07");
-  const changes = page.getByRole("list", { name: "Cambios recientes" }).getByRole("listitem");
+  const changes = await recentChanges(page);
   await changes.filter({ hasText: again }).getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByRole("status").filter({ hasText: `Deshecho: ${again}` })).toBeVisible();
   // The first upload's line was held by the second: it is not undone under it.

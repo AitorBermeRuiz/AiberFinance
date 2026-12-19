@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 import { openInbox } from "./service.ts";
 
@@ -28,7 +29,17 @@ test("a confirmed purchase goes back to the inbox when its confirm is undone", a
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")
     .filter({ hasText: merchant });
-  const changes = page.getByRole("list", { name: "Cambios recientes" }).getByRole("listitem");
+  // The recent changes start closed, their count always showing; the choice is remembered.
+  const fold = page.locator("details.changes");
+  await expect(fold).not.toHaveAttribute("open", "");
+  await expect(fold.locator("summary")).toContainText("Cambios recientes");
+  const changes = await recentChanges(page);
+  // The choice is stored when the browser reports the toggle, a moment after the click.
+  await expect(fold).toHaveAttribute("open", "");
+  await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
+  await page.reload();
+  await openInbox(page);
+  await expect(fold).toHaveAttribute("open", "");
   const confirmed = `Confirmado ${merchant} 7,15`;
 
   // Undo from the summary the confirm leaves.
