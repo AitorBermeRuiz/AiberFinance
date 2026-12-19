@@ -1,6 +1,7 @@
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
 import { Figures, percent, Ring, SERIES } from "./charts.tsx";
+import { noIncomeSentence } from "./noIncomeSentence.ts";
 
 type Summary = components["schemas"]["Summary"];
 
@@ -26,7 +27,7 @@ export function IncomeBlock({ summary }: { summary: Summary }) {
         <h2 id="income-title">Ingresos por categoría</h2>
       </div>
       {slices.length === 0 ? (
-        <p className="muted">Aún no hay ingresos este mes.</p>
+        <p className="muted">{noIncomeSentence(lines.length)}</p>
       ) : (
         <Ring
           slices={slices}
