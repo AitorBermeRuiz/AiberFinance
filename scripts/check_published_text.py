@@ -45,26 +45,36 @@ def words_of(command: str) -> list[str]:
     return list(lexer)
 
 
-def file_option_values(words: list[str]) -> Iterator[str]:
-    """What each file option of a gh invocation is given: its next word, or what follows
-    its "=". Another program's options (`grep -F`) are none of them."""
-    in_gh, arguments = False, [""]
-    for word in words:
-        if word == "gh":
-            in_gh = True
-        elif set(word) <= SHELL_OPERATORS:
-            in_gh = False
-            arguments.append("")  # no option reaches across an operator for its value
-        elif in_gh:
+def gh_invocations(words: list[str]) -> Iterator[list[str]]:
+    """The arguments of each gh invocation, up to the next shell operator: another
+    program's options (`grep -F`) belong to none."""
+    arguments: list[str] | None = None
+    for word in [*words, ";"]:
+        if word == "gh" or set(word) <= SHELL_OPERATORS:
+            if arguments is not None:
+                yield arguments
+            arguments = [] if word == "gh" else None
+        elif arguments is not None:
             arguments.append(word)
+
+
+def named_files(arguments: list[str]) -> Iterator[str]:
+    """The files one gh invocation reads its text from, as the command names them."""
+    # For gh api, -F is --field; for an issue or a PR it is --body-file.
+    takes_fields = arguments[:1] == ["api"]
     for word, following in pairwise([*arguments, ""]):
         option, joined, value = word.partition("=")
         if word in FILE_OPTIONS:
-            yield following
-        elif joined and option in FILE_OPTIONS:
-            yield value
+            value = following
         elif word.startswith("-F"):
-            yield word.removeprefix("-F")  # the value attached: -Fbody.md
+            option, value = "-F", word.removeprefix("-F")  # attached: -Fbody.md
+        elif not (joined and option in FILE_OPTIONS):
+            continue
+        if option == "--field" or (option == "-F" and takes_fields):
+            _, reads_file, value = value.partition("=@")  # key=@file
+            if not reads_file:
+                continue  # a field whose value is in the command itself
+        yield value
 
 
 def published_files(command: str, folder: Path) -> list[str]:
@@ -82,12 +92,8 @@ def published_files(command: str, folder: Path) -> list[str]:
             ) from None
         return []
     files = []
-    for value in file_option_values(words):
-        _, reads_file, path = value.partition("=@")  # gh api: key=@file
-        if not reads_file:
-            if "=" in value:
-                continue  # a gh api field whose value is in the command itself
-            path = value
+    names = chain.from_iterable(map(named_files, gh_invocations(words)))
+    for path in names:
         if path == "-":
             raise CannotCheck(
                 "it reads the text from stdin: write the text to a file and name the file"

@@ -87,7 +87,6 @@ def test_a_gh_command_with_made_up_values_passes_silently(repo: Path) -> None:
         "-F body=@note.md",
         "--field body=@note.md",
         "--field=body=@note.md",
-        "-Fnote.md",
         "-Fbody=@note.md",
     ],
 )
@@ -146,3 +145,23 @@ def test_a_command_whose_published_file_cannot_be_read_is_refused(
 
     assert result.returncode == 2
     assert says in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("arguments", "name"),
+    [
+        ("--body-file body=draft.md", "body=draft.md"),  # a name, not a gh api field
+        ("-F body=draft.md", "body=draft.md"),
+        ("-Fnote.md", "note.md"),  # attached to the short option
+        ("--body-file body.lock", "body.lock"),  # exempt in a commit, published anyway
+    ],
+)
+def test_a_body_file_is_checked_however_it_is_named(
+    repo: Path, arguments: str, name: str
+) -> None:
+    (repo / name).write_text("It paid 31,07 EUR.\n", encoding="utf-8")
+
+    result = run_hook(repo, f"gh issue comment 1 {arguments}")
+
+    assert result.returncode == 2
+    assert f"{name}:1:" in result.stderr

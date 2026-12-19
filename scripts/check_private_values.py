@@ -108,8 +108,6 @@ def refused(lines: Iterable[Line]) -> bool:
     real_numbers, names = real_values()
     found = False
     for path, number, line in lines:
-        if any(fnmatch(path, pattern) for pattern in EXEMPT):
-            continue
         folded = line.casefold()
         columns = [at for at, value in numbers(line) if value in real_numbers]
         columns += [folded.index(name) for name in names if name in folded]
@@ -133,7 +131,12 @@ def main(arguments: list[str]) -> int:
         lines = file_lines(arguments)
     else:
         lines = added_lines("--cached")
-    return 1 if refused(lines) else 0
+    written_by_hand = (
+        line
+        for line in lines
+        if not any(fnmatch(line[0], pattern) for pattern in EXEMPT)
+    )
+    return 1 if refused(written_by_hand) else 0
 
 
 if __name__ == "__main__":
