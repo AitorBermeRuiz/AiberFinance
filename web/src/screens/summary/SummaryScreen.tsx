@@ -82,7 +82,7 @@ export function SummaryScreen({
               <Categories summary={summary.data} />
             </section>
             <IncomeBlock summary={summary.data} />
-            <section className="card" aria-labelledby="days-title">
+            <section className="card daily" aria-labelledby="days-title">
               <ChartHeading
                 eyebrow="El ritmo del mes"
                 title="Así se acumula tu gasto"
