@@ -1,9 +1,35 @@
 /* The filters of the list side by side, wrapping on narrow screens. */
-/* A grid keeps every box the same width, also on a wrapped row; fields align at the
-   top so the month's hint hangs below its box instead of lifting it out of line. */
+/* One row on a wide card, wrapping when it narrows; fields align at the top so the
+   month's hint hangs below its box instead of lifting it out of line. */
 .filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   align-items: start;
-  gap: 12px 16px;
+  gap: 12px;
+}
+
+.filters label {
+  flex: 1 1 90px;
+}
+
+/* Room for the native picker's month and year, in any browser language. */
+.filters label:has([name="month"]) {
+  flex: 0 0 160px;
+}
+
+/* The text field reads better with room for its placeholder. */
+.filters label:has([name="text"]) {
+  flex: 1.5 1 140px;
+}
+
+@media (max-width: 780px) {
+  .filters label,
+  .filters label:has([name="month"]) {
+    flex-basis: 100%;
+  }
+}
+
+.filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
 }
