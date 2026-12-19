@@ -31,17 +31,19 @@ export const monthLabel = (month: { month: string; partial: boolean }) =>
 
 /** A chart's figures as a table, closed until asked for. */
 export function Figures({
+  summary = "Ver cifras",
   caption,
   head,
   rows,
 }: {
+  summary?: string;
   caption: string;
   head: string[];
   rows: string[][];
 }) {
   return (
     <details>
-      <summary>Ver cifras</summary>
+      <summary>{summary}</summary>
       <table>
         <caption>{caption}</caption>
         <thead>
