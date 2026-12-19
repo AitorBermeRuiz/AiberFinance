@@ -15,12 +15,75 @@
   background: var(--accent);
 }
 
+/* A fold: its header (title and count) always shows; the changes open under it. */
+.changes summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+
+.changes summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron points right when closed and turns down when open. */
+.changes summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-3px) rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.changes[open] > summary::before {
+  transform: translateY(-5px) rotate(45deg);
+}
+
+.changes summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.changes .toggle {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .changes h2 {
+  margin: 0;
   font:
     400 25px Georgia,
     serif;
 }
 
+/* Each change on two lines: what happened with its undo beside it, the date small below. */
+.changes .rows li {
+  align-items: baseline;
+  padding: 8px 0;
+}
+
+.changes .summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.changes .rows li button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.changes .when {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
 /* The proposed category, and why, across the row. */
 .rows .proposal {
   grid-column: 1 / -1;
