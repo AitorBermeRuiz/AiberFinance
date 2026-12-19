@@ -12,14 +12,16 @@ const screens = [
   "Movimientos",
   "Presupuesto",
   "Piso",
-  "Categorías",
+  "Cuadre",
+  "Subir extracto",
+  "Apuntar un movimiento",
+  // Ajustes opens on its tab Categorías; the rest are its other tabs.
+  "Ajustes",
   "Recurrentes",
   "Reglas",
-  "Subir extracto",
-  "Cuadre",
   "Cuentas y tarjetas",
-  "Apuntar un movimiento",
 ];
+const settingsTabs = ["Recurrentes", "Reglas", "Cuentas y tarjetas"];
 
 test("every screen shows without a browser error or a failed request", async ({
   page,
@@ -39,12 +41,17 @@ test("every screen shows without a browser error or a failed request", async ({
 
   await page.goto("/");
   for (const name of screens) {
-    await page
-      .getByRole("navigation", { name: "Pantallas" })
+    const tab = settingsTabs.includes(name);
+    await (tab
+      ? page.getByRole("group", { name: "Ajustes" })
+      : page.getByRole("navigation", { name: "Pantallas" })
+    )
       // Not by substring, which would take «Resumen anual» for «Resumen»; «Bandeja» may carry its count.
       .getByRole("button", { name: new RegExp(`^${name}( \\d+)?$`) })
       .click();
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: name === "Ajustes" ? "Categorías" : name }),
+    ).toBeVisible();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const slug = name.toLowerCase().replaceAll(" ", "-");
     const path = screenshot(testInfo, `verify-${slug}`);
