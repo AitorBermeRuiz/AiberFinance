@@ -70,9 +70,10 @@
   background: var(--muted);
 }
 
-/* The repaid part of the loan is a share of the whole, not a warning: --danger is for caps. */
+/* The repaid part of the loan is a share of the whole, not a warning (--danger is for caps).
+ * Striped in two neutrals, so no other part's flat colour can be mistaken for it. */
 .part-5 {
-  background: var(--transport);
+  background: repeating-linear-gradient(45deg, var(--muted) 0 3px, var(--line) 3px 6px);
 }
 
 .swatch {
@@ -116,12 +117,19 @@
 /* The toggle and the year picker: one group at the heading's right, the same in both views. */
 .annual-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
-  gap: 16px;
+  gap: 12px 16px;
+  min-width: 0;
 }
 
+/* Dimmed once, on the label and its picker together; the picker keeps its own colour. */
 .annual-controls label.dimmed {
-  opacity: 0.45;
+  opacity: 0.5;
+}
+
+.annual-controls select:disabled {
+  color: var(--ink);
 }
 
 /* The main figures: equal columns, every figure the same size, what qualifies one under it. */

@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
 import { monthName } from "../../format/month.ts";
-import { monthLabel, PairBars } from "../summary/charts.tsx";
+import { Figures, monthLabel, PairBars } from "../summary/charts.tsx";
 import { CategoryMonths } from "./CategoryMonths.tsx";
 import { HeadlineFigures } from "./HeadlineFigures.tsx";
 
@@ -51,8 +51,8 @@ export function OneYear({ year }: { year: BudgetYear }) {
               ? [
                   {
                     name: "Mes con más gasto",
-                    value: formatCents(most.expenses_cents),
-                    note: monthName(most.month),
+                    value: monthName(most.month).replace(/^./, (c) => c.toUpperCase()),
+                    note: formatCents(most.expenses_cents),
                   },
                 ]
               : []),
@@ -89,31 +89,17 @@ export function OneYear({ year }: { year: BudgetYear }) {
           />
           <div className="chart-foot">
             <span>La diferencia se va sumando mes a mes, sin el mes en curso.</span>
-            {/* Its own summary: PairBars above already offers «Ver cifras» in this card. */}
-            <details>
-              <summary>Ver la diferencia acumulada</summary>
-              <table>
-                <caption>Diferencia acumulada de los meses cerrados</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Mes</th>
-                    <th scope="col">Acumulada</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {year.months.map((m) => (
-                    <tr key={m.month}>
-                      <th scope="row">{monthLabel({ month: m.month, partial: m.in_progress })}</th>
-                      <td>
-                        {m.cumulative_difference_cents === null
-                          ? "en curso"
-                          : signed(m.cumulative_difference_cents)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
+            <Figures
+              summary="Ver la diferencia acumulada"
+              caption="Diferencia acumulada de los meses cerrados"
+              head={["Mes", "Acumulada"]}
+              rows={year.months.map((m) => [
+                monthLabel({ month: m.month, partial: m.in_progress }),
+                m.cumulative_difference_cents === null
+                  ? "en curso"
+                  : signed(m.cumulative_difference_cents),
+              ])}
+            />
           </div>
         </section>
         <section className="card annual-categories" aria-labelledby="categories-title">
