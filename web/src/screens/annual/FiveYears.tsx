@@ -2,7 +2,8 @@ import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
 import { CategoryName } from "../categories/CategoryName.tsx";
 import { PairBars } from "../summary/charts.tsx";
-import { differenceText } from "./OneYear.tsx";
+import { HeadlineFigures } from "./HeadlineFigures.tsx";
+import { differenceShare, signed } from "./OneYear.tsx";
 
 type BudgetYear = components["schemas"]["BudgetYear"];
 
@@ -19,18 +20,20 @@ export function FiveYears({ year }: { year: BudgetYear }) {
   return (
     <>
       <p className="context muted">Solo años cerrados: el año en curso no se compara.</p>
-      <dl className="card figures" aria-label="Cifras de los años cerrados">
-        <div>
-          <dt>Gasto medio al año</dt>
-          <dd>{formatCents(year.average_closed_expenses_cents ?? 0)}</dd>
-        </div>
-        {closed.map((y) => (
-          <div key={y.year}>
-            <dt>Diferencia registrada de {y.year}</dt>
-            <dd>{differenceText(y)}</dd>
-          </div>
-        ))}
-      </dl>
+      <HeadlineFigures
+        label="Cifras de los años cerrados"
+        figures={[
+          {
+            name: "Gasto medio al año",
+            value: formatCents(year.average_closed_expenses_cents ?? 0),
+          },
+          ...closed.map((y) => ({
+            name: `Diferencia registrada de ${y.year}`,
+            value: signed(y.difference_cents),
+            note: differenceShare(y),
+          })),
+        ]}
+      />
       <div className="annual-grid">
         <section className="card" aria-labelledby="years-title">
           <div className="chart-heading">
