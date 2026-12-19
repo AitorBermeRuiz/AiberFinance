@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 
 test("a category is added with its cap, its cap is changed, it is merged into Otros and the merge is undone", async ({
@@ -56,10 +57,7 @@ test("a category is added with its cap, its cap is changed, it is merged into Ot
   await expect(mine).toHaveCount(0);
   await page.screenshot({ path: screenshot(testInfo, "categories-merged"), fullPage: true });
 
-  const merge = page
-    .getByRole("list", { name: "Cambios recientes" })
-    .getByRole("listitem")
-    .filter({ hasText: `Retirada la categoría «${name}»` });
+  const merge = (await recentChanges(page)).filter({ hasText: `Retirada la categoría «${name}»` });
   await merge.getByRole("button", { name: "Deshacer" }).click();
   await expect(mine).toHaveCount(1);
   await page.screenshot({ path: screenshot(testInfo, "categories-undone"), fullPage: true });

@@ -15,10 +15,46 @@
   background: var(--accent);
 }
 
+/* A fold: its header (title and count) always shows; the changes open under it. */
+.changes summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+}
+
 .changes h2 {
+  margin: 0;
   font:
     400 25px Georgia,
     serif;
+}
+
+/* Each change on two lines: what happened with its undo beside it, the date small below. */
+.changes .rows li {
+  align-items: baseline;
+  padding: 8px 0;
+}
+
+.changes .summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.changes .rows li button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.changes .when {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
+
+.splitview > * {
+  min-width: 0;
 }
 
 /* The proposed category, and why, across the row. */
