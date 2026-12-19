@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSettings } from "./service.ts";
 
 test("a category typed while the one just added is read again is not wiped", async ({
   page,
@@ -11,7 +12,7 @@ test("a category typed while the one just added is read again is not wiped", asy
   const status = page.getByRole("status");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Categorías" }).click();
+  await openSettings(page, "Categorías");
   await expect(page.getByRole("list", { name: "Categorías de gasto" })).toContainText("Otros");
 
   // The read that follows the add is held until the next category has been typed: a person
