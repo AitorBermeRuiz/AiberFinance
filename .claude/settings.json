@@ -19,6 +19,17 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "in=$(cat); printf '%s' \"$in\" | jq -r '.tool_input.command // empty' | grep -Eq '(^|[^[:alnum:]_./-])gh[[:space:]]' || exit 0; top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; printf '%s' \"$in\" | uv run --quiet --locked --project \"$top/service\" python \"$top/scripts/check_published_text.py\""
+          }
+        ]
+      }
     ]
   }
 }

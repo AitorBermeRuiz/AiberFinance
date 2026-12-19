@@ -16,7 +16,7 @@ is, never the value.
 
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from fnmatch import fnmatch
 from itertools import chain
@@ -101,17 +101,10 @@ def new_paths() -> list[str]:
     return [path for path in output.decode().split("\0") if path]
 
 
-def main(arguments: list[str]) -> int:
+def refused(lines: Iterable[Line]) -> bool:
+    """Whether any line holds a real value, saying on stderr where each one is."""
     if not FOLDER.is_dir():
-        return 0
-    if arguments == ["--all"]:
-        lines = file_lines(tracked_paths())
-    elif arguments == ["--worktree"]:
-        lines = chain(added_lines("HEAD"), file_lines(new_paths()))
-    elif arguments:
-        lines = file_lines(arguments)
-    else:
-        lines = added_lines("--cached")
+        return False
     real_numbers, names = real_values()
     found = False
     for path, number, line in lines:
@@ -127,7 +120,20 @@ def main(arguments: list[str]) -> int:
                 "sample: invent another.",
                 file=sys.stderr,
             )
-    return 1 if found else 0
+    return found
+
+
+def main(arguments: list[str]) -> int:
+    lines: Iterable[Line]
+    if arguments == ["--all"]:
+        lines = file_lines(tracked_paths())
+    elif arguments == ["--worktree"]:
+        lines = chain(added_lines("HEAD"), file_lines(new_paths()))
+    elif arguments:
+        lines = file_lines(arguments)
+    else:
+        lines = added_lines("--cached")
+    return 1 if refused(lines) else 0
 
 
 if __name__ == "__main__":
