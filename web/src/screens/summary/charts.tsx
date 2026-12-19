@@ -108,7 +108,9 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
   ).getDate();
   const last = summary.days.at(-1);
   const step = gridStep(last?.spent_cents ?? 0);
-  const [left, right, bottom, top] = [79, 820, 206, 25];
+  const [left, right, bottom, top] = [
+    90, 830, 210, 20,
+  ] /* the year chart's plot box, so both line up */;
   const x = (date: string) =>
     left + ((Number(date.slice(8)) - 1) * (right - left)) / (daysInMonth - 1);
   const y = (cents: number) => bottom - (cents * (bottom - top)) / (3 * step);
@@ -126,7 +128,7 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
       )}
       <svg
         className="linechart"
-        viewBox="0 0 850 260"
+        viewBox="0 0 850 256"
         role="img"
         aria-label={`Gasto neto acumulado por día${last ? `, hasta ${formatCents(last.spent_cents)} el ${dayOf(last.date)}` : ""}. Las cifras están en la tabla.`}
       >
