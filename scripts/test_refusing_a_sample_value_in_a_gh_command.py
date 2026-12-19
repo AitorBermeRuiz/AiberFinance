@@ -87,6 +87,8 @@ def test_a_gh_command_with_made_up_values_passes_silently(repo: Path) -> None:
         "-F body=@note.md",
         "--field body=@note.md",
         "--field=body=@note.md",
+        "-Fnote.md",
+        "-Fbody=@note.md",
     ],
 )
 def test_the_file_a_gh_api_call_reads_its_payload_from_is_checked(

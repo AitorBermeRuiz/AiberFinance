@@ -63,10 +63,15 @@ def file_option_values(words: list[str]) -> Iterator[str]:
             yield following
         elif joined and option in FILE_OPTIONS:
             yield value
+        elif word.startswith("-F"):
+            yield word.removeprefix("-F")  # the value attached: -Fbody.md
 
 
 def published_files(command: str, folder: Path) -> list[str]:
     """The files the command's gh invocations read the text they publish from."""
+    # shortcut: text a command substitution brings in ("$(cat body.md)") and -F inside a
+    # cluster of short options ("-wF body.md") are not followed. Upgrade if a body ever
+    # gets through that way.
     try:
         words = words_of(command)
     except ValueError:
