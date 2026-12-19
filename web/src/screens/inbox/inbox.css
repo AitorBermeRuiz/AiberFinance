@@ -21,6 +21,38 @@
   align-items: baseline;
   gap: 10px;
   cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+
+.changes summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron points right when closed and turns down when open. */
+.changes summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-3px) rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.changes[open] > summary::before {
+  transform: translateY(-5px) rotate(45deg);
+}
+
+.changes summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.changes .toggle {
+  margin-left: auto;
+  font-size: 12px;
 }
 
 .changes h2 {
