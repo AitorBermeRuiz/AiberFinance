@@ -78,3 +78,69 @@ def test_a_gh_command_with_made_up_values_passes_silently(repo: Path) -> None:
 
     assert result.returncode == 0
     assert result.stdout + result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        "--input note.md",
+        "-F body=@note.md",
+        "--field body=@note.md",
+        "--field=body=@note.md",
+    ],
+)
+def test_the_file_a_gh_api_call_reads_its_payload_from_is_checked(
+    repo: Path, option: str
+) -> None:
+    (repo / "note.md").write_text("Reads a Bizum of 18,22 EUR.\n", encoding="utf-8")
+
+    result = run_hook(repo, f"gh api repos/o/r/issues/1/comments -X POST {option}")
+
+    assert result.returncode == 2
+    assert "note.md:1:" in result.stderr
+
+
+def test_a_field_written_in_the_command_and_another_programs_option_are_no_files(
+    repo: Path,
+) -> None:
+    command = 'gh api repos/o/r/issues -F per_page=100 | grep -F "Read it"'
+
+    result = run_hook(repo, command)
+
+    assert result.returncode == 0
+    assert result.stdout + result.stderr == ""
+
+
+def test_a_relative_body_file_after_a_change_of_directory_is_refused(
+    repo: Path,
+) -> None:
+    (repo / "drafts").mkdir()
+    (repo / "drafts" / "body.md").write_text("It paid 31,07 EUR.\n", encoding="utf-8")
+
+    relative = run_hook(repo, "cd drafts && gh issue comment 1 --body-file body.md")
+    absolute = run_hook(
+        repo, f"cd drafts && gh issue comment 1 --body-file {repo}/drafts/body.md"
+    )
+
+    assert relative.returncode == 2
+    assert "name the file by its absolute path" in relative.stderr
+    assert absolute.returncode == 2
+    assert "drafts/body.md:1:" in absolute.stderr
+
+
+@pytest.mark.parametrize(
+    ("command", "says"),
+    [
+        ("gh issue comment 1 --body-file nowhere.md", "cannot be read from here"),
+        ('gh issue comment 1 --body-file "$NO_SUCH_FOLDER/body.md"', "cannot be read"),
+        ("cat body.md | gh issue comment 1 --body-file -", "from stdin"),
+        ('echo "unclosed && gh issue comment 1 -F body.md', "cannot be split"),
+    ],
+)
+def test_a_command_whose_published_file_cannot_be_read_is_refused(
+    repo: Path, command: str, says: str
+) -> None:
+    result = run_hook(repo, command)
+
+    assert result.returncode == 2
+    assert says in result.stderr
