@@ -1,6 +1,6 @@
-/* The filters of the list side by side, wrapping on narrow screens. */
-/* One row on a wide card, wrapping when it narrows; fields align at the top so the
-   month's hint hangs below its box instead of lifting it out of line. */
+/* Month, account, category and status share a row, aligned at the top so the month's
+   hint hangs below its box instead of lifting it out of line; the text search spans
+   the row below. */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -12,14 +12,13 @@
   flex: 1 1 90px;
 }
 
-/* Room for the native picker's month and year, in any browser language. */
+/* Room for the native picker's longest month and year («septiembre de 2026») and its icon. */
 .filters label:has([name="month"]) {
-  flex: 0 0 160px;
+  flex: 0 0 210px;
 }
 
-/* The text field reads better with room for its placeholder. */
 .filters label:has([name="text"]) {
-  flex: 1.5 1 140px;
+  flex-basis: 100%;
 }
 
 @media (max-width: 780px) {

@@ -24,10 +24,26 @@ test("a movement is found by its text and status, opened, and marked «Se repite
   await expect(filters.getByText("diciembre de 2026")).toBeVisible();
   // The month's hint hangs below its box without lifting it out of line with the others.
   const top = async (label: string) => (await filters.getByLabel(label).boundingBox())?.y;
-  // On the Mac all five sit in one row; the iPhone stacks them.
-  if (testInfo.project.name === "mac")
-    for (const label of ["Cuenta", "Categoría", "Estado", "Texto"])
+  // On the Mac the month, account, category and status share a row and the text search
+  // spans the one below; the iPhone stacks them.
+  if (testInfo.project.name === "mac") {
+    for (const label of ["Cuenta", "Categoría", "Estado"])
       expect(await top(label)).toBe(await top("Mes"));
+    const form = await filters.boundingBox();
+    const text = await filters.getByLabel("Texto").boundingBox();
+    expect(text?.y).toBeGreaterThan((await top("Mes")) ?? 0);
+    expect(text?.width).toBeCloseTo(form?.width ?? 0, 0);
+  }
+  // The box fits the longest month the native picker writes, with its calendar icon.
+  const room = await filters.getByLabel("Mes").evaluate((input: HTMLInputElement) => {
+    const style = getComputedStyle(input);
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.font = style.font;
+    const inner =
+      input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return inner - context.measureText("septiembre de 2026").width;
+  });
+  expect(room).toBeGreaterThanOrEqual(24);
   await filters.getByLabel("Mes").fill(new Date().toISOString().slice(0, 7));
   await filters.getByLabel("Texto").fill(charge);
   await expect(rows).toHaveCount(1);
