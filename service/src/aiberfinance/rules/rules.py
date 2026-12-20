@@ -10,9 +10,9 @@ from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes.changes import Change
-from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements.movements import Movement, euros, on_claim, read_movement
-from aiberfinance.proposals import merchant_name
+from aiberfinance.rules.incoming_payments import rule_proposal
+from aiberfinance.rules.proposals import merchant_name
 from aiberfinance.shared.bounds import PositiveCents
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store

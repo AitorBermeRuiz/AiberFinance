@@ -107,7 +107,7 @@ from aiberfinance.repeat_suggestions import (
     RepeatDismissal,
     dismiss_repeat_suggestion,
 )
-from aiberfinance.rules import (
+from aiberfinance.rules.rules import (
     NewRule,
     RuleChange,
     RulePatch,

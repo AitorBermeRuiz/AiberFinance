@@ -13,9 +13,7 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai.port import AI, AnsweredBefore
-from aiberfinance.built_in_rules import propose_built_in
 from aiberfinance.changes.changes import Change
-from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements.movements import (
     NoSuchMovement,
     describe,
@@ -24,8 +22,6 @@ from aiberfinance.movements.movements import (
     read_movement,
 )
 from aiberfinance.openbank_lines import LineShape
-from aiberfinance.own_transfers import propose_own_transfer
-from aiberfinance.proposals import Proposal, propose_expense
 from aiberfinance.recurring import (
     BOUNDARY_DAYS,
     RecurringChange,
@@ -37,6 +33,10 @@ from aiberfinance.repeat_suggestions import (
     brought_since,
     repeat_suggestions,
 )
+from aiberfinance.rules.built_in_rules import propose_built_in
+from aiberfinance.rules.incoming_payments import propose_incoming_payment
+from aiberfinance.rules.own_transfers import propose_own_transfer
+from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.same_as import CannotJoin
 from aiberfinance.shared.bounds import Id
 from aiberfinance.shared.trimming import trim

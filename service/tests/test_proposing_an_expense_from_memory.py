@@ -7,7 +7,7 @@ import pytest
 from conftest import CARD_PURCHASE, NOW
 from fastapi.testclient import TestClient
 
-from aiberfinance.proposals import Proposal, propose_expense
+from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]

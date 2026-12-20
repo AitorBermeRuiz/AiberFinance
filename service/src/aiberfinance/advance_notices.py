@@ -9,7 +9,7 @@ from aiberfinance.ai.port import AI
 from aiberfinance.changes.changes import Change
 from aiberfinance.movements.movements import euros
 from aiberfinance.recurring import Frequency, mark_rule, matching_payment
-from aiberfinance.rules import NewRule, RuleChange
+from aiberfinance.rules.rules import NewRule, RuleChange
 from aiberfinance.store import Store
 
 

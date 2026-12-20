@@ -4,7 +4,7 @@ a transfer, never an expense or an income (ADR 0003). The owner's name is config
 import unicodedata
 from typing import Any
 
-from aiberfinance.proposals import Proposal
+from aiberfinance.rules.proposals import Proposal
 from aiberfinance.store import Store
 
 

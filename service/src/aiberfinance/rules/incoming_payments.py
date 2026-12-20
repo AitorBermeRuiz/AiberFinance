@@ -16,7 +16,7 @@ from aiberfinance.ai.port import (
     ask_refund,
 )
 from aiberfinance.movements.splitting import split_payment
-from aiberfinance.proposals import (
+from aiberfinance.rules.proposals import (
     _LINKING_WORDS,
     OTROS_INGRESOS,
     Proposal,

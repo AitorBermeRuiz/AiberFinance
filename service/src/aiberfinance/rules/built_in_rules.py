@@ -5,7 +5,7 @@ import re
 import unicodedata
 from typing import Any
 
-from aiberfinance.proposals import Proposal
+from aiberfinance.rules.proposals import Proposal
 from aiberfinance.store import Store
 
 
