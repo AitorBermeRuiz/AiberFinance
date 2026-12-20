@@ -43,6 +43,9 @@ test("a statement of a format nobody knows is previewed, approved for an existin
 
   await page.getByRole("radio", { name: "Usar una cuenta que ya existe" }).check();
   await page.getByRole("combobox").selectOption("CaixaBank");
+  const readAgain = page.waitForResponse(
+    (r) => r.url().endsWith("/api/statements") && r.request().method() === "GET",
+  );
   await page.getByRole("button", { name: "Aprobar y subir" }).click();
   const answered = page.getByRole("list", { name: "Subidos ahora" });
   await expect(answered).toContainText(
@@ -52,6 +55,7 @@ test("a statement of a format nobody knows is previewed, approved for an existin
 
   // The bank is known now: its next file is read with no preview to approve.
   // The picker is disabled while the approval's statements are read again: a file set then is lost.
+  await readAgain;
   await expect(page.getByLabel("Ficheros del banco")).toBeEnabled();
   await page.getByLabel("Ficheros del banco").setInputFiles({
     name: "banco-2.csv",

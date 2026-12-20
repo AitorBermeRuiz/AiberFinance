@@ -26,6 +26,8 @@ export default defineConfig({
   forbidOnly: true,
   // Each test has a store of its own (e2e/test.ts), so they all run in parallel.
   fullyParallel: true,
+  // The service serves one request at a time (service/demo/e2e.py): more browsers only queue.
+  workers: 4,
   // The owner's zone, as the service's clock: a runner in UTC would date entries in another month.
   use: { baseURL: web, timezoneId: "Europe/Madrid" },
   projects: sizes,

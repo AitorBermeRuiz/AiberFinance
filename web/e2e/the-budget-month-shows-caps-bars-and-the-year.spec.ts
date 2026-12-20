@@ -109,6 +109,10 @@ test("a slow answer for an older month does not replace the month chosen last", 
   const marchArrived = page.waitForResponse("**/api/budget?month=2026-03");
   march.release();
   await (await marchArrived).finished();
+  // Two frames: the page has handled the late answer and painted whatever it would paint.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await expect(page.getByText("Gastado en marzo de 2026")).toHaveCount(0);
   await expect(page.getByText("Gastado en abril de 2026")).toBeVisible();
   await expect(page.getByLabel("Mes")).toHaveValue("2026-04");
