@@ -10,17 +10,20 @@ from fastapi import FastAPI, Query
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.shared.bounds import MONTH, Id
-from aiberfinance.statements.approving_a_format import ChosenAccount, accept_format
-from aiberfinance.statements.reconciliation import Reconciliation, read_reconciliation
+from aiberfinance.statements.approving_a_format import accept_format
+from aiberfinance.statements.reconciliation import read_reconciliation
 from aiberfinance.statements.schemas import (
+    ChosenAccount,
     JoinByHand,
+    LineKind,
+    Reconciliation,
     Separated,
     Statements,
     StatementUpload,
     UploadAnswer,
 )
 from aiberfinance.statements.statement_formats import StatementPreviews
-from aiberfinance.statements.statement_lines import LineKind, mark_line
+from aiberfinance.statements.statement_lines import mark_line
 from aiberfinance.statements.statements import (
     join_by_hand,
     read_statements,

@@ -7,13 +7,12 @@ from pydantic import BaseModel
 from aiberfinance.assets.asset_month import rent_not_collected
 from aiberfinance.budget.budget import CategorySpent, expected_by_category
 from aiberfinance.statements.reconciliation import (
-    BalanceEquation,
-    Reconciliation,
     bank_balances,
     is_squared,
     read_reconciliation,
     statements_until,
 )
+from aiberfinance.statements.schemas import BalanceEquation, Reconciliation
 from aiberfinance.store import Store
 
 

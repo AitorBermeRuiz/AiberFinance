@@ -5,13 +5,15 @@ one suggested is created only when he accepts it."""
 
 import base64
 import re
-from datetime import date, datetime
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from datetime import datetime
 
 from aiberfinance.ai.port import AI
-from aiberfinance.shared.bounds import Cents
-from aiberfinance.statements.schemas import StatementFile, StatementUpload, UploadAnswer
+from aiberfinance.statements.schemas import (
+    ChosenAccount,
+    StatementFile,
+    StatementUpload,
+    UploadAnswer,
+)
 from aiberfinance.statements.statement_formats import StatementPreviews
 from aiberfinance.statements.statements import upload_statements
 from aiberfinance.store import Store
@@ -26,32 +28,6 @@ class CannotApprove(Exception):
 
 
 NO_PREVIEW = "Ese extracto ya no está pendiente de aprobar: súbelo otra vez."
-
-
-class NewAccount(BaseModel):
-    """The minimal account: its name, the day it starts and the balance before it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(min_length=1, max_length=60)
-    start_date: date
-    opening_balance_cents: Cents = 0
-
-
-class ChosenAccount(BaseModel):
-    """Where the file goes: the account suggested (new_account, as the owner left it) or
-    the name of one that exists; one of the two."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    new_account: NewAccount | None = None
-    account: str | None = Field(default=None, max_length=60)
-
-    @model_validator(mode="after")
-    def _one_of_them(self) -> "ChosenAccount":
-        if (self.new_account is None) == (self.account is None):
-            raise ValueError("exactly one of new_account and account")
-        return self
 
 
 def accept_format(

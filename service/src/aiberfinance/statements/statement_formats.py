@@ -3,9 +3,7 @@ first rows, code reads the whole file with that template, and the owner is shown
 was read, with the account it would go to, before anything is stored."""
 
 from dataclasses import dataclass
-from typing import Any, Literal
-
-from pydantic import BaseModel
+from typing import Any
 
 from aiberfinance.ai.port import (
     AI,
@@ -15,6 +13,11 @@ from aiberfinance.ai.port import (
     ask_statement_template,
 )
 from aiberfinance.shared.trimming import trim
+from aiberfinance.statements.schemas import (
+    NeedsReviewFile,
+    PreviewLine,
+    SuggestedAccount,
+)
 from aiberfinance.statements.statement_reader import (
     ReadStatement,
     Sample,
@@ -27,28 +30,6 @@ PREVIEW_LINES = 10
 # How many files waiting for approval are kept, the oldest forgotten first.
 KEPT = 8
 _DATA = ("booking_date", "value_date", "text", "more_text", "amount", "balance")
-
-
-class PreviewLine(BaseModel):
-    date: str
-    text: str  # trimmed, as it would be stored
-    amount_cents: int
-    balance_cents: int | None
-
-
-class SuggestedAccount(BaseModel):
-    name: str
-    start_date: str  # the day of the oldest line
-    opening_balance_cents: int  # the balance before it, 0 when the file has none
-
-
-class NeedsReviewFile(BaseModel):
-    file_name: str
-    outcome: Literal["needs_review"]
-    preview_id: int
-    lines_read: int
-    lines: list[PreviewLine]  # the first ones, oldest first
-    suggested_account: SuggestedAccount
 
 
 @dataclass(frozen=True)

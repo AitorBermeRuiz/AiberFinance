@@ -36,6 +36,7 @@ from aiberfinance.statements.schemas import (
     CategoryChanged,
     ImportedFile,
     JoinByHand,
+    NeedsReviewFile,
     RefusedFile,
     Separated,
     StatementFile,
@@ -44,11 +45,7 @@ from aiberfinance.statements.schemas import (
     UploadAnswer,
     UploadedStatement,
 )
-from aiberfinance.statements.statement_formats import (
-    NeedsReviewFile,
-    StatementPreviews,
-    propose_format,
-)
+from aiberfinance.statements.statement_formats import StatementPreviews, propose_format
 from aiberfinance.statements.statement_lines import NoSuchLine
 from aiberfinance.statements.statement_reader import (
     ReadLine,

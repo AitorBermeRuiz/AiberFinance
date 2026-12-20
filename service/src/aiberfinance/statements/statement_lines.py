@@ -3,14 +3,13 @@ card's top-up (ADR 0004): a wording the code does not know would otherwise stay 
 expense. The line keeps its place in the statement and loses its movement."""
 
 from datetime import datetime
-from typing import Any, Literal
-
-from pydantic import BaseModel, ConfigDict
+from typing import Any
 
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros, on_removal
 from aiberfinance.shared.bounds import Id
+from aiberfinance.statements.schemas import LineKind
 from aiberfinance.store import Store
 
 
@@ -20,15 +19,6 @@ class NoSuchLine(Exception):
 
 class CannotMark(Exception):
     pass
-
-
-class LineKind(BaseModel):
-    """What the line is: the settlement of the credit card or the top-up of the virtual
-    card."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["settlement", "topup"]
 
 
 _NAMES = {
