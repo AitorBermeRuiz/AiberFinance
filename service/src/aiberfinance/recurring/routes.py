@@ -24,7 +24,7 @@ from aiberfinance.recurring.repeat_suggestions import (
     RepeatDismissal,
     dismiss_repeat_suggestion,
 )
-from aiberfinance.rules.rules import RuleChange
+from aiberfinance.rules.schemas import RuleChange
 from aiberfinance.shared.bounds import DATED_MONTH, Id
 from aiberfinance.store import Store
 

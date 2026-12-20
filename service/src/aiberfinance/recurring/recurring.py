@@ -13,13 +13,12 @@ from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import read_movement
 from aiberfinance.rules.rules import (
     InvalidRule,
-    NewRule,
     NoSuchRule,
-    RuleChange,
     read_rule,
     save_rule,
     suggest_rule,
 )
+from aiberfinance.rules.schemas import NewRule, RuleChange
 from aiberfinance.shared.bounds import PositiveCents
 from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence

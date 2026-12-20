@@ -9,16 +9,18 @@ from fastapi import FastAPI, Query
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.rules.rules import (
-    NewRule,
-    RuleChange,
-    RulePatch,
-    Rules,
-    RuleSuggestion,
     change_rule,
     create_rule,
     delete_rule,
     read_rules,
     suggest_rule,
+)
+from aiberfinance.rules.schemas import (
+    NewRule,
+    RuleChange,
+    RulePatch,
+    Rules,
+    RuleSuggestion,
 )
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store
