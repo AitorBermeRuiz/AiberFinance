@@ -45,6 +45,8 @@ export default defineConfig({
       },
       url: `${SERVICE}/api/inbox`,
       reuseExistingServer: false,
+      // Stopped, not killed, so it removes its runs' store copies on the way out.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },
     {
       command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4180 --strictPort",
