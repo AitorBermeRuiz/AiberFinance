@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(/.env)",
+      "Bash(git clean *)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -18,6 +27,17 @@
           {
             "type": "command",
             "command": "f=$(jq -r '.tool_input.file_path // empty'); [ -f \"$f\" ] || exit 0; top=$(git -C \"$(dirname \"$f\")\" rev-parse --show-toplevel 2>/dev/null) || exit 0; case \"${f#\"$top\"/}\" in service/*.py|scripts/*.py) out=$(uv run --locked --directory \"$top/service\" mypy \"$f\" 2>&1) || { printf 'mypy found errors after this edit:\\n%s\\n' \"$out\" >&2; exit 2; };; esac"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "in=$(cat); printf '%s' \"$in\" | jq -r '.tool_input.command // empty' | grep -Eq '(^|[^[:alnum:]_./-])gh[[:space:]]' || exit 0; top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; printf '%s' \"$in\" | uv run --quiet --locked --project \"$top/service\" python \"$top/scripts/check_published_text.py\""
           }
         ]
       }

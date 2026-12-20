@@ -29,27 +29,30 @@ export function CategoriesScreen() {
   const month = new Date().toLocaleDateString("sv-SE").slice(0, 7);
 
   // Whether the service made the change. After every change, refused ones too: only the service
-  // knows which categories there are now.
-  async function change(sent: Promise<Written<Change> | null>) {
+  // knows which categories there are now. A form that empties once its change is made does so with
+  // the status, not after the read: what is typed while the list arrives is kept.
+  async function change(sent: Promise<Written<Change> | null>, clear = () => {}) {
     const answer = await sent;
     if (answer === null) return false;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
+    if ("made" in answer) clear();
     await whileReadAgain(readCategories(), readChanges());
     return "made" in answer;
   }
   // The form goes back to a new category once its change is made.
-  const done = async (sent: Promise<Written<Change> | null>) => {
-    const made = await change(sent);
+  const done = async (sent: Promise<Written<Change> | null>, clear?: () => void) => {
+    const made = await change(sent, clear);
     if (made) setMode({ form: "new" });
     return made;
   };
   // Adding an origin is no change to undo: the service answers the asset, not a change.
-  async function addOrigin(name: string) {
+  async function addOrigin(name: string, clear: () => void) {
     const answer = await write("POST", "/api/assets", "No se ha podido añadir el origen.", {
       name,
     });
     if (answer === null) return false;
     setOutcome("made" in answer ? `Añadido el origen «${answer.made.name}».` : answer.refused);
+    if ("made" in answer) clear();
     await whileReadAgain(readAssets());
     return "made" in answer;
   }
@@ -99,9 +102,10 @@ export function CategoriesScreen() {
             mode={mode}
             categories={list}
             month={month}
-            onAdd={(category) =>
+            onAdd={(category, clear) =>
               done(
                 write("POST", "/api/categories", "No se ha podido añadir la categoría.", category),
+                clear,
               )
             }
             onEdit={(id, patch) =>

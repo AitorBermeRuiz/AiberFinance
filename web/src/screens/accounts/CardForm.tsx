@@ -31,7 +31,8 @@ export function CardForm({
 }: {
   card: Card | null;
   accounts: Account[];
-  onAdd: (card: NewCard) => Promise<boolean>;
+  /** `clear` empties the form as the status shows, so what is typed while the list arrives is kept. */
+  onAdd: (card: NewCard, clear: () => void) => Promise<boolean>;
   onChange: (id: number, patch: CardPatch) => Promise<boolean>;
   onCancel: () => void;
   onProblem: (text: string) => void;
@@ -66,22 +67,25 @@ export function CardForm({
       onProblem("Escribe el importe en euros, como 86,47.");
       return;
     }
-    const made =
-      card === null
-        ? await onAdd({
-            account_id: Number(fields.account),
-            kind: fields.kind,
-            name: fields.name,
-            last4: fields.last4 === "" ? null : fields.last4,
-            start_date: fields.start,
-            opening_cents: cents,
-          })
-        : await onChange(card.id, {
-            name: fields.name,
-            start_date: fields.start,
-            opening_cents: cents,
-          });
-    if (made) setFields(blank);
+    // An edited card's form is swapped for a new one once its change is made.
+    if (card === null)
+      await onAdd(
+        {
+          account_id: Number(fields.account),
+          kind: fields.kind,
+          name: fields.name,
+          last4: fields.last4 === "" ? null : fields.last4,
+          start_date: fields.start,
+          opening_cents: cents,
+        },
+        () => setFields(blank),
+      );
+    else
+      await onChange(card.id, {
+        name: fields.name,
+        start_date: fields.start,
+        opening_cents: cents,
+      });
   }
 
   const title = card === null ? "Nueva tarjeta" : "Editar tarjeta";

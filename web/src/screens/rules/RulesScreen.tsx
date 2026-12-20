@@ -37,22 +37,25 @@ export function RulesScreen() {
           ? assets.why
           : null;
 
-  // Whether the service made the change.
-  async function change(sent: Promise<Written<Change | RuleChange> | null>) {
+  // Whether the service made the change. A form that empties once its change is made does so with
+  // the status, not after the read: what is typed while the list arrives is kept.
+  async function change(sent: Promise<Written<Change | RuleChange> | null>, clear = () => {}) {
     const answer = await sent;
     if (answer === null) return false;
     setOutcome("made" in answer ? describe(answer.made) : answer.refused);
+    if ("made" in answer) clear();
     // After every change, refused ones too: only the service knows which rules there are now.
     await whileReadAgain(readRules());
     return "made" in answer;
   }
-  const save = async (rule: NewRule) => {
+  const save = async (rule: NewRule, clear?: () => void) => {
     // A change keeps the rule's kind: the service does not take it.
     const { kind, ...fields } = rule;
     const made = await change(
       editing === null
         ? write("POST", "/api/rules", "No se ha podido crear la regla.", rule)
         : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", fields),
+      clear,
     );
     if (made) setEditing(null);
     return made;
@@ -149,7 +152,8 @@ function RuleForm({
   rule: Rule | null;
   categories: Category[];
   assets: Asset[];
-  onSave: (rule: NewRule) => Promise<boolean>;
+  /** `clear` empties a new rule's form as the status shows: an edited one is swapped. */
+  onSave: (rule: NewRule, clear?: () => void) => Promise<boolean>;
   onCancel: () => void;
   onOutcome: (text: string) => void;
 }) {
@@ -195,14 +199,14 @@ function RuleForm({
       amount_cents: cents,
       display_name: fields.display_name || null,
     };
-    const made = await onSave(
+    await onSave(
       kind === "refund"
         ? { ...common, refund_merchant: fields.refund_merchant }
         : kind === "income"
           ? { ...common, category: fields.category, asset: fields.asset || null }
           : { ...common, category: fields.category },
+      rule === null ? () => setFields(blank) : undefined,
     );
-    if (made) setFields(blank);
   }
 
   return (

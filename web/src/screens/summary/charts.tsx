@@ -283,11 +283,11 @@ export const percent = new Intl.NumberFormat("es-ES", {
 });
 /** The chart colours in order, tokens of tokens.css; the last one adds up the rest. */
 export const SERIES = [
-  "var(--accent)",
-  "var(--transport)",
-  "var(--leisure)",
-  "var(--health)",
-  "var(--ink)",
+  "var(--series-1)",
+  "var(--series-2)",
+  "var(--series-3)",
+  "var(--series-4)",
+  "var(--series-5)",
 ] as const;
 
 /** A ring of positive amounts with its legend: each slice's name, share and figure. */
