@@ -1,14 +1,14 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("the AI's alternative to the proposal confirms the purchase in its category with one tap", async ({
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: a restaurant of this project's own, which the
-  // demo AI puts in Alimentación. Its first purchase, confirmed in Ocio, makes memory propose Ocio.
-  const merchant = `RESTAURANTE ${testInfo.project.name.toUpperCase()}`;
+  // A restaurant of its own, which the demo AI puts in Alimentación. Its first purchase,
+  // confirmed in Ocio, makes memory propose Ocio.
+  const merchant = "RESTAURANTE PRUEBA";
   const first = await capturePurchase(request, `${merchant} CIUDAD ES`, "8,10");
   const chosen = await request.put(`/api/movements/${first}/splits`, {
     data: { category: "Ocio", note: "" },

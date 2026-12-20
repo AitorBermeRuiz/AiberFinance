@@ -1,14 +1,11 @@
-import { expect, test } from "@playwright/test";
 import { capturePurchase, hold, openInbox, today } from "./service.ts";
-
-// Every spec and screen size shares one store: each size here uses a merchant and a memo of its
-// own, for less than any other spec's payment, which then cannot land on them.
+import { expect, test } from "./test.ts";
 
 test("a second tap on Confirmar while the first is on its way sends nothing", async ({
   page,
   request,
-}, testInfo) => {
-  const merchant = `DOBLE TOQUE ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  const merchant = "DOBLE TOQUE";
   await capturePurchase(request, merchant, "5,10");
   await openInbox(page);
   const row = page
@@ -33,8 +30,8 @@ test("a second tap on Confirmar while the first is on its way sends nothing", as
 test("a second tap on Confirmar before the inbox is read again sends nothing", async ({
   page,
   request,
-}, testInfo) => {
-  const merchant = `TOQUE TARDIO ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  const merchant = "TOQUE TARDIO";
   await capturePurchase(request, merchant, "5,13");
   await openInbox(page);
   const row = page
@@ -64,11 +61,11 @@ test("a second tap on Confirmar before the inbox is read again sends nothing", a
 
 test("a hand entry submitted twice while the first is on its way is entered once", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
   await page.getByLabel("Importe").fill("5,30");
-  await page.getByLabel("Concepto").fill(`Doble ${testInfo.project.name}`);
+  await page.getByLabel("Concepto").fill("Doble");
   await page.getByLabel("Categoría").selectOption("Otros");
   const entries = await hold(page, "**/api/movements");
 

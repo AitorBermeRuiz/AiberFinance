@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 // The real summary, with the bank's figures and the statements' reach made up.
 async function withBank(page: import("@playwright/test").Page, until: string, squared: boolean) {

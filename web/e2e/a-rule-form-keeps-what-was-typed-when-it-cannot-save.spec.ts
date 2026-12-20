@@ -1,12 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 const AMOUNT_HINT = "Escribe el importe en euros, como 12,40, o déjalo vacío.";
 
-test("an amount that is not one, or is zero, is told and sends nothing", async ({
-  page,
-}, testInfo) => {
-  const text = `IMPORTE ${testInfo.project.name.toUpperCase()}`;
+test("an amount that is not one, or is zero, is told and sends nothing", async ({ page }) => {
+  const text = "IMPORTE PRUEBA";
   let sent = 0;
   page.on("request", (asked) => {
     if (asked.method() === "POST" && asked.url().endsWith("/api/rules")) sent += 1;
@@ -33,9 +31,8 @@ test("an amount that is not one, or is zero, is told and sends nothing", async (
 test("a rule the service refuses is told in its sentence and stays typed", async ({
   page,
   request,
-}, testInfo) => {
-  // Every spec and screen size shares one store: a text only this project's rule has.
-  const text = `REPETIDA ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  const text = "REPETIDA PRUEBA";
   const existing = await request.post("/api/rules", {
     data: { match_text: text, category: "Ocio" },
   });

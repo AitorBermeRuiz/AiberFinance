@@ -1,15 +1,12 @@
-import { expect, test } from "@playwright/test";
 import { formatCents } from "../src/format/cents.ts";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, hold, openInbox, todayAt } from "./service.ts";
+import { expect, test } from "./test.ts";
 
-// Every spec and screen size shares one store and may run at once, and a payment is proposed as
-// the refund of the latest expense of the 30 days it fits in. Each size's Bizum is bigger than
-// any other spec's purchase, and the Mac's is bigger than the iPhone's whole dinner, bought a
-// minute later: each is proposed as the refund of its own dinner. Each Bizum arrives the minute
-// of its purchases, which no other spec uses: its dinner is the last expense before it, so it is
-// not split among consecutive expenses. The latest purchases of the day are another spec's, so
-// no other payment lands on these.
+// A payment is proposed as the refund of the latest expense of the 30 days it fits in. The Bizum
+// is bigger than any demo purchase and arrives the minute of its purchases: its dinner, bought
+// after the drinks, is the last expense before it, so it is proposed as the dinner's refund and
+// not split among consecutive expenses. Each size has amounts of its own.
 const SIZES = {
   iphone: {
     time: "00:03",

@@ -1,30 +1,25 @@
-import { type APIRequestContext, expect, type Page, type TestInfo, test } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, todayAt } from "./service.ts";
+import { expect, test } from "./test.ts";
 
-// Every spec and screen size shares one store: each question has amounts no other spec uses
-// around today, so the hand entry and the notice form exactly this one question.
+// Each question has amounts of its own, so the hand entry and the notice form exactly this one
+// question.
 const AMOUNTS = {
-  same: { iphone: [-1357, "13,57"], mac: [-1468, "14,68"] },
-  two: { iphone: [-1579, "15,79"], mac: [-1681, "16,81"] },
+  same: [-1357, "13,57"],
+  two: [-1579, "15,79"],
 } as const;
 
 /** Enters by hand, then captures the same purchase's notice; answers the inbox's question card. */
-async function ask(
-  page: Page,
-  request: APIRequestContext,
-  testInfo: TestInfo,
-  which: keyof typeof AMOUNTS,
-) {
-  const project = testInfo.project.name as "iphone" | "mac";
-  const [cents, paid] = AMOUNTS[which][project];
-  const merchant = `PANADERIA EJEMPLO ${which.toUpperCase()} ${project.toUpperCase()}`;
+async function ask(page: Page, request: APIRequestContext, which: keyof typeof AMOUNTS) {
+  const [cents, paid] = AMOUNTS[which];
+  const merchant = `PANADERIA EJEMPLO ${which.toUpperCase()}`;
   const answer = await request.post("/api/movements", {
     data: {
       account: "Openbank",
       amount_cents: cents,
       date: todayAt("00:00").slice(0, 10),
-      memo: `pan del ${which} ${project}`,
+      memo: `pan del ${which}`,
       category: "Alimentación",
     },
   });
@@ -39,7 +34,7 @@ test("a notice is joined with the movement entered by hand", async ({
   page,
   request,
 }, testInfo) => {
-  const card = await ask(page, request, testInfo, "same");
+  const card = await ask(page, request, "same");
   await expect(card).toContainText("Alimentación");
   await page.screenshot({ path: screenshot(testInfo, "inbox-same-as"), fullPage: true });
 
@@ -51,8 +46,8 @@ test("a notice is joined with the movement entered by hand", async ({
   await page.screenshot({ path: screenshot(testInfo, "inbox-same-as-joined"), fullPage: true });
 });
 
-test("a notice and a hand entry are kept as two", async ({ page, request }, testInfo) => {
-  const card = await ask(page, request, testInfo, "two");
+test("a notice and a hand entry are kept as two", async ({ page, request }) => {
+  const card = await ask(page, request, "two");
 
   await card.getByRole("button", { name: "Son dos" }).click();
 

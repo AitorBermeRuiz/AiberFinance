@@ -1,9 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
-// The demo's accounts start in 2026-11 though its flat has years of movements, so how many months
-// count, and whether the capital is written, depend on the run's day and on what other specs
-// leave: the card is read as any of its honest answers.
+// The demo's accounts start in 2026-11 though its flat has years of movements: on NOW only one
+// complete month counts, so the card says how many are missing.
 test("the return card reads a percentage, the months missing or the capital to write", async ({
   page,
 }, testInfo) => {
@@ -14,8 +13,9 @@ test("the return card reads a percentage, the months missing or the capital to w
     .click();
 
   const card = page.getByRole("region", { name: "Rendimiento" });
-  await expect(card.locator(".total")).toHaveText(
-    /^(-?\d+,\d{2} %|Faltan? \d+ mes(es)?|Apunta lo puesto para ver el rendimiento)$/,
+  await expect(card.locator(".total")).toHaveText("Faltan 11 meses");
+  await expect(card).toHaveText(
+    "RendimientoFaltan 11 mesesResultado de los últimos doce meses completos entre lo puesto",
   );
   await page.screenshot({ path: screenshot(testInfo, "piso-return"), fullPage: true });
 });

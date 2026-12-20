@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { hold } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 async function openBudget(page: import("@playwright/test").Page) {
   await page.goto("/");
@@ -94,10 +95,7 @@ test("a slow answer for an older month does not replace the month chosen last", 
       squared: true,
     },
   });
-  await page.route("**/api/budget?month=2026-03", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    await route.fulfill({ json: answer("2026-03") });
-  });
+  const march = await hold(page, "**/api/budget?month=2026-03");
   await page.route("**/api/budget?month=2026-04", (route) =>
     route.fulfill({ json: answer("2026-04") }),
   );
@@ -107,7 +105,15 @@ test("a slow answer for an older month does not replace the month chosen last", 
   await page.getByLabel("Mes").fill("2026-04");
 
   await expect(page.getByText("Gastado en abril de 2026")).toBeVisible();
-  await page.waitForTimeout(1200);
+  // March's answer is let through only now, so it always arrives after April's.
+  const marchArrived = page.waitForResponse("**/api/budget?month=2026-03");
+  march.release();
+  await (await marchArrived).finished();
+  // Two frames: the page has handled the late answer and painted whatever it would paint.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect(page.getByText("Gastado en marzo de 2026")).toHaveCount(0);
   await expect(page.getByText("Gastado en abril de 2026")).toBeVisible();
   await expect(page.getByLabel("Mes")).toHaveValue("2026-04");
 });

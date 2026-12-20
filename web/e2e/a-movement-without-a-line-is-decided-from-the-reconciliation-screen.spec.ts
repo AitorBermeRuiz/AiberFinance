@@ -1,10 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026"), and six days before, the
 // day of the movements a statement downloaded today has passed by five days.
 const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
-const isoToday = madrid.format(new Date());
+const isoToday = madrid.format(NOW);
 const today = isoToday.split("-").reverse().join("/");
 const sixDaysAgo = new Date(`${isoToday}T12:00:00Z`);
 sixDaysAgo.setUTCDate(sixDaysAgo.getUTCDate() - 6);
@@ -37,11 +38,8 @@ test("a movement still without a line five days after the statement is deleted, 
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each enters movements and a line of
-  // its own texts and amounts.
-  const size = testInfo.project.name.toUpperCase();
-  const cents = size === "IPHONE" ? [-1913, -2027, -2131] : [-1949, -2053, -2167];
-  const [never, joined, moved] = [`NUNCA ${size}`, `JUNTAR ${size}`, `MOVER ${size}`] as const;
+  const cents = [-1913, -2027, -2131];
+  const [never, joined, moved] = ["GASTO NUNCA", "GASTO JUNTAR", "GASTO MOVER"] as const;
   for (const [memo, amount_cents] of [
     [never, cents[0]],
     [joined, cents[1]],
@@ -53,10 +51,10 @@ test("a movement still without a line five days after the statement is deleted, 
     expect(entered.ok()).toBe(true);
   }
   // The bank charged it today, for a little more.
-  const lineText = `CARGO TALLER ${size}`;
+  const lineText = "CARGO TALLER";
   const uploaded = await request.post("/api/statements", {
     data: {
-      files: [{ name: `taller-${size}.xls`, content: openbankAccountFile(lineText, "-21,07") }],
+      files: [{ name: "taller.xls", content: openbankAccountFile(lineText, "-21,07") }],
     },
   });
   expect((await uploaded.json()).files[0]).toMatchObject({ outcome: "imported" });

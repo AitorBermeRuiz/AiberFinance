@@ -1,11 +1,12 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
-// Every spec and screen size shares one store and may run at once: this one buys at merchants of
-// its own, at times that keep them in order, and skips whatever else waits before them, so it
-// needs no empty inbox. The card changes only when the inbox is read again, which happens after
-// each change: so a test waits for the change to show before it looks at the card again.
+// The card shows the oldest first: the demo store's eight pending purchases, then this file's,
+// bought today at times that keep them in order. The card changes only when the inbox is read
+// again, which happens after each change: so a test waits for the change to show before it looks
+// at the card again.
 const CONFIRMED_IN_TIME = { timeout: 15_000 };
 
 /** Opens the one-by-one view and waits until its card is settled: the categories have arrived,
@@ -20,13 +21,12 @@ async function openOneByOne(page: Page) {
   return card;
 }
 
-/** Skips whatever the card shows until it shows this merchant. */
-async function skipUntil(card: Locator, merchant: string) {
-  const row = card.getByRole("listitem").first();
-  for (let tries = 0; tries < 60 && !(await row.innerText()).includes(merchant); tries++) {
+/** Skips the card "times" times, after which it shows this merchant. */
+async function skipTo(card: Locator, times: number, merchant: string) {
+  for (let skipped = 0; skipped < times; skipped++) {
     await card.getByRole("button", { name: "Saltar" }).click();
   }
-  await expect(row).toContainText(merchant);
+  await expect(card.getByRole("listitem").first()).toContainText(merchant);
 }
 
 /** Drags the card the way a finger would: across it, by dx pixels. */
@@ -54,19 +54,14 @@ test("three movements are reviewed one by one: swipe right confirms, swipe left 
   page,
   request,
 }, testInfo) => {
-  const name = testInfo.project.name.toUpperCase();
-  const [confirmed, corrected, skipped] = [
-    `UNA A UNA ${name} AA`,
-    `UNA A UNA ${name} BB`,
-    `UNA A UNA ${name} CC`,
-  ];
+  const [confirmed, corrected, skipped] = ["UNA A UNA AA", "UNA A UNA BB", "UNA A UNA CC"];
   await capturePurchase(request, confirmed, "6,15", "00:01");
   await capturePurchase(request, corrected, "6,25", "00:02");
   await capturePurchase(request, skipped, "6,35", "00:03");
   const card = await openOneByOne(page);
   const skip = card.getByRole("button", { name: "Saltar" });
 
-  await skipUntil(card, confirmed);
+  await skipTo(card, 8, confirmed);
   await page.screenshot({ path: screenshot(testInfo, "inbox-one-by-one"), fullPage: true });
   await swipe(page, 160);
   await expect(
@@ -76,7 +71,7 @@ test("three movements are reviewed one by one: swipe right confirms, swipe left 
   // skip the next one instead.
   await expect(card).not.toContainText(confirmed);
 
-  await skipUntil(card, corrected);
+  await skipTo(card, 0, corrected);
   await swipe(page, -160);
   await card.getByLabel("Categoría").selectOption("Ocio");
   await page.screenshot({
@@ -91,7 +86,7 @@ test("three movements are reviewed one by one: swipe right confirms, swipe left 
   ).toBeVisible(CONFIRMED_IN_TIME);
   await expect(card).not.toContainText(corrected);
 
-  await skipUntil(card, skipped);
+  await skipTo(card, 0, skipped);
   await skip.click();
   await expect(card).not.toContainText(skipped);
   // Skipped is not done: it still waits in the view by expense.
@@ -104,11 +99,11 @@ test("three movements are reviewed one by one: swipe right confirms, swipe left 
   ).toBeVisible(CONFIRMED_IN_TIME);
 });
 
-test("the one-by-one card has a button for each gesture", async ({ page, request }, testInfo) => {
-  const merchant = `UNA A UNA BOTONES ${testInfo.project.name.toUpperCase()}`;
+test("the one-by-one card has a button for each gesture", async ({ page, request }) => {
+  const merchant = "UNA A UNA BOTONES";
   await capturePurchase(request, merchant, "6,45");
   const card = await openOneByOne(page);
-  await skipUntil(card, merchant);
+  await skipTo(card, 8, merchant);
 
   await card.getByRole("button", { name: "Confirmar" }).click();
 
@@ -117,14 +112,11 @@ test("the one-by-one card has a button for each gesture", async ({ page, request
   );
 });
 
-test("a swipe released beyond the card's edge still confirms", async ({
-  page,
-  request,
-}, testInfo) => {
-  const merchant = `UNA A UNA BORDE ${testInfo.project.name.toUpperCase()}`;
+test("a swipe released beyond the card's edge still confirms", async ({ page, request }) => {
+  const merchant = "UNA A UNA BORDE";
   await capturePurchase(request, merchant, "6,55", "00:04");
   const card = await openOneByOne(page);
-  await skipUntil(card, merchant);
+  await skipTo(card, 8, merchant);
 
   await swipe(page, "past the edge");
 

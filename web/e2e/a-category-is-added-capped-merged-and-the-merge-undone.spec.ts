@@ -1,13 +1,12 @@
-import { expect, test } from "@playwright/test";
 import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("a category is added with its cap, its cap is changed, it is merged into Otros and the merge is undone", async ({
   page,
 }, testInfo) => {
-  // Every spec and screen size shares one store: the category is this project's own.
-  const name = `Mascotas ${testInfo.project.name}`;
+  const name = "Mascotas";
   const description = "Comida y veterinario.";
   const nav = page.getByRole("navigation", { name: "Pantallas" });
   const expenses = page.getByRole("list", { name: "Categorías de gasto" });

@@ -1,15 +1,12 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 test("the capital, the deposit and the loan balance are written by hand and undone", async ({
   page,
 }, testInfo) => {
-  // Every spec and screen size shares one store: each size writes figures of its own and leaves
-  // the store as it found it.
-  const mac = testInfo.project.name === "mac";
-  const [capital, deposit] = mac ? ["23.419,00", "1.271,00"] : ["23.418,00", "1.270,00"];
-  const [firstDay, secondDay] = mac ? ["2026-04-01", "2026-10-01"] : ["2026-03-01", "2026-09-01"];
-  const since = mac ? "01/04/2026" : "01/03/2026";
+  const [capital, deposit] = ["23.418,00", "1.270,00"];
+  const [firstDay, secondDay] = ["2026-03-01", "2026-09-01"];
+  const since = "01/03/2026";
 
   await page.goto("/");
   await page

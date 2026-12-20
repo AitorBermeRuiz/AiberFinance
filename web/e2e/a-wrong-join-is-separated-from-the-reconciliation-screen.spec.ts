@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026") and as a card purchase's
 // text carries it ("2026-12-08"), and its month.
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 const isoDay = day.split("/").reverse().join("-");
 const thisMonth = isoDay.slice(0, 7);
 
@@ -28,15 +28,13 @@ test("a purchase its statement line joined with another amount says so on the Re
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each buys at its own merchant, and
-  // its line, with a tip, names that merchant on the debit card **0000.
-  const size = testInfo.project.name;
-  const merchant = `BAR PROPINA ${size.toUpperCase()}`;
-  const [paid, charged] = size === "iphone" ? ["16,23", "-18,23"] : ["27,34", "-29,84"];
+  // Its line, with a tip, names the merchant on the debit card **0000.
+  const merchant = "BAR PROPINA";
+  const [paid, charged] = ["16,23", "-18,23"];
   await capturePurchase(request, merchant, paid);
   const line = `Apple pay: COMPRA EN ${merchant}, CON LA TARJETA : 4000123456780000 EL ${isoDay}`;
   const uploaded = await request.post("/api/statements", {
-    data: { files: [{ name: `propina-${size}.xls`, content: openbankAccountFile(line, charged) }] },
+    data: { files: [{ name: "propina.xls", content: openbankAccountFile(line, charged) }] },
   });
   expect((await uploaded.json()).files[0]).toMatchObject({ lines_joined: 1 });
 
