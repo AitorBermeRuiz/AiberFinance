@@ -14,6 +14,7 @@ from aiberfinance.ai import (
     TemplateQuestion,
     ask_statement_template,
 )
+from aiberfinance.shared.trimming import trim
 from aiberfinance.statement_reader import (
     ReadStatement,
     Sample,
@@ -21,7 +22,6 @@ from aiberfinance.statement_reader import (
     read_statement,
     sample,
 )
-from aiberfinance.trimming import trim
 
 PREVIEW_LINES = 10
 # How many files waiting for approval are kept, the oldest forgotten first.

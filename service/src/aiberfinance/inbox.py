@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_questions
 from aiberfinance.ai import AI
 from aiberfinance.assets import asset_problem
-from aiberfinance.bounds import Id, PositiveCents
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
 from aiberfinance.movements import (
@@ -24,10 +23,11 @@ from aiberfinance.movements import (
 from aiberfinance.proposals import OTROS_INGRESOS
 from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.same_as import SameAsQuestion, same_as_questions
+from aiberfinance.shared.bounds import Id, PositiveCents
+from aiberfinance.shared.trimming import trimmed
 from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS
-from aiberfinance.trimming import trimmed
 
 
 class MonthTotals(BaseModel):

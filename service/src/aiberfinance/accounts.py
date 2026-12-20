@@ -7,9 +7,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from aiberfinance.bounds import Cents, Id
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros
+from aiberfinance.shared.bounds import Cents, Id
 from aiberfinance.store import Store
 
 # A bank as a notice names it.

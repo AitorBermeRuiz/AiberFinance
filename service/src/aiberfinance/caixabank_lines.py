@@ -10,7 +10,7 @@ from typing import Any
 
 from aiberfinance.openbank_lines import LineShape
 from aiberfinance.openbank_lines import names_it as merchant_names_it
-from aiberfinance.trimming import trimmed
+from aiberfinance.shared.trimming import trimmed
 
 # "NOMINA TRF" and, in the second text, "<payer code>-<payer>".
 _PAYROLL = re.compile(r"(?:\d+-)?(?P<payer>.+)")

@@ -13,7 +13,6 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai import AI, AnsweredBefore
-from aiberfinance.bounds import Id
 from aiberfinance.built_in_rules import propose_built_in
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
@@ -39,6 +38,8 @@ from aiberfinance.repeat_suggestions import (
     repeat_suggestions,
 )
 from aiberfinance.same_as import CannotJoin
+from aiberfinance.shared.bounds import Id
+from aiberfinance.shared.trimming import trim
 from aiberfinance.statement_formats import (
     NeedsReviewFile,
     StatementPreviews,
@@ -48,7 +49,6 @@ from aiberfinance.statement_lines import NoSuchLine
 from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
-from aiberfinance.trimming import trim
 
 
 class StatementFile(BaseModel):

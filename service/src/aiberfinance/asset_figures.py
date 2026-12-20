@@ -6,9 +6,9 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict
 
 from aiberfinance.asset_month import NoSuchAsset
-from aiberfinance.bounds import NonNegativeCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros
+from aiberfinance.shared.bounds import NonNegativeCents
 from aiberfinance.store import Store
 
 

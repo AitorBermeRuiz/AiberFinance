@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from aiberfinance.bounds import MAX_CENTS
+from aiberfinance.shared.bounds import MAX_CENTS
 
 MADRID = ZoneInfo("Europe/Madrid")
 # Up to 12 digits of euros, past what the store keeps: a longer run is no amount, and

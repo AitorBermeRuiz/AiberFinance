@@ -20,9 +20,9 @@ from aiberfinance.notice_reader import (
     read_email,
     read_notice,
 )
+from aiberfinance.shared.trimming import trim
 from aiberfinance.statement_reader import UnreadableLine, read_statement
 from aiberfinance.store import Store
-from aiberfinance.trimming import trim
 
 _LONG_NUMBER = re.compile(r"\d{10,}")  # what trim must never leave
 _AMOUNT = re.compile(r"\d,\d{2}\b")

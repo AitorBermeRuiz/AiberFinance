@@ -37,7 +37,6 @@ from aiberfinance.approving_a_format import (
     accept_format,
 )
 from aiberfinance.asset_routes import add_asset_routes
-from aiberfinance.bounds import DATED_MONTH, Id
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.budget_year import BudgetYear, read_budget_year
 from aiberfinance.capture import (
@@ -125,6 +124,7 @@ from aiberfinance.same_as import (
     not_same,
     same_as,
 )
+from aiberfinance.shared.bounds import DATED_MONTH, Id
 from aiberfinance.statement_formats import StatementPreviews
 from aiberfinance.statement_lines import LineKind, mark_line
 from aiberfinance.statements import (

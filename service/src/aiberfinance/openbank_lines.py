@@ -6,7 +6,7 @@ import re
 from datetime import date
 from typing import Any, Literal, NamedTuple
 
-from aiberfinance.trimming import trimmed
+from aiberfinance.shared.trimming import trimmed
 
 
 class LineShape(NamedTuple):

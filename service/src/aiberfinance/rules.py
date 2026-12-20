@@ -8,15 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
 from aiberfinance.assets import asset_problem
-from aiberfinance.bounds import PositiveCents
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements import Movement, euros, on_claim, read_movement
 from aiberfinance.proposals import merchant_name
+from aiberfinance.shared.bounds import PositiveCents
+from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence
-from aiberfinance.trimming import trimmed
 
 RuleKind = Literal["expense", "income", "refund"]
 

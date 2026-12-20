@@ -9,7 +9,6 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
-from aiberfinance.bounds import PositiveCents
 from aiberfinance.changes import Change
 from aiberfinance.movements import read_movement
 from aiberfinance.rules import (
@@ -21,6 +20,7 @@ from aiberfinance.rules import (
     save_rule,
     suggest_rule,
 )
+from aiberfinance.shared.bounds import PositiveCents
 from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence
 

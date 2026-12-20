@@ -15,8 +15,8 @@ from typing import Any
 
 import xlrd  # type: ignore[import-untyped]
 
-from aiberfinance.bounds import MAX_CENTS
-from aiberfinance.trimming import trim
+from aiberfinance.shared.bounds import MAX_CENTS
+from aiberfinance.shared.trimming import trim
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai import AI
-from aiberfinance.bounds import PositiveCents
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import on_arrival
 from aiberfinance.notice_reader import (
@@ -19,8 +18,9 @@ from aiberfinance.notice_reader import (
     read_notice,
 )
 from aiberfinance.proposals import propose_expense
+from aiberfinance.shared.bounds import PositiveCents
+from aiberfinance.shared.trimming import trim, trimmed
 from aiberfinance.store import Store
-from aiberfinance.trimming import trim, trimmed
 
 
 class Notice(BaseModel):

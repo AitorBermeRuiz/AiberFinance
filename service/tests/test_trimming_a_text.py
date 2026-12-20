@@ -3,7 +3,7 @@ trimmed text, so its exact output is pinned here (ADR 0009)."""
 
 import pytest
 
-from aiberfinance.trimming import trim
+from aiberfinance.shared.trimming import trim
 
 
 @pytest.mark.parametrize(

@@ -8,10 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai import AI
 from aiberfinance.assets import asset_problem
-from aiberfinance.bounds import Cents
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.proposals import Proposal, propose_expense, reason
+from aiberfinance.shared.bounds import Cents
+from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
 from aiberfinance.store.changes import Claims
 from aiberfinance.store.refund_rules import (
@@ -21,7 +22,6 @@ from aiberfinance.store.refund_rules import (
     revisit_claims,
 )
 from aiberfinance.store.removals import Redirect
-from aiberfinance.trimming import trimmed
 
 
 class Split(BaseModel):

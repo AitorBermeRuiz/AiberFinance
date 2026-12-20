@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai import AI
-from aiberfinance.bounds import Cents
+from aiberfinance.shared.bounds import Cents
 from aiberfinance.statement_formats import StatementPreviews
 from aiberfinance.statements import (
     StatementFile,
