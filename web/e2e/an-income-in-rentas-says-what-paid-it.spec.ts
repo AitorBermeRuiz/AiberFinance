@@ -6,12 +6,9 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   page,
   request,
 }, testInfo) => {
-  // Every spec, screen size and run shares one store, and an origin is never removed: a name
-  // and a contact only this run has. Letters only: the capture trims numbers from a contact.
-  const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
-  const origin = `Cuenta remunerada ${run}`;
-  const payer = `Banco Ejemplo ${run}`;
-  // Bigger than every other spec's purchases together, so no expense claims it as a refund.
+  const origin = "Cuenta remunerada";
+  const payer = "Banco Ejemplo";
+  // Bigger than a month of the demo's purchases together, so no expense claims it as a refund.
   await captureNotice(request, `Has recibido un Bizum de 9.742,00  EUR de ${payer} por Intereses`);
 
   await page.goto("/");
@@ -25,7 +22,7 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await page.screenshot({ path: screenshot(testInfo, "categories-origins"), fullPage: true });
 
   // A deposit that passes through the bank goes in a category that counts in no total: no cap.
-  const deposit = `Fianza devuelta ${run}`;
+  const deposit = "Fianza devuelta";
   await page.getByLabel("Nombre").fill(deposit);
   await page.getByLabel("Descripción").fill("La fianza que paso al inquilino.");
   await page.getByLabel("No cuenta en ningún total").check();
@@ -38,7 +35,7 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await expect(page.getByLabel("Nombre")).toHaveValue("");
 
   // The deposit received through the bank: income that counts in no total.
-  const received = `Fianza recibida ${run}`;
+  const received = "Fianza recibida";
   await page.getByLabel("Nombre").fill(received);
   await page.getByLabel("Tipo").selectOption("Ingreso");
   await page.getByLabel("Descripción").fill("La fianza que paga el inquilino.");

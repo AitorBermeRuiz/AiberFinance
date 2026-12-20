@@ -6,9 +6,8 @@ test("a rule confirms the matching pending expense, and is edited and deleted", 
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: the rule looks for a text only this
-  // project's merchant has.
-  const text = `REGLA ${testInfo.project.name.toUpperCase()}`;
+  // The rule looks for a text only this merchant has.
+  const text = "REGLA PRUEBA";
   const merchant = `${text} EJEMPLO ES`;
   await capturePurchase(request, merchant, "6,30");
   await openInbox(page);

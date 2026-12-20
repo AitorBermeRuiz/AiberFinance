@@ -13,9 +13,8 @@ test("a corrected category confirms the purchase and is proposed for the next on
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: this one buys at a merchant of its own, which
-  // memory tells apart by its first two words.
-  const merchant = `CORREGIR ${testInfo.project.name.toUpperCase()}`;
+  // A merchant of its own, which memory tells apart by its first two words.
+  const merchant = "CORREGIR PRUEBA";
   const capture = async (where: string, amount: string) => {
     // Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
     const notice = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${amount} EUR en ${where}.`;

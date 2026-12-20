@@ -6,8 +6,8 @@ test("a rule added from a pending expense confirms every one it matches, and is 
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: the rule's text is this project's merchant's.
-  const text = `BANDEJA ${testInfo.project.name.toUpperCase()}`;
+  // The rule's text is this merchant's.
+  const text = "BANDEJA PRUEBA";
   const sentence = `Todo gasto en ${text} es Alimentación`;
   await capturePurchase(request, `${text} CIUDAD ES`, "4,20");
   await capturePurchase(request, `${text} OTRA ES`, "5,60");

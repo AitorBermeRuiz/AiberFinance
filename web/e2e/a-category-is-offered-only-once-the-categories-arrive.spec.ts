@@ -4,10 +4,9 @@ import { expect, test } from "./test.ts";
 test("while the categories are on their way no category can be chosen, and then the proposed one is offered", async ({
   page,
   request,
-}, testInfo) => {
-  // Every spec and screen size shares one store: this one buys at a merchant of its own, for
-  // less than any other spec's payment, which then cannot land on it.
-  const merchant = `CATEGORIAS LENTAS ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  // A merchant no demo memory knows: it is proposed in Otros.
+  const merchant = "CATEGORIAS LENTAS";
   await capturePurchase(request, merchant, "5,40");
   const categories = await hold(page, "**/api/categories");
   await openInbox(page);

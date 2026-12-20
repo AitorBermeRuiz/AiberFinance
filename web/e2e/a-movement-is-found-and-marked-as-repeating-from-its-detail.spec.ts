@@ -6,11 +6,9 @@ test("a movement is found by its text and status, opened, and marked «Se repite
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: each size has texts of its own.
-  const size = testInfo.project.name.toUpperCase();
-  const charge = `BUSCADO ${size}`;
-  const found = await capturePurchase(request, `${charge} ES`, "14,20");
-  const other = await capturePurchase(request, `OTRO ${size} ES`, "3,10");
+  const charge = "BUSCADO";
+  await capturePurchase(request, `${charge} ES`, "14,20");
+  await capturePurchase(request, "OTRO ES", "3,10");
 
   await page.goto("/");
   await page
@@ -83,7 +81,4 @@ test("a movement is found by its text and status, opened, and marked «Se repite
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: "Deshacer el último cambio" }).click();
   await expect(rows).toHaveCount(1);
-
-  // The store is shared: leave nothing pending for the specs that review the inbox.
-  for (const id of [found, other]) await request.delete(`/api/movements/${id}`);
 });

@@ -38,11 +38,8 @@ test("a movement still without a line five days after the statement is deleted, 
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each enters movements and a line of
-  // its own texts and amounts.
-  const size = testInfo.project.name.toUpperCase();
-  const cents = size === "IPHONE" ? [-1913, -2027, -2131] : [-1949, -2053, -2167];
-  const [never, joined, moved] = [`NUNCA ${size}`, `JUNTAR ${size}`, `MOVER ${size}`] as const;
+  const cents = [-1913, -2027, -2131];
+  const [never, joined, moved] = ["GASTO NUNCA", "GASTO JUNTAR", "GASTO MOVER"] as const;
   for (const [memo, amount_cents] of [
     [never, cents[0]],
     [joined, cents[1]],
@@ -54,10 +51,10 @@ test("a movement still without a line five days after the statement is deleted, 
     expect(entered.ok()).toBe(true);
   }
   // The bank charged it today, for a little more.
-  const lineText = `CARGO TALLER ${size}`;
+  const lineText = "CARGO TALLER";
   const uploaded = await request.post("/api/statements", {
     data: {
-      files: [{ name: `taller-${size}.xls`, content: openbankAccountFile(lineText, "-21,07") }],
+      files: [{ name: "taller.xls", content: openbankAccountFile(lineText, "-21,07") }],
     },
   });
   expect((await uploaded.json()).files[0]).toMatchObject({ outcome: "imported" });

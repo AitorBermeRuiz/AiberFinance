@@ -40,12 +40,9 @@ test("a credit card statement is uploaded, its line joins the card purchase, and
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each buys at its own merchants and
-  // amounts, so its lines join its own purchases.
-  const size = testInfo.project.name;
-  const [first, second] = size === "iphone" ? [1305, 695] : [2435, 365]; // cents
+  const [first, second] = [1305, 695]; // cents
   const euros = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
-  const merchant = `TIENDA TARJETA ${size.toUpperCase()}`;
+  const merchant = "TIENDA TARJETA";
   await captureNotice(
     request,
     `Openbank info: pago con tu tarjeta **0001 el ${today} 00:00 por ${euros(first)} EUR en ${merchant}.`,
@@ -57,18 +54,18 @@ test("a credit card statement is uploaded, its line joins the card purchase, and
     .getByRole("button", { name: "Subir extracto" })
     .click();
   await page.getByLabel("Ficheros del banco").setInputFiles({
-    name: `tarjeta-${size}.xls`,
+    name: "tarjeta.xls",
     mimeType: "application/vnd.ms-excel",
     buffer: openbankCardFile(
       [
         [merchant.slice(0, 14), `-${euros(first)}`],
-        [`OTRA TIENDA ${size.toUpperCase()}`.slice(0, 14), `-${euros(second)}`],
+        ["OTRA TIENDA".slice(0, 14), `-${euros(second)}`],
       ],
       `-${euros(first + second)}`,
     ),
   });
   const answered = page.getByRole("list", { name: "Subidos ahora" }).getByRole("listitem");
-  await expect(answered.filter({ hasText: `tarjeta-${size}.xls` })).toContainText(
+  await expect(answered.filter({ hasText: "tarjeta.xls" })).toContainText(
     "2 líneas leídas, 1 juntada y 1 movimiento nuevo",
   );
 

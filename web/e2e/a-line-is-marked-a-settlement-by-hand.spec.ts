@@ -25,19 +25,17 @@ function openbankAccountFile(text: string, amount: string): Buffer {
   );
 }
 
-// Both screen sizes share one store and may run at once: each has a line of its own.
 test("a line the owner marks as a settlement by hand leaves the Reconciliation list and its expense is gone", async ({
   page,
   request,
 }, testInfo) => {
-  const size = testInfo.project.name;
-  const text = `CARGO POR SERVICIO ${size.toUpperCase()}`;
-  const amount = size === "iphone" ? "-21,93" : "-34,17";
+  const text = "CARGO POR SERVICIO";
+  const amount = "-21,93";
   const uploaded = await request.post("/api/statements", {
     data: {
       files: [
         {
-          name: `cargo-${size}.xls`,
+          name: "cargo.xls",
           content: openbankAccountFile(text, amount).toString("base64"),
         },
       ],

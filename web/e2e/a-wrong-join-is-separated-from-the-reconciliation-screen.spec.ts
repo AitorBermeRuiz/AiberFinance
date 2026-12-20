@@ -28,15 +28,13 @@ test("a purchase its statement line joined with another amount says so on the Re
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each buys at its own merchant, and
-  // its line, with a tip, names that merchant on the debit card **0000.
-  const size = testInfo.project.name;
-  const merchant = `BAR PROPINA ${size.toUpperCase()}`;
-  const [paid, charged] = size === "iphone" ? ["16,23", "-18,23"] : ["27,34", "-29,84"];
+  // Its line, with a tip, names the merchant on the debit card **0000.
+  const merchant = "BAR PROPINA";
+  const [paid, charged] = ["16,23", "-18,23"];
   await capturePurchase(request, merchant, paid);
   const line = `Apple pay: COMPRA EN ${merchant}, CON LA TARJETA : 4000123456780000 EL ${isoDay}`;
   const uploaded = await request.post("/api/statements", {
-    data: { files: [{ name: `propina-${size}.xls`, content: openbankAccountFile(line, charged) }] },
+    data: { files: [{ name: "propina.xls", content: openbankAccountFile(line, charged) }] },
   });
   expect((await uploaded.json()).files[0]).toMatchObject({ lines_joined: 1 });
 

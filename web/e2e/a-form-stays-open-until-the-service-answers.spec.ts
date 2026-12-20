@@ -1,13 +1,11 @@
 import { capturePurchase, hold, openInbox } from "./service.ts";
 import { expect, test } from "./test.ts";
 
-test("the direction chosen while an entry is on its way is kept for the next", async ({
-  page,
-}, testInfo) => {
+test("the direction chosen while an entry is on its way is kept for the next", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
   await page.getByLabel("Importe").fill("5,23");
-  await page.getByLabel("Concepto").fill(`Sentido ${testInfo.project.name}`);
+  await page.getByLabel("Concepto").fill("Sentido");
   await page.getByLabel("Categoría").selectOption("Otros");
   const entries = await hold(page, "**/api/movements");
 
@@ -25,10 +23,8 @@ test("the direction chosen while an entry is on its way is kept for the next", a
 test("an amount the service refuses stays typed in its open form, before and after the answer", async ({
   page,
   request,
-}, testInfo) => {
-  // Every spec and screen size shares one store: this one buys at a merchant of its own, for
-  // less than any other spec's payment, which then cannot land on it.
-  const merchant = `FORMULARIO ABIERTO ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  const merchant = "FORMULARIO ABIERTO";
   await capturePurchase(request, merchant, "6,00");
   await openInbox(page);
   const row = page

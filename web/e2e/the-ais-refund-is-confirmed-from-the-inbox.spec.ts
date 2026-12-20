@@ -2,30 +2,22 @@ import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, openInbox, todayAt } from "./service.ts";
 import { expect, test } from "./test.ts";
 
-// Every spec and screen size shares one store and may run at once. Each size's bar and grill are
-// its own and cost less than the 25,00 € Bizum of another spec, so it never lands on them; no
-// other spec's purchase that the memo names has room for these Bizums.
-const SIZES = {
-  iphone: { bar: "24,31", grill: "24,87", paid: "23,47" },
-  mac: { bar: "22,64", grill: "23,79", paid: "21,38" },
-};
+// The Bizum fits both the bar and the grill.
+const PRICES = { bar: "24,31", grill: "24,87", paid: "23,47" };
 
 test("the AI's refund, beside the code's proposal, confirms the Bizum with one tap", async ({
   page,
   request,
 }, testInfo) => {
-  const size = SIZES[testInfo.project.name as keyof typeof SIZES];
-  const name = testInfo.project.name.toUpperCase();
-  const bar = `BAR ${name} ES`;
-  const grill = `ASADOR ${name} ES`;
-  // Not a substring of another spec's memo, which may also say «copas».
-  const memo = `ronda de copas ${testInfo.project.name}`;
-  const barId = await capturePurchase(request, bar, size.bar, "00:01");
-  await capturePurchase(request, grill, size.grill, "00:01");
+  const bar = "BAR RONDA ES";
+  const grill = "ASADOR RONDA ES";
+  const memo = "ronda de copas";
+  const barId = await capturePurchase(request, bar, PRICES.bar, "00:01");
+  await capturePurchase(request, grill, PRICES.grill, "00:01");
   // The memo names both: the code proposes the latest, the grill; the demo AI, the bar.
   const bizumId = await captureNotice(
     request,
-    `Has recibido un Bizum de ${size.paid}  EUR de Luis Pérez M. por ${memo}`,
+    `Has recibido un Bizum de ${PRICES.paid}  EUR de Luis Pérez M. por ${memo}`,
     todayAt("00:01"),
   );
 

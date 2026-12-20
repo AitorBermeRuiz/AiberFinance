@@ -24,14 +24,12 @@ function openbankAccountFile(text: string, amount: string): Buffer {
 test("a statement uploaded twice adds nothing the second time, its line with no movement is one in the inbox, and the second upload is undone from there", async ({
   page,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each uploads a line of its own, for an
-  // amount no demo movement has, so it joins nothing and becomes a movement.
-  const size = testInfo.project.name;
-  const name = `dos-veces-${size}.xls`;
+  // A line for an amount no demo movement has: it joins nothing and becomes a movement.
+  const name = "dos-veces.xls";
   const file = {
     name,
     mimeType: "application/vnd.ms-excel",
-    buffer: openbankAccountFile(`BIZUM A FAVOR DE ANA L G CONCEPTO Dos veces ${size}`, "-1.111,07"),
+    buffer: openbankAccountFile("BIZUM A FAVOR DE ANA L G CONCEPTO Dos veces", "-1.111,07"),
   };
   await page.goto("/");
   await page
@@ -63,7 +61,7 @@ test("a statement uploaded twice adds nothing the second time, its line with no 
   const created = page
     .getByRole("list", { name: "Por revisar" })
     .getByRole("listitem")
-    .filter({ hasText: `Dos veces ${size}` });
+    .filter({ hasText: "Dos veces" });
   await expect(created).toHaveCount(1);
   await expect(created).toContainText("ANA L G");
   await expect(created).toContainText("-1.111,07");

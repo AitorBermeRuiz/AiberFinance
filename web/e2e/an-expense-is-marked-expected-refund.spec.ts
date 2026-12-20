@@ -10,13 +10,8 @@ const today = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Madrid",
 }).format(NOW);
 
-// Every spec and screen size shares one store and may run at once. So each size buys at a
-// merchant of its own for less than any other spec's payment, which then cannot land on it, and
-// is owed an amount of its own, which only its own payment equals.
-const SIZES = {
-  iphone: { paid: "18,00", owed: "9,00" },
-  mac: { paid: "16,00", owed: "8,00" },
-};
+// What the purchase cost and what is owed of it: the payment pays back exactly what is owed.
+const PURCHASE = { paid: "18,00", owed: "9,00" };
 
 /** Post a made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card. */
 async function capture(request: APIRequestContext, rawText: string) {
@@ -31,13 +26,12 @@ test("an expense marked expected refund says what is owed until a payment of tha
   page,
   request,
 }, testInfo) => {
-  const size = SIZES[testInfo.project.name as keyof typeof SIZES];
-  const merchant = `COBRAR ${testInfo.project.name.toUpperCase()} ES`;
-  const memo = `Mi mitad ${testInfo.project.name}`;
+  const merchant = "COBRAR ES";
+  const memo = "Mi mitad";
   const pending = page.getByRole("list", { name: "Por revisar" }).getByRole("listitem");
   await capture(
     request,
-    `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${size.paid} EUR en ${merchant}.`,
+    `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${PURCHASE.paid} EUR en ${merchant}.`,
   );
 
   await openInbox(page);
@@ -56,22 +50,25 @@ test("an expense marked expected refund says what is owed until a payment of tha
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: `No puedes esperar más de lo que costó: ${size.paid} €.` }),
+      .filter({ hasText: `No puedes esperar más de lo que costó: ${PURCHASE.paid} €.` }),
   ).toBeVisible();
   await expect(other).toHaveValue("99,00");
   await expense.getByRole("button", { name: "1/2" }).click();
 
   await expect(
     page.getByRole("status").filter({
-      hasText: `Por cobrar ${size.owed} € de ${merchant} ${size.paid} € del ${today} en Otros.`,
+      hasText: `Por cobrar ${PURCHASE.owed} € de ${merchant} ${PURCHASE.paid} € del ${today} en Otros.`,
     }),
   ).toBeVisible();
   // Marking does not confirm: the expense still waits, now saying what is owed.
-  await expect(expense).toContainText(new RegExp(`Por cobrar: ${size.owed}\\s€`));
+  await expect(expense).toContainText(new RegExp(`Por cobrar: ${PURCHASE.owed}\\s€`));
   await expect(expense.getByRole("button", { name: "Confirmar" })).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "inbox-expected-refund"), fullPage: true });
 
-  await capture(request, `Has recibido un Bizum de ${size.owed}  EUR de Ana López G. por ${memo}`);
+  await capture(
+    request,
+    `Has recibido un Bizum de ${PURCHASE.owed}  EUR de Ana López G. por ${memo}`,
+  );
   await openInbox(page);
 
   await expect(pending.filter({ hasText: memo })).toContainText(

@@ -6,14 +6,9 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   page,
   request,
 }, testInfo) => {
-  // Every spec, screen size and run shares one store: a tenant and a friend only this project's
-  // run has, so the rules a failed run left behind never meet them. Letters only: the capture
-  // trims numbers from a contact.
-  const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
-  const tenant = `Inquilina Ejemplo ${run}`;
-  // A pending payment is searched again whenever an expense arrives: one bigger than all the other
-  // specs' purchases together is the refund of none of them, alone or split among a series, so it
-  // never takes room another spec counts on.
+  const tenant = "Inquilina Ejemplo";
+  // Bigger than a month of the demo's purchases together: the refund of none of them, alone or
+  // split among a series.
   await captureNotice(request, `Has recibido un Bizum de 9.712,00  EUR de ${tenant} por Alquiler`);
   await openInbox(page);
   const pending = page
@@ -39,7 +34,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   await expect(rules.filter({ hasText: rent })).toBeVisible();
 
   // A refund rule asks for the merchant whose expense it pays back, and no category.
-  const friend = `Amiga Ejemplo ${run}`;
+  const friend = "Amiga Ejemplo";
   await page.getByLabel("Tipo de regla").selectOption("Reembolso");
   await expect(page.getByLabel("Categoría")).toHaveCount(0);
   await page.getByLabel("Contacto").fill(friend);
@@ -54,7 +49,7 @@ test("an income rule confirms the pending rent, and a refund rule is created", a
   await expect(page.getByRole("status").first()).not.toHaveText("Leyendo…");
   await expect(pending).toHaveCount(0);
 
-  // Gone, so the store keeps no rule of this run.
+  // Each rule is deleted from its row.
   await openSettings(page, "Reglas");
   for (const sentence of [rent, payback]) {
     await rules.filter({ hasText: sentence }).getByRole("button", { name: "Borrar" }).click();

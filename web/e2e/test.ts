@@ -14,7 +14,12 @@ export { expect };
 export const test = base.extend<{ run: string }, { runs: APIRequestContext }>({
   runs: [
     async ({ playwright }, use) => {
-      const runs = await playwright.request.newContext({ baseURL: SERVICE });
+      // A fresh connection per call: a kept-alive one the service drops after 5 s idle was
+      // reset under a closing DELETE.
+      const runs = await playwright.request.newContext({
+        baseURL: SERVICE,
+        extraHTTPHeaders: { Connection: "close" },
+      });
       await use(runs);
       await runs.dispose();
     },

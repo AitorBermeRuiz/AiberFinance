@@ -2,21 +2,19 @@ import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, openInbox } from "./service.ts";
 import { expect, test } from "./test.ts";
 
-// Every spec and screen size shares one store and may run at once. So each size buys at a
-// merchant named by a word of its own, and its payment's memo names that word: the payment is
-// proposed to that expense and no other.
-const WORDS = { iphone: "TRASTERO", mac: "BUHARDILLA" };
+// The merchant is named by a word its payment's memo names too: the payment is proposed to that
+// expense and no other.
+const WORD = "TRASTERO";
 
 test("the inbox shows an expense with its proposed payment under it, what it has left and the month's totals", async ({
   page,
   request,
 }, testInfo) => {
-  const word = WORDS[testInfo.project.name as keyof typeof WORDS];
-  const merchant = `${word} EJEMPLO ES`;
+  const merchant = `${WORD} EJEMPLO ES`;
   await capturePurchase(request, merchant, "33,70");
   await captureNotice(
     request,
-    `Has recibido un Bizum de 12,30  EUR de Ana López G. por Mi parte ${word}`,
+    `Has recibido un Bizum de 12,30  EUR de Ana López G. por Mi parte ${WORD}`,
   );
 
   await openInbox(page);
@@ -37,5 +35,6 @@ test("the inbox shows an expense with its proposed payment under it, what it has
   const totals = page.getByLabel(/Este mes/);
   await expect(totals).toContainText("Gastos del mes");
   await expect(totals).toContainText("Ingresos del mes");
+  await expect(totals).toHaveText("Gastos del mes463,30 €Ingresos del mes352,05 €");
   await page.screenshot({ path: screenshot(testInfo, "inbox-by-expense"), fullPage: true });
 });

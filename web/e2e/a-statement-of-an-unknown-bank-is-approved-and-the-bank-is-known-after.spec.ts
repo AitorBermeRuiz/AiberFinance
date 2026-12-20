@@ -5,7 +5,7 @@ import { expect, NOW, test } from "./test.ts";
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 
 /** A made-up statement of an invented bank: semicolons, a title row with the bank's name, the
- * newest line first. The header carries the size's name, so each size is a bank of its own. */
+ * newest line first. */
 function file(bank: string, merchant: string, amount: string, balance: string): Buffer {
   return Buffer.from(
     [
@@ -19,11 +19,9 @@ function file(bank: string, merchant: string, amount: string, balance: string): 
 test("a statement of a format nobody knows is previewed, approved for an existing account, and the format's next file needs no approval", async ({
   page,
 }, testInfo) => {
-  // Both screen sizes share one store: each invents its own bank, merchant and amounts.
-  const size = testInfo.project.name;
-  const bank = `Banco Ejemplo ${size.toUpperCase()}`;
-  const merchant = `TIENDA NUEVA ${size.toUpperCase()}`;
-  const [amount, later] = size === "iphone" ? ["14,67", "6,29"] : ["19,86", "8,43"];
+  const bank = "Banco Ejemplo";
+  const merchant = "TIENDA NUEVA";
+  const [amount, later] = ["14,67", "6,29"];
 
   await page.goto("/");
   await page
@@ -31,16 +29,15 @@ test("a statement of a format nobody knows is previewed, approved for an existin
     .getByRole("button", { name: "Subir extracto" })
     .click();
   await page.getByLabel("Ficheros del banco").setInputFiles({
-    name: `banco-${size}.csv`,
+    name: "banco.csv",
     mimeType: "text/csv",
     buffer: file(bank, merchant, amount, "1003,70"),
   });
 
-  const preview = page.getByRole("list", { name: `Vista previa de banco-${size}.csv` });
+  const preview = page.getByRole("list", { name: "Vista previa de banco.csv" });
   await expect(preview).toContainText(`COMPRA ${merchant}`);
   await expect(preview).toContainText(`-${amount} €`);
-  // The suggested account is the bank's name; this test takes an existing one, as creating an
-  // account would change the lists of accounts every other spec in the shared store reads.
+  // The suggested account is the bank's name; this test takes an existing one.
   await expect(page.getByLabel("Nombre de la cuenta")).toHaveValue(bank);
   await page.screenshot({ path: screenshot(testInfo, "statement-preview"), fullPage: true });
 
@@ -49,18 +46,20 @@ test("a statement of a format nobody knows is previewed, approved for an existin
   await page.getByRole("button", { name: "Aprobar y subir" }).click();
   const answered = page.getByRole("list", { name: "Subidos ahora" });
   await expect(answered).toContainText(
-    `Subido banco-${size}.csv a CaixaBank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.`,
+    "Subido banco.csv a CaixaBank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.",
   );
   await page.screenshot({ path: screenshot(testInfo, "statement-approved"), fullPage: true });
 
   // The bank is known now: its next file is read with no preview to approve.
+  // The picker is disabled while the approval's statements are read again: a file set then is lost.
+  await expect(page.getByLabel("Ficheros del banco")).toBeEnabled();
   await page.getByLabel("Ficheros del banco").setInputFiles({
-    name: `banco-${size}-2.csv`,
+    name: "banco-2.csv",
     mimeType: "text/csv",
     buffer: file(bank, `${merchant} OTRA`, later, "996,21"),
   });
   await expect(answered).toContainText(
-    `Subido banco-${size}-2.csv a CaixaBank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.`,
+    "Subido banco-2.csv a CaixaBank: 1 línea leída, 0 juntadas y 1 movimiento nuevo.",
   );
   await expect(page.getByRole("button", { name: "Aprobar y subir" })).toHaveCount(0);
 });

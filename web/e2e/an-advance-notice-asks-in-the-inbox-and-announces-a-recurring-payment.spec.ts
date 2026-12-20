@@ -20,21 +20,16 @@ async function announce(request: APIRequestContext, issuer: string, paid: string
   expect(await answer.json()).toMatchObject({ status: "advance_notice" });
 }
 
-// Every spec and screen size shares one store: each size has an issuer and amount of its own.
-const AMOUNTS = { iphone: "87,43", mac: "91,58" } as const;
-const IGNORED = { iphone: "13,21", mac: "14,32" } as const;
-
 test("an advance notice no payment expects asks in the Inbox, and «Sí» announces the payment", async ({
   page,
   request,
 }, testInfo) => {
-  const size = testInfo.project.name as "iphone" | "mac";
-  const issuer = `TALLER ${size.toUpperCase()} EJEMPLO S.A.`;
-  await announce(request, issuer, AMOUNTS[size]);
+  const issuer = "TALLER EJEMPLO S.A.";
+  await announce(request, issuer, "87,43");
 
   await openInbox(page);
   const card = page.getByRole("listitem", { name: new RegExp(`de ${issuer} el día 28`) });
-  await expect(card).toContainText(`Openbank anuncia un cargo de ${AMOUNTS[size]} € de ${issuer}`);
+  await expect(card).toContainText(`Openbank anuncia un cargo de 87,43 € de ${issuer}`);
   await page.screenshot({ path: screenshot(testInfo, "inbox-advance-notice"), fullPage: true });
   await card.getByRole("button", { name: "Sí" }).click();
   await card.getByLabel("Categoría").selectOption("Otros");
@@ -48,7 +43,7 @@ test("an advance notice no payment expects asks in the Inbox, and «Sí» announ
   await openSettings(page, "Recurrentes");
   const payments = page.getByRole("list", { name: "Pagos recurrentes" }).getByRole("listitem");
   await expect(payments.filter({ hasText: issuer })).toContainText(
-    `Anunciado por el banco · día 28 · ${AMOUNTS[size]} €`,
+    "Anunciado por el banco · día 28 · 87,43 €",
   );
   await page.screenshot({ path: screenshot(testInfo, "recurring-announced"), fullPage: true });
 });
@@ -56,10 +51,9 @@ test("an advance notice no payment expects asks in the Inbox, and «Sí» announ
 test("an ignored advance notice leaves the Inbox, and undo brings its card back", async ({
   page,
   request,
-}, testInfo) => {
-  const size = testInfo.project.name as "iphone" | "mac";
-  const issuer = `GARAJE ${size.toUpperCase()} EJEMPLO S.A.`;
-  await announce(request, issuer, IGNORED[size]);
+}) => {
+  const issuer = "GARAJE EJEMPLO S.A.";
+  await announce(request, issuer, "13,21");
 
   await openInbox(page);
   const card = page.getByRole("listitem", { name: new RegExp(`de ${issuer} el día 28`) });

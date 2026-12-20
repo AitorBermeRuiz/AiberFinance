@@ -1,5 +1,5 @@
 import { screenshot } from "./screenshot.ts";
-import { openInbox } from "./service.ts";
+import { euros, openInbox } from "./service.ts";
 import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"): the budget shows this month only.
@@ -14,9 +14,9 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store and may run at once: each buys at its own merchant. None
-  // of the demo store's starts like it, so memory proposes nothing and it waits in Otros.
-  const merchant = `TIENDA PRESUPUESTO ${testInfo.project.name.toUpperCase()}`;
+  // None of the demo store's merchants starts like it, so memory proposes nothing and it waits
+  // in Otros.
+  const merchant = "TIENDA PRESUPUESTO";
   // Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
   const cardPurchase = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por 12,40 EUR en ${merchant}.`;
   // Through the page's origin, which forwards /api to the service as in production.
@@ -33,8 +33,8 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
   const row = pending.filter({ hasText: merchant });
   await expect(row).toContainText(/-12,40\s€/);
   await expect(row).toContainText("Otros");
-  // The demo store's pending purchases wait beside it: more rows than the two sizes can add.
-  expect(await pending.count()).toBeGreaterThan(2);
+  // The demo store's eight pending purchases wait beside it.
+  await expect(pending).toHaveCount(9);
   await page.screenshot({ path: screenshot(testInfo, "inbox"), fullPage: true });
 
   await row.getByRole("button", { name: "Confirmar" }).click();
@@ -48,9 +48,8 @@ test("a card purchase is pending in the inbox, is confirmed, and the budget coun
 
   await expect(page.getByRole("heading", { name: "Presupuesto" })).toBeVisible();
   const otros = page.getByRole("listitem").filter({ hasText: "Otros" });
-  // The demo store spends nothing in Otros, so what it shows is this purchase. The other
-  // screen size may have spent too, so the exact figure is the API tests' job.
+  // The demo store spends nothing in Otros, so what it shows is this purchase.
   await expect(otros).toContainText(/\d,\d{2}\s€/);
-  await expect(otros.locator(".amount")).not.toHaveText(/^0,00\s€/);
+  await expect(otros.locator(".amount")).toHaveText(`12,40 € de ${euros(20000)}`);
   await page.screenshot({ path: screenshot(testInfo, "budget"), fullPage: true });
 });

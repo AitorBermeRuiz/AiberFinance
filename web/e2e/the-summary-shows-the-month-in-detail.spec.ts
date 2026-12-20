@@ -6,8 +6,8 @@ test("the app opens on the summary, which shows the month, its categories, its d
   page,
   request,
 }, testInfo) => {
-  // A purchase of its own, so the month has spending whatever the day.
-  await capturePurchase(request, `RESUMEN ${testInfo.project.name.toUpperCase()} ES`, "9,35");
+  // A purchase of today, which the month's figures count.
+  await capturePurchase(request, "RESUMEN ES", "9,35");
   await page.goto("/");
 
   const screens = page.getByRole("navigation", { name: "Pantallas" });
@@ -23,6 +23,9 @@ test("the app opens on the summary, which shows the month, its categories, its d
   await expect(month).toContainText("Ingresos del mes");
   await expect(month).toContainText("Diferencia");
   await expect(month).not.toContainText(/ahorro/i);
+  await expect(month).toHaveText(
+    "Gastos del mes451,25 €Neto de reembolsosRevisar 9 gastos pendientesIngresos del mes352,05 €Sin traspasos entre tus cuentasDiferencia-99,20 €Ingresos menos gastos · no es saldo",
+  );
 
   // Each chart names its series in text and gives its figures in a table.
   const categories = page.getByRole("region", { name: "Gasto por categoría" });

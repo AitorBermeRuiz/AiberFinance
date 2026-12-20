@@ -5,20 +5,16 @@ import { expect, test } from "./test.ts";
 test("a card is added without its digits showing, and an edited opening balance is undone", async ({
   page,
 }, testInfo) => {
-  // Every spec and screen size shares one store, and both sizes run at once: each takes its own card,
-  // digits and account, and leaves the store as it found it.
-  const iphone = testInfo.project.name === "iphone";
   const card = `Tarjeta ${testInfo.project.name}`;
-  const digits = iphone ? "4821" : "4822";
-  const account = iphone ? "Efectivo" : "Inversiones";
+  const digits = "4821";
+  const account = "Efectivo";
   await page.goto("/");
   await openSettings(page, "Cuentas y tarjetas");
   await expect(page.getByRole("heading", { level: 1, name: "Cuentas y tarjetas" })).toBeVisible();
   const openbank = page.getByRole("region", { name: "Openbank" });
   await expect(openbank).toContainText("Saldo");
 
-  // A debit card (a second credit or virtual one would confuse the statements other specs upload):
-  // listed under its account, its digits only said to be saved.
+  // A debit card, listed under its account, its digits only said to be saved.
   const form = page.getByRole("form", { name: "Nueva tarjeta" });
   await form.getByLabel("Cuenta de la tarjeta").selectOption({ label: "Openbank" });
   await form.getByLabel("Tipo de tarjeta").selectOption("debit");

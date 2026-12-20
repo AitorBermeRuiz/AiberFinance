@@ -14,8 +14,7 @@ test("a confirmed purchase goes back to the inbox when its confirm is undone", a
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: this one buys at a merchant of its own.
-  const merchant = `SUPERMERCADO DESHACER ${testInfo.project.name.toUpperCase()}`;
+  const merchant = "SUPERMERCADO DESHACER PRUEBA";
   // Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
   const cardPurchase = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por 7,15 EUR en ${merchant}.`;
   const answer = await request.post("/api/capture/notices", {
