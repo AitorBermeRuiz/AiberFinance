@@ -3,12 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from aiberfinance.budget.schemas import (
-    CategoryPatch,
-    NewCap,
-    NewCategory,
-    Retirement,
-)
+from aiberfinance.budget.schemas import CategoryPatch, NewCap, NewCategory, Retirement
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
 from aiberfinance.store import Store

@@ -7,11 +7,7 @@ from typing import Any
 from aiberfinance.ai.port import AI
 from aiberfinance.assets.assets import asset_problem
 from aiberfinance.changes.schemas import Change
-from aiberfinance.movements.schemas import (
-    HandEntry,
-    Movement,
-    MovementDetail,
-)
+from aiberfinance.movements.schemas import HandEntry, Movement, MovementDetail
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trimmed

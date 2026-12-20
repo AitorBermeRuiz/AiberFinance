@@ -31,9 +31,7 @@ from aiberfinance.movements.movements import (
 )
 from aiberfinance.movements.schemas import Movement, Split
 from aiberfinance.movements.splitting import split_payment
-from aiberfinance.recurring.repeat_suggestions import (
-    repeat_suggestions,
-)
+from aiberfinance.recurring.repeat_suggestions import repeat_suggestions
 from aiberfinance.rules.proposals import OTROS_INGRESOS
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
