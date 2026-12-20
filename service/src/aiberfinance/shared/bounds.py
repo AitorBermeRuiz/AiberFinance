@@ -10,6 +10,7 @@ from pydantic import Field
 MAX_CENTS = 10**12
 
 DATED_MONTH = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"  # 'YYYY-MM' with days: year 0 has none
+MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"  # 'YYYY-MM'
 
 # A row of the store: SQLite numbers them from 1 up to its largest integer.
 Id = Annotated[int, Field(ge=1, le=2**63 - 1)]

@@ -1,0 +1,25 @@
+"""The API's changes: the recent ones, and undoing one."""
+
+from collections.abc import Callable
+from datetime import datetime
+
+from fastapi import FastAPI
+
+from aiberfinance.changes.changes import (
+    Change,
+    RecentChanges,
+    read_recent_changes,
+    undo_change,
+)
+from aiberfinance.shared.bounds import Id
+from aiberfinance.store import Store
+
+
+def add_change_routes(app: FastAPI, store: Store, now: Callable[[], datetime]) -> None:
+    @app.get("/api/changes")
+    def get_changes() -> RecentChanges:
+        return read_recent_changes(store)
+
+    @app.post("/api/changes/{change_id}/undo")
+    def undo(change_id: Id) -> Change:
+        return undo_change(store, change_id, now())
