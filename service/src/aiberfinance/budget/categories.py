@@ -1,57 +1,18 @@
 """Categories: adding, renaming, describing, capping and retiring them by merging."""
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-
+from aiberfinance.budget.schemas import (
+    CategoryPatch,
+    NewCap,
+    NewCategory,
+    Retirement,
+)
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
-from aiberfinance.shared.bounds import Id, PositiveCents
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS
-
-Text = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
-]
-# 'YYYY-MM', the year from 1000: a MONTH with days to it.
-FromMonth = Annotated[str, Field(pattern=r"^[1-9]\d{3}-(0[1-9]|1[0-2])$")]
-
-
-class NewCategory(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: Text
-    kind: Literal["expense", "income"]
-    description: Text  # what the AI reads to classify, and the owner on hover
-    cap_cents: PositiveCents | None = None  # an expense category's, from this month
-    # False: what is in it counts in no expense, income, budget or asset figure, only
-    # in balances (a deposit that passes through the bank).
-    counts_in_totals: bool = True
-
-
-class CategoryPatch(BaseModel):
-    """What changes; what it leaves out stays."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: Text | None = None
-    description: Text | None = None
-
-
-class NewCap(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    amount_cents: PositiveCents
-    from_month: FromMonth
-
-
-class Retirement(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    merge_into: (
-        Id  # another category of the same kind, which takes its splits and rules
-    )
 
 
 class NoSuchCategory(Exception):

@@ -1,65 +1,15 @@
 """The budget: the categories, and what each expense category has spent in a month."""
 
-from typing import Literal
-
-from pydantic import BaseModel
-
+from aiberfinance.budget.schemas import (
+    Budget,
+    Categories,
+    Category,
+    CategoryBudget,
+    PersonalBlock,
+)
 from aiberfinance.recurring.recurring import read_recurring
 from aiberfinance.statements.reconciliation import is_squared, read_reconciliation
 from aiberfinance.store import Store
-
-
-class CategorySpent(BaseModel):
-    category: str
-    spent_cents: int  # positive: money spent
-
-
-class CategoryBudget(CategorySpent):
-    description: str
-    cap_cents: int | None  # None: no cap row for the month, never 0
-    net_to_review_cents: int  # of the pending expenses, part of spent
-    pending_count: int
-    expected_cents: int  # still to go out: personal recurring payments, never spent
-    expected_passes_cap: bool  # spent is within the cap, spent plus expected is not
-    year_to_date_spent_cents: int  # from January to the month
-    year_to_date_cap_cents: int  # the sum of the caps of those months
-
-
-class PersonalBlock(BaseModel):
-    spent_cents: int
-    budget_cents: int  # the sum of the caps of the categories listed
-    net_to_review_cents: int
-    expected_cents: int
-    total_with_expected_cents: int  # spent plus expected
-    # Budget less the total with expected; None when not above 0.
-    surplus_cents: int | None
-    # By how much expected takes the total past a budget spent alone is within.
-    expected_overage_cents: int | None
-    squared: bool  # every bank account and credit card squared for the month
-
-
-class Budget(BaseModel):
-    month: str  # 'YYYY-MM'
-    categories: list[CategoryBudget]
-    personal: PersonalBlock
-
-
-class Category(BaseModel):
-    id: int
-    name: str
-    kind: Literal["expense", "income"]
-    description: str  # what goes in it, in the owner's words
-    # Otros, Otros ingresos and what points to an asset (Piso): never retired, merged or
-    # renamed.
-    fixed: bool
-    # A category merges only into one that has an asset and counts in the totals the same way.
-    has_asset: bool
-    counts_in_totals: bool
-    cap_cents: int | None  # this month's; None for income, and when there is none
-
-
-class Categories(BaseModel):
-    categories: list[Category]
 
 
 def read_categories(store: Store, month: str) -> Categories:

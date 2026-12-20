@@ -3,73 +3,21 @@ it, how each cap changed, and the years to compare. Also the annual Summary's fi
 
 from datetime import date
 
-from pydantic import BaseModel
-
-from aiberfinance.budget.budget import CategorySpent
+from aiberfinance.budget.schemas import (
+    BudgetYear,
+    BudgetYearMonth,
+    CapChange,
+    CategoryMonth,
+    CategorySpent,
+    CategoryYear,
+    ClosedYear,
+    Figures,
+    MostSpentMonth,
+    PeriodFigures,
+)
 from aiberfinance.store import Store
 
 FIVE = 5
-
-
-class BudgetYearMonth(BaseModel):
-    month: str  # 'YYYY-MM'
-    expenses_cents: int
-    income_cents: int
-    in_progress: bool  # carries `*`, left out of every figure and comparison
-    # Income less expenses of the complete months up to this one; None in progress.
-    cumulative_difference_cents: int | None
-
-
-class Figures(BaseModel):
-    expenses_cents: int
-    income_cents: int
-    difference_cents: int  # income less expenses, never called savings
-    difference_percent: int | None  # of income; None when there is no income
-
-
-class PeriodFigures(Figures):
-    year: int
-
-
-class MostSpentMonth(BaseModel):
-    month: str
-    expenses_cents: int
-
-
-class CategoryMonth(BaseModel):
-    month: str
-    spent_cents: int
-    cap_cents: int | None  # None: no cap in force, never 0
-
-
-class CapChange(BaseModel):
-    from_month: str  # 'YYYY-MM' the amount started in
-    amount_cents: int
-    previous_cents: int | None  # the amount it replaced; None for the first
-
-
-class CategoryYear(BaseModel):
-    category: str
-    retired: bool  # merged into another: shown in the months it had spending or a cap
-    months: list[CategoryMonth]  # as many as the year's months
-    cap_changes: list[CapChange]  # all of them, not only the year's
-
-
-class ClosedYear(PeriodFigures):
-    categories: list[CategorySpent]  # every category, as the table's rows
-
-
-class BudgetYear(BaseModel):
-    year: int
-    years: list[int]  # with movements, and this one always
-    has_data: bool  # false: the screen says «sin datos», never zero
-    months: list[BudgetYearMonth]  # up to the month in progress: none ahead
-    figures: Figures | None  # of the complete months; None while there is none
-    most_spent_month: MostSpentMonth | None
-    previous_year: PeriodFigures | None  # over the same complete months
-    categories: list[CategoryYear]
-    closed_years: list[ClosedYear]  # the last five with movements, oldest first
-    average_closed_expenses_cents: int | None
 
 
 def _figures(expenses: int, income: int) -> Figures:
