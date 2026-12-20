@@ -5,27 +5,10 @@ expense (mark_recurring); «No» is remembered and the card never comes back."""
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
-
 from aiberfinance.changes.schemas import Change
+from aiberfinance.recurring.schemas import RepeatDismissal, RepeatSuggestion
 from aiberfinance.rules.proposals import merchant_key
 from aiberfinance.store import Store
-
-
-class RepeatSuggestion(BaseModel):
-    """«¿Se repite cada mes?» for a merchant and amount."""
-
-    merchant: str  # as the latest charge wrote it
-    amount_cents: int  # positive
-    movement_id: int  # the latest charge: «Sí» marks it as repeating
-
-
-class RepeatDismissal(BaseModel):
-    """«No»: the merchant of the card the owner answers."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    merchant: str
 
 
 class NoRepeatSuggestion(Exception):

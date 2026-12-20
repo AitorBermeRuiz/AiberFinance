@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.movements.schemas import Movement
-from aiberfinance.recurring.recurring import Frequency
+from aiberfinance.recurring.schemas import Frequency
 from aiberfinance.shared.bounds import Id, PositiveCents
 
 

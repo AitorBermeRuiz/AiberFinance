@@ -5,8 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from aiberfinance.changes.schemas import Change
-from aiberfinance.recurring.recurring import RecurringChange
-from aiberfinance.recurring.repeat_suggestions import RepeatSuggestion
+from aiberfinance.recurring.schemas import RecurringChange, RepeatSuggestion
 from aiberfinance.shared.bounds import Id
 from aiberfinance.statements.statement_formats import NeedsReviewFile
 

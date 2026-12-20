@@ -6,9 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.capture.schemas import AdvanceNoticeQuestion, SameAsQuestion
 from aiberfinance.movements.schemas import Movement
-from aiberfinance.recurring.repeat_suggestions import (
-    RepeatSuggestion,
-)
+from aiberfinance.recurring.schemas import RepeatSuggestion
 from aiberfinance.shared.bounds import Id, PositiveCents
 
 

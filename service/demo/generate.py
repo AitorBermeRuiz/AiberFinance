@@ -15,7 +15,8 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from aiberfinance.capture.notice_reader import MADRID
-from aiberfinance.recurring.recurring import NewRecurring, add_recurring
+from aiberfinance.recurring.recurring import add_recurring
+from aiberfinance.recurring.schemas import NewRecurring
 from aiberfinance.rules.proposals import propose_expense
 from aiberfinance.rules.rules import create_rule
 from aiberfinance.rules.schemas import NewRule

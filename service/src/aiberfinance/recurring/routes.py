@@ -9,20 +9,20 @@ from fastapi import FastAPI, Query
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.recurring.recurring import (
-    Marked,
-    NewRecurring,
-    Recurring,
-    RecurringPatch,
-    Stop,
     add_recurring,
     change_recurring,
     mark_recurring,
     read_recurring,
     stop_recurring,
 )
-from aiberfinance.recurring.repeat_suggestions import (
+from aiberfinance.recurring.repeat_suggestions import dismiss_repeat_suggestion
+from aiberfinance.recurring.schemas import (
+    Marked,
+    NewRecurring,
+    Recurring,
+    RecurringPatch,
     RepeatDismissal,
-    dismiss_repeat_suggestion,
+    Stop,
 )
 from aiberfinance.rules.schemas import RuleChange
 from aiberfinance.shared.bounds import DATED_MONTH, Id
