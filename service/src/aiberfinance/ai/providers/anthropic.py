@@ -7,7 +7,7 @@ from anthropic import Anthropic
 from anthropic.types import StopReason, TextBlock
 
 from aiberfinance import ai
-from aiberfinance.ai import AIUnavailable
+from aiberfinance.ai.port import AIUnavailable
 
 
 class AnthropicProvider:

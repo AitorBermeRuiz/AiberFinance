@@ -30,8 +30,8 @@ from aiberfinance.advance_notices import (
     accept_advance_notice,
     ignore_advance_notice,
 )
-from aiberfinance.ai import AI
-from aiberfinance.ai_providers import ai_from_env
+from aiberfinance.ai.port import AI
+from aiberfinance.ai.providers import ai_from_env
 from aiberfinance.approving_a_format import (
     ChosenAccount,
     accept_format,

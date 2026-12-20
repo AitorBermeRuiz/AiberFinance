@@ -6,13 +6,13 @@ uv run uvicorn --factory --app-dir demo serve:app
 
 from fastapi import FastAPI
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     ExpenseQuestion,
     RefundQuestion,
     TemplateProposal,
     TemplateQuestion,
 )
-from aiberfinance.ai_providers import ai_from_env
+from aiberfinance.ai.providers import ai_from_env
 from aiberfinance.api import app_from_env
 
 

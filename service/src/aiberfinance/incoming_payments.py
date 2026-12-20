@@ -8,7 +8,7 @@ from decimal import Decimal
 from functools import partial
 from typing import Any
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     AI,
     AIUnavailable,
     CandidateExpense,

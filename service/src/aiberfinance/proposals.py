@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any, Literal, NamedTuple
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     AI,
     AIUnavailable,
     ExpenseQuestion,

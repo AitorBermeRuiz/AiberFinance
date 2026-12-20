@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     AI,
     AIUnavailable,
     TemplateProposal,

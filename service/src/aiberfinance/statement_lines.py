@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from aiberfinance.ai import AI
+from aiberfinance.ai.port import AI
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros, on_removal
 from aiberfinance.shared.bounds import Id

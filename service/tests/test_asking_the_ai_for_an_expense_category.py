@@ -18,7 +18,7 @@ from conftest import (
 )
 from fastapi.testclient import TestClient
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     ExpenseQuestion,
     RefundQuestion,
     TemplateProposal,
@@ -109,7 +109,7 @@ def ai_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [
         r.getMessage()
         for r in caplog.records
-        if r.name == "aiberfinance.ai" and r.levelno == logging.WARNING
+        if r.name == "aiberfinance.ai.port" and r.levelno == logging.WARNING
     ]
 
 
@@ -291,7 +291,9 @@ def test_capture_does_not_wait_for_an_ai_that_hangs(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("aiberfinance.ai.DEADLINE_SECONDS", 0.5)  # the real one is slow
+    monkeypatch.setattr(
+        "aiberfinance.ai.port.DEADLINE_SECONDS", 0.5
+    )  # the real one is slow
     with TestClient(demo_app(store_path, silent_ai)) as api:
         answer = api.post(
             "/api/capture/notices",

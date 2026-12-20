@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from test_asking_the_ai_for_an_expense_category import ai_warnings
 from test_proposing_a_split_among_consecutive_expenses import expense, refund
 
-from aiberfinance.ai import CandidateExpense, RefundQuestion
+from aiberfinance.ai.port import CandidateExpense, RefundQuestion
 
 Capture = Callable[..., httpx2.Response]
 # Bizums arrive on 05/11 at 13:00.

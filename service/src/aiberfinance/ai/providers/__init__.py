@@ -8,14 +8,14 @@ import logging
 import os
 from typing import Any, Protocol
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     AI,
     ExpenseQuestion,
     RefundQuestion,
     TemplateProposal,
     TemplateQuestion,
 )
-from aiberfinance.ai_providers.anthropic import AnthropicProvider
+from aiberfinance.ai.providers.anthropic import AnthropicProvider
 
 INSTRUCTIONS = (
     "You classify one expense of a person who lives in Spain. Answer the category "

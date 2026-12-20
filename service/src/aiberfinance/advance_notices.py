@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from aiberfinance.ai import AI
+from aiberfinance.ai.port import AI
 from aiberfinance.changes import Change
 from aiberfinance.movements import euros
 from aiberfinance.recurring import Frequency, mark_rule, matching_payment

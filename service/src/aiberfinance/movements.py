@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aiberfinance.ai import AI
+from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment

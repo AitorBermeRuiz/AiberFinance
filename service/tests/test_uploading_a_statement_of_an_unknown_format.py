@@ -10,7 +10,7 @@ from typing import Any
 from conftest import FakeAI, upload
 from fastapi.testclient import TestClient
 
-from aiberfinance.ai import TemplateProposal
+from aiberfinance.ai.port import TemplateProposal
 
 ACCOUNT_NUMBER = "ES0011112222330044445555"
 # An invented bank's file: semicolons, a title row with the account, newest line first.

@@ -6,7 +6,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_questions
-from aiberfinance.ai import AI
+from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes import Change

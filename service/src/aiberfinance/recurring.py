@@ -8,7 +8,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from aiberfinance.ai import AI
+from aiberfinance.ai.port import AI
 from aiberfinance.changes import Change
 from aiberfinance.movements import read_movement
 from aiberfinance.rules import (

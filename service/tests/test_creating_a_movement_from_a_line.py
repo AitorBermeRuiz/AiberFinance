@@ -17,7 +17,7 @@ from stored_text import assert_nowhere
 from test_managing_expense_rules import add_rule
 from test_proposing_an_incoming_payment import Capture
 
-from aiberfinance.ai import ExpenseQuestion, RefundQuestion
+from aiberfinance.ai.port import ExpenseQuestion, RefundQuestion
 
 # Lines dated 04/11/2026, made up in the shapes Openbank writes them.
 DIRECT_DEBIT = (
