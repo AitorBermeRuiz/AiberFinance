@@ -1,13 +1,9 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
-test("a category typed while the one just added is read again is not wiped", async ({
-  page,
-}, testInfo) => {
-  // Every spec, screen size and run shares one store: names only this run has.
-  const run = `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`;
-  const first = `Fianza dejada ${run}`;
-  const next = `Fianza cobrada ${run}`;
+test("a category typed while the one just added is read again is not wiped", async ({ page }) => {
+  const first = "Fianza dejada";
+  const next = "Fianza cobrada";
   const form = page.getByRole("form", { name: "Nueva categoría" });
   const status = page.getByRole("status");
 
