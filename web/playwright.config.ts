@@ -35,7 +35,8 @@ export default defineConfig({
     {
       // The demo store is generated first: each test's run then starts on three years of
       // purchases, with the demo's made-up AI, which answers the same every run and needs no key.
-      command: `${uv} python demo/generate.py --today ${madridDay} "$AIBERFINANCE_STORE" && ${uv} uvicorn --factory --app-dir demo e2e:app --port 8010`,
+      // One process whatever WEB_CONCURRENCY says: the runs live in its memory.
+      command: `${uv} python demo/generate.py --today ${madridDay} "$AIBERFINANCE_STORE" && ${uv} uvicorn --factory --app-dir demo e2e:app --port 8010 --workers 1`,
       env: {
         AIBERFINANCE_STORE: process.env.AIBERFINANCE_E2E_STORE,
         AIBERFINANCE_E2E_NOW: NOW.toISOString(),
