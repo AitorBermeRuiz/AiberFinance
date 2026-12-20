@@ -89,7 +89,6 @@ from aiberfinance.movements.movements import (
     find_movements,
     read_movement_detail,
 )
-from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.recurring.recurring import (
     Marked,
     NewRecurring,
@@ -141,7 +140,8 @@ from aiberfinance.statements.statements import (
     upload_statements,
 )
 from aiberfinance.store import Store
-from aiberfinance.summary import Summary, read_summary
+from aiberfinance.totals.net_worth import NetWorth, read_net_worth
+from aiberfinance.totals.summary import Summary, read_summary
 
 # The public door: everything under it requires the token header, so a new capture
 # operation is closed until it is given the token too.
