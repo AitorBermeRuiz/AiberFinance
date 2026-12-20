@@ -3,8 +3,7 @@
 
 from datetime import date
 
-from pydantic import BaseModel
-
+from aiberfinance.assets.schemas import AssetMonth, Collected, Expected, Paid
 from aiberfinance.recurring.recurring import read_recurring
 from aiberfinance.store import Store
 
@@ -13,42 +12,6 @@ RENT_DUE_DAY = 10  # from this day on, a month with no rent says so
 
 class NoSuchAsset(Exception):
     pass
-
-
-class Collected(BaseModel):
-    date: str  # 'YYYY-MM-DD'
-    category: str
-    cents: int
-
-
-class Paid(BaseModel):
-    date: str  # 'YYYY-MM-DD'
-    name: str
-    cents: int  # what it cost once its refunds are taken off
-    cost_cents: int  # before them
-    refunded_cents: int
-    yearly: bool  # a yearly payment: noted beside paid so an odd month explains itself
-
-
-class Expected(BaseModel):
-    name: str
-    day: int
-    cents: int
-
-
-class AssetMonth(BaseModel):
-    asset: str
-    month: str  # 'YYYY-MM'
-    collected_cents: int
-    collected: list[Collected]
-    paid_cents: int  # net of refunds, whenever they arrive
-    paid: list[Paid]
-    planned_cents: int | None  # the cap of its categories; None when none has one
-    expected_cents: int  # still to go out: listed under paid, never added to it
-    expected: list[Expected]
-    result_cents: int  # collected minus paid, below zero too
-    result_with_expected_cents: int
-    rent_not_collected: bool
 
 
 def rent_is_late(month: str, today: date) -> bool:

@@ -2,27 +2,9 @@
 
 from datetime import date
 
-from pydantic import BaseModel
-
 from aiberfinance.assets.asset_month import NoSuchAsset, read_asset_month
+from aiberfinance.assets.schemas import AssetYear, YearMonth
 from aiberfinance.store import Store
-
-
-class YearMonth(BaseModel):
-    month: str  # 'YYYY-MM'
-    collected_cents: int
-    paid_cents: int
-    result_cents: int
-    in_progress: bool  # carries `*`, left out of the average
-
-
-class AssetYear(BaseModel):
-    asset: str
-    year: int
-    years: list[int]  # up to this one, which is always there, and those with movements
-    months: list[YearMonth]  # up to the month in progress: none ahead
-    total_cents: int  # of every row shown, the month in progress included
-    average_cents: int | None  # of the months over; None while there is none
 
 
 def read_asset_year(store: Store, asset_id: int, year: int, today: date) -> AssetYear:

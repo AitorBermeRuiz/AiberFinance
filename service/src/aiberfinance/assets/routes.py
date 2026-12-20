@@ -6,16 +6,21 @@ from typing import Annotated
 
 from fastapi import FastAPI, Query
 
-from aiberfinance.assets.asset_figures import (
+from aiberfinance.assets.asset_figures import write_figures, write_loan_balance
+from aiberfinance.assets.asset_month import read_asset_month
+from aiberfinance.assets.asset_return import read_asset_return
+from aiberfinance.assets.asset_year import read_asset_year
+from aiberfinance.assets.assets import add_asset, read_assets
+from aiberfinance.assets.schemas import (
+    Asset,
     AssetFigures,
+    AssetMonth,
+    AssetReturn,
+    Assets,
+    AssetYear,
     LoanBalanceToWrite,
-    write_figures,
-    write_loan_balance,
+    NewAsset,
 )
-from aiberfinance.assets.asset_month import AssetMonth, read_asset_month
-from aiberfinance.assets.asset_return import AssetReturn, read_asset_return
-from aiberfinance.assets.asset_year import AssetYear, read_asset_year
-from aiberfinance.assets.assets import Asset, Assets, NewAsset, add_asset, read_assets
 from aiberfinance.changes.schemas import Change
 from aiberfinance.shared.bounds import DATED_MONTH, Id
 from aiberfinance.store import Store

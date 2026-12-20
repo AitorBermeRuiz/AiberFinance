@@ -4,7 +4,8 @@ flat and the investments are worth is not recorded yet (#103), so it is never in
 
 from datetime import date
 
-from aiberfinance.assets.assets import Asset, read_assets
+from aiberfinance.assets.assets import read_assets
+from aiberfinance.assets.schemas import Asset
 from aiberfinance.store import Store
 from aiberfinance.totals.schemas import NetWorth, NetWorthPart, NetWorthYear
 

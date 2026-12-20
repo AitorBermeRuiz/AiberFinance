@@ -3,32 +3,15 @@ préstamo. Written by hand, never computed, and in no month's total."""
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
-
 from aiberfinance.assets.asset_month import NoSuchAsset
+from aiberfinance.assets.schemas import AssetFigures, LoanBalanceToWrite
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
-from aiberfinance.shared.bounds import NonNegativeCents
 from aiberfinance.store import Store
 
 
 class InvalidFigure(Exception):
     pass
-
-
-class AssetFigures(BaseModel):
-    """What the owner writes; one left out stays, a null unwrites it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    capital_cents: NonNegativeCents | None = None
-    deposit_cents: NonNegativeCents | None = None
-
-
-class LoanBalanceToWrite(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    amount_cents: NonNegativeCents
 
 
 def _said(cents: int | None) -> str:

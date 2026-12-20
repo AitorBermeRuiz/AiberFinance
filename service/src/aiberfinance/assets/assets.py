@@ -1,46 +1,10 @@
 """Assets (origen): what the owner holds that pays a rent."""
 
-from typing import Annotated, Any
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
-
+from aiberfinance.assets.schemas import Asset, Assets, NewAsset, Repaid
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS
-
-Text = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
-]
-
-
-class LoanBalance(BaseModel):
-    date: str  # 'YYYY-MM-DD'
-    amount_cents: int
-
-
-class Repaid(BaseModel):
-    since: str  # the first balance's day
-    cents: int  # what the balance fell since then, to the latest one
-
-
-class Asset(BaseModel):
-    id: int
-    name: str
-    fixed: bool  # the flat's: it cannot be removed
-    # What the owner writes, null until he does: the screen says «Sin apuntar», never 0.
-    capital_cents: int | None
-    deposit_cents: int | None
-    loan_balances: list[LoanBalance]  # oldest first
-    repaid: Repaid | None  # from two balances on
-
-
-class Assets(BaseModel):
-    assets: list[Asset]
-
-
-class NewAsset(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: Text
 
 
 class CannotAddAsset(Exception):

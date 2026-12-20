@@ -3,24 +3,12 @@ capital the owner put in. Computed on each read, never stored (ADR 0006)."""
 
 from datetime import date
 
-from pydantic import BaseModel
-
 from aiberfinance.assets.asset_month import NoSuchAsset, asset_result_cents
+from aiberfinance.assets.schemas import AssetReturn
 from aiberfinance.statements.reconciliation import is_squared, read_reconciliation
 from aiberfinance.store import Store
 
 MONTHS = 12
-
-
-class AssetReturn(BaseModel):
-    months: list[str]  # the twelve last calendar months that have ended, oldest first
-    months_missing: int  # of them, those the system has no data for the whole of
-    capital_cents: int | None  # what the owner wrote; None until he does
-    result_cents: int | None  # over the twelve months; None while any is missing
-    percent: float | None  # None while a month is missing or there is no capital
-    not_squared: list[
-        str
-    ]  # of the twelve, those not squared; empty while any is missing
 
 
 def _previous_months(today: date) -> list[str]:
