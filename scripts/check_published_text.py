@@ -11,7 +11,6 @@ stderr says: where a value is, never the value.
 """
 
 import json
-import os
 import shlex
 import sys
 from collections.abc import Iterator
@@ -25,6 +24,9 @@ from private_samples import FOLDER
 # PR, and --field for `gh api`.
 FILE_OPTIONS = ("--body-file", "--notes-file", "--input", "--field", "-F")
 SHELL_OPERATORS = set("();<>|&")
+# A private-use character for each operator, to stand in for it where it is quoted.
+STAND_INS = {ord(operator): 0xE000 + at for at, operator in enumerate("();<>|&")}
+OPERATORS_BACK = {stand_in: operator for operator, stand_in in STAND_INS.items()}
 CHANGES_DIRECTORY = ("cd", "pushd")
 
 
@@ -37,20 +39,43 @@ def command_lines(command: str) -> Iterator[Line]:
         yield "the command", number, line
 
 
-def words_of(command: str) -> list[str]:
-    """The command's words as the shell splits them, each operator a word of its own."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+def mask_quoted_operators(command: str) -> str:
+    """The command with each operator character that is quoted or escaped swapped for
+    its stand-in, so that splitting tells a title written "|" from a pipe."""
+    masked, quote, escaped = [], "", False
+    for character in command:
+        literal = bool(quote) or escaped
+        if escaped:
+            escaped = False
+        elif character == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if character == quote else quote
+        elif character in "'\"":
+            quote = character
+        masked.append(character.translate(STAND_INS) if literal else character)
+    return "".join(masked)
+
+
+def words_of(command: str) -> list[str | None]:
+    """The command's words as the shell splits them, and None where an operator stands."""
+    lexer = shlex.shlex(
+        mask_quoted_operators(command), posix=True, punctuation_chars=True
+    )
     lexer.whitespace_split = True
     lexer.commenters = ""
-    return list(lexer)
+    return [
+        None if set(word) <= SHELL_OPERATORS else word.translate(OPERATORS_BACK)
+        for word in lexer
+    ]
 
 
-def gh_invocations(words: list[str]) -> Iterator[list[str]]:
+def gh_invocations(words: list[str | None]) -> Iterator[list[str]]:
     """The arguments of each gh invocation, up to the next shell operator: another
     program's options (`grep -F`) belong to none."""
     arguments: list[str] | None = None
-    for word in [*words, ";"]:
-        if word == "gh" or set(word) <= SHELL_OPERATORS:
+    for word in [*words, None]:
+        if word is None or word == "gh":
             if arguments is not None:
                 yield arguments
             arguments = [] if word == "gh" else None
@@ -98,7 +123,12 @@ def published_files(command: str, folder: Path) -> list[str]:
             raise CannotCheck(
                 "it reads the text from stdin: write the text to a file and name the file"
             )
-        file = Path(os.path.expandvars(path)).expanduser()
+        if "$" in path or "`" in path:
+            raise CannotCheck(
+                f"`{path}` is built by the shell, so which file it is cannot be told "
+                "from here: name the file by a plain path"
+            )
+        file = Path(path).expanduser()
         if not file.is_absolute():
             if any(word in CHANGES_DIRECTORY for word in words):
                 raise CannotCheck(

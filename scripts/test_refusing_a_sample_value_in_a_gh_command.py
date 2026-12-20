@@ -133,7 +133,11 @@ def test_a_relative_body_file_after_a_change_of_directory_is_refused(
     ("command", "says"),
     [
         ("gh issue comment 1 --body-file nowhere.md", "cannot be read from here"),
-        ('gh issue comment 1 --body-file "$NO_SUCH_FOLDER/body.md"', "cannot be read"),
+        (
+            'gh issue comment 1 --body-file "$NO_SUCH_FOLDER/body.md"',
+            "built by the shell",
+        ),
+        ('BODY=body.md; gh issue comment 1 --body-file "$BODY"', "built by the shell"),
         ("cat body.md | gh issue comment 1 --body-file -", "from stdin"),
         ('echo "unclosed && gh issue comment 1 -F body.md', "cannot be split"),
     ],
@@ -165,3 +169,14 @@ def test_a_body_file_is_checked_however_it_is_named(
 
     assert result.returncode == 2
     assert f"{name}:1:" in result.stderr
+
+
+def test_a_quoted_argument_that_looks_like_an_operator_does_not_hide_the_body_file(
+    repo: Path,
+) -> None:
+    (repo / "body.md").write_text("It paid 31,07 EUR.\n", encoding="utf-8")
+
+    result = run_hook(repo, 'gh issue create --title "|" --body-file body.md')
+
+    assert result.returncode == 2
+    assert "body.md:1:" in result.stderr
