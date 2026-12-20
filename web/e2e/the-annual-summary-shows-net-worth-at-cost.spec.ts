@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
-// The store is shared by every spec: the checks look at what is always there (the accounts,
-// the missing worth) and never at a figure another spec writes, like the flat's capital.
+// The demo store's net worth on NOW: its accounts' balances, nothing written for the flat, and
+// the worth of the flat and of the investments missing.
 test("net worth at cost lists each part, says what is missing and offers its figures", async ({
   page,
 }, testInfo) => {
@@ -26,16 +26,29 @@ test("net worth at cost lists each part, says what is missing and offers its fig
     await expect(row).toContainText("falta");
     await expect(row.getByRole("link", { name: "#103" })).toBeVisible();
   }
-  // The flat's capital is a figure or «Sin apuntar», never a bare zero.
-  await expect(parts.getByRole("listitem").filter({ hasText: "Piso: lo puesto" })).toContainText(
-    /Sin apuntar|\d.*€/,
-  );
+  // The flat's capital is not written: «Sin apuntar», never a bare zero.
+  await expect(parts.getByRole("listitem")).toHaveText([
+    "Openbank -724,81 €",
+    "CaixaBank 1.984,80 €",
+    "Efectivo 50,00 €",
+    "Inversiones 10.000,00 €",
+    "Piso: lo puesto Sin apuntar",
+    "Piso: préstamo amortizado Sin apuntar",
+    "Valor del pisofalta, #103",
+    "Valor de las inversionesfalta, #103",
+  ]);
 
   await section.getByText("Ver cifras").click();
   const table = section.getByRole("table", { name: "Patrimonio a coste al cierre de cada año" });
   await expect(table.getByRole("columnheader", { name: "Total" })).toBeVisible();
   await expect(
-    table.getByRole("row", { name: new RegExp(`^${new Date().getFullYear()}\\*`) }),
+    table.getByRole("row", { name: new RegExp(`^${NOW.getFullYear()}\\*`) }),
   ).toBeVisible();
+  await expect(table.getByRole("row").first()).toHaveText(
+    "AñoOpenbankCaixaBankEfectivoInversionesPiso: lo puestoPiso: préstamo amortizadoTotal",
+  );
+  await expect(table.getByRole("row", { name: /^2026\*/ })).toHaveText(
+    "2026*-724,81 €1.984,80 €50,00 €10.000,00 €Sin apuntarSin apuntar11.309,99 €",
+  );
   await page.screenshot({ path: screenshot(testInfo, "annual-net-worth"), fullPage: true });
 });

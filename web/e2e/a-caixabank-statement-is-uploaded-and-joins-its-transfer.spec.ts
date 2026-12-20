@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the alert writes it ("16-12-26") and as the statement does ("16/12/2026").
 const parts = Object.fromEntries(
@@ -10,7 +10,7 @@ const parts = Object.fromEntries(
     month: "2-digit",
     year: "numeric",
   })
-    .formatToParts(new Date())
+    .formatToParts(NOW)
     .map((part) => [part.type, part.value]),
 );
 const isoDay = `${parts.year}-${parts.month}-${parts.day}`;
@@ -21,10 +21,8 @@ test("a CaixaBank statement is uploaded and its line joins the transfer its aler
   page,
   request,
 }, testInfo) => {
-  // Both screen sizes share one store: each transfers its own memo and amount.
-  const size = testInfo.project.name;
-  const memo = `ahorro ${size}`;
-  const [shown, typed] = size === "iphone" ? ["31,41", "-31.41"] : ["27,18", "-27.18"];
+  const memo = "ahorro";
+  const [shown, typed] = ["31,41", "-31.41"];
   const alert = await request.post("/api/capture/notices", {
     data: {
       source: "caixabank",
@@ -62,19 +60,17 @@ test("a CaixaBank statement is uploaded and its line joins the transfer its aler
     .getByRole("button", { name: "Subir extracto" })
     .click();
   await page.getByLabel("Ficheros del banco").setInputFiles({
-    name: `caixa-${size}.xls`,
+    name: "caixa.xls",
     mimeType: "application/vnd.ms-excel",
     buffer: file,
   });
 
   const answered = page.getByRole("list", { name: "Subidos ahora" }).getByRole("listitem");
-  await expect(answered.filter({ hasText: `caixa-${size}.xls` })).toContainText(
-    `Subido caixa-${size}.xls a CaixaBank: 1 línea leída, 1 juntada y 0 movimientos nuevos.`,
+  await expect(answered.filter({ hasText: "caixa.xls" })).toContainText(
+    "Subido caixa.xls a CaixaBank: 1 línea leída, 1 juntada y 0 movimientos nuevos.",
   );
   const uploaded = page.getByRole("list", { name: "Extractos subidos" }).getByRole("listitem");
-  await expect(uploaded.filter({ hasText: `caixa-${size}.xls` })).toContainText(
-    `hasta el ${statementDay}`,
-  );
+  await expect(uploaded.filter({ hasText: "caixa.xls" })).toContainText(`hasta el ${statementDay}`);
   // No long number of the file is shown.
   await expect(page.getByRole("main")).not.toContainText("ES00");
   await page.screenshot({

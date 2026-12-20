@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox, today } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as a transfer notice writes it ("08-12-2026").
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -9,11 +9,10 @@ const day = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "Europe/Madrid",
 })
-  .format(new Date())
+  .format(NOW)
   .replaceAll("/", "-");
 
-// Every spec and screen size shares one store and may run at once. So each size sends an amount
-// of its own, less than any other spec's payment, which then cannot land on it as a refund.
+// Each size sends to an account of its own: a bank account and a cash one.
 const SIZES = {
   iphone: { sent: "7,71", account: "CaixaBank" },
   mac: { sent: "7,63", account: "Efectivo" },

@@ -1,21 +1,20 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openInbox } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
 test("a corrected category confirms the purchase and is proposed for the next one there", async ({
   page,
   request,
 }, testInfo) => {
-  // Every spec and screen size shares one store: this one buys at a merchant of its own, which
-  // memory tells apart by its first two words.
-  const merchant = `CORREGIR ${testInfo.project.name.toUpperCase()}`;
+  // A merchant of its own, which memory tells apart by its first two words.
+  const merchant = "CORREGIR PRUEBA";
   const capture = async (where: string, amount: string) => {
     // Made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card.
     const notice = `Openbank info: pago con tu tarjeta **0000 el ${today} 00:00 por ${amount} EUR en ${where}.`;

@@ -1,14 +1,9 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
-test("a rule typed while the one just created is read again is not wiped", async ({
-  page,
-}, testInfo) => {
-  // Every spec and screen size shares one store: texts only this run's rules have.
-  const run =
-    `${testInfo.project.name} ${crypto.randomUUID().replace(/[^a-f]/g, "")}`.toUpperCase();
-  const first = `PRIMERA TIENDA ${run}`;
-  const next = `SEGUNDA TIENDA ${run}`;
+test("a rule typed while the one just created is read again is not wiped", async ({ page }) => {
+  const first = "PRIMERA TIENDA EJEMPLO";
+  const next = "SEGUNDA TIENDA EJEMPLO";
   const form = page.getByRole("form", { name: "Nueva regla" });
   const rules = page.getByRole("list", { name: "Reglas" });
 
@@ -39,16 +34,7 @@ test("a rule typed while the one just created is read again is not wiped", async
 
   await expect(form.getByLabel("Texto del comercio")).toHaveValue(next);
   await form.getByRole("button", { name: "Crear regla" }).click();
-  const mine = rules.getByRole("listitem").filter({ hasText: run });
-  await expect(mine).toHaveCount(2);
-
-  // Gone, so the store keeps no rule of this run.
   for (const text of [first, next]) {
-    await rules
-      .getByRole("listitem")
-      .filter({ hasText: text })
-      .getByRole("button", { name: "Borrar" })
-      .click();
-    await expect(rules.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);
+    await expect(rules.getByRole("listitem").filter({ hasText: text })).toHaveCount(1);
   }
 });

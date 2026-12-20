@@ -7,7 +7,8 @@ SERVICE = uv run --locked --directory service
 WEB = npm --prefix web run
 # Reading or writing text with the platform's default encoding fails the test that does it (PEP 597).
 # Schemathesis reads its own settings schema that way as pytest loads it: the one exception.
-PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -W error::EncodingWarning \
+# -n auto spreads the tests over one process per core (pytest-xdist); each test has its own store.
+PYTEST = PYTHONWARNDEFAULTENCODING=1 $(SERVICE) pytest -n auto -W error::EncodingWarning \
   -W ignore::EncodingWarning:schemathesis.config._validator
 WEB_DEPS = web/node_modules/.package-lock.json
 SCRIPTS = uv run --quiet --locked --project service python scripts
@@ -45,9 +46,10 @@ e2e: $(WEB_DEPS)
 	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
 
 # The undo property test with 2,000 sequences instead of the few every run tries: 3 to 5
-# minutes. Run it after changing what a change records or undoes.
+# minutes. Run it after changing what a change records or undoes. It is one test, so -n 0: more
+# processes would only add their start.
 hunt:
-	HYPOTHESIS_PROFILE=hunt $(PYTEST) tests/test_undoing_any_sequence_of_changes.py
+	HYPOTHESIS_PROFILE=hunt $(PYTEST) -n 0 tests/test_undoing_any_sequence_of_changes.py
 
 # The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
 # so no clone that has been checked commits without them. The path

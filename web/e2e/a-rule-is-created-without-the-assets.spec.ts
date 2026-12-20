@@ -1,11 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("when the assets cannot be read an expense rule is still created, and Origen offers none", async ({
   page,
-}, testInfo) => {
-  // Every spec and screen size shares one store: a text only this project's rule has.
-  const text = `SIN ORIGENES ${testInfo.project.name.toUpperCase()}`;
+}) => {
+  const text = "SIN ORIGENES PRUEBA";
   await page.route("**/api/assets", (route) => route.fulfill({ status: 500 }));
   await page.goto("/");
   await openSettings(page, "Reglas");

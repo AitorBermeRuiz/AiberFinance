@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 // A made-up month: the figures of the ticket, whatever the flat did.
 async function withMonth(

@@ -1,35 +1,23 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox, todayAt } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
-// Every spec and screen size shares one store and may run at once, and a payment pays back the
-// latest expense it fits. So each size buys at a demo merchant whose memory puts it in a category
-// no other spec adds to, and its payment can only land on its own purchase: the iPhone's is the
-// latest of the day, and the Mac's payment is bigger than the iPhone's whole purchase.
-const SIZES = {
-  iphone: {
-    merchant: "MUEBLES EJEMPLO IPHONE ES",
-    category: "Hogar",
-    time: "23:59",
-    paid: "900,00",
-    back: "300,00",
-    backCents: 30000,
-  },
-  mac: {
-    merchant: "MODA EJEMPLO MAC ES",
-    category: "Ropa",
-    time: "23:58",
-    paid: "2100,00",
-    back: "950,00",
-    backCents: 95000,
-  },
+// A payment pays back the latest expense it fits: the purchase is bought at a demo merchant
+// whose memory puts it in Hogar, at the day's last minute, so it is the latest expense.
+const PURCHASE = {
+  merchant: "MUEBLES EJEMPLO ES",
+  category: "Hogar",
+  time: "23:59",
+  paid: "900,00",
+  back: "300,00",
 };
 
 /** Post a made-up notice in the exact shape Openbank sends; card **0000 is the demo debit card. */
@@ -52,18 +40,18 @@ test("a received Bizum is proposed as the refund of a purchase, confirmed, and l
   page,
   request,
 }, testInfo) => {
-  const size = SIZES[testInfo.project.name as keyof typeof SIZES];
-  const memo = `Mi parte ${testInfo.project.name}`;
+  const memo = "Mi parte";
   await capture(
     request,
-    `Openbank info: pago con tu tarjeta **0000 el ${today} ${size.time} por ${size.paid} EUR en ${size.merchant}.`,
+    `Openbank info: pago con tu tarjeta **0000 el ${today} ${PURCHASE.time} por ${PURCHASE.paid} EUR en ${PURCHASE.merchant}.`,
   );
-  const before = await spent(request, size.category);
+  // The demo spends nothing in Hogar this month: what it shows is this purchase.
+  expect(await spent(request, PURCHASE.category)).toBe(90000);
   // It arrives the minute of the purchase: the purchase is the last expense before it.
   await captureNotice(
     request,
-    `Has recibido un Bizum de ${size.back}  EUR de Ana López G. por ${memo}`,
-    todayAt(size.time),
+    `Has recibido un Bizum de ${PURCHASE.back}  EUR de Ana López G. por ${memo}`,
+    todayAt(PURCHASE.time),
   );
 
   await openInbox(page);
@@ -72,20 +60,21 @@ test("a received Bizum is proposed as the refund of a purchase, confirmed, and l
     .getByRole("listitem")
     .filter({ hasText: memo });
   await expect(row).toContainText("Reembolso");
-  await expect(row).toContainText(`Reembolso de ${size.merchant} del ${today}`);
+  await expect(row).toContainText(`Reembolso de ${PURCHASE.merchant} del ${today}`);
   await page.screenshot({ path: screenshot(testInfo, "inbox-refund"), fullPage: true });
 
   await row.getByRole("button", { name: "Confirmar" }).click();
 
   await expect(
-    page.getByRole("status").filter({ hasText: `Confirmado Ana López G. ${size.back}` }),
+    page.getByRole("status").filter({ hasText: `Confirmado Ana López G. ${PURCHASE.back}` }),
   ).toBeVisible();
-  // Other specs may take money back from this category too, never add to it: at least this
-  // refund is off what it spent.
-  expect(await spent(request, size.category)).toBeLessThanOrEqual(before - size.backCents);
+  expect(await spent(request, PURCHASE.category)).toBe(90000 - 30000);
 
   await page.getByRole("button", { name: "Presupuesto" }).click();
 
-  await expect(page.getByRole("listitem").filter({ hasText: size.category })).toBeVisible();
+  // The purchase itself still waits to be reviewed: 900,00 € less the 300,00 € paid back.
+  await expect(page.getByRole("listitem").filter({ hasText: PURCHASE.category })).toHaveText(
+    "Hogar600,00 € de 150,00 € · 54,00 € esperado600,00 € por revisar en 1 gasto pendienteMuebles, limpieza y cosas para la casa.En el año: 2.420,59 € de 1.800,00 €",
+  );
   await page.screenshot({ path: screenshot(testInfo, "budget-after-refund"), fullPage: true });
 });

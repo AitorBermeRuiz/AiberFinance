@@ -23,9 +23,11 @@ ignore = ["E501"]
 [tool.mypy]
 strict = true
 files = ["src", "tests", "demo"]
+mypy_path = "demo"  # the tests import the demo's factories
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["demo"]
 
 [dependency-groups]
 dev = [
@@ -33,6 +35,7 @@ dev = [
     "hypothesis>=6.170.35",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.6",
     "schemathesis>=4.35.3",
     "xlwt>=1.3.0",

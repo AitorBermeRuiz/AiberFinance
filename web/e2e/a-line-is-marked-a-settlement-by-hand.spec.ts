@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026") and as a card purchase's
 // text carries it ("2026-12-08").
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 const isoDay = day.split("/").reverse().join("-");
 
 /** A made-up Openbank account statement in the exact shape the bank exports it, abridged: an
@@ -25,19 +25,17 @@ function openbankAccountFile(text: string, amount: string): Buffer {
   );
 }
 
-// Both screen sizes share one store and may run at once: each has a line of its own.
 test("a line the owner marks as a settlement by hand leaves the Reconciliation list and its expense is gone", async ({
   page,
   request,
 }, testInfo) => {
-  const size = testInfo.project.name;
-  const text = `CARGO POR SERVICIO ${size.toUpperCase()}`;
-  const amount = size === "iphone" ? "-21,93" : "-34,17";
+  const text = "CARGO POR SERVICIO";
+  const amount = "-21,93";
   const uploaded = await request.post("/api/statements", {
     data: {
       files: [
         {
-          name: `cargo-${size}.xls`,
+          name: "cargo.xls",
           content: openbankAccountFile(text, amount).toString("base64"),
         },
       ],

@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The flat's month with the ticket's figures, whatever the demo's flat did: the service's own
 // reading of it is tested through its API.
@@ -157,7 +158,7 @@ test("the Summary says when the rent has not been collected", async ({ page }, t
   await page.goto("/");
 
   const month = new Intl.DateTimeFormat("es-ES", { month: "long" });
-  await expect(page.getByText(`Alquiler de ${month.format(new Date())} sin cobrar`)).toBeVisible();
+  await expect(page.getByText(`Alquiler de ${month.format(NOW)} sin cobrar`)).toBeVisible();
   await page.screenshot({
     path: screenshot(testInfo, "summary-rent-not-collected"),
     fullPage: true,
