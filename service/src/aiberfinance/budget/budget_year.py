@@ -5,7 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from aiberfinance.budget import CategorySpent
+from aiberfinance.budget.budget import CategorySpent
 from aiberfinance.store import Store
 
 FIVE = 5

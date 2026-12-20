@@ -9,17 +9,17 @@ from aiberfinance.accounts.accounts import (
 from aiberfinance.asset_figures import InvalidFigure
 from aiberfinance.asset_month import NoSuchAsset
 from aiberfinance.assets import CannotAddAsset
-from aiberfinance.capture.advance_notices import (
-    NoAdvanceNoticeQuestion,
-    NoSuchAdvanceNotice,
-)
-from aiberfinance.capture.same_as import CannotJoin, NoQuestion
-from aiberfinance.categories import (
+from aiberfinance.budget.categories import (
     CannotChangeCategory,
     CategoryRetired,
     InvalidCategory,
     NoSuchCategory,
 )
+from aiberfinance.capture.advance_notices import (
+    NoAdvanceNoticeQuestion,
+    NoSuchAdvanceNotice,
+)
+from aiberfinance.capture.same_as import CannotJoin, NoQuestion
 from aiberfinance.changes.changes import CannotUndo, NoSuchChange
 from aiberfinance.inbox.inbox import CannotChoose, InvalidChoice, NotPending
 from aiberfinance.movements.movements import CannotDelete, InvalidEntry, NoSuchMovement
