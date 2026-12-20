@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, StringConstraints
 
-from aiberfinance.accounts import (
+from aiberfinance.accounts.accounts import (
     AccountPatch,
     Accounts,
     AccountToAdd,
