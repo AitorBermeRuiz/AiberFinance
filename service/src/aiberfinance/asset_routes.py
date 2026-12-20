@@ -16,7 +16,7 @@ from aiberfinance.asset_month import AssetMonth, read_asset_month
 from aiberfinance.asset_return import AssetReturn, read_asset_return
 from aiberfinance.asset_year import AssetYear, read_asset_year
 from aiberfinance.assets import Asset, Assets, NewAsset, add_asset, read_assets
-from aiberfinance.changes import Change
+from aiberfinance.changes.changes import Change
 from aiberfinance.shared.bounds import DATED_MONTH, Id
 from aiberfinance.store import Store
 

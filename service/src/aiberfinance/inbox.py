@@ -9,7 +9,7 @@ from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_q
 from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.categories import CategoryRetired
-from aiberfinance.changes import Change
+from aiberfinance.changes.changes import Change
 from aiberfinance.movements import (
     Movement,
     NoSuchMovement,

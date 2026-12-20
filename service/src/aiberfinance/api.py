@@ -57,7 +57,7 @@ from aiberfinance.categories import (
     retire_category,
     set_cap,
 )
-from aiberfinance.changes import (
+from aiberfinance.changes.changes import (
     Change,
     RecentChanges,
     read_recent_changes,

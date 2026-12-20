@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.categories import CategoryRetired
-from aiberfinance.changes import Change
+from aiberfinance.changes.changes import Change
 from aiberfinance.incoming_payments import rule_proposal
 from aiberfinance.movements import Movement, euros, on_claim, read_movement
 from aiberfinance.proposals import merchant_name

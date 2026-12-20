@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from aiberfinance.changes import Change
+from aiberfinance.changes.changes import Change
 from aiberfinance.proposals import merchant_key
 from aiberfinance.store import Store
 

@@ -12,7 +12,7 @@ from aiberfinance.categories import (
     InvalidCategory,
     NoSuchCategory,
 )
-from aiberfinance.changes import CannotUndo, NoSuchChange
+from aiberfinance.changes.changes import CannotUndo, NoSuchChange
 from aiberfinance.inbox import CannotChoose, InvalidChoice, NotPending
 from aiberfinance.movements import CannotDelete, InvalidEntry, NoSuchMovement
 from aiberfinance.repeat_suggestions import NoRepeatSuggestion

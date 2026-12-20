@@ -14,7 +14,7 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai.port import AI, AnsweredBefore
 from aiberfinance.built_in_rules import propose_built_in
-from aiberfinance.changes import Change
+from aiberfinance.changes.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
 from aiberfinance.movements import (
     NoSuchMovement,
