@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 test("the capital, the deposit and the loan balance are written by hand and undone", async ({
   page,

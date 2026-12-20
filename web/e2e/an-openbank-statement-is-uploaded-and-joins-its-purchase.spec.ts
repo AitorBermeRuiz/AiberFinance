@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openbankAccountFile } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026") and as a card purchase's
 // text carries it ("2026-12-08").
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 const isoDay = day.split("/").reverse().join("-");
 
 test("an Openbank statement is uploaded, its line joins the captured purchase, and a file that is none is refused", async ({

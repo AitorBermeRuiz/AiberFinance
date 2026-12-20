@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openInbox } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("a received Bizum is pending in the inbox with its contact, memo and proposal", async ({
   page,

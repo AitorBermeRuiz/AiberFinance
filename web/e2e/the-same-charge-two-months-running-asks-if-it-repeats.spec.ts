@@ -1,12 +1,13 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox, openSettings } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The 1st of the month before last and of last month, as a notice writes them ("01/10", "01/11"):
 // a suggestion needs a recent pair. Their purchases have no statement line, which the
 // Reconciliation spec would read in last month, so each test deletes them when it ends.
 const firstOf = (monthsAgo: number) => {
-  const month = new Date(`${new Date().toISOString().slice(0, 7)}-01T12:00:00Z`);
+  const month = new Date(`${NOW.toISOString().slice(0, 7)}-01T12:00:00Z`);
   month.setUTCMonth(month.getUTCMonth() - monthsAgo);
   return `01/${month.toISOString().slice(5, 7)}`;
 };

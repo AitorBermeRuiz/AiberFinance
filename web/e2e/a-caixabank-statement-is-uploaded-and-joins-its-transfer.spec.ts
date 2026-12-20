@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the alert writes it ("16-12-26") and as the statement does ("16/12/2026").
 const parts = Object.fromEntries(
@@ -10,7 +10,7 @@ const parts = Object.fromEntries(
     month: "2-digit",
     year: "numeric",
   })
-    .formatToParts(new Date())
+    .formatToParts(NOW)
     .map((part) => [part.type, part.value]),
 );
 const isoDay = `${parts.year}-${parts.month}-${parts.day}`;

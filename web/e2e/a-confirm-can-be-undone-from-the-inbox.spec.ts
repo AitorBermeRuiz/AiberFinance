@@ -1,14 +1,14 @@
-import { expect, test } from "@playwright/test";
 import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 import { openInbox } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
 test("a confirmed purchase goes back to the inbox when its confirm is undone", async ({
   page,

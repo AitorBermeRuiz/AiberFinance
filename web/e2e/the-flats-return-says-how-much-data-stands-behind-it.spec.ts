@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 // The demo's accounts start in 2026-11 though its flat has years of movements, so how many months
 // count, and whether the capital is written, depend on the run's day and on what other specs

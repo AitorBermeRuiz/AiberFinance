@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { capturePurchase, hold, openInbox } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("the direction chosen while an entry is on its way is kept for the next", async ({
   page,

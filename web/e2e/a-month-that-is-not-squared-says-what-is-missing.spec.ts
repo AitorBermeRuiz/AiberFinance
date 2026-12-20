@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today's month in Madrid, 'YYYY-MM', and the month before it.
 const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" })
-  .format(new Date())
+  .format(NOW)
   .slice(0, 7);
 const previous = new Date(`${thisMonth}-01T12:00:00Z`);
 previous.setUTCMonth(previous.getUTCMonth() - 1);

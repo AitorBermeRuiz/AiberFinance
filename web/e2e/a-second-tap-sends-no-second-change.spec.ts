@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { capturePurchase, hold, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 // Every spec and screen size shares one store: each size here uses a merchant and a memo of its
 // own, for less than any other spec's payment, which then cannot land on them.

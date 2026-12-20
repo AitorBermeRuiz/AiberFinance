@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
 import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("a category is added with its cap, its cap is changed, it is merged into Otros and the merge is undone", async ({
   page,

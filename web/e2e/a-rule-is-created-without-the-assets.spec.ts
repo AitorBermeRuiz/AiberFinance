@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("when the assets cannot be read an expense rule is still created, and Origen offers none", async ({
   page,

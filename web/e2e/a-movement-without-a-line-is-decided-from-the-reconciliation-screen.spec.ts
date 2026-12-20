@@ -1,10 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026"), and six days before, the
 // day of the movements a statement downloaded today has passed by five days.
 const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
-const isoToday = madrid.format(new Date());
+const isoToday = madrid.format(NOW);
 const today = isoToday.split("-").reverse().join("/");
 const sixDaysAgo = new Date(`${isoToday}T12:00:00Z`);
 sixDaysAgo.setUTCDate(sixDaysAgo.getUTCDate() - 6);

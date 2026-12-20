@@ -1,5 +1,6 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, test } from "./test.ts";
 
 // A category no other spec takes money out of: the check below holds only while nothing
 // lowers it, and a rule or a correction moves a pending purchase out of Otros.

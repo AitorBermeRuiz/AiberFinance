@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("the AI's alternative to the proposal confirms the purchase in its category with one tap", async ({
   page,

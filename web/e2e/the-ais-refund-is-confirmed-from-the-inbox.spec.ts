@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, openInbox, todayAt } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 // Every spec and screen size shares one store and may run at once. Each size's bar and grill are
 // its own and cost less than the 25,00 € Bizum of another spec, so it never lands on them; no

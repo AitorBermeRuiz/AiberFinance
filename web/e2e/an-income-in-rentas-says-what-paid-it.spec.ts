@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox, openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("an origin is added and a Rentas income is confirmed with it", async ({
   page,
@@ -34,6 +34,8 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await expect(
     page.getByRole("status").filter({ hasText: `Añadida la categoría «${deposit}».` }),
   ).toBeVisible();
+  // The status shows before the categories are read again; the form goes blank after them.
+  await expect(page.getByLabel("Nombre")).toHaveValue("");
 
   // The deposit received through the bank: income that counts in no total.
   const received = `Fianza recibida ${run}`;

@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as a statement writes it ("16/12/2026").
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 
 /** A made-up statement of an invented bank: semicolons, a title row with the bank's name, the
  * newest line first. The header carries the size's name, so each size is a bank of its own. */

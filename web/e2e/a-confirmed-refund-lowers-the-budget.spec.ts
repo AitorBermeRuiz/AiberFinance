@@ -1,13 +1,14 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, openInbox, todayAt } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
 // Every spec and screen size shares one store and may run at once, and a payment pays back the
 // latest expense it fits. So each size buys at a demo merchant whose memory puts it in a category

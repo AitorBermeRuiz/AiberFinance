@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 // Every spec and screen size shares one store and may run at once: this one buys at merchants of
 // its own, at times that keep them in order, and skips whatever else waits before them, so it

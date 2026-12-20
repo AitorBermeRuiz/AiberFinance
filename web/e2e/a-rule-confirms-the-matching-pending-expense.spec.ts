@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("a rule confirms the matching pending expense, and is edited and deleted", async ({
   page,

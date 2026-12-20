@@ -1,16 +1,17 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { NOW } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"); en-GB keeps the day's leading zero.
 export const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
 /** Today in Madrid at time ("23:58"), as a notice's arrival: a notice with no date of its own,
  * like a Bizum, is dated then. A payment is proposed from the expenses before it. */
 export function todayAt(time: string) {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(NOW);
   return `${day}T${time}:00`;
 }
 
@@ -86,7 +87,7 @@ export async function openSettings(
 
 /** Today in Madrid as a statement writes it ("08/12/2026"). */
 export const statementDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(
-  new Date(),
+  NOW,
 );
 
 /** A made-up Openbank account statement in the exact shape the bank exports it, abridged: an

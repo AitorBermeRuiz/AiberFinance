@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, openInbox } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 // Every spec and screen size shares one store and may run at once. So each size buys at a
 // merchant named by a word of its own, and its payment's memo names that word: the payment is

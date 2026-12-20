@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openInbox } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid as the notice writes it ("08/12"): the budget shows this month only.
 // en-GB, because es-ES drops the day's leading zero ("8/12") whatever 2-digit says.
@@ -8,7 +8,7 @@ const today = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   timeZone: "Europe/Madrid",
-}).format(new Date());
+}).format(NOW);
 
 test("a card purchase is pending in the inbox, is confirmed, and the budget counts it", async ({
   page,

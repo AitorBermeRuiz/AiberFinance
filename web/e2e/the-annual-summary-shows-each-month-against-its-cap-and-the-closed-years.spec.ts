@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The demo's three years of made-up movements, read as they are: dated from the day the run
 // starts, so the checks look at shapes, never at a figure another spec could change.
@@ -24,9 +25,7 @@ test("the year in progress stars its month and each category shows spent beside 
   await openAnnual(page);
 
   const table = page.getByRole("table", { name: /Gasto de cada categoría en cada mes/ });
-  await expect(
-    table.getByRole("columnheader", { name: `${monthShort(new Date())}*` }),
-  ).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: `${monthShort(NOW)}*` })).toBeVisible();
   await expect(table.getByRole("row", { name: /^Total/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /^Alimentación/ })).toContainText(" de ");
   await expect(page.getByText("Ingresos del mes")).toBeVisible();
@@ -48,7 +47,7 @@ test("the year picker offers this year and a closed year is compared in the five
   page,
 }, testInfo) => {
   await openAnnual(page);
-  const thisYear = new Date().getFullYear();
+  const thisYear = NOW.getFullYear();
   await expect(page.getByRole("combobox", { name: "Año" })).toHaveValue(String(thisYear));
 
   const picker = page.getByRole("combobox", { name: "Año" });

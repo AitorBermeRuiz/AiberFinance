@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026") and as a card purchase's
 // text carries it ("2026-12-08"), and its month.
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 const isoDay = day.split("/").reverse().join("-");
 const thisMonth = isoDay.slice(0, 7);
 

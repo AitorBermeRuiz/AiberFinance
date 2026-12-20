@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { capturePurchase, hold, openInbox, today } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("while the categories are on their way no category can be chosen, and then the proposed one is offered", async ({
   page,

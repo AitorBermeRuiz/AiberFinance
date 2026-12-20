@@ -1,6 +1,7 @@
-import { type APIRequestContext, expect, type Page, type TestInfo, test } from "@playwright/test";
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, todayAt } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 // Every spec and screen size shares one store: each question has amounts no other spec uses
 // around today, so the hand entry and the notice form exactly this one question.

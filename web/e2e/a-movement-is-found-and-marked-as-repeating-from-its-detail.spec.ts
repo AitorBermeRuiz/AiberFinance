@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 test("a movement is found by its text and status, opened, and marked «Se repite» from its detail", async ({
   page,
@@ -44,7 +44,7 @@ test("a movement is found by its text and status, opened, and marked «Se repite
     return inner - context.measureText("septiembre de 2026").width;
   });
   expect(room).toBeGreaterThanOrEqual(24);
-  await filters.getByLabel("Mes").fill(new Date().toISOString().slice(0, 7));
+  await filters.getByLabel("Mes").fill(NOW.toISOString().slice(0, 7));
   await filters.getByLabel("Texto").fill(charge);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Pendiente");

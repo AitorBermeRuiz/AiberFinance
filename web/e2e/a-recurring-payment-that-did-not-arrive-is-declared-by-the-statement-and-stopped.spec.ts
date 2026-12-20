@@ -1,11 +1,9 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openbankAccountFile, openSettings } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 const todayNumber = Number(
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Madrid" }).format(
-    new Date(),
-  ),
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Madrid" }).format(NOW),
 );
 
 test("a payment missing from a statement reads «No llegó» and is stopped with «Ya no lo pago»", async ({

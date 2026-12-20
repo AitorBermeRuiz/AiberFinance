@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("a card is added without its digits showing, and an edited opening balance is undone", async ({
   page,

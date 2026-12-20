@@ -1,12 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, openSettings } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The day of the month in Madrid, as the Recurring screen says it: "Llegó el 7".
 const todayNumber = Number(
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Madrid" }).format(
-    new Date(),
-  ),
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Madrid" }).format(NOW),
 );
 
 test("an expense marked «Se repite» and a payment added with + are both on the Recurring screen", async ({

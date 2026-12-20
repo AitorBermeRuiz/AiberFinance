@@ -1,10 +1,11 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { openInbox, openSettings } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The 28th of this month in Madrid, as the notice writes it: the Recurring screen shows this month.
 const dueDay = `${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" })
-  .format(new Date())
+  .format(NOW)
   .slice(0, 8)}28`;
 
 /** Captures the made-up advance notice of a direct debit, in the shape Openbank sends. */

@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { captureNotice, today } from "./service.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the card file writes a day ("08-12-2026") and as the month picker does.
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" })
-  .format(new Date())
+  .format(NOW)
   .replaceAll("/", "-");
 const month = day.split("-").reverse().slice(0, 2).join("-");
 

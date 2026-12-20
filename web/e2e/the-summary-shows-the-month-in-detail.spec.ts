@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 test("the app opens on the summary, which shows the month, its categories, its days and its year with their figures", async ({
   page,

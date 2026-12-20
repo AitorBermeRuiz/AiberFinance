@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
 import { recentChanges } from "./recent-changes.ts";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // Today in Madrid, as the statement writes its days ("08/12/2026").
-const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(new Date());
+const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid" }).format(NOW);
 
 /** A made-up Openbank account statement in the exact shape the bank exports it, abridged: an
  * HTML table with an .xls extension in ISO-8859-1, an empty cell after each one with data. */

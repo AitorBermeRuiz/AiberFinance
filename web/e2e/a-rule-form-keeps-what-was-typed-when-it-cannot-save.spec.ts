@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { openSettings } from "./service.ts";
+import { expect, test } from "./test.ts";
 
 const AMOUNT_HINT = "Escribe el importe en euros, como 12,40, o déjalo vacío.";
 

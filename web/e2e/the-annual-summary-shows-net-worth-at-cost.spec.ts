@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { expect, NOW, test } from "./test.ts";
 
 // The store is shared by every spec: the checks look at what is always there (the accounts,
 // the missing worth) and never at a figure another spec writes, like the flat's capital.
@@ -35,7 +35,7 @@ test("net worth at cost lists each part, says what is missing and offers its fig
   const table = section.getByRole("table", { name: "Patrimonio a coste al cierre de cada año" });
   await expect(table.getByRole("columnheader", { name: "Total" })).toBeVisible();
   await expect(
-    table.getByRole("row", { name: new RegExp(`^${new Date().getFullYear()}\\*`) }),
+    table.getByRole("row", { name: new RegExp(`^${NOW.getFullYear()}\\*`) }),
   ).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "annual-net-worth"), fullPage: true });
 });
