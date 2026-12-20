@@ -22,3 +22,13 @@
 .categories .caps {
   font-variant-numeric: tabular-nums;
 }
+
+/* A tick beside its text, at its own size, as a choice in .entry is. */
+.categories .entry input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}

@@ -22,6 +22,9 @@ const said = (part: Part) =>
 /** What identifies a part from year to year: its visible name may change. */
 const keyOf = (part: Part) => `${part.kind}:${part.name}`;
 
+/** The colour class of the part at this place in the list, shared by the bar and its legend. */
+const partClass = (i: number) => `part-${i % 6}`;
+
 /** Net worth at cost at the chosen year's end (today, starred, for the year in progress):
  * what was put in, not what it is worth, which waits for #103. */
 export function NetWorth({ year }: { year: number }) {
@@ -57,7 +60,7 @@ export function NetWorth({ year }: { year: number }) {
       >
         {shown.parts.map((p, i) => (
           <li key={keyOf(p)} className={p.cents === null ? "muted" : undefined}>
-            <span className={`swatch part-${i}`} aria-hidden="true" />
+            <span className={`swatch ${partClass(i)}`} aria-hidden="true" />
             <span>{p.name}</span> <strong>{said(p)}</strong>
           </li>
         ))}
@@ -106,7 +109,7 @@ function StackedBar({ year }: { year: NetWorthYear }) {
       {known.map((p) => (
         <span
           key={keyOf(p)}
-          className={`net-worth-segment part-${year.parts.indexOf(p) % 6}`}
+          className={`net-worth-segment ${partClass(year.parts.indexOf(p))}`}
           style={{ width: `${((p.cents ?? 0) * 100) / sum}%` }}
         />
       ))}

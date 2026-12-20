@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, openInbox } from "./service.ts";
+import { capturePurchase, openInbox, openSettings } from "./service.ts";
 
 // The day of the month in Madrid, as the Recurring screen says it: "Llegó el 7".
 const todayNumber = Number(
@@ -35,10 +35,7 @@ test("an expense marked «Se repite» and a payment added with + are both on the
       .filter({ hasText: `Marcado el pago recurrente «Todo gasto en ${charge}` }),
   ).toBeVisible();
 
-  await page
-    .getByRole("navigation", { name: "Pantallas" })
-    .getByRole("button", { name: "Recurrentes" })
-    .click();
+  await openSettings(page, "Recurrentes");
   const payments = page.getByRole("list", { name: "Pagos recurrentes" }).getByRole("listitem");
   await expect(payments.filter({ hasText: charge })).toContainText(`Llegó el ${todayNumber}`);
 
@@ -57,10 +54,7 @@ test("an expense marked «Se repite» and a payment added with + are both on the
   // Its charge comes with another amount: the row says what it was before.
   await capturePurchase(request, `${added} ES`, "14,65");
   await page.reload();
-  await page
-    .getByRole("navigation", { name: "Pantallas" })
-    .getByRole("button", { name: "Recurrentes" })
-    .click();
+  await openSettings(page, "Recurrentes");
   await expect(payments.filter({ hasText: `Alta ${size}` })).toContainText(
     `Llegó el ${todayNumber}`,
   );

@@ -22,8 +22,13 @@ export function AccountsScreen() {
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   const busy = useWriting();
 
-  // Whether the service made the change. Read again after refused ones too.
-  async function change(sent: Promise<Written<Change> | null>, undoable = true) {
+  // Whether the service made the change. Read again after refused ones too. A form that empties
+  // once its change is made does so with the status, not after the read: what is typed while the
+  // list arrives is kept.
+  async function change(
+    sent: Promise<Written<Change> | null>,
+    { undoable = true, clear = () => {} } = {},
+  ) {
     const answer = await sent;
     if (answer === null) return false;
     const made = "made" in answer;
@@ -32,10 +37,11 @@ export function AccountsScreen() {
         ? { text: answer.made.summary, undo: undoable ? answer.made.change_id : undefined }
         : { text: answer.refused, undo: undefined },
     );
+    if (made) clear();
     await whileReadAgain(readAccounts());
     return made;
   }
-  const saveAccount = async (fields: components["schemas"]["AccountToAdd"]) => {
+  const saveAccount = async (fields: components["schemas"]["AccountToAdd"], clear?: () => void) => {
     const made = await change(
       editingAccount === null
         ? write("POST", "/api/accounts", "No se ha podido añadir la cuenta.", fields)
@@ -45,12 +51,13 @@ export function AccountsScreen() {
             "No se ha podido cambiar la cuenta.",
             fields,
           ),
+      { clear },
     );
     if (made) setEditingAccount(null);
     return made;
   };
-  const addCard = (card: components["schemas"]["NewCard"]) =>
-    change(write("POST", "/api/cards", "No se ha podido añadir la tarjeta.", card));
+  const addCard = (card: components["schemas"]["NewCard"], clear: () => void) =>
+    change(write("POST", "/api/cards", "No se ha podido añadir la tarjeta.", card), { clear });
   const changeCard = async (id: number, patch: components["schemas"]["CardPatch"]) => {
     const made = await change(
       write("PATCH", `/api/cards/${id}`, "No se ha podido cambiar la tarjeta.", patch),
@@ -60,10 +67,9 @@ export function AccountsScreen() {
   };
   const undo = async (id: number) => {
     // An undo cannot be undone: the owner redoes the change instead.
-    await change(
-      write("POST", `/api/changes/${id}/undo`, "No se ha podido deshacer el cambio."),
-      false,
-    );
+    await change(write("POST", `/api/changes/${id}/undo`, "No se ha podido deshacer el cambio."), {
+      undoable: false,
+    });
     setEditingAccount(null);
     setEditingCard(null);
   };

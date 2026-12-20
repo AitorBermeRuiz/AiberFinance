@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSettings } from "./service.ts";
 
 const AMOUNT_HINT = "Escribe el importe en euros, como 12,40, o déjalo vacío.";
 
@@ -11,7 +12,7 @@ test("an amount that is not one, or is zero, is told and sends nothing", async (
     if (asked.method() === "POST" && asked.url().endsWith("/api/rules")) sent += 1;
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await page.getByLabel("Texto del comercio").fill(text);
   await page.getByLabel("Categoría").selectOption("Ocio");
 
@@ -42,7 +43,7 @@ test("a rule the service refuses is told in its sentence and stays typed", async
   const { rule } = await existing.json();
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await page.getByLabel("Texto del comercio").fill(text);
   await page.getByLabel("Categoría").selectOption("Hogar");
   await page.getByRole("button", { name: "Crear regla" }).click();

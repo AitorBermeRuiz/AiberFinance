@@ -52,7 +52,7 @@ Add a probe when a bug gets past verification, with its trigger, its exact input
 
 - **Trigger**: a screen that reads another resource with `useRead` (categories, assets, accounts).
 - **Probe**:
-  - `page.route("**/api/assets", …)` answering 500, then open Reglas. It says «No se han podido leer los orígenes.», an income rule's Origen offers only «Sin origen», and an expense rule is still created.
+  - `page.route("**/api/assets", …)` answering 500, then open Ajustes › Reglas. It says «No se han podido leer los orígenes.», an income rule's Origen offers only «Sin origen», and an expense rule is still created.
   - Categories held with `hold`. No category can be chosen until they arrive, then the proposed one is offered.
 - **Origin**: `47d2309`, `web/e2e/a-category-is-offered-only-once-the-categories-arrive.spec.ts`.
 

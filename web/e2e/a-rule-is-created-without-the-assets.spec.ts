@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSettings } from "./service.ts";
 
 test("when the assets cannot be read an expense rule is still created, and Origen offers none", async ({
   page,
@@ -7,7 +8,7 @@ test("when the assets cannot be read an expense rule is still created, and Orige
   const text = `SIN ORIGENES ${testInfo.project.name.toUpperCase()}`;
   await page.route("**/api/assets", (route) => route.fulfill({ status: 500 }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await expect(
     page.getByRole("status").filter({ hasText: "No se han podido leer los orígenes." }),
   ).toBeVisible();
