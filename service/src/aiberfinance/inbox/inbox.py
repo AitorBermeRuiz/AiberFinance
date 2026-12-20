@@ -25,7 +25,10 @@ from aiberfinance.movements.movements import (
     read_movement,
 )
 from aiberfinance.movements.splitting import split_payment
-from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
+from aiberfinance.recurring.repeat_suggestions import (
+    RepeatSuggestion,
+    repeat_suggestions,
+)
 from aiberfinance.rules.proposals import OTROS_INGRESOS
 from aiberfinance.shared.bounds import Id, PositiveCents
 from aiberfinance.shared.trimming import trimmed

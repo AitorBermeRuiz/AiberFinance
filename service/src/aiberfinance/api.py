@@ -95,7 +95,7 @@ from aiberfinance.movements.movements import (
 )
 from aiberfinance.net_worth import NetWorth, read_net_worth
 from aiberfinance.reconciliation import Reconciliation, read_reconciliation
-from aiberfinance.recurring import (
+from aiberfinance.recurring.recurring import (
     Marked,
     NewRecurring,
     Recurring,
@@ -107,11 +107,11 @@ from aiberfinance.recurring import (
     read_recurring,
     stop_recurring,
 )
-from aiberfinance.refusals import REFUSALS
-from aiberfinance.repeat_suggestions import (
+from aiberfinance.recurring.repeat_suggestions import (
     RepeatDismissal,
     dismiss_repeat_suggestion,
 )
+from aiberfinance.refusals import REFUSALS
 from aiberfinance.rules.rules import (
     NewRule,
     RuleChange,

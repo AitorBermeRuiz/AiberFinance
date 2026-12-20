@@ -23,13 +23,13 @@ from aiberfinance.movements.movements import (
     read_movement,
 )
 from aiberfinance.openbank_lines import LineShape
-from aiberfinance.recurring import (
+from aiberfinance.recurring.recurring import (
     BOUNDARY_DAYS,
     RecurringChange,
     declared_by_uploads,
     read_recurring,
 )
-from aiberfinance.repeat_suggestions import (
+from aiberfinance.recurring.repeat_suggestions import (
     RepeatSuggestion,
     brought_since,
     repeat_suggestions,

@@ -24,7 +24,7 @@ from aiberfinance.categories import (
 from aiberfinance.changes.changes import CannotUndo, NoSuchChange
 from aiberfinance.inbox.inbox import CannotChoose, InvalidChoice, NotPending
 from aiberfinance.movements.movements import CannotDelete, InvalidEntry, NoSuchMovement
-from aiberfinance.repeat_suggestions import NoRepeatSuggestion
+from aiberfinance.recurring.repeat_suggestions import NoRepeatSuggestion
 from aiberfinance.rules.rules import InvalidRule, NoRuleFor, NoSuchRule, RuleCollides
 from aiberfinance.statement_lines import CannotMark, NoSuchLine
 from aiberfinance.statements import NotJoined

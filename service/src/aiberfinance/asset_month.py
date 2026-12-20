@@ -5,7 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from aiberfinance.recurring import read_recurring
+from aiberfinance.recurring.recurring import read_recurring
 from aiberfinance.store import Store
 
 RENT_DUE_DAY = 10  # from this day on, a month with no rent says so

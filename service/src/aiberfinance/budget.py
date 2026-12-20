@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from aiberfinance.reconciliation import is_squared, read_reconciliation
-from aiberfinance.recurring import read_recurring
+from aiberfinance.recurring.recurring import read_recurring
 from aiberfinance.store import Store
 
 
