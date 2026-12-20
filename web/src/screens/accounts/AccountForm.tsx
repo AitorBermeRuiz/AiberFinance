@@ -20,7 +20,8 @@ export function AccountForm({
   onProblem,
 }: {
   account: Account | null;
-  onSave: (fields: AccountToAdd) => Promise<boolean>;
+  /** `clear` empties a new account's form as the status shows: an edited one is swapped. */
+  onSave: (fields: AccountToAdd, clear?: () => void) => Promise<boolean>;
   onCancel: () => void;
   onProblem: (text: string) => void;
 }) {
@@ -52,14 +53,16 @@ export function AccountForm({
       onProblem("Escribe el saldo inicial en euros, como 1.234,56.");
       return;
     }
-    const made = await onSave({
-      name: fields.name,
-      kind: fields.kind,
-      bank: fields.kind === "bank" && fields.bank.trim() !== "" ? fields.bank.trim() : null,
-      start_date: fields.start,
-      opening_balance_cents: cents,
-    });
-    if (made) setFields(blank);
+    await onSave(
+      {
+        name: fields.name,
+        kind: fields.kind,
+        bank: fields.kind === "bank" && fields.bank.trim() !== "" ? fields.bank.trim() : null,
+        start_date: fields.start,
+        opening_balance_cents: cents,
+      },
+      account === null ? () => setFields(blank) : undefined,
+    );
   }
 
   const title = account === null ? "Nueva cuenta" : "Editar cuenta";

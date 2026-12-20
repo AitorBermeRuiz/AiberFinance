@@ -32,6 +32,7 @@ test("the year in progress stars its month and each category shows spent beside 
   await expect(page.getByText("Ingresos del mes")).toBeVisible();
   await expect(page.getByText("Gastos del mes")).toBeVisible();
   await expect(page.getByText("Ver cifras").first()).toBeVisible();
+  await expect(page.getByText("Ver la diferencia acumulada")).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "annual-one-year"), fullPage: true });
 });
 
@@ -48,10 +49,21 @@ test("the year picker offers this year and a closed year is compared in the five
 }, testInfo) => {
   await openAnnual(page);
   const thisYear = new Date().getFullYear();
-  await expect(page.getByLabel("Año")).toHaveValue(String(thisYear));
+  await expect(page.getByRole("combobox", { name: "Año" })).toHaveValue(String(thisYear));
 
+  const picker = page.getByRole("combobox", { name: "Año" });
+  const toggle = page.getByRole("button", { name: "Un año" });
+  // Relative to the toggle: a scrollbar appearing between views shifts both alike.
+  const place = async () => {
+    const [p, t] = [await picker.boundingBox(), await toggle.boundingBox()];
+    return { dx: p!.x - t!.x, dy: p!.y - t!.y, width: p!.width, height: p!.height };
+  };
+  const before = await place();
   await page.getByRole("button", { name: "Últimos 5 años" }).click();
 
+  // The picker stays where it was, dimmed: nothing moves between the views.
+  await expect(picker).toBeDisabled();
+  expect(await place()).toEqual(before);
   const table = page.getByRole("table", { name: /Gasto de cada categoría en cada año cerrado/ });
   await expect(table.getByRole("columnheader", { name: String(thisYear - 1) })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: String(thisYear) })).toHaveCount(0);

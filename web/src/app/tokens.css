@@ -12,10 +12,15 @@
   --on: #202a17;
   --danger: #ef9a92; /* over a cap: 7.2:1 on --paper, 5.5:1 on --soft */
 
-  /* Each category keeps one colour in every chart; --accent and --ink are the other two. */
-  --transport: #9fbd76;
-  --leisure: #81a58f;
-  --health: #b8c5ac;
+  /* A chart's series, in this order: four hues, then a neutral for the rest. Every pair stays
+     apart under protanopia and deuteranopia too, and each is at least 3:1 on --paper. */
+  --series-1: var(--accent);
+  --series-2: #6bccf1;
+  --series-3: #b88513;
+  --series-4: #8882db;
+  --series-5: #717171;
+  /* A fill that states nothing by itself: a budget bar below its warning. */
+  --fill: #81a58f;
 
   --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

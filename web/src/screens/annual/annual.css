@@ -9,12 +9,14 @@
   overflow-x: auto;
 }
 
+/* Room for a figure and the cap under it in each month, so no two figures touch. */
 .annual-categories .by-month {
-  min-width: 900px;
+  min-width: 1100px;
 }
 
-.category-months td {
-  padding-left: 10px;
+.annual-categories .category-months td {
+  padding-left: 18px;
+  white-space: nowrap;
 }
 
 .category-months tfoot th,
@@ -47,29 +49,32 @@
   gap: 2px;
 }
 
-/* One colour per part, by its place in the list: the bar and the list's swatches share them. */
+/* One colour per part, by its place in the list: the bar and the list's swatches share them,
+ * in the series order of every chart. */
 .part-0 {
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .part-1 {
-  background: var(--leisure);
+  background: var(--series-2);
 }
 
 .part-2 {
-  background: var(--ink);
+  background: var(--series-3);
 }
 
 .part-3 {
-  background: var(--soft);
+  background: var(--series-4);
 }
 
 .part-4 {
-  background: var(--muted);
+  background: var(--series-5);
 }
 
+/* The repaid part of the loan is a share of the whole, not a warning (--danger is for caps).
+ * Thin light lines on a dark neutral, so it never reads as the flat grey of the part before it. */
 .part-5 {
-  background: var(--danger);
+  background: repeating-linear-gradient(45deg, var(--ink) 0 2px, var(--line) 2px 6px);
 }
 
 .swatch {
@@ -108,4 +113,69 @@
 .cap-changes ul {
   margin: 4px 0 8px;
   padding-left: 18px;
+}
+
+/* The toggle and the year picker: one group at the heading's right, the same in both views. */
+.annual-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+/* Dimmed once, on the label and its picker together; the picker keeps its own colour. */
+.annual-controls label.dimmed {
+  opacity: 0.5;
+}
+
+.annual-controls select:disabled {
+  color: var(--ink);
+}
+
+/* The main figures: equal columns, every figure the same size, what qualifies one under it. */
+.annual-figures dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.annual-figures dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.annual-figures dd {
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.annual-figures dd.note {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.annual-figures > p {
+  margin: 16px 0 0;
+  font-size: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--soft);
+}
+
+@media (max-width: 780px) {
+  .annual-controls {
+    margin-top: 15px;
+  }
+
+  .annual-figures dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
+  .annual-figures dd {
+    font-size: 18px;
+  }
 }

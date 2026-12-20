@@ -9,7 +9,7 @@ export function Origins({
   onAdd,
 }: {
   assets: Asset[];
-  onAdd: (name: string) => Promise<boolean>;
+  onAdd: (name: string, clear: () => void) => Promise<boolean>;
 }) {
   const busy = useWriting();
   const [name, setName] = useState("");
@@ -25,9 +25,10 @@ export function Origins({
       </ul>
       <form
         className="actions"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          if (await onAdd(name)) setName("");
+          // Emptied as the status shows, so what is typed while the list is read again is kept.
+          void onAdd(name, () => setName(""));
         }}
       >
         <label>

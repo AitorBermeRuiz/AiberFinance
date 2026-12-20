@@ -30,24 +30,25 @@ export function AnnualScreen() {
           <h1>Resumen anual</h1>
           <p className="lede">Un año de un vistazo, o los últimos cinco años cerrados.</p>
         </div>
-        <div className="views">
-          {(["one", "five"] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={view === name}
-              onClick={() => setView(name)}
-            >
-              {name === "one" ? "Un año" : "Últimos 5 años"}
-            </button>
-          ))}
-        </div>
-        {view === "one" && (
-          <label>
+        {/* Always both, in place: the year picker dims in the five-year view, it never leaves. */}
+        <div className="annual-controls">
+          <div className="views">
+            {(["one", "five"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={view === name}
+                onClick={() => setView(name)}
+              >
+                {name === "one" ? "Un año" : "Últimos 5 años"}
+              </button>
+            ))}
+          </div>
+          <label className={view === "five" ? "dimmed" : undefined}>
             Año
             <select
               value={shown ?? ""}
-              disabled={shown === null}
+              disabled={view === "five" || shown === null}
               onChange={(event) => setChosen(event.currentTarget.value)}
             >
               {shown === null && <option value="" />}
@@ -60,7 +61,7 @@ export function AnnualScreen() {
                 ))}
             </select>
           </label>
-        )}
+        </div>
       </div>
       {read.state !== "read" ? (
         <p className="muted" role="status">

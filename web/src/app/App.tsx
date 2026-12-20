@@ -3,18 +3,15 @@ import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
-import { AccountsScreen } from "../screens/accounts/AccountsScreen.tsx";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
-import { CategoriesScreen } from "../screens/categories/CategoriesScreen.tsx";
 import { Descriptions } from "../screens/categories/CategoryName.tsx";
 import { InboxScreen } from "../screens/inbox/InboxScreen.tsx";
 import { MovementsScreen } from "../screens/movements/MovementsScreen.tsx";
 import { NewMovementScreen } from "../screens/new-movement/NewMovementScreen.tsx";
 import { PisoScreen } from "../screens/piso/PisoScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
-import { RecurringScreen } from "../screens/recurring/RecurringScreen.tsx";
-import { RulesScreen } from "../screens/rules/RulesScreen.tsx";
+import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 
@@ -46,26 +43,10 @@ const screens = {
     icon: "M3 11l9-8 9 8 M6 9.5V20h12V9.5 M10 20v-5h4v5",
     show: PisoScreen,
   },
-  categories: {
-    text: "Categorías",
-    icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
-    show: CategoriesScreen,
-  },
-  recurring: {
-    text: "Recurrentes",
-    icon: "M4 12a8 8 0 0 1 14-5 M20 4v4h-4 M20 12a8 8 0 0 1-14 5 M4 20v-4h4",
-    show: RecurringScreen,
-  },
-  rules: { text: "Reglas", icon: "M4 7h16 M4 17h16 M9 4v6 M16 14v6", show: RulesScreen },
   reconciliation: {
     text: "Cuadre",
     icon: "M5 5h14v14H5z M8 12l3 3 5-6",
     show: ReconciliationScreen,
-  },
-  accounts: {
-    text: "Cuentas y tarjetas",
-    icon: "M3 7h18v12H3z M3 11h18 M7 15h3",
-    show: AccountsScreen,
   },
   uploadStatement: {
     text: "Subir extracto",
@@ -73,18 +54,20 @@ const screens = {
     show: UploadStatementScreen,
   },
 } as const;
-type Screen = keyof typeof screens | "newMovement";
+type Screen = keyof typeof screens | "newMovement" | "settings";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("summary");
   // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
   const [reconciliationMonth, setReconciliationMonth] = useState("");
+  // Ajustes opens again on the tab it was left on, for as long as the app stays open.
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("categories");
   // The Summary is drawn in place below: a component made here would be a new one on every
   // render, and the inbox count's read would remount it.
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary" || screen === "budget"
+      : screen === "summary" || screen === "budget" || screen === "settings"
         ? null
         : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
@@ -160,12 +143,25 @@ export function App() {
           >
             + <span>Apuntar movimiento</span>
           </button>
+          <button
+            type="button"
+            className="settings"
+            aria-current={screen === "settings" ? "page" : undefined}
+            onClick={() => open("settings")}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1l2.1-2.1 M17 7l2.1-2.1" />
+            </svg>
+            <span>Ajustes</span>
+          </button>
         </nav>
       </header>
       <main>
         <Descriptions value={descriptions}>
           {screen === "budget" ? (
             <BudgetScreen onOpenYear={() => open("annual")} />
+          ) : screen === "settings" ? (
+            <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
           ) : Shown === null ? (
             <SummaryScreen
               onOpenReconciliation={(month) => open("reconciliation", month)}

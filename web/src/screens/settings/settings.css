@@ -1,0 +1,13 @@
+/* The tabs above the screen they show. */
+.settings-tabs {
+  min-width: 0;
+  margin: 0 0 28px;
+}
+
+/* On phones the four tabs sit two by two rather than hide one past the edge. */
+@media (max-width: 780px) {
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

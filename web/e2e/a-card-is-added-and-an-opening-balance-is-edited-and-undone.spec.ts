@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
+import { openSettings } from "./service.ts";
 
 test("a card is added without its digits showing, and an edited opening balance is undone", async ({
   page,
@@ -11,10 +12,7 @@ test("a card is added without its digits showing, and an edited opening balance 
   const digits = iphone ? "4821" : "4822";
   const account = iphone ? "Efectivo" : "Inversiones";
   await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Pantallas" })
-    .getByRole("button", { name: "Cuentas y tarjetas" })
-    .click();
+  await openSettings(page, "Cuentas y tarjetas");
   await expect(page.getByRole("heading", { level: 1, name: "Cuentas y tarjetas" })).toBeVisible();
   const openbank = page.getByRole("region", { name: "Openbank" });
   await expect(openbank).toContainText("Saldo");

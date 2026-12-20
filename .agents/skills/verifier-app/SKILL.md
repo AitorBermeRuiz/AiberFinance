@@ -19,7 +19,7 @@ Verification is what the running app was seen doing, captured; the suites are CI
 8. **Keep what was learned.** A scratch flow proving a behaviour the e2e suite lacks becomes an e2e test named after it. A bug that reaches a review or the owner after verification passed becomes a probe, with its trigger and fix commit. Then delete the scratch specs.
 ## The feature map
 
-[features/](features/) holds the flows the owner uses, one file per screen, named after its folder in `web/src/screens/` (`capture.md` for the capture, which has no screen): the code that reaches each flow, what working looks like to the owner, and the e2e spec in `web/e2e/` that pins its exact texts. Each screen opens from its button in the navigation «Pantallas» and shows a heading of the same name. The app opens on Resumen; `openInbox` in `web/e2e/service.ts` opens it and moves to Bandeja. A new screen gets a file of its own; a new flow, a row in its screen's file.
+[features/](features/) holds the flows the owner uses, one file per screen, named after its folder in `web/src/screens/` (`capture.md` for the capture, which has no screen): the code that reaches each flow, what working looks like to the owner, and the e2e spec in `web/e2e/` that pins its exact texts. Each screen opens from its button in the navigation «Pantallas» and shows a heading of the same name, except Categorías, Recurrentes, Reglas and Cuentas y tarjetas: they are tabs of «Ajustes», at the foot of the navigation, and `openSettings` in `web/e2e/service.ts` opens one. The app opens on Resumen; `openInbox` in `web/e2e/service.ts` opens it and moves to Bandeja. A new screen gets a file of its own; a new flow, a row in its screen's file.
 
 ## A scratch spec
 

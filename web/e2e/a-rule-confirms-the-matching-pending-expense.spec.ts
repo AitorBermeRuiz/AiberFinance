@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, openInbox } from "./service.ts";
+import { capturePurchase, openInbox, openSettings } from "./service.ts";
 
 test("a rule confirms the matching pending expense, and is edited and deleted", async ({
   page,
@@ -18,7 +18,7 @@ test("a rule confirms the matching pending expense, and is edited and deleted", 
     .filter({ hasText: merchant });
   await expect(pending).toBeVisible();
 
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await page.getByLabel("Texto del comercio").fill(text);
   await page.getByLabel("Categoría").selectOption("Ocio");
   await page.getByLabel("Nombre a mostrar").fill("Regla Ejemplo");
@@ -43,7 +43,7 @@ test("a rule confirms the matching pending expense, and is edited and deleted", 
   await expect(pending).toHaveCount(0);
 
   // Edited, it keeps what is left as it was and shows the amount; deleted, it is gone.
-  await page.getByRole("button", { name: "Reglas" }).click();
+  await openSettings(page, "Reglas");
   await rule.getByRole("button", { name: "Editar" }).click();
   await expect(page.getByLabel("Texto del comercio")).toHaveValue(text);
   await page.getByLabel("Importe exacto").fill("6,30");

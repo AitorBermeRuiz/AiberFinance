@@ -32,7 +32,7 @@ export function CategoryForm({
   categories: Category[];
   /** This month, 'YYYY-MM': the cap's default start. */
   month: string;
-  onAdd: (category: NewCategory) => Promise<boolean>;
+  onAdd: (category: NewCategory, clear: () => void) => Promise<boolean>;
   onEdit: (id: number, patch: CategoryPatch) => Promise<boolean>;
   onCap: (id: number, cap: NewCap) => Promise<boolean>;
   onRetire: (id: number, mergeInto: number) => Promise<boolean>;
@@ -118,7 +118,7 @@ function AddForm({
   onOutcome,
 }: {
   month: string;
-  onAdd: (category: NewCategory) => Promise<boolean>;
+  onAdd: (category: NewCategory, clear: () => void) => Promise<boolean>;
   onOutcome: (text: string) => void;
 }) {
   const blank = {
@@ -137,14 +137,17 @@ function AddForm({
   async function send() {
     const cents = capped ? asCap(fields.cap, onOutcome) : null;
     if (capped && cents === null) return;
-    const made = await onAdd({
-      name: fields.name,
-      kind: fields.kind,
-      description: fields.description,
-      cap_cents: cents,
-      counts_in_totals: !fields.outsideTotals,
-    });
-    if (made) setFields(blank);
+    // Emptied as the status shows, so what is typed while the list is read again is kept.
+    await onAdd(
+      {
+        name: fields.name,
+        kind: fields.kind,
+        description: fields.description,
+        cap_cents: cents,
+        counts_in_totals: !fields.outsideTotals,
+      },
+      () => setFields(blank),
+    );
   }
   return (
     <Form title="Nueva categoría" onSubmit={send} submit="Añadir categoría">
