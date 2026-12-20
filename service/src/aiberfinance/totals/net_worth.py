@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from aiberfinance.assets import Asset, read_assets
+from aiberfinance.assets.assets import Asset, read_assets
 from aiberfinance.store import Store
 
 Missing = Literal["unwritten", "before_start", "before_flat"]

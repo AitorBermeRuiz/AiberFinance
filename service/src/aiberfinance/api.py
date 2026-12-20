@@ -27,7 +27,7 @@ from aiberfinance.accounts.accounts import (
 )
 from aiberfinance.ai.port import AI
 from aiberfinance.ai.providers import ai_from_env
-from aiberfinance.asset_routes import add_asset_routes
+from aiberfinance.assets.asset_routes import add_asset_routes
 from aiberfinance.budget.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.budget.budget_year import BudgetYear, read_budget_year
 from aiberfinance.budget.categories import (

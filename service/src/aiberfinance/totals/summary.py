@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
-from aiberfinance.asset_month import rent_not_collected
+from aiberfinance.assets.asset_month import rent_not_collected
 from aiberfinance.budget.budget import CategorySpent, expected_by_category
 from aiberfinance.statements.reconciliation import (
     BalanceEquation,

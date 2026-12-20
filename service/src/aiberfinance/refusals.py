@@ -6,9 +6,9 @@ from aiberfinance.accounts.accounts import (
     NoSuchAccount,
     NoSuchCard,
 )
-from aiberfinance.asset_figures import InvalidFigure
-from aiberfinance.asset_month import NoSuchAsset
-from aiberfinance.assets import CannotAddAsset
+from aiberfinance.assets.asset_figures import InvalidFigure
+from aiberfinance.assets.asset_month import NoSuchAsset
+from aiberfinance.assets.assets import CannotAddAsset
 from aiberfinance.budget.categories import (
     CannotChangeCategory,
     CategoryRetired,

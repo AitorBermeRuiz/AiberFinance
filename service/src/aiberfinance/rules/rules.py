@@ -7,7 +7,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai.port import AI
-from aiberfinance.assets import asset_problem
+from aiberfinance.assets.assets import asset_problem
 from aiberfinance.budget.categories import CategoryRetired
 from aiberfinance.changes.changes import Change
 from aiberfinance.movements.movements import Movement, euros, on_claim, read_movement

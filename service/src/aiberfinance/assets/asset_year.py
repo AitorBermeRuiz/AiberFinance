@@ -4,7 +4,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from aiberfinance.asset_month import NoSuchAsset, read_asset_month
+from aiberfinance.assets.asset_month import NoSuchAsset, read_asset_month
 from aiberfinance.store import Store
 
 
