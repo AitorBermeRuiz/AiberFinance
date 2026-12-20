@@ -6,7 +6,7 @@ from typing import Any, get_args
 from anthropic import Anthropic
 from anthropic.types import StopReason, TextBlock
 
-from aiberfinance import ai
+from aiberfinance.ai import port
 from aiberfinance.ai.port import AIUnavailable
 
 
@@ -21,7 +21,7 @@ class AnthropicProvider:
             base_url=os.environ.get(
                 "AIBERFINANCE_ANTHROPIC_BASE_URL", "https://api.anthropic.com"
             ),
-            timeout=ai.DEADLINE_SECONDS,
+            timeout=port.DEADLINE_SECONDS,
             max_retries=0,
         )
         self._model = model
