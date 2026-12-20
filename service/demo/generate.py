@@ -14,11 +14,14 @@ import random
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from aiberfinance.notice_reader import MADRID
-from aiberfinance.proposals import propose_expense
-from aiberfinance.recurring import NewRecurring, add_recurring
-from aiberfinance.rules import NewRule, create_rule
-from aiberfinance.statements import StatementFile, StatementUpload, upload_statements
+from aiberfinance.capture.notice_reader import MADRID
+from aiberfinance.recurring.recurring import add_recurring
+from aiberfinance.recurring.schemas import NewRecurring
+from aiberfinance.rules.proposals import propose_expense
+from aiberfinance.rules.rules import create_rule
+from aiberfinance.rules.schemas import NewRule
+from aiberfinance.statements.schemas import StatementFile, StatementUpload
+from aiberfinance.statements.statements import upload_statements
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")

@@ -21,8 +21,8 @@ from test_asking_the_ai_for_an_expense_category import (
     proposed,
 )
 
-from aiberfinance.ai_providers import ModelAI
-from aiberfinance.ai_providers.anthropic import AnthropicProvider
+from aiberfinance.ai.providers import ModelAI
+from aiberfinance.ai.providers.anthropic import AnthropicProvider
 from aiberfinance.api import app_from_env
 
 KEY = "test-anthropic-key"

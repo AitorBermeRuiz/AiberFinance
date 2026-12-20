@@ -1,25 +1,33 @@
 """What each area refuses, by the HTTP status that answers it."""
 
-from aiberfinance.accounts import CannotSave, InvalidCard, NoSuchAccount, NoSuchCard
-from aiberfinance.advance_notices import NoAdvanceNoticeQuestion, NoSuchAdvanceNotice
-from aiberfinance.approving_a_format import CannotApprove, NoSuchPreview
-from aiberfinance.asset_figures import InvalidFigure
-from aiberfinance.asset_month import NoSuchAsset
-from aiberfinance.assets import CannotAddAsset
-from aiberfinance.categories import (
+from aiberfinance.accounts.accounts import (
+    CannotSave,
+    InvalidCard,
+    NoSuchAccount,
+    NoSuchCard,
+)
+from aiberfinance.assets.asset_figures import InvalidFigure
+from aiberfinance.assets.asset_month import NoSuchAsset
+from aiberfinance.assets.assets import CannotAddAsset
+from aiberfinance.budget.categories import (
     CannotChangeCategory,
     CategoryRetired,
     InvalidCategory,
     NoSuchCategory,
 )
-from aiberfinance.changes import CannotUndo, NoSuchChange
-from aiberfinance.inbox import CannotChoose, InvalidChoice, NotPending
-from aiberfinance.movements import CannotDelete, InvalidEntry, NoSuchMovement
-from aiberfinance.repeat_suggestions import NoRepeatSuggestion
-from aiberfinance.rules import InvalidRule, NoRuleFor, NoSuchRule, RuleCollides
-from aiberfinance.same_as import CannotJoin, NoQuestion
-from aiberfinance.statement_lines import CannotMark, NoSuchLine
-from aiberfinance.statements import NotJoined
+from aiberfinance.capture.advance_notices import (
+    NoAdvanceNoticeQuestion,
+    NoSuchAdvanceNotice,
+)
+from aiberfinance.capture.same_as import CannotJoin, NoQuestion
+from aiberfinance.changes.changes import CannotUndo, NoSuchChange
+from aiberfinance.inbox.inbox import CannotChoose, InvalidChoice, NotPending
+from aiberfinance.movements.movements import CannotDelete, InvalidEntry, NoSuchMovement
+from aiberfinance.recurring.repeat_suggestions import NoRepeatSuggestion
+from aiberfinance.rules.rules import InvalidRule, NoRuleFor, NoSuchRule, RuleCollides
+from aiberfinance.statements.approving_a_format import CannotApprove, NoSuchPreview
+from aiberfinance.statements.statement_lines import CannotMark, NoSuchLine
+from aiberfinance.statements.statements import NotJoined
 
 # Each area's refusals, by the status that answers them; the sentence is the refusal's own.
 REFUSALS: dict[type[Exception], int] = {

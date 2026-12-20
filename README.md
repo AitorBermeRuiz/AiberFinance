@@ -41,7 +41,7 @@ AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
   uv run --env-file ../.env uvicorn --factory aiberfinance.api:app_from_env
 ```
 
-The AI receives the expense's trimmed merchant text, memo and contact, its amount, day and time, and the expense categories with their descriptions; never a card, its last four digits or an account. A capture waits up to 5 s for its answer; a failure, a refusal or no answer in time is logged as a warning and the proposal falls back to memory or Otros. Tests and the end-to-end suite never call the real API. Adding a provider is one module in `service/src/aiberfinance/ai_providers/` with its `answer`, one line in its `PROVIDERS` registry and its SDK in `service/pyproject.toml`.
+The AI receives the expense's trimmed merchant text, memo and contact, its amount, day and time, and the expense categories with their descriptions; never a card, its last four digits or an account. A capture waits up to 5 s for its answer; a failure, a refusal or no answer in time is logged as a warning and the proposal falls back to memory or Otros. Tests and the end-to-end suite never call the real API. Adding a provider is one module in `service/src/aiberfinance/ai/providers/` with its `answer`, one line in its `PROVIDERS` registry and its SDK in `service/pyproject.toml`.
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
 

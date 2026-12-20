@@ -6,7 +6,7 @@ status: accepted
 
 Fecha: 2026-12-17
 
-Ninguna escritura que tenga el bloqueo de escritura del almacén (`BEGIN IMMEDIATE`) espera una respuesta de la IA. Cuando una escritura larga necesita a la IA, como una subida de extracto que crea movimientos y propone su categoría, primero hace una pasada en seco que solo apunta sus preguntas. Después se le pregunta a la IA sin el bloqueo puesto, y por último la escritura corre de verdad con las respuestas ya sabidas (`AnsweredBefore` en `ai.py`, `_answered_first` en `statements.py`). Lo vio el agente que construía la subida de extractos (hito 3), y la revisión lo exigió antes de fusionar: con la IA esperada bajo el bloqueo, un aviso capturado mientras tanto se rechazaba con "database is locked".
+Ninguna escritura que tenga el bloqueo de escritura del almacén (`BEGIN IMMEDIATE`) espera una respuesta de la IA. Cuando una escritura larga necesita a la IA, como una subida de extracto que crea movimientos y propone su categoría, primero hace una pasada en seco que solo apunta sus preguntas. Después se le pregunta a la IA sin el bloqueo puesto, y por último la escritura corre de verdad con las respuestas ya sabidas (`AnsweredBefore` en `ai/port.py`, `_answered_first` en `statements/statements.py`). Lo vio el agente que construía la subida de extractos (hito 3), y la revisión lo exigió antes de fusionar: con la IA esperada bajo el bloqueo, un aviso capturado mientras tanto se rechazaba con "database is locked".
 
 ## Considered Options
 

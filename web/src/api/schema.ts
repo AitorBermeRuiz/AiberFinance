@@ -38,122 +38,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/inbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Inbox */
-        get: operations["get_inbox_api_inbox_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Movements
-         * @description Newest first; every filter given narrows the list, none lists all. text
-         *     searches the merchant, contact, memo and display name.
-         */
-        get: operations["get_movements_api_movements_get"];
-        put?: never;
-        /** Enter */
-        post: operations["enter_api_movements_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements/{movement_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Movement */
-        get: operations["get_movement_api_movements__movement_id__get"];
-        put?: never;
-        post?: never;
-        /** Delete */
-        delete: operations["delete_api_movements__movement_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements/{movement_id}/rule-suggestion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Rule Suggestion
-         * @description category defaults to the expense's own.
-         */
-        get: operations["get_rule_suggestion_api_movements__movement_id__rule_suggestion_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements/{movement_id}/refund-candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Refund Candidates
-         * @description q searches every expense by merchant or memo; ticked are the expenses to
-         *     split the payment among; typed, '<expense id>:<cents>', what the owner typed
-         *     for one.
-         */
-        get: operations["get_refund_candidates_api_movements__movement_id__refund_candidates_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements/{movement_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm */
-        post: operations["confirm_api_movements__movement_id__confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/movements/{movement_id}/same-as": {
         parameters: {
             query?: never;
@@ -211,26 +95,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/repeat-suggestions/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dismiss Suggestion
-         * @description «No»: the merchant does not repeat; its card never comes back.
-         */
-        post: operations["dismiss_suggestion_api_repeat_suggestions_dismiss_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/movements/{movement_id}/not-same": {
         parameters: {
             query?: never;
@@ -245,6 +109,62 @@ export interface paths {
          * @description movement_id is the notice's.
          */
         post: operations["keep_both_api_movements__movement_id__not_same_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inbox */
+        get: operations["get_inbox_api_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/refund-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Refund Candidates
+         * @description q searches every expense by merchant or memo; ticked are the expenses to
+         *     split the payment among; typed, '<expense id>:<cents>', what the owner typed
+         *     for one.
+         */
+        get: operations["get_refund_candidates_api_movements__movement_id__refund_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_movements__movement_id__confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -322,61 +242,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/movements/{movement_id}/join": {
+    "/api/movements": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Join
-         * @description Join the movement with a statement line by hand.
+         * Get Movements
+         * @description Newest first; every filter given narrows the list, none lists all. text
+         *     searches the merchant, contact, memo and display name.
          */
-        post: operations["join_api_movements__movement_id__join_post"];
+        get: operations["get_movements_api_movements_get"];
+        put?: never;
+        /** Enter */
+        post: operations["enter_api_movements_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/movements/{movement_id}/unjoin": {
+    "/api/movements/{movement_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Movement */
+        get: operations["get_movement_api_movements__movement_id__get"];
         put?: never;
-        /**
-         * Unjoin
-         * @description Separate the movement from the statement line joined to it.
-         */
-        post: operations["unjoin_api_movements__movement_id__unjoin_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/movements/{movement_id}/recurring": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark As Recurring
-         * @description Make the expense a recurring payment: its rule gains the frequency.
-         */
-        post: operations["mark_as_recurring_api_movements__movement_id__recurring_post"];
-        delete?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_movements__movement_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -410,6 +310,26 @@ export interface paths {
         put?: never;
         /** Undo */
         post: operations["undo_api_changes__change_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/rule-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rule Suggestion
+         * @description category defaults to the expense's own.
+         */
+        get: operations["get_rule_suggestion_api_movements__movement_id__rule_suggestion_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -450,6 +370,46 @@ export interface paths {
         head?: never;
         /** Edit Rule */
         patch: operations["edit_rule_api_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/repeat-suggestions/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Suggestion
+         * @description «No»: the merchant does not repeat; its card never comes back.
+         */
+        post: operations["dismiss_suggestion_api_repeat_suggestions_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark As Recurring
+         * @description Make the expense a recurring payment: its rule gains the frequency.
+         */
+        post: operations["mark_as_recurring_api_movements__movement_id__recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/recurring": {
@@ -504,6 +464,46 @@ export interface paths {
          * @description «Ya no lo pago»: not expected from stop.month on.
          */
         post: operations["stop_recurring_payment_api_recurring__rule_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join
+         * @description Join the movement with a statement line by hand.
+         */
+        post: operations["join_api_movements__movement_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/movements/{movement_id}/unjoin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unjoin
+         * @description Separate the movement from the statement line joined to it.
+         */
+        post: operations["unjoin_api_movements__movement_id__unjoin_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -566,6 +566,26 @@ export interface paths {
          *     the movement it created goes.
          */
         put: operations["mark_statement_line_api_statement_lines__line_id__kind_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reconciliation
+         * @description month defaults to last month on the service's clock: the one to square.
+         */
+        get: operations["get_reconciliation_api_reconciliation_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -907,26 +927,6 @@ export interface paths {
          * @description month defaults to this month on the service's clock.
          */
         get: operations["get_summary_api_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reconciliation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Reconciliation
-         * @description month defaults to last month on the service's clock: the one to square.
-         */
-        get: operations["get_reconciliation_api_reconciliation_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2675,264 +2675,6 @@ export interface operations {
             };
         };
     };
-    get_inbox_api_inbox_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Inbox"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    get_movements_api_movements_get: {
-        parameters: {
-            query?: {
-                month?: string | null;
-                account?: string | null;
-                category?: string | null;
-                status?: ("pending" | "confirmed") | null;
-                text?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Movement"][];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    enter_api_movements_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HandEntry"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Movement"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    get_movement_api_movements__movement_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MovementDetail"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    delete_api_movements__movement_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Change"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    get_rule_suggestion_api_movements__movement_id__rule_suggestion_get: {
-        parameters: {
-            query?: {
-                category?: string | null;
-            };
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RuleSuggestion"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    get_refund_candidates_api_movements__movement_id__refund_candidates_get: {
-        parameters: {
-            query?: {
-                q?: string | null;
-                ticked?: number[] | null;
-                typed?: string[] | null;
-            };
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaymentSplit"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    confirm_api_movements__movement_id__confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Change"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
     join_same_as_api_movements__movement_id__same_as_post: {
         parameters: {
             query?: never;
@@ -3034,16 +2776,18 @@ export interface operations {
             };
         };
     };
-    dismiss_suggestion_api_repeat_suggestions_dismiss_post: {
+    keep_both_api_movements__movement_id__not_same_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                movement_id: number;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RepeatDismissal"];
+                "application/json": components["schemas"]["SameAsAnswer"];
             };
         };
         responses: {
@@ -3067,7 +2811,71 @@ export interface operations {
             };
         };
     };
-    keep_both_api_movements__movement_id__not_same_post: {
+    get_inbox_api_inbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_refund_candidates_api_movements__movement_id__refund_candidates_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                ticked?: number[] | null;
+                typed?: string[] | null;
+            };
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSplit"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    confirm_api_movements__movement_id__confirm_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3076,11 +2884,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SameAsAnswer"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3242,20 +3046,20 @@ export interface operations {
             };
         };
     };
-    join_api_movements__movement_id__join_post: {
+    get_movements_api_movements_get: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movement_id: number;
+            query?: {
+                month?: string | null;
+                account?: string | null;
+                category?: string | null;
+                status?: ("pending" | "confirmed") | null;
+                text?: string | null;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JoinByHand"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3263,7 +3067,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Change"];
+                    "application/json": components["schemas"]["Movement"][];
                 };
             };
             /** @description Unprocessable Content */
@@ -3277,7 +3081,40 @@ export interface operations {
             };
         };
     };
-    unjoin_api_movements__movement_id__unjoin_post: {
+    enter_api_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Movement"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_movement_api_movements__movement_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3294,7 +3131,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Separated"];
+                    "application/json": components["schemas"]["MovementDetail"];
                 };
             };
             /** @description Unprocessable Content */
@@ -3308,7 +3145,7 @@ export interface operations {
             };
         };
     };
-    mark_as_recurring_api_movements__movement_id__recurring_post: {
+    delete_api_movements__movement_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -3317,11 +3154,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Marked"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3329,7 +3162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RuleChange"];
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */
@@ -3390,6 +3223,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_rule_suggestion_api_movements__movement_id__rule_suggestion_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+            };
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSuggestion"];
                 };
             };
             /** @description Unprocessable Content */
@@ -3508,6 +3374,74 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChange"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    dismiss_suggestion_api_repeat_suggestions_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatDismissal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mark_as_recurring_api_movements__movement_id__recurring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Marked"];
             };
         };
         responses: {
@@ -3665,6 +3599,72 @@ export interface operations {
             };
         };
     };
+    join_api_movements__movement_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinByHand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    unjoin_api_movements__movement_id__unjoin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Separated"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     get_statements_api_statements_get: {
         parameters: {
             query?: never;
@@ -3784,6 +3784,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_reconciliation_api_reconciliation_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Unprocessable Content */
@@ -4468,37 +4499,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    get_reconciliation_api_reconciliation_get: {
-        parameters: {
-            query?: {
-                month?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Unprocessable Content */

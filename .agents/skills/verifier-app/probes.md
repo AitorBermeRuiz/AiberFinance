@@ -6,13 +6,13 @@ Add a probe when a bug gets past verification, with its trigger, its exact input
 
 ## The capture never answers 500
 
-- **Trigger**: `notice_reader.py`, `capture.py`, `trimming.py`, or the capture route in `api.py`.
+- **Trigger**: `capture/notice_reader.py`, `capture/capture.py`, `shared/trimming.py`, or the capture routes in `capture/routes.py`.
 - **Probe**: capture `Openbank info: pago con tu tarjeta **0000 el <dd/mm> 10:00 por <5000 nines>,00 EUR en COMERCIO EJEMPLO ES.` It answers `{"status":"ignored"}`, and `.verify/service.log` gains no traceback.
 - **Origin**: `4de2a83`. Graded: on its parent this answered 500 Internal Server Error; with 1000 nines it does not show.
 
 ## A leap-day notice is kept
 
-- **Trigger**: how `notice_reader.py` reads a day, or how `capture.py` spots a duplicate.
+- **Trigger**: how `capture/notice_reader.py` reads a day, or how `capture/capture.py` spots a duplicate.
 - **Probe**: `captureNotice` with `Openbank info: pago con tu tarjeta **0000 el 29/02 18:18 por 12,40 EUR en SUPERMERCADO EJEMPLO ES.` received at `2028-02-29T18:20:00+01:00`. It answers `created`.
 - **Origin**: `c414007`.
 
@@ -24,13 +24,13 @@ Add a probe when a bug gets past verification, with its trigger, its exact input
 
 ## A stale card answers only its own question
 
-- **Trigger**: `web/src/screens/inbox/SameAsCard.tsx`, `same_as.py` or `store/same_as.py`.
+- **Trigger**: `web/src/screens/inbox/SameAsCard.tsx`, `capture/same_as.py` or `store/same_as.py`.
 - **Probe**: enter two hand payments that match one notice, and capture it. Page A shows the card for the notice and the first entry. In page B, answer `Son dos`: the card now asks about the second entry. Answer `Es el mismo` in page A. It is refused with «Ese movimiento no tiene ninguna pregunta de si es el apuntado.», and all three movements and «Cambios recientes» stay as they were.
 - **Origin**: `d31a7bd`.
 
 ## Joining a notice with its hand entry keeps the money right
 
-- **Trigger**: `same_as.py`, `store/same_as.py`, `store/changes.py` or `store/pay_back.py`.
+- **Trigger**: `capture/same_as.py`, `store/same_as.py`, `store/changes.py` or `store/pay_back.py`.
 - **Probe**:
   - A purchase of 12,40 € entered by hand and its notice, with a confirmed refund of 8,00 € on each. `Es el mismo` is refused: the two refunds would pay back more than it cost.
   - The same pair with one refund of 5,00 € on the notice. Join them, then correct or delete that refund, then undo the join. The undo is refused with «No se puede deshacer: el movimiento ha cambiado después de ese cambio.»
@@ -39,7 +39,7 @@ Add a probe when a bug gets past verification, with its trigger, its exact input
 
 ## A split shows what the service kept
 
-- **Trigger**: `web/src/screens/inbox/SplitForm.tsx`, `web/src/format/` or `splitting.py`.
+- **Trigger**: `web/src/screens/inbox/SplitForm.tsx`, `web/src/format/` or `movements/splitting.py`.
 - **Probe**: the moves of `splitting-a-bizum-between-a-dinner-and-the-drinks.spec.ts` against the change:
   - Type more than the drinks have left. The field shows the capped part and the excess shows as Otros ingresos.
   - Type the same amount again. The field still shows the capped part.
@@ -58,6 +58,6 @@ Add a probe when a bug gets past verification, with its trigger, its exact input
 
 ## A notice that names someone never joins a transfer
 
-- **Trigger**: `store/transfers.py`, or how `capture.py` joins a notice with the side a transfer created.
+- **Trigger**: `store/transfers.py`, or how `capture/capture.py` joins a notice with the side a transfer created.
 - **Probe**: enter 25,00 € out of CaixaBank yesterday and turn it into a transfer to Openbank, then capture the Bizum of 25,00 € above. The Bizum is its own pending row with its contact, and the transfer's created side is unchanged.
 - **Origin**: `0c52d31`.

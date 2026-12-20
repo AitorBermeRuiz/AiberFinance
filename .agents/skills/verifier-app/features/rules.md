@@ -1,6 +1,6 @@
 # Reglas
 
-Code: `web/src/screens/rules/`; the service's `rules.py`, `store/rules.py`, `store/incoming_rules.py` and `store/refund_rules.py`.
+Code: `web/src/screens/rules/`; the service's `rules/rules.py`, `store/rules.py`, `store/incoming_rules.py` and `store/refund_rules.py`.
 
 | Flow | Works when | Spec |
 | --- | --- | --- |

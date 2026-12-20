@@ -13,16 +13,18 @@ from pathlib import Path
 
 from private_samples import FOLDER, emails, notices, sample_texts
 
-from aiberfinance.caixabank_lines import read_line as read_caixabank_line
-from aiberfinance.notice_reader import (
+from aiberfinance.capture.notice_reader import (
     AdvanceNotice,
     NoticeMovement,
     read_email,
     read_notice,
 )
-from aiberfinance.statement_reader import UnreadableLine, read_statement
+from aiberfinance.shared.trimming import trim
+from aiberfinance.statements.banks.caixabank_lines import (
+    read_line as read_caixabank_line,
+)
+from aiberfinance.statements.statement_reader import UnreadableLine, read_statement
 from aiberfinance.store import Store
-from aiberfinance.trimming import trim
 
 _LONG_NUMBER = re.compile(r"\d{10,}")  # what trim must never leave
 _AMOUNT = re.compile(r"\d,\d{2}\b")

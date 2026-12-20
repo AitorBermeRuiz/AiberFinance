@@ -1,6 +1,6 @@
 # Bandeja
 
-Code: `web/src/screens/inbox/`; the service's `inbox.py`, `proposals.py`, `same_as.py`, `splitting.py`, `incoming_payments.py`, `changes.py` and their `store/` modules.
+Code: `web/src/screens/inbox/`; the service's `inbox/inbox.py`, `rules/proposals.py`, `capture/same_as.py`, `movements/splitting.py`, `rules/incoming_payments.py`, `changes/changes.py` and their `store/` modules.
 
 A row per pending movement in the list «Por revisar»: merchant, amount, date, the proposed category and its reason. The heading counts them («N por revisar»).
 

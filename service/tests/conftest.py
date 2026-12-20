@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import settings
 
-from aiberfinance.ai import (
+from aiberfinance.ai.port import (
     AI,
     ExpenseQuestion,
     RefundQuestion,

@@ -14,7 +14,7 @@ from test_correcting_the_amount_when_a_line_joins import (
 )
 from test_joining_a_line_with_its_movement import Capture
 
-from aiberfinance.ai import ExpenseQuestion
+from aiberfinance.ai.port import ExpenseQuestion
 
 
 def test_separating_a_corrected_join_gives_back_the_notice_amount_and_makes_the_line_a_movement(

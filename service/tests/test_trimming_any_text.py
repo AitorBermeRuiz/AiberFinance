@@ -11,7 +11,7 @@ import re
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from aiberfinance.trimming import trim
+from aiberfinance.shared.trimming import trim
 
 
 def digits(count: int) -> st.SearchStrategy[str]:
