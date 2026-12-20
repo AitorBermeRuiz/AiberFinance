@@ -3,7 +3,8 @@ import type { components } from "../../api/schema.ts";
 import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { RentNotCollected } from "../piso/RentNotCollected.tsx";
-import { DailyLine, Figures, percent, Ring, SERIES, YearBars } from "./charts.tsx";
+import { categorySlices } from "./categorySlices.ts";
+import { DailyLine, Figures, percent, Ring, YearBars } from "./charts.tsx";
 import { IncomeBlock } from "./IncomeBlock.tsx";
 import { StatementsBlock } from "./StatementsBlock.tsx";
 
@@ -12,14 +13,6 @@ type Totals = components["schemas"]["MonthSummary"];
 
 const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
-// Each category keeps one colour in every chart (tokens.css); the rest are added up in --ink.
-const COLOURS = new Map([
-  ["Alimentación", SERIES[0]],
-  ["Transporte", SERIES[1]],
-  ["Ocio", SERIES[2]],
-  ["Salud", SERIES[3]],
-]);
-const REST = SERIES[4];
 
 /** The start screen: this month in detail, and the year it belongs to. */
 export function SummaryScreen({
@@ -185,23 +178,7 @@ function Categories({ summary }: { summary: Summary }) {
     .sort((a, b) => b.spent_cents - a.spent_cents);
   const total = spent.reduce((sum, c) => sum + c.spent_cents, 0);
   if (spent.length === 0) return <p className="muted">Aún no hay gastos este mes.</p>;
-  const rest = spent.filter((c) => !COLOURS.has(c.category));
-  const slices = [
-    ...spent.flatMap((c) => {
-      const colour = COLOURS.get(c.category);
-      return colour ? [{ name: c.category, cents: c.spent_cents, colour }] : [];
-    }),
-    // One category left keeps its name; more are added up into one slice.
-    ...(rest.length > 0
-      ? [
-          {
-            name: rest.length > 1 ? `Otras ${rest.length}` : (rest[0]?.category ?? ""),
-            cents: rest.reduce((sum, c) => sum + c.spent_cents, 0),
-            colour: REST,
-          },
-        ]
-      : []),
-  ];
+  const slices = categorySlices(spent.map((c) => ({ name: c.category, cents: c.spent_cents })));
   return (
     <>
       <Ring

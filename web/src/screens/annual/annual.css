@@ -49,31 +49,32 @@
   gap: 2px;
 }
 
-/* One colour per part, by its place in the list: the bar and the list's swatches share them. */
+/* One colour per part, by its place in the list: the bar and the list's swatches share them,
+ * in the series order of every chart. */
 .part-0 {
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .part-1 {
-  background: var(--leisure);
+  background: var(--series-2);
 }
 
 .part-2 {
-  background: var(--ink);
+  background: var(--series-3);
 }
 
 .part-3 {
-  background: var(--soft);
+  background: var(--series-4);
 }
 
 .part-4 {
-  background: var(--muted);
+  background: var(--series-5);
 }
 
 /* The repaid part of the loan is a share of the whole, not a warning (--danger is for caps).
- * Striped in two neutrals, so no other part's flat colour can be mistaken for it. */
+ * Thin light lines on a dark neutral, so it never reads as the flat grey of the part before it. */
 .part-5 {
-  background: repeating-linear-gradient(45deg, var(--muted) 0 3px, var(--line) 3px 6px);
+  background: repeating-linear-gradient(45deg, var(--ink) 0 2px, var(--line) 2px 6px);
 }
 
 .swatch {
