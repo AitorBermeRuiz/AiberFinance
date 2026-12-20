@@ -8,7 +8,7 @@ Fecha: 2026-12-20
 
 El código del servicio (`service/src/aiberfinance/`) se agrupa por lo que hace el sistema: un paquete por área (`capture/`, `inbox/`, `movements/`, `rules/`, `recurring/`, `statements/`, `accounts/`, `budget/`, `totals/`, `assets/` y `changes/`), más `ai/` para el puerto de la IA externa y sus proveedores y `shared/` para lo que usan todas (`bounds.py`, `trimming.py`). Dentro de cada área los ficheros se llaman siempre igual: `routes.py` añade sus endpoints, `schemas.py` guarda los modelos que esos endpoints reciben y devuelven, y los demás módulos son su lógica, con el nombre de lo que hacen. Un área solo tiene los ficheros que necesita. `api.py` monta la aplicación (el almacén, el token de captura, la forma de los rechazos) y añade las rutas de cada área; conserva su nombre porque el servicio se arranca con `aiberfinance.api:app_from_env`. `store/` no cambia: sigue siendo el único código que toca SQLite, con un módulo por área.
 
-Lo decidió el dueño el 2026-12-20. Con los 40 módulos sueltos en la raíz del paquete y los 53 endpoints en un solo `api.py`, no se veía dónde estaban los endpoints, los modelos de la API ni la lógica de cada área, ni había forma de explicarle el repo a otra persona.
+Lo decidió el dueño el 2026-12-20. Con los 40 módulos sueltos en la raíz del paquete y 51 de los 58 endpoints en un solo `api.py`, no se veía dónde estaban los endpoints, los modelos de la API ni la lógica de cada área, ni había forma de explicarle el repo a otra persona.
 
 ## Considered Options
 
