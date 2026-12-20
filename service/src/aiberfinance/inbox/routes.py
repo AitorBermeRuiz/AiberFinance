@@ -10,12 +10,6 @@ from pydantic import StringConstraints
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.inbox.inbox import (
-    AccountChoice,
-    ExpectedRefund,
-    Inbox,
-    PaymentSplit,
-    SplitChoice,
-    TransferChoice,
     choose_split,
     confirm_movement,
     expect_refund,
@@ -23,6 +17,14 @@ from aiberfinance.inbox.inbox import (
     propose_split,
     read_inbox,
     turn_into_transfer,
+)
+from aiberfinance.inbox.schemas import (
+    AccountChoice,
+    ExpectedRefund,
+    Inbox,
+    PaymentSplit,
+    SplitChoice,
+    TransferChoice,
 )
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store
