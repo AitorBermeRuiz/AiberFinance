@@ -3,41 +3,10 @@ the flat and the loan, at each year's end (today for the year in progress). What
 flat and the investments are worth is not recorded yet (#103), so it is never in it."""
 
 from datetime import date
-from typing import Literal
-
-from pydantic import BaseModel
 
 from aiberfinance.assets.assets import Asset, read_assets
 from aiberfinance.store import Store
-
-Missing = Literal["unwritten", "before_start", "before_flat"]
-
-
-class NetWorthPart(BaseModel):
-    name: str
-    kind: Literal["bank", "cash", "investments", "flat_capital", "loan_repaid"]
-    cents: int | None  # None: missing, never 0
-    missing: Missing | None
-    start_date: (
-        str | None
-    )  # when it is missing «antes del arranque»: the account's start
-
-
-class NetWorthYear(BaseModel):
-    year: int
-    as_of: str  # 'YYYY-MM-DD': 31 December, or today for the year in progress
-    in_progress: bool  # carries `*`
-    parts: list[NetWorthPart]
-    # A closed year whose total carries the flat's capital as written today: the capital
-    # has no date of its own.
-    uses_todays_capital: bool
-    total_cents: int  # what is known: the parts that are not missing
-    # Worth the screen says it lacks, pointing to #103.
-    missing_values: list[Literal["flat_value", "investments_value"]]
-
-
-class NetWorth(BaseModel):
-    years: list[NetWorthYear]  # the years with movements and this one, oldest first
+from aiberfinance.totals.schemas import NetWorth, NetWorthPart, NetWorthYear
 
 
 def _loan_repaid(flat: Asset | None, as_of: str) -> int | None:

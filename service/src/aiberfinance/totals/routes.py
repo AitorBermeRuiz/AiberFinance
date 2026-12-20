@@ -8,8 +8,9 @@ from fastapi import FastAPI, Query
 
 from aiberfinance.shared.bounds import DATED_MONTH
 from aiberfinance.store import Store
-from aiberfinance.totals.net_worth import NetWorth, read_net_worth
-from aiberfinance.totals.summary import Summary, read_summary
+from aiberfinance.totals.net_worth import read_net_worth
+from aiberfinance.totals.schemas import NetWorth, Summary
+from aiberfinance.totals.summary import read_summary
 
 
 def add_totals_routes(app: FastAPI, store: Store, now: Callable[[], datetime]) -> None:
