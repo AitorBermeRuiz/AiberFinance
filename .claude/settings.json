@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(/.env)",
+      "Bash(git clean *)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
