@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai.port import AI
 from aiberfinance.assets.assets import asset_problem
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.proposals import Proposal, propose_expense, reason
 from aiberfinance.shared.bounds import Cents

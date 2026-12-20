@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import FastAPI, Query
 
 from aiberfinance.ai.port import AI
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.shared.bounds import MONTH, Id
 from aiberfinance.statements.approving_a_format import ChosenAccount, accept_format
 from aiberfinance.statements.reconciliation import Reconciliation, read_reconciliation

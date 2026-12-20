@@ -5,12 +5,8 @@ from datetime import datetime
 
 from fastapi import FastAPI
 
-from aiberfinance.changes.changes import (
-    Change,
-    RecentChanges,
-    read_recent_changes,
-    undo_change,
-)
+from aiberfinance.changes.changes import read_recent_changes, undo_change
+from aiberfinance.changes.schemas import Change, RecentChanges
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store
 

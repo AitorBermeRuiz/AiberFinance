@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import Movement, describe, read_movement
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store

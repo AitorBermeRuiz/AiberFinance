@@ -11,7 +11,7 @@ from typing import Any
 
 from aiberfinance.ai.port import AI, AnsweredBefore
 from aiberfinance.capture.same_as import CannotJoin
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
     NoSuchMovement,
     describe,

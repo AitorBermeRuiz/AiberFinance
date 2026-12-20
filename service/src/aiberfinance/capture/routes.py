@@ -21,7 +21,7 @@ from aiberfinance.capture.capture import (
     capture_notice,
 )
 from aiberfinance.capture.same_as import SameAsAnswer, not_same, same_as
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.rules.rules import RuleChange
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store

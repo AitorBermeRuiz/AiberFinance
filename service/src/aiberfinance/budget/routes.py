@@ -18,7 +18,7 @@ from aiberfinance.budget.categories import (
     retire_category,
     set_cap,
 )
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.shared.bounds import MONTH, Id
 from aiberfinance.store import Store
 

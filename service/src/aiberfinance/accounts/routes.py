@@ -17,7 +17,7 @@ from aiberfinance.accounts.accounts import (
     change_card,
     read_accounts,
 )
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store
 

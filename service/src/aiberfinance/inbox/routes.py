@@ -8,7 +8,7 @@ from fastapi import FastAPI, Query
 from pydantic import StringConstraints
 
 from aiberfinance.ai.port import AI
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.inbox.inbox import (
     AccountChoice,
     ExpectedRefund,

@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import FastAPI, Query
 
 from aiberfinance.ai.port import AI
-from aiberfinance.changes.changes import Change
+from aiberfinance.changes.schemas import Change
 from aiberfinance.rules.rules import (
     NewRule,
     RuleChange,
