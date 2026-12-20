@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from aiberfinance.changes.changes import Change
-from aiberfinance.movements import euros
+from aiberfinance.movements.movements import euros
 from aiberfinance.shared.bounds import Id, PositiveCents
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS

@@ -16,7 +16,7 @@ from aiberfinance.ai.port import AI, AnsweredBefore
 from aiberfinance.built_in_rules import propose_built_in
 from aiberfinance.changes.changes import Change
 from aiberfinance.incoming_payments import propose_incoming_payment
-from aiberfinance.movements import (
+from aiberfinance.movements.movements import (
     NoSuchMovement,
     describe,
     on_removal,

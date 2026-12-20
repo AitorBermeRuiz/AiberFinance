@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.changes import Change
-from aiberfinance.movements import read_movement
+from aiberfinance.movements.movements import read_movement
 from aiberfinance.rules import (
     InvalidRule,
     NewRule,

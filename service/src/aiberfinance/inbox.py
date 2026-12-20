@@ -10,7 +10,7 @@ from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes.changes import Change
-from aiberfinance.movements import (
+from aiberfinance.movements.movements import (
     Movement,
     NoSuchMovement,
     Split,
@@ -20,12 +20,12 @@ from aiberfinance.movements import (
     on_removal,
     read_movement,
 )
+from aiberfinance.movements.splitting import split_payment
 from aiberfinance.proposals import OTROS_INGRESOS
 from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.shared.bounds import Id, PositiveCents
 from aiberfinance.shared.trimming import trimmed
-from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS
 

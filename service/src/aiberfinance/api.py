@@ -78,7 +78,7 @@ from aiberfinance.inbox import (
     read_inbox,
     turn_into_transfer,
 )
-from aiberfinance.movements import (
+from aiberfinance.movements.movements import (
     HandEntry,
     Movement,
     MovementDetail,

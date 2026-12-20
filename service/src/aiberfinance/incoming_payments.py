@@ -15,6 +15,7 @@ from aiberfinance.ai.port import (
     RefundQuestion,
     ask_refund,
 )
+from aiberfinance.movements.splitting import split_payment
 from aiberfinance.proposals import (
     _LINKING_WORDS,
     OTROS_INGRESOS,
@@ -22,7 +23,6 @@ from aiberfinance.proposals import (
     merchant_key,
     merchant_name,
 )
-from aiberfinance.splitting import split_payment
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
 from aiberfinance.store.pay_back import ExpensesReading
