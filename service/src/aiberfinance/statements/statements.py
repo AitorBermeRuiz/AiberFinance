@@ -7,11 +7,8 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import Annotated, Any, Literal
+from typing import Any
 
-from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
-
-from aiberfinance import caixabank_lines, openbank_lines
 from aiberfinance.ai.port import AI, AnsweredBefore
 from aiberfinance.capture.same_as import CannotJoin
 from aiberfinance.changes.changes import Change
@@ -22,107 +19,48 @@ from aiberfinance.movements.movements import (
     propose_again,
     read_movement,
 )
-from aiberfinance.openbank_lines import LineShape
 from aiberfinance.recurring.recurring import (
     BOUNDARY_DAYS,
-    RecurringChange,
     declared_by_uploads,
     read_recurring,
 )
-from aiberfinance.recurring.repeat_suggestions import (
-    RepeatSuggestion,
-    brought_since,
-    repeat_suggestions,
-)
+from aiberfinance.recurring.repeat_suggestions import brought_since, repeat_suggestions
 from aiberfinance.rules.built_in_rules import propose_built_in
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.own_transfers import propose_own_transfer
 from aiberfinance.rules.proposals import Proposal, propose_expense
-from aiberfinance.shared.bounds import Id
 from aiberfinance.shared.trimming import trim
-from aiberfinance.statement_formats import (
+from aiberfinance.statements.banks import caixabank_lines, openbank_lines
+from aiberfinance.statements.banks.openbank_lines import LineShape
+from aiberfinance.statements.schemas import (
+    CategoryChanged,
+    ImportedFile,
+    JoinByHand,
+    RefusedFile,
+    Separated,
+    StatementFile,
+    Statements,
+    StatementUpload,
+    UploadAnswer,
+    UploadedStatement,
+)
+from aiberfinance.statements.statement_formats import (
     NeedsReviewFile,
     StatementPreviews,
     propose_format,
 )
-from aiberfinance.statement_lines import NoSuchLine
-from aiberfinance.statement_reader import ReadLine, UnreadableLine, read_statement
+from aiberfinance.statements.statement_lines import NoSuchLine
+from aiberfinance.statements.statement_reader import (
+    ReadLine,
+    UnreadableLine,
+    read_statement,
+)
 from aiberfinance.store import Store
 from aiberfinance.store.statements import LinesCounted
 
 
-class StatementFile(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(min_length=1, max_length=255)
-    # A bank's file is tens of kilobytes; this leaves room for years of lines.
-    content: Annotated[Base64Bytes, Field(max_length=5_000_000)]
-
-
-class StatementUpload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    files: list[StatementFile] = Field(min_length=1, max_length=24)
-
-
-class CategoryChanged(BaseModel):
-    """What an upload changed of what an expense category spent in a month."""
-
-    month: str  # 'YYYY-MM'
-    category: str
-    before_cents: int
-    after_cents: int
-    over_cap_cents: int | None  # by how much the upload pushed it past its cap
-
-
-class ImportedFile(Change):
-    file_name: str
-    outcome: Literal["imported"]
-    lines_read: int
-    lines_already_uploaded: int  # by an earlier upload: kept once
-    lines_joined: int
-    movements_created: list[int]  # from the lines that joined none
-    lines_corrected: int  # of the joined, those whose movement took the line's amount
-    categories_changed: list[CategoryChanged]  # by month, then category
-    # The stretches this upload left missing, where its balances do not chain.
-    warning: str | None
-    recurring_missed: list[RecurringChange]  # payments this upload declared «No llegó»
-    recurring_changed: list[RecurringChange]  # whose charge arrived with another amount
-    repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?» it brought
-
-
-class Separated(Change):
-    movement_created: int  # the line's own, classified as a notice's
-
-
 class NotJoined(Exception):
     pass
-
-
-class RefusedFile(BaseModel):
-    file_name: str
-    outcome: Literal["refused"]
-    detail: str  # why, in one Spanish sentence; nothing of it was kept
-
-
-class UploadAnswer(BaseModel):
-    files: list[
-        Annotated[
-            ImportedFile | RefusedFile | NeedsReviewFile, Field(discriminator="outcome")
-        ]
-    ]
-
-
-class UploadedStatement(BaseModel):
-    id: int
-    file_name: str
-    account: str
-    covers_until: str  # the download day: what has arrived is known up to it
-    uploaded_at: str
-
-
-class Statements(BaseModel):
-    statements: list[UploadedStatement]
 
 
 def upload_statements(
@@ -359,12 +297,6 @@ def separate(
         )
     change_id, created = separated
     return Separated(change_id=change_id, summary=summary, movement_created=created)
-
-
-class JoinByHand(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    line_id: Id
 
 
 _NOT_JOINED = {

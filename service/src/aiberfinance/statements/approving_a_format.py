@@ -11,13 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aiberfinance.ai.port import AI
 from aiberfinance.shared.bounds import Cents
-from aiberfinance.statement_formats import StatementPreviews
-from aiberfinance.statements import (
-    StatementFile,
-    StatementUpload,
-    UploadAnswer,
-    upload_statements,
-)
+from aiberfinance.statements.schemas import StatementFile, StatementUpload, UploadAnswer
+from aiberfinance.statements.statement_formats import StatementPreviews
+from aiberfinance.statements.statements import upload_statements
 from aiberfinance.store import Store
 
 

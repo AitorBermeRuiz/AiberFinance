@@ -8,9 +8,9 @@ import re
 from datetime import date
 from typing import Any
 
-from aiberfinance.openbank_lines import LineShape
-from aiberfinance.openbank_lines import names_it as merchant_names_it
 from aiberfinance.shared.trimming import trimmed
+from aiberfinance.statements.banks.openbank_lines import LineShape
+from aiberfinance.statements.banks.openbank_lines import names_it as merchant_names_it
 
 # "NOMINA TRF" and, in the second text, "<payer code>-<payer>".
 _PAYROLL = re.compile(r"(?:\d+-)?(?P<payer>.+)")

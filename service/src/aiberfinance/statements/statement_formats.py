@@ -15,7 +15,7 @@ from aiberfinance.ai.port import (
     ask_statement_template,
 )
 from aiberfinance.shared.trimming import trim
-from aiberfinance.statement_reader import (
+from aiberfinance.statements.statement_reader import (
     ReadStatement,
     Sample,
     UnreadableLine,

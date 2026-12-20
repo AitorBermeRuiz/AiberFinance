@@ -27,10 +27,6 @@ from aiberfinance.accounts.accounts import (
 )
 from aiberfinance.ai.port import AI
 from aiberfinance.ai.providers import ai_from_env
-from aiberfinance.approving_a_format import (
-    ChosenAccount,
-    accept_format,
-)
 from aiberfinance.asset_routes import add_asset_routes
 from aiberfinance.budget import Budget, Categories, read_budget, read_categories
 from aiberfinance.budget_year import BudgetYear, read_budget_year
@@ -94,7 +90,6 @@ from aiberfinance.movements.movements import (
     read_movement_detail,
 )
 from aiberfinance.net_worth import NetWorth, read_net_worth
-from aiberfinance.reconciliation import Reconciliation, read_reconciliation
 from aiberfinance.recurring.recurring import (
     Marked,
     NewRecurring,
@@ -125,14 +120,21 @@ from aiberfinance.rules.rules import (
     suggest_rule,
 )
 from aiberfinance.shared.bounds import DATED_MONTH, Id
-from aiberfinance.statement_formats import StatementPreviews
-from aiberfinance.statement_lines import LineKind, mark_line
-from aiberfinance.statements import (
+from aiberfinance.statements.approving_a_format import (
+    ChosenAccount,
+    accept_format,
+)
+from aiberfinance.statements.reconciliation import Reconciliation, read_reconciliation
+from aiberfinance.statements.schemas import (
     JoinByHand,
     Separated,
     Statements,
     StatementUpload,
     UploadAnswer,
+)
+from aiberfinance.statements.statement_formats import StatementPreviews
+from aiberfinance.statements.statement_lines import LineKind, mark_line
+from aiberfinance.statements.statements import (
     join_by_hand,
     read_statements,
     separate,

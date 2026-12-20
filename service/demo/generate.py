@@ -18,7 +18,8 @@ from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.recurring.recurring import NewRecurring, add_recurring
 from aiberfinance.rules.proposals import propose_expense
 from aiberfinance.rules.rules import NewRule, create_rule
-from aiberfinance.statements import StatementFile, StatementUpload, upload_statements
+from aiberfinance.statements.schemas import StatementFile, StatementUpload
+from aiberfinance.statements.statements import upload_statements
 from aiberfinance.store import Store
 
 STARTUP_DATA = Path(__file__).with_name("startup.sql")
