@@ -3,33 +3,13 @@ repeats: the owner adds the payment or ignores the notice. Neither makes a movem
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
-
 from aiberfinance.ai.port import AI
+from aiberfinance.capture.schemas import AdvanceNoticeAnswer, AdvanceNoticeQuestion
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
-from aiberfinance.recurring.recurring import Frequency, mark_rule, matching_payment
+from aiberfinance.recurring.recurring import mark_rule, matching_payment
 from aiberfinance.rules.schemas import NewRule, RuleChange
 from aiberfinance.store import Store
-
-
-class AdvanceNoticeQuestion(BaseModel):
-    """«<Bank> anuncia un cargo de X € de <issuer> el día N. ¿Se repite?»"""
-
-    id: int
-    bank: str  # the name of the account it was announced on
-    issuer: str
-    amount_cents: int  # positive: what will be charged
-    due_date: str
-
-
-class AdvanceNoticeAnswer(BaseModel):
-    """«Sí»: what the owner chooses for the payment it adds."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    category: str
-    frequency: Frequency
 
 
 class NoSuchAdvanceNotice(Exception):

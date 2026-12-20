@@ -3,27 +3,10 @@ asked about, whichever arrives second, so a second real payment is not swallowed
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
-
+from aiberfinance.capture.schemas import SameAsAnswer, SameAsQuestion
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import describe, read_movement
-from aiberfinance.movements.schemas import Movement
-from aiberfinance.shared.bounds import Id
 from aiberfinance.store import Store
-
-
-class SameAsQuestion(BaseModel):
-    notice: Movement
-    entered: Movement  # by hand, with "+"
-
-
-class SameAsAnswer(BaseModel):
-    """The hand entry of the question the owner answers, as the card showed it: the
-    notice's other one may have changed since."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    entered: Id
 
 
 class NoQuestion(Exception):

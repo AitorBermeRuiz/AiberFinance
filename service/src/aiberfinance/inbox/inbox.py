@@ -8,11 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from aiberfinance.ai.port import AI
 from aiberfinance.assets.assets import asset_problem
 from aiberfinance.budget.categories import CategoryRetired
-from aiberfinance.capture.advance_notices import (
-    AdvanceNoticeQuestion,
-    advance_notice_questions,
-)
-from aiberfinance.capture.same_as import SameAsQuestion, same_as_questions
+from aiberfinance.capture.advance_notices import advance_notice_questions
+from aiberfinance.capture.same_as import same_as_questions
+from aiberfinance.capture.schemas import AdvanceNoticeQuestion, SameAsQuestion
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
     NoSuchMovement,

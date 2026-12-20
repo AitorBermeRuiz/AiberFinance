@@ -3,9 +3,6 @@
 import threading
 from collections.abc import Callable, Hashable
 from datetime import UTC, datetime, timedelta
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai.port import AI
 from aiberfinance.capture.notice_reader import (
@@ -15,36 +12,12 @@ from aiberfinance.capture.notice_reader import (
     read_email,
     read_notice,
 )
+from aiberfinance.capture.schemas import CaptureAnswer, Cash, Notice
 from aiberfinance.movements.movements import on_arrival
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.proposals import propose_expense
-from aiberfinance.shared.bounds import PositiveCents
 from aiberfinance.shared.trimming import trim, trimmed
 from aiberfinance.store import Store
-
-
-class Notice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    source: Literal["openbank", "caixabank"]
-    # A notice's text, or the HTML body of a CaixaBank email: about 15,000 characters.
-    raw_text: str = Field(min_length=1, max_length=100_000)
-    received_at: datetime | None = None  # when it arrived; now when missing
-
-
-class Cash(BaseModel):
-    """A cash expense from the iOS Shortcut: what was paid and what for."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    amount_cents: PositiveCents
-    memo: str | None = Field(default=None, max_length=500)
-
-
-class CaptureAnswer(BaseModel):
-    status: Literal["created", "advance_notice", "duplicate", "ignored"]
-    movement_id: int | None = None
-
 
 IGNORED = CaptureAnswer(status="ignored")
 DUPLICATE = CaptureAnswer(status="duplicate")

@@ -8,19 +8,18 @@ from fastapi import Depends, FastAPI
 
 from aiberfinance.ai.port import AI
 from aiberfinance.capture.advance_notices import (
-    AdvanceNoticeAnswer,
     accept_advance_notice,
     ignore_advance_notice,
 )
-from aiberfinance.capture.capture import (
+from aiberfinance.capture.capture import RecentNotices, capture_cash, capture_notice
+from aiberfinance.capture.same_as import not_same, same_as
+from aiberfinance.capture.schemas import (
+    AdvanceNoticeAnswer,
     CaptureAnswer,
     Cash,
     Notice,
-    RecentNotices,
-    capture_cash,
-    capture_notice,
+    SameAsAnswer,
 )
-from aiberfinance.capture.same_as import SameAsAnswer, not_same, same_as
 from aiberfinance.changes.schemas import Change
 from aiberfinance.rules.schemas import RuleChange
 from aiberfinance.shared.bounds import Id
