@@ -17,13 +17,13 @@ from contextlib import AsyncExitStack
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from aiberfinance.notice_reader import MADRID
 from anyio import to_thread
 from fastapi import FastAPI
 from serve import DemoAI
 from starlette.types import Receive, Scope, Send
 
 from aiberfinance.api import create_app
+from aiberfinance.capture.notice_reader import MADRID
 
 PREFIX = "/e2e/runs/"
 
