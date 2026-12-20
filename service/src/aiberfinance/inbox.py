@@ -5,9 +5,13 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from aiberfinance.advance_notices import AdvanceNoticeQuestion, advance_notice_questions
 from aiberfinance.ai.port import AI
 from aiberfinance.assets import asset_problem
+from aiberfinance.capture.advance_notices import (
+    AdvanceNoticeQuestion,
+    advance_notice_questions,
+)
+from aiberfinance.capture.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.categories import CategoryRetired
 from aiberfinance.changes.changes import Change
 from aiberfinance.movements.movements import (
@@ -23,7 +27,6 @@ from aiberfinance.movements.movements import (
 from aiberfinance.movements.splitting import split_payment
 from aiberfinance.repeat_suggestions import RepeatSuggestion, repeat_suggestions
 from aiberfinance.rules.proposals import OTROS_INGRESOS
-from aiberfinance.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.shared.bounds import Id, PositiveCents
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store

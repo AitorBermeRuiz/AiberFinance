@@ -6,11 +6,15 @@ from aiberfinance.accounts.accounts import (
     NoSuchAccount,
     NoSuchCard,
 )
-from aiberfinance.advance_notices import NoAdvanceNoticeQuestion, NoSuchAdvanceNotice
 from aiberfinance.approving_a_format import CannotApprove, NoSuchPreview
 from aiberfinance.asset_figures import InvalidFigure
 from aiberfinance.asset_month import NoSuchAsset
 from aiberfinance.assets import CannotAddAsset
+from aiberfinance.capture.advance_notices import (
+    NoAdvanceNoticeQuestion,
+    NoSuchAdvanceNotice,
+)
+from aiberfinance.capture.same_as import CannotJoin, NoQuestion
 from aiberfinance.categories import (
     CannotChangeCategory,
     CategoryRetired,
@@ -22,7 +26,6 @@ from aiberfinance.inbox import CannotChoose, InvalidChoice, NotPending
 from aiberfinance.movements.movements import CannotDelete, InvalidEntry, NoSuchMovement
 from aiberfinance.repeat_suggestions import NoRepeatSuggestion
 from aiberfinance.rules.rules import InvalidRule, NoRuleFor, NoSuchRule, RuleCollides
-from aiberfinance.same_as import CannotJoin, NoQuestion
 from aiberfinance.statement_lines import CannotMark, NoSuchLine
 from aiberfinance.statements import NotJoined
 

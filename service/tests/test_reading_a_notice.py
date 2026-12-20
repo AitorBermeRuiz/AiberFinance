@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 import pytest
 from conftest import CAIXABANK_TRANSFER, CARD_PURCHASE
 
-from aiberfinance.notice_reader import (
+from aiberfinance.capture.notice_reader import (
     AdvanceNotice,
     NoticeMovement,
     read_email,

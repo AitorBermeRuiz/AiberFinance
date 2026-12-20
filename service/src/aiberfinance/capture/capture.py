@@ -8,14 +8,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from aiberfinance.ai.port import AI
-from aiberfinance.movements.movements import on_arrival
-from aiberfinance.notice_reader import (
+from aiberfinance.capture.notice_reader import (
     AdvanceNotice,
     NoticeMovement,
     in_madrid,
     read_email,
     read_notice,
 )
+from aiberfinance.movements.movements import on_arrival
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.proposals import propose_expense
 from aiberfinance.shared.bounds import PositiveCents

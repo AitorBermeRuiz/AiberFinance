@@ -25,7 +25,7 @@ from pathlib import Path
 from check_file_size import git
 from private_samples import FOLDER, notices, sample_texts
 
-from aiberfinance.notice_reader import AdvanceNotice, read_notice
+from aiberfinance.capture.notice_reader import AdvanceNotice, read_notice
 
 # "12,40", "12.40" and "1.234,56", but not the start of "0.12.40" or of "12,405".
 # shortcut: an amount written in cents ("1240") passes; any number would be one. Upgrade

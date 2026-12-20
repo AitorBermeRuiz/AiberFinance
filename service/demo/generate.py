@@ -14,7 +14,7 @@ import random
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from aiberfinance.notice_reader import MADRID
+from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.recurring import NewRecurring, add_recurring
 from aiberfinance.rules.proposals import propose_expense
 from aiberfinance.rules.rules import NewRule, create_rule

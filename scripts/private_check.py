@@ -14,7 +14,7 @@ from pathlib import Path
 from private_samples import FOLDER, emails, notices, sample_texts
 
 from aiberfinance.caixabank_lines import read_line as read_caixabank_line
-from aiberfinance.notice_reader import (
+from aiberfinance.capture.notice_reader import (
     AdvanceNotice,
     NoticeMovement,
     read_email,
