@@ -18,7 +18,7 @@ from test_proposing_an_incoming_payment_by_a_rule import (
 )
 from test_reading_the_budget import spent
 
-from aiberfinance.inbox import TransferChoice, turn_into_transfer
+from aiberfinance.inbox.inbox import TransferChoice, turn_into_transfer
 from aiberfinance.movements.movements import Movement, read_movement
 from aiberfinance.store import Store
 
@@ -138,14 +138,14 @@ def test_a_correction_that_read_the_expense_before_it_became_a_transfer_removes_
 
     def read_then_transfer(store: Store, movement_id: int) -> Movement:
         read = read_movement(store, movement_id)
-        monkeypatch.setattr("aiberfinance.inbox.read_movement", read_movement)
+        monkeypatch.setattr("aiberfinance.inbox.inbox.read_movement", read_movement)
         # The transfer commits between the correction's read and its write.
         turn_into_transfer(
             store, movement_id, TransferChoice(account="Efectivo"), datetime.now(), None
         )
         return read
 
-    monkeypatch.setattr("aiberfinance.inbox.read_movement", read_then_transfer)
+    monkeypatch.setattr("aiberfinance.inbox.inbox.read_movement", read_then_transfer)
 
     answer = api.put(f"/api/movements/{expense}/splits", json={"category": "Otros"})
 

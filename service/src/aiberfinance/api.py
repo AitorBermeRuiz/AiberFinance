@@ -69,7 +69,7 @@ from aiberfinance.changes.changes import (
     read_recent_changes,
     undo_change,
 )
-from aiberfinance.inbox import (
+from aiberfinance.inbox.inbox import (
     AccountChoice,
     ExpectedRefund,
     Inbox,
