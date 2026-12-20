@@ -19,7 +19,8 @@ from test_proposing_an_incoming_payment_by_a_rule import (
 from test_reading_the_budget import spent
 
 from aiberfinance.inbox.inbox import TransferChoice, turn_into_transfer
-from aiberfinance.movements.movements import Movement, read_movement
+from aiberfinance.movements.movements import read_movement
+from aiberfinance.movements.schemas import Movement
 from aiberfinance.store import Store
 
 Capture = Callable[..., httpx2.Response]

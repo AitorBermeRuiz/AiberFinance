@@ -9,14 +9,12 @@ from fastapi import FastAPI, Query
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
-    HandEntry,
-    Movement,
-    MovementDetail,
     delete_movement,
     enter_movement,
     find_movements,
     read_movement_detail,
 )
+from aiberfinance.movements.schemas import HandEntry, Movement, MovementDetail
 from aiberfinance.shared.bounds import MONTH, Id
 from aiberfinance.store import Store
 

@@ -15,15 +15,14 @@ from aiberfinance.capture.advance_notices import (
 from aiberfinance.capture.same_as import SameAsQuestion, same_as_questions
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
-    Movement,
     NoSuchMovement,
-    Split,
     describe,
     euros,
     on_claim,
     on_removal,
     read_movement,
 )
+from aiberfinance.movements.schemas import Movement, Split
 from aiberfinance.movements.splitting import split_payment
 from aiberfinance.recurring.repeat_suggestions import (
     RepeatSuggestion,
