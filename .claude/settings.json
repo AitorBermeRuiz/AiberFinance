@@ -18,6 +18,15 @@
             "command": "f=$(jq -r '.tool_input.file_path // empty'); [ -f \"$f\" ] || exit 0; top=$(git -C \"$(dirname \"$f\")\" rev-parse --show-toplevel 2>/dev/null) || exit 0; case \"${f#\"$top\"/}\" in web/e2e/*) jq -n '{hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"ask\", permissionDecisionReason: \"An end-to-end test says what a user must be able to do: change an existing one only when the owner agrees the journey itself changed. A new spec needs no question.\"}}';; esac"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "in=$(cat); printf '%s' \"$in\" | jq -r '.tool_input.command // empty' | grep -Eq '(^|[^[:alnum:]_./-])gh[[:space:]]' || exit 0; top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; printf '%s' \"$in\" | uv run --quiet --locked --project \"$top/service\" python \"$top/scripts/check_published_text.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -27,17 +36,6 @@
           {
             "type": "command",
             "command": "f=$(jq -r '.tool_input.file_path // empty'); [ -f \"$f\" ] || exit 0; top=$(git -C \"$(dirname \"$f\")\" rev-parse --show-toplevel 2>/dev/null) || exit 0; case \"${f#\"$top\"/}\" in service/*.py|scripts/*.py) out=$(uv run --locked --directory \"$top/service\" mypy \"$f\" 2>&1) || { printf 'mypy found errors after this edit:\\n%s\\n' \"$out\" >&2; exit 2; };; esac"
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "in=$(cat); printf '%s' \"$in\" | jq -r '.tool_input.command // empty' | grep -Eq '(^|[^[:alnum:]_./-])gh[[:space:]]' || exit 0; top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; printf '%s' \"$in\" | uv run --quiet --locked --project \"$top/service\" python \"$top/scripts/check_published_text.py\""
           }
         ]
       }
