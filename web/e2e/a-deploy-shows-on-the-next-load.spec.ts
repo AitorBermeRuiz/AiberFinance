@@ -16,9 +16,10 @@ const types: Record<string, string> = {
 };
 
 /** Serves the built app and passes /api on, as the web container does. deploy() puts a new
- * version in its place: another title, and the worker that goes with it. */
+ * version in its place: another title, files of another name, and the worker that goes with it. */
 async function webServer(service: APIRequestContext) {
   let version = "";
+  const named = (text: string) => text.replaceAll("/assets/", `/assets/${version.trim()}`);
   let state: "up" | "login" | "hangs" | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
     if (state === "unreachable") return response.writeHead(502).end();
@@ -36,13 +37,15 @@ async function webServer(service: APIRequestContext) {
       response.end(await answer.body());
       return;
     }
-    const file = await readFile(join(DIST, path)).catch(() => null);
+    const file = await readFile(join(DIST, path.replace("/assets/Nueva", "/assets/"))).catch(
+      () => null,
+    );
     if (file === null) return response.writeHead(404).end();
     response.writeHead(200, { "Content-Type": types[extname(path)] ?? "application/octet-stream" });
     if (path === "/index.html") {
-      response.end(file.toString().replace("<title>", `<title>${version}`));
+      response.end(named(file.toString()).replace("<title>", `<title>${version}`));
     } else if (path === "/sw.js") {
-      response.end(file.toString().replace(/shell-|data-/g, `$&${version}`));
+      response.end(named(file.toString()).replace(/shell-(?=[0-9a-f]{12})/, `$&${version}`));
     } else response.end(file);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -64,6 +67,7 @@ async function webServer(service: APIRequestContext) {
 
 test("after a deploy the next load is the new version, and so is the next one offline", async ({
   page,
+  context,
   request,
 }) => {
   test.slow(); // It waits for a network that does not answer.
@@ -74,14 +78,22 @@ test("after a deploy the next load is the new version, and so is the next one of
     await page.reload();
     await expect(page).toHaveTitle("AiberFinance");
 
+    const leftOpen = await context.newPage();
+    await leftOpen.goto(web.url);
+    await expect(leftOpen.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+
     web.deploy("Nueva ");
     await page.reload();
     await expect(page).toHaveTitle("Nueva AiberFinance");
-    // Once its data is kept too, the new version's copy takes the place of the old one's.
-    const shells = () => caches.keys().then((names) => names.filter((n) => n.startsWith("shell-")));
+    // Once its data is kept too, the new version's copy joins the one before's.
+    const shells = async () => {
+      const at = await navigator.serviceWorker.getRegistration();
+      if (at?.installing || at?.waiting || at?.active?.state !== "activated") return [];
+      return (await caches.keys()).filter((name) => name.startsWith("shell-"));
+    };
     await expect
       .poll(() => page.evaluate(shells), { timeout: 20_000 })
-      .toEqual([expect.stringContaining("Nueva")]);
+      .toEqual([expect.not.stringContaining("Nueva"), expect.stringContaining("Nueva")]);
 
     // A login put in front is reached, not hidden by the copy.
     web.become("login");
@@ -89,6 +101,13 @@ test("after a deploy the next load is the new version, and so is the next one of
     await expect(page).toHaveTitle("Entrar");
 
     web.become("unreachable");
+    // The page left open on the version before still has its own.
+    await leftOpen.getByRole("button", { name: "Presupuesto" }).click();
+    await expect(leftOpen.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
+    await expect(leftOpen.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(leftOpen.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
+    await leftOpen.close();
+
     await page.goto(web.url);
     await opensOffline();
     web.become("hangs");

@@ -317,4 +317,70 @@ test("the Cuadre stays when it cannot be read again as the connection returns", 
   await refused;
   await expect(notice(page)).toHaveCount(0);
   await expect(account).toBeVisible();
+  // It says that not all of it is up to date, until it can be read.
+  const behind = page.getByRole("status").filter({ hasText: "Sin actualizar" });
+  await expect(behind).toBeVisible();
+  await context.unroute("**/api/reconciliation");
+  await expect(behind).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("a notice of old data leaves with the screen that showed it", async ({ page, context }) => {
+  await install(page);
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/rules", (route) => route.fulfill({ status: 500 }));
+  await context.setOffline(false);
+  const behind = page.getByRole("status").filter({ hasText: "Sin actualizar" });
+  await expect(behind).toBeVisible({ timeout: 10_000 });
+
+  await openSettings(page, "Recurrentes");
+  await expect(behind).toHaveCount(0);
+});
+
+test("a login page answered in place of the data does not replace the copy", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await context.route("**/api/rules", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Entrar</title>" }),
+  );
+  await openSettings(page, "Reglas");
+  await expect(page.getByText(/^No se han podido leer las reglas/)).toBeVisible();
+  await context.unroute("**/api/rules");
+
+  await context.setOffline(true);
+  await page.reload();
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+});
+
+test("a request that fails after a newer one was answered does not say there is no connection", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  let fail = () => {};
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await context.route("**/api/rules", async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await openSettings(page, "Reglas");
+  const newer = page.waitForResponse("**/api/inbox");
+  await page.getByRole("button", { name: /^Bandeja/ }).click();
+  await newer;
+  await expect(page.getByRole("list", { name: "Por revisar" })).toBeVisible();
+
+  // Taken for a lost connection, it would stay so: this is what asks whether it is back.
+  await context.route("**/api/accounts", (route) => route.abort());
+  const answered = page.waitForResponse("**/api/rules");
+  fail();
+  await answered;
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(await notice(page).count()).toBe(0);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ask, isOffline, NOT_SAVED, useReturn } from "./connection.ts";
+import { ask, isOffline, NOT_SAVED, setBehind, useReturn } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -38,6 +38,8 @@ const PATIENCE_MS = 15_000;
 // The same for an upload of statements, which the service answers only once the AI has said what
 // each new line is, up to 5 s a line. deploy/nginx.conf waits longer: raise both together.
 const UPLOAD_PATIENCE_MS = 10 * 60_000;
+// How long until what could not be read again is tried once more.
+const BEHIND_MS = 5_000;
 
 /** What a screen has of something it reads. The data exists only once it has arrived, and a
  * failed read carries the Spanish sentence to show. */
@@ -49,23 +51,38 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. Asked to keep what is shown, a failure after a read says nothing. */
+ * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
+ * is behind and tries again for as long as `isShown`. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
+  isShown: () => boolean = () => true,
 ): (options?: { keepShown: boolean }) => Promise<void> {
   let newest = 0;
   let hasData = false;
-  return async ({ keepShown } = { keepShown: false }) => {
+  const read = async ({ keepShown } = { keepShown: false }): Promise<void> => {
     const mine = ++newest;
-    const response = await ask(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
+    const keeps = keepShown && hasData;
+    const response = await ask(address, {
+      signal: AbortSignal.timeout(PATIENCE_MS),
+      // Only the service will do, however long it takes: the worker's copy is no newer.
+      ...(keeps && { cache: "no-store" }),
+    });
     const data = response?.ok ? await response.json().catch(() => null) : null;
-    if (mine !== newest) return;
-    if (data === null && keepShown && hasData) return;
+    if (mine !== newest || !isShown()) return;
+    setBehind(read, data === null && keeps);
+    if (data === null && keeps) {
+      setTimeout(() => {
+        // Offline, it is read again when the connection returns.
+        if (mine === newest && isShown() && !isOffline()) void read({ keepShown });
+      }, BEHIND_MS);
+      return;
+    }
     hasData = data !== null;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
+  return read;
 }
 
 /** What an address answers, read when the screen appears and when the connection comes back,
@@ -76,15 +93,19 @@ export function useRead<A extends AddressOf<"get">>(
 ): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
   const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
   // A late answer of an address the screen has moved off is dropped, as a late call's is.
-  const current = useRef(address);
-  current.current = address;
+  const current = useRef<A | null>(address);
   const readAgain = useMemo(
-    () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
+    () => reader(address, failed, setRead, () => current.current === address),
     [address, failed],
   );
   useEffect(() => {
-    readAgain();
-  }, [readAgain]);
+    current.current = address;
+    void readAgain();
+    return () => {
+      current.current = null;
+      setBehind(readAgain, false);
+    };
+  }, [address, readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
   useReturn(() => void readAgain({ keepShown: true }));
   return [read, readAgain];
