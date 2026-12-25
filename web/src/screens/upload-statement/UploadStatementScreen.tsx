@@ -103,11 +103,15 @@ export function UploadStatementScreen({
                     key={index}
                     file={file}
                     approval={last.approvals[file.preview_id] ?? suggestedApproval(file)}
-                    setApproval={(approval) =>
-                      setLast((before) => ({
-                        ...before,
-                        approvals: { ...before.approvals, [file.preview_id]: approval },
-                      }))
+                    change={(changed) =>
+                      setLast((before) => {
+                        const latest = before.approvals[file.preview_id] ?? suggestedApproval(file);
+                        const approval = { ...latest, ...changed };
+                        return {
+                          ...before,
+                          approvals: { ...before.approvals, [file.preview_id]: approval },
+                        };
+                      })
                     }
                     onApproved={async (files) => {
                       // The approved file's own answer takes the place of its preview.

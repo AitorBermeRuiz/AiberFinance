@@ -32,18 +32,17 @@ export const suggestedApproval = ({ suggested_account }: NeedsReview): Approval 
 export function ReviewNewFormat({
   file,
   approval,
-  setApproval,
+  change,
   onApproved,
 }: {
   file: NeedsReview;
   approval: Approval;
-  setApproval: (approval: Approval) => void;
+  change: (changed: Partial<Approval>) => void;
   onApproved: (files: Answered) => void;
 }) {
   const suggested = file.suggested_account;
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const { creating, name, startDate, existing, refused } = approval;
-  const change = (changed: Partial<Approval>) => setApproval({ ...approval, ...changed });
   const uploading = useUploading();
   const banks =
     accounts.state === "read" ? accounts.data.accounts.filter((a) => a.kind === "bank") : [];
