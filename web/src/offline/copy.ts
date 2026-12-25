@@ -1,6 +1,7 @@
 // What the page and its service worker agree on.
 
-/** The header on an answer that is the kept copy, not the service's. */
+/** The header on an answer that is the kept copy, not the service's: "failed" when the service
+ * could not be asked, "late" when it took too long. */
 export const COPY_HEADER = "X-Offline-Copy";
 
 /** The header that says which version of the app asks: the address of its script, whose name
