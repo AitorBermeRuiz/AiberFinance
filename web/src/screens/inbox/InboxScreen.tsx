@@ -22,9 +22,12 @@ type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 /** The inbox is the app's own read, so its number here and beside «Bandeja» are always the same. */
 export function InboxScreen({
   inbox,
+  problem,
   readInbox,
 }: {
   inbox: Read<Inbox>;
+  /** Why it could not be read again, while the last one read is still shown; or empty. */
+  problem: string;
   readInbox: () => Promise<void>;
 }) {
   const [changes, readChanges] = useRead(
@@ -197,7 +200,7 @@ export function InboxScreen({
       <div className="splitview">
         <section className="card" aria-busy={inbox.state === "reading"}>
           <p className="info-tag" role="status">
-            {describe(inbox)}
+            {problem || describe(inbox)}
           </p>
           <div className="outcome">
             <p role="status">{outcome.text}</p>

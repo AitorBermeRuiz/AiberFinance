@@ -1,6 +1,6 @@
 import "./tokens.css";
 import "./shell.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useReturns } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
@@ -81,22 +81,18 @@ export function App() {
   // itself and the Resumen, so they never disagree. Read again after every change made on any
   // screen and on every move to another screen, so a notice that arrived meanwhile shows.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
-  // Whether what is held may be wrong, as after a change or when the Bandeja opens: a read that
-  // fails then says so. Otherwise it leaves the Bandeja, and any form open in it, as it was.
-  const outdated = useRef(true);
+  // Why the last read failed, or empty. What was read before it stays, with any form open in the
+  // Bandeja, which says the failure beside it.
+  const [inboxProblem, setInboxProblem] = useState("");
   const readInbox = useMemo(
     () =>
       reader("/api/inbox", "No se ha podido leer la Bandeja.", (read) => {
-        if (read.state === "failed" && !outdated.current) return;
-        outdated.current = false;
-        setInbox(read);
+        const failed = read.state === "failed";
+        setInboxProblem(failed ? read.why : "");
+        setInbox((held) => (failed && held.state === "read" ? held : read));
       }),
     [],
   );
-  const readChangedInbox = useCallback(() => {
-    outdated.current = true;
-    return readInbox();
-  }, [readInbox]);
   // What each category's name shows on demand, read again after every change too.
   const [categories, setCategories] = useState<Read<components["schemas"]["Categories"]>>({
     state: "reading",
@@ -116,21 +112,18 @@ export function App() {
   );
   const busy = useWriting();
   const returns = useReturns();
-  const inInbox = useRef(false);
-  inInbox.current = screen === "inbox";
   useEffect(() => {
     if (!busy) {
-      // The Bandeja has already read its own change.
-      void (inInbox.current ? readInbox() : readChangedInbox());
+      void readInbox();
       void readCategories();
       keepAgain();
     }
-  }, [busy, returns, readInbox, readChangedInbox, readCategories]);
+  }, [busy, returns, readInbox, readCategories]);
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
-    void (screen === "inbox" ? readInbox() : readChangedInbox());
+    void readInbox();
   };
   return (
     <div className="app">
@@ -183,7 +176,7 @@ export function App() {
         <main>
           <Descriptions value={descriptions}>
             {screen === "inbox" ? (
-              <InboxScreen inbox={inbox} readInbox={readChangedInbox} />
+              <InboxScreen inbox={inbox} problem={inboxProblem} readInbox={readInbox} />
             ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
             ) : screen === "settings" ? (

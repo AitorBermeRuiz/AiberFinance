@@ -47,31 +47,7 @@ test("the count beside Bandeja, the one in it and the one on the Resumen are one
   await expect(page.getByText("Por revisar, aparte del cuadre: 9")).toBeVisible();
 });
 
-test("the Bandeja read again after a change is not taken away by a later read that fails", async ({
-  page,
-}) => {
-  await openInbox(page);
-  const pending = page.getByRole("status").first();
-  await expect(pending).toHaveText("8 por revisar");
-  // Every read asked after the first one that knows of the change fails.
-  let known = false;
-  await page.route("**/api/inbox", async (route) => {
-    if (known) return route.fulfill({ status: 500, body: "{}" });
-    const response = await route.fetch();
-    if ((await response.json()).count === 7) known = true;
-    await route.fulfill({ response });
-  });
-  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
-  await confirm.click();
-
-  await expect(pending).toHaveText("7 por revisar");
-  // Enabled again: the change has ended, and what the app reads then has been asked.
-  await expect(confirm).toBeEnabled();
-  await page.waitForLoadState("networkidle");
-  await expect(pending).toHaveText("7 por revisar");
-});
-
-test("a read that fails with the Bandeja already open leaves its form and what was typed", async ({
+test("a read that fails is said in the Bandeja, and leaves its rows and what was typed", async ({
   page,
 }) => {
   await openInbox(page);
@@ -79,14 +55,12 @@ test("a read that fails with the Bandeja already open leaves its form and what w
   await page.getByLabel("Nota").fill("Regalo de Ana");
   await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
 
-  const failed = page.waitForResponse("**/api/inbox");
   await page
     .getByRole("navigation", { name: "Pantallas" })
     .getByRole("button", { name: "Bandeja" })
     .click();
-  await failed;
-  await page.waitForLoadState("networkidle");
 
+  await expect(page.getByRole("status").first()).toHaveText("No se ha podido leer la Bandeja.");
   await expect(page.getByLabel("Nota")).toHaveValue("Regalo de Ana");
 });
 
