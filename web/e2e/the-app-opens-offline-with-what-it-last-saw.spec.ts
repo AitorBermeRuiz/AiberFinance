@@ -376,9 +376,11 @@ test("a request that fails after a newer one was answered does not say there is 
   await newer;
   await expect(page.getByRole("list", { name: "Por revisar" })).toBeVisible();
 
-  const refused = page.waitForEvent("requestfinished", (r) => r.url().endsWith("/api/rules"));
+  // Taken for a lost connection, it would stay so: this is what asks whether it is back.
+  await context.route("**/api/accounts", (route) => route.abort());
+  const answered = page.waitForResponse("**/api/rules");
   fail();
-  await refused;
-  await page.waitForTimeout(500);
-  await expect(notice(page)).toHaveCount(0);
+  await answered;
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(await notice(page).count()).toBe(0);
 });
