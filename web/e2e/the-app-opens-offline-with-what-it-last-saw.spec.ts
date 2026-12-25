@@ -138,3 +138,44 @@ test("back online the notice goes away and the screen shows what arrived meanwhi
   await expect(notice(page)).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
 });
+
+test("an answer that arrives late does not replace a newer one in the offline copy", async ({
+  page,
+  context,
+  request,
+}) => {
+  await install(page);
+  // The first inbox asked for from here on is answered at once and arrives when released.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let answered = () => {};
+  const late = new Promise<void>((resolve) => {
+    answered = resolve;
+  });
+  await context.route(
+    "**/api/inbox",
+    async (route) => {
+      const response = await route.fetch();
+      answered();
+      await released;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const slow = page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  await late;
+  const merchant = "LLEGA DESPUES";
+  await capturePurchase(request, merchant, "8,15");
+  const newer = await page.evaluate(() => window.fetch("/api/inbox").then((r) => r.text()));
+  expect(newer).toContain(merchant);
+  release();
+  expect(await slow).not.toContain(merchant);
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole("navigation").getByRole("button", { name: "Bandeja" }).click();
+
+  await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
+});

@@ -97,14 +97,35 @@ async function keepEveryScreen() {
 }
 
 async function keepFresh<T>(address: string): Promise<T | null> {
+  const turn = nextTurn();
   const response = await fetch(address);
   if (isUnreachable(response)) throw new Error("The service is out of reach.");
   if (!response.ok) return null;
-  await keep(address, response.clone());
+  await keep(address, response.clone(), turn);
   return response.json();
 }
 
-async function keep(address: string, response: Response) {
+// The order the answers were asked for in: one asked for before another and arriving after it
+// would bring back the past, as in reader() of src/api/service.ts.
+let turns = 0;
+const nextTurn = () => ++turns;
+const keptTurns = new Map<string, number>();
+let keeping: Promise<void> = Promise.resolve();
+
+/** Keeps an answer, unless one asked for later is kept already. One at a time, so the turn seen
+ * is that of what is kept. */
+function keep(address: string, response: Response, turn: number): Promise<void> {
+  const kept = keeping.then(async () => {
+    const { href } = new URL(address, worker.location.origin);
+    if ((keptTurns.get(href) ?? 0) > turn) return;
+    await store(href, response);
+    keptTurns.set(href, turn);
+  });
+  keeping = kept.catch(() => {});
+  return kept;
+}
+
+async function store(address: string, response: Response) {
   const data = await caches.open(DATA);
   await data.put(address, response);
   // Put again, an answer moves to the end: the first ones are the ones kept longest ago.
@@ -138,10 +159,11 @@ async function appFile(request: Request): Promise<Response> {
 /** The service's answer, kept for later; the copy, marked as one, when it does not come. */
 function answerData(event: FetchEvent) {
   const { url } = event.request;
+  const turn = nextTurn();
   const fresh = fetch(event.request);
   // Copied before the page reads the answer, which can be read only once.
   const toKeep = fresh.then((response) => (response.ok ? response.clone() : null));
-  event.waitUntil(toKeep.then((copy) => copy && keep(url, copy)).catch(() => {}));
+  event.waitUntil(toKeep.then((copy) => copy && keep(url, copy, turn)).catch(() => {}));
   event.respondWith(
     (async () => {
       const response = await soon(fresh);
