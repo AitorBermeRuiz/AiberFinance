@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { formatDay } from "../../format/day.ts";
 
 type NeedsReview = components["schemas"]["NeedsReviewFile"];
 type Answered = components["schemas"]["UploadAnswer"]["files"];
@@ -62,7 +63,7 @@ export function ReviewNewFormat({
           <li key={index}>
             <span className="merchant">{line.text}</span>
             <span className="amount">{formatCents(line.amount_cents)}</span>
-            <span className="muted">{line.date.split("-").reverse().join("/")}</span>
+            <span className="muted">{formatDay(line.date)}</span>
           </li>
         ))}
       </ul>
