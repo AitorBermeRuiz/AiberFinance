@@ -76,20 +76,34 @@ export function watchConnection() {
 // This version of the app, as its service worker lists it.
 const APP = new URL(import.meta.url).pathname;
 
-/** Asks the service and notes whether it was reached. Null when no answer came. */
+// Requests in the order they were sent, and the last of them known to have reached the service.
+let sent = 0;
+let lastReached = 0;
+
+/** Asks the service and notes whether it was reached. Null when no answer came. A request that
+ * fails says nothing of the connection when one sent after it was answered: it is back since, or
+ * only that address is slow. */
 export async function ask(
   address: string,
   request: RequestInit & { headers?: Record<string, string> },
 ): Promise<Response | null> {
+  const mine = ++sent;
   try {
     const headers = { ...request.headers, [APP_HEADER]: APP };
     const response = await fetch(address, { ...request, headers });
-    if (response.headers.has(COPY_HEADER) || isUnreachable(response)) lost();
-    else back();
+    if (!response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
+      lastReached = Math.max(lastReached, mine);
+      back();
+      return response;
+    }
+    // Shown with no notice, the copy would pass for what there is now.
+    if (mine < lastReached) return null;
+    lost();
     return response;
   } catch (error) {
     // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-    if (!(error instanceof DOMException && error.name === "TimeoutError")) lost();
+    const late = error instanceof DOMException && error.name === "TimeoutError";
+    if (!late && mine > lastReached) lost();
     return null;
   }
 }
@@ -104,6 +118,22 @@ const watch = (tell: () => void) => {
 /** Whether the service is out of reach, and what is on screen is the last that was kept. */
 export function useOffline(): boolean {
   return useSyncExternalStore(watch, isOffline);
+}
+
+// The readers whose data on screen could not be read again when the connection returned.
+const behind = new Set<object>();
+
+/** Notes whether what a reader shows is from before the connection returned. */
+export function setBehind(reader: object, isBehind: boolean) {
+  if (behind.has(reader) === isBehind) return;
+  if (isBehind) behind.add(reader);
+  else behind.delete(reader);
+  tellAll();
+}
+
+/** Whether anything on screen is from before the connection returned. */
+export function useBehind(): boolean {
+  return useSyncExternalStore(watch, () => behind.size > 0);
 }
 
 /** Calls back each time the connection returns, for what is shown to be read again. */

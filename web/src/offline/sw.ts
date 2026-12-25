@@ -13,7 +13,8 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 
 // Both of one version: a new app may not understand the data an older one kept.
 const SHELL = `shell-${SHELL_VERSION}`;
-const DATA = `data-${SHELL_VERSION}`;
+const dataOf = (shell: string) => shell.replace("shell-", "data-");
+const DATA = dataOf(SHELL);
 
 /** How long the page is waited for before the kept one opens: they are the same app. */
 const PAGE_PATIENCE_MS = 3_000;
@@ -65,8 +66,12 @@ worker.addEventListener("activate", (event) => {
 });
 
 async function activate() {
-  for (const name of await caches.keys()) {
-    if (name !== SHELL && name !== DATA) await caches.delete(name);
+  const names = await caches.keys(); // In the order they were made.
+  // The version before stays too: a page of it may still be open.
+  const before = names.filter((name) => name.startsWith("shell-") && name !== SHELL).at(-1);
+  const wanted = [SHELL, DATA, ...(before ? [before, dataOf(before)] : [])];
+  for (const name of names) {
+    if (!wanted.includes(name)) await caches.delete(name);
   }
   await worker.clients.claim();
 }
@@ -92,7 +97,7 @@ function keepAgain(): Promise<void> {
   return round;
 }
 
-/** Keeps what every screen reads as it opens. Throws when the service is out of reach; an
+/** Keeps what every screen reads as it opens. Throws when it is not the service that answers; an
  * address it refuses is left as it was. One after another, to leave room for the page's own. */
 async function keepEveryScreen() {
   for (const address of SCREENS_READ) await keepFresh(address);
@@ -125,8 +130,15 @@ async function keepFresh<T>(address: string): Promise<T | null> {
   const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
   if (isUnreachable(response)) throw new Error("The service is out of reach.");
   if (!response.ok) return null;
-  await keep(address, response.clone(), turn);
+  if (!isData(response)) throw new Error("Something else answered for the service.");
+  await keep(DATA, address, response.clone(), turn);
   return response.json();
+}
+
+/** Whether it is the service's data, and not the page of a proxy that asks for a login. */
+function isData(response: Response): boolean {
+  const type = response.headers.get("Content-Type") ?? "";
+  return response.ok && !response.redirected && type.startsWith("application/json");
 }
 
 // The order the answers were asked for in: one asked for before another and arriving after it
@@ -138,19 +150,20 @@ let keeping: Promise<void> = Promise.resolve();
 
 /** Keeps an answer, unless one asked for later is kept already. One at a time, so the turn seen
  * is that of what is kept. */
-function keep(address: string, response: Response, turn: number): Promise<void> {
+function keep(cache: string, address: string, response: Response, turn: number): Promise<void> {
   const kept = keeping.then(async () => {
     const { href } = new URL(address, worker.location.origin);
-    if ((keptTurns.get(href) ?? 0) > turn) return;
-    await store(href, response);
-    keptTurns.set(href, turn);
+    const place = `${cache} ${href}`;
+    if ((keptTurns.get(place) ?? 0) > turn) return;
+    await store(cache, href, response);
+    keptTurns.set(place, turn);
   });
   keeping = kept.catch(() => {});
   return kept;
 }
 
-async function store(address: string, response: Response) {
-  const data = await caches.open(DATA);
+async function store(cache: string, address: string, response: Response) {
+  const data = await caches.open(cache);
   await data.put(address, response);
   // Put again, an answer moves to the end: the first ones are the ones kept longest ago.
   const others = (await data.keys()).filter(({ url }) => !opensAScreen(new URL(url)));
@@ -174,11 +187,7 @@ worker.addEventListener("fetch", (event) => {
   const { origin, pathname } = new URL(request.url);
   if (request.method !== "GET" || origin !== worker.location.origin) return;
   if (pathname.startsWith("/api/")) {
-    // Just after a deploy, the new app still runs under the version before's worker, whose data
-    // it may not understand.
-    const app = request.headers.get(APP_HEADER);
-    const sameVersion = app === null || SHELL_FILES.includes(app);
-    if (request.mode !== "navigate" && sameVersion) answerData(event);
+    if (request.mode !== "navigate") answerData(event);
   } else if (request.mode === "navigate") event.respondWith(openApp(request));
   else if (SHELL_FILES.includes(pathname)) event.respondWith(appFile(request));
 });
@@ -198,6 +207,19 @@ async function appFile(request: Request): Promise<Response> {
   return (await caches.match(request.url, { cacheName: SHELL })) ?? fetch(request);
 }
 
+/** Where the data of the version of the app that asks is kept: around a deploy, a page may run
+ * under the worker of another version. Null when nothing is kept for it. */
+async function dataFor(request: Request): Promise<string | null> {
+  const app = request.headers.get(APP_HEADER);
+  if (app === null || SHELL_FILES.includes(app)) return DATA;
+  for (const name of await caches.keys()) {
+    if (name.startsWith("shell-") && (await caches.match(app, { cacheName: name }))) {
+      return dataOf(name);
+    }
+  }
+  return null;
+}
+
 // Whether the last answer waited for did not come. One that comes late says it is not so.
 let outOfReach = false;
 
@@ -212,8 +234,13 @@ function answerData(event: FetchEvent) {
     },
   );
   // Copied before the page reads the answer, which can be read only once.
-  const toKeep = fresh.then((response) => (response.ok ? response.clone() : null));
-  event.waitUntil(toKeep.then((copy) => copy && keep(url, copy, turn)).catch(() => {}));
+  const toKeep = fresh.then((response) => (isData(response) ? response.clone() : null));
+  const kept = dataFor(event.request);
+  event.waitUntil(
+    Promise.all([toKeep, kept])
+      .then(([copy, cache]) => (copy && cache ? keep(cache, url, copy, turn) : undefined))
+      .catch(() => {}),
+  );
   // The page asks whether the service is back: only the service can say.
   if (event.request.cache === "no-store") return event.respondWith(fresh);
   event.respondWith(
@@ -223,7 +250,8 @@ function answerData(event: FetchEvent) {
       if (event.request.signal.aborted) return fresh;
       if (response && !isUnreachable(response)) return response;
       outOfReach = true;
-      const copy = await caches.match(url, { cacheName: DATA, ignoreVary: true });
+      const cacheName = await kept;
+      const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));
       if (!copy) return fresh;
       const headers = new Headers(copy.headers);
       headers.set(COPY_HEADER, "1");
