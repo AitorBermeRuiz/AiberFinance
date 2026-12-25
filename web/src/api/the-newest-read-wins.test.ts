@@ -65,3 +65,15 @@ it("a fresh read shows its failure, though it replaces one that keeps what is sh
 
   expect(shown.at(-1)).toEqual({ state: "failed", why });
 });
+
+it("a read that replaces an unanswered fresh one is fresh too, and the next one is not", async () => {
+  const calls = heldService();
+  const read = reader("/api/inbox", "No se ha podido leer la Bandeja.", () => {});
+  void read({ fresh: true });
+  const newer = read();
+  calls[1]?.answer(json(inbox(0)));
+  await newer;
+  void read();
+
+  expect(calls.map(({ init }) => init?.cache)).toEqual(["no-store", "no-store", undefined]);
+});
