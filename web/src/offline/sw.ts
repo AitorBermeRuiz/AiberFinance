@@ -1,5 +1,6 @@
 import type { components, paths } from "../api/schema.ts";
 import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN, WANTS_COPY_HEADER } from "./copy.ts";
+import { followReminders } from "./reminders.ts";
 
 // The service worker: it opens the app with no connection, on the last data the service gave.
 // With a connection the network always goes first, so a deploy shows on the next load. Changes
@@ -45,7 +46,10 @@ const SCREENS_READ = [
   "/api/statements",
   "/api/recurring",
   "/api/rules",
+  "/api/reminders",
 ] as const satisfies (keyof paths)[];
+
+followReminders(worker);
 
 worker.addEventListener("install", (event) => {
   event.waitUntil(install());

@@ -15,3 +15,8 @@ export const isUnreachable = (response: Response) => [502, 503, 504].includes(re
 
 /** The header of a request that wants the copy at once: the service was just found missing. */
 export const WANTS_COPY_HEADER = "X-Wants-Copy";
+
+/** What an open reminder asks for: the worker's message to an app already open, and the address
+ * that opens one that is not. */
+export const OPEN_INBOX = "open-inbox";
+export const INBOX_ADDRESS = "/?abrir=bandeja";

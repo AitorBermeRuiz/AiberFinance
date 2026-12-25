@@ -1,0 +1,84 @@
+import type { components } from "../../api/schema.ts";
+
+// What this device's browser knows of the reminders. Whether they are on takes both: the browser
+// holds the subscription and the service, the list of devices.
+
+type Reminders = components["schemas"]["Reminders"];
+
+/** Whether this device gets the reminders, and as which of the service's devices; or why it
+ * cannot. */
+export type ThisDevice =
+  | { state: "on"; id: string }
+  | { state: "off" }
+  | { state: "unable"; why: string };
+
+const NO_KEY = "El servidor no tiene la clave de los recordatorios.";
+const NO_SUPPORT =
+  "Este navegador no puede recibirlos. En el iPhone, instala la app y ábrela desde su icono.";
+const BLOCKED =
+  "Las notificaciones de esta app están bloqueadas: permítelas en los ajustes del dispositivo.";
+
+export async function readThisDevice({ public_key, devices }: Reminders): Promise<ThisDevice> {
+  if (public_key === null) return { state: "unable", why: NO_KEY };
+  const worker = await installedWorker();
+  if (!worker) return { state: "unable", why: NO_SUPPORT };
+  if (Notification.permission === "denied") return { state: "unable", why: BLOCKED };
+  const subscription = await worker.pushManager.getSubscription().catch(() => null);
+  if (!subscription || !isFor(subscription, public_key)) return { state: "off" };
+  const id = await idOf(subscription);
+  return devices.includes(id) ? { state: "on", id } : { state: "off" };
+}
+
+/** Asks for permission and subscribes. Null when the owner does not give it. */
+export async function subscribe(publicKey: string): Promise<PushSubscription | null> {
+  // First, and with nothing awaited before it: the iPhone takes the question only from a tap.
+  if ((await Notification.requestPermission()) !== "granted") return null;
+  const worker = await installedWorker();
+  if (!worker) return null;
+  const old = await worker.pushManager.getSubscription();
+  // The browser refuses a second subscription with another key.
+  if (old && !isFor(old, publicKey)) await old.unsubscribe();
+  return worker.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: bytesOf(publicKey),
+  });
+}
+
+/** Leaves the browser without a subscription. The service sends to it no more, or finds out that
+ * it expired. */
+export async function unsubscribe() {
+  const worker = await installedWorker();
+  const subscription = await worker?.pushManager.getSubscription();
+  await subscription?.unsubscribe();
+}
+
+/** What the service registers of a subscription. */
+export function toRegister(
+  subscription: PushSubscription,
+): components["schemas"]["DeviceToRegister"] {
+  const { endpoint, keys } = subscription.toJSON();
+  return { endpoint: endpoint ?? "", p256dh: keys?.p256dh ?? "", auth: keys?.auth ?? "" };
+}
+
+async function installedWorker(): Promise<ServiceWorkerRegistration | undefined> {
+  if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) {
+    return undefined;
+  }
+  return navigator.serviceWorker.getRegistration();
+}
+
+function isFor(subscription: PushSubscription, publicKey: string): boolean {
+  const used = subscription.options.applicationServerKey;
+  return used !== null && String(new Uint8Array(used)) === String(bytesOf(publicKey));
+}
+
+/** As the service names its devices: the SHA-256 of the endpoint, in hexadecimal. */
+async function idOf({ endpoint }: PushSubscription): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function bytesOf(base64url: string) {
+  const text = atob(base64url.replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+}
