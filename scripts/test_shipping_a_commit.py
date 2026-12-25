@@ -131,7 +131,7 @@ def test_any_other_answer_is_a_failed_deploy(server: Server, answer: str) -> Non
 def test_a_server_that_cannot_start_it_keeps_the_reason_to_itself(
     server: Server, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    server.program("docker", f'echo "no space left on {HOST}" >&2; exit 1')
+    server.program("docker", f'echo "no space left on {HOST}" >&2; exit 3')
 
     assert server.ship() == 1
 

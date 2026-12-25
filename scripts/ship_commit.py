@@ -16,7 +16,7 @@ from shlex import quote
 from needs_deploy import DEPLOYABLE
 
 ATTEMPTS = 10
-NO_FOLDER = 3
+NO_FOLDER = 97  # no program on_server.sh runs ends with it
 LOST = 255  # ssh's own exit code; any other is the remote command's
 
 
@@ -44,7 +44,7 @@ def ship(ssh: list[str], folder: str, commit: str) -> str | None:
     """What went wrong, or None when the service answers that it runs the commit."""
     if not reachable(ssh):
         return "The server does not let this job in."
-    # A deploy outlives its connection, so the next one waits for it. The lock lasts as long
+    # A deploy may outlive its connection, so the next one waits for it. The lock lasts as long
     # as on_server.sh, which inherits it.
     remote = (
         f"cd {quote(folder)} || exit {NO_FOLDER}; "
