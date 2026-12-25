@@ -20,7 +20,7 @@ const types: Record<string, string> = {
 async function webServer(service: APIRequestContext) {
   let version = "";
   const named = (text: string) => text.replaceAll("/assets/", `/assets/${version.trim()}`);
-  let state: "up" | "starting" | "login" | "hangs" | "unreachable" = "up";
+  let state: "up" | "starting" | "page only" | "cut off" | "login" | "hangs" | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
     if (state === "unreachable") return response.writeHead(502).end();
     // As a network that drops what is sent: no answer and no failure.
@@ -30,17 +30,26 @@ async function webServer(service: APIRequestContext) {
       return response.end("<title>Entrar</title>");
     }
     if (state === "login") return response.writeHead(302, { Location: "/login" }).end();
+    if (state === "page only" && request.url !== "/") return response.destroy();
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
       if (state === "starting") return response.writeHead(502).end();
-      const answer = await service.get(SERVICE + path);
+      // The worker may still be reading as the test ends.
+      const answer = await service.get(SERVICE + path).catch(() => null);
+      if (answer === null) return response.destroy();
+      if (state === "cut off") {
+        response.writeHead(200, { "Content-Type": "application/json", "Content-Length": "100" });
+        response.write("{", () => response.destroy());
+        return;
+      }
+      const body = await answer.body().catch(() => "");
       response.writeHead(answer.status(), { "Content-Type": "application/json" });
-      response.end(await answer.body());
+      response.end(body);
       return;
     }
-    const file = await readFile(join(DIST, path.replace(/(?<=^\/assets\/)(Rota|Nueva)/, ""))).catch(
-      () => null,
-    );
+    const file = await readFile(
+      join(DIST, path.replace(/(?<=^\/assets\/)(Rota|Nueva|Otra)/, "")),
+    ).catch(() => null);
     if (file === null) return response.writeHead(404).end();
     response.writeHead(200, { "Content-Type": types[extname(path)] ?? "application/octet-stream" });
     if (path === "/index.html") {
@@ -55,7 +64,8 @@ async function webServer(service: APIRequestContext) {
     deploy: (name: string) => {
       version = name;
     },
-    /** starting: the web is there and the service is not yet. unreachable: what the private network's proxy answers while the containers are down. */
+    /** starting: the web is there and the service is not yet. page only: the page arrives and its
+     * files do not. cut off: each answer of the service breaks after its first byte. unreachable: what the private network's proxy answers while the containers are down. */
     become: (next: typeof state) => {
       state = next;
     },
@@ -132,31 +142,91 @@ test("after a deploy the next load is the new version, and so is the next one of
   }
 });
 
-test("a version that could not be kept whole leaves nothing behind", async ({ page, request }) => {
+test("the version in use before a deploy is the one kept, whatever came between", async ({
+  page,
+  request,
+}) => {
   const web = await webServer(request);
-  const shells = () => caches.keys().then((names) => names.filter((n) => n.startsWith("shell-")));
-  try {
-    await page.goto(web.url);
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    const before = await page.evaluate(shells);
-    expect(before).toHaveLength(1);
-
-    web.deploy("Rota ");
-    web.become("starting");
-    const installed = await page.evaluate(async () => {
+  /** Deploys a version and waits until its worker takes over or fails. */
+  const deploy = async (name: string) => {
+    web.deploy(name);
+    return page.evaluate(async () => {
       const at = await navigator.serviceWorker.ready;
       const ended = new Promise<string>((resolve) =>
         at.addEventListener("updatefound", () => {
           const next = at.installing;
-          next?.addEventListener("statechange", () => resolve(next.state));
+          next?.addEventListener("statechange", () => {
+            if (next.state === "activated" || next.state === "redundant") resolve(next.state);
+          });
         }),
       );
       await at.update().catch(() => {});
       return ended;
     });
+  };
+  const shells = async () =>
+    (await page.evaluate(() => caches.keys()))
+      .filter((name) => name.startsWith("shell-"))
+      .map((name) => name.replace(/shell-|[0-9a-f]{12}/g, "").trim())
+      .sort();
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(shells).toEqual([""]);
 
-    expect(installed).toBe("redundant");
-    expect(await page.evaluate(shells)).toEqual(before);
+    // One that could not be kept whole was never in use.
+    web.become("starting");
+    expect(await deploy("Rota ")).toBe("redundant");
+    web.become("up");
+    expect(await deploy("Nueva ")).toBe("activated");
+    expect(await shells()).toEqual(["", "Nueva"]);
+
+    // Nor is the newest the one before, after going back to an older one.
+    expect(await deploy("")).toBe("activated");
+    expect(await deploy("Otra ")).toBe("activated");
+    expect(await shells()).toEqual(["", "Otra"]);
+  } finally {
+    await web.stop();
+  }
+});
+
+test("a new page whose script does not arrive opens the version kept, not a blank one", async ({
+  page,
+  request,
+}) => {
+  const web = await webServer(request);
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+
+    web.deploy("Nueva ");
+    web.become("page only");
+    await page.reload();
+
+    await expect(page).toHaveTitle("AiberFinance");
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
+  } finally {
+    await web.stop();
+  }
+});
+
+test("an answer cut off half way counts as no connection", async ({ page, request }) => {
+  const web = await webServer(request);
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+
+    web.become("cut off");
+    await page.getByRole("button", { name: "Presupuesto" }).click();
+
+    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
   } finally {
     await web.stop();
   }

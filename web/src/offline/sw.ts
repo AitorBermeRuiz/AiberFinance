@@ -1,5 +1,5 @@
 import type { components, paths } from "../api/schema.ts";
-import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN } from "./copy.ts";
+import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN, WANTS_COPY_HEADER } from "./copy.ts";
 
 // The service worker: it opens the app with no connection, on the last data the service gave.
 // With a connection the network always goes first, so a deploy shows on the next load. Changes
@@ -15,6 +15,8 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const SHELL = `shell-${SHELL_VERSION}`;
 const dataOf = (shell: string) => shell.replace("shell-", "data-");
 const DATA = dataOf(SHELL);
+/** The cache that holds only the name of the version in use. */
+const IN_USE = "in-use";
 
 /** How long the page is waited for before the kept one opens: they are the same app. */
 const PAGE_PATIENCE_MS = 3_000;
@@ -50,19 +52,6 @@ worker.addEventListener("install", (event) => {
 });
 
 async function install() {
-  const isNew = !(await caches.has(SHELL));
-  try {
-    await keepAll();
-  } catch (error) {
-    // Left there, the next version would take it for the one before.
-    if (isNew) await Promise.all([caches.delete(SHELL), caches.delete(DATA)]);
-    throw error;
-  }
-  await worker.skipWaiting();
-}
-
-/** Keeps the app and what its screens read. */
-async function keepAll() {
   const shell = await caches.open(SHELL);
   // Past the browser's own cache, which may still hold the version before.
   await shell.addAll(
@@ -71,6 +60,7 @@ async function keepAll() {
     ),
   );
   await keepEveryScreen();
+  await worker.skipWaiting();
 }
 
 worker.addEventListener("activate", (event) => {
@@ -78,12 +68,16 @@ worker.addEventListener("activate", (event) => {
 });
 
 async function activate() {
-  const names = await caches.keys(); // In the order they were made.
-  // The version before stays too: a page of it may still be open.
-  const before = names.filter((name) => name.startsWith("shell-") && name !== SHELL).at(-1);
-  const wanted = [SHELL, DATA, ...(before ? [before, dataOf(before)] : [])];
-  for (const name of names) {
-    if (!wanted.includes(name)) await caches.delete(name);
+  const inUse = await caches.open(IN_USE);
+  const before = await (await inUse.match("/"))?.text();
+  // The same when only the worker changed: what the version before it left still stays.
+  if (before !== SHELL) {
+    // The version before stays too: a page of it may still be open.
+    const wanted = [IN_USE, SHELL, DATA, ...(before ? [before, dataOf(before)] : [])];
+    for (const name of await caches.keys()) {
+      if (!wanted.includes(name)) await caches.delete(name);
+    }
+    await inUse.put("/", new Response(SHELL));
   }
   await worker.clients.claim();
 }
@@ -210,8 +204,30 @@ async function openApp(request: Request): Promise<Response> {
   const fresh = fetch(request, { cache: "no-cache", signal: AbortSignal.timeout(GIVE_UP_MS) });
   const response = await soon(fresh, PAGE_PATIENCE_MS);
   // Also a redirect, to the login a proxy in front may ask for.
-  if (response && !isUnreachable(response)) return response;
+  if (response && !isUnreachable(response) && (await canOpen(response))) return response;
   return (await caches.match("/", { cacheName: SHELL })) ?? fresh;
+}
+
+/** Whether the files that a page loads arrive too: with a new version's page and not its script,
+ * the app would open blank. They stay in the browser's cache for the page. */
+async function canOpen(page: Response): Promise<boolean> {
+  try {
+    const html = await page.clone().text();
+    const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(
+      ([, file = ""]) => file,
+    );
+    const signal = AbortSignal.timeout(PATIENCE_MS);
+    const arrived = files
+      .filter((file) => !SHELL_FILES.includes(file))
+      .map(async (file) => {
+        const response = await fetch(file, { signal });
+        await response.arrayBuffer();
+        return response.ok;
+      });
+    return (await Promise.all(arrived)).every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 /** A file of this version, whose name changes with its contents. */
@@ -262,12 +278,15 @@ function answerData(event: FetchEvent) {
   if (event.request.cache === "no-store") return event.respondWith(fresh);
   event.respondWith(
     (async () => {
-      const response = await soon(fresh, outOfReach ? NO_PATIENCE_MS : PATIENCE_MS);
+      const wantsCopy = event.request.headers.has(WANTS_COPY_HEADER);
+      const patience = wantsCopy ? 0 : outOfReach ? NO_PATIENCE_MS : PATIENCE_MS;
+      const response = await soon(fresh, patience);
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
       if (response && !isUnreachable(response)) return response;
-      // One asked for later was answered: only this address is slow, so its answer is waited for.
-      if (!response && lastReached > turn) return fresh;
+      // One asked for later was answered: only this address fails or is slow, so its own answer is
+      // the one to give.
+      if (lastReached > turn) return fresh;
       outOfReach = true;
       const cacheName = await kept;
       const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));

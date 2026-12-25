@@ -12,3 +12,6 @@ export const KEEP_AGAIN = "keep-again";
 
 /** Whether a proxy on the way answered that it could not reach the service. */
 export const isUnreachable = (response: Response) => [502, 503, 504].includes(response.status);
+
+/** The header of a request that wants the copy at once: the service was just found missing. */
+export const WANTS_COPY_HEADER = "X-Wants-Copy";

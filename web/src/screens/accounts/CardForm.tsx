@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { changedFrom } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { typedCents } from "../../format/cents.ts";
 import { signedCents } from "./euros.ts";
@@ -81,11 +82,10 @@ export function CardForm({
         () => setFields(blank),
       );
     else
-      await onChange(card.id, {
-        name: fields.name,
-        start_date: fields.start,
-        opening_cents: cents,
-      });
+      await onChange(
+        card.id,
+        changedFrom(card, { name: fields.name, start_date: fields.start, opening_cents: cents }),
+      );
   }
 
   const title = card === null ? "Nueva tarjeta" : "Editar tarjeta";

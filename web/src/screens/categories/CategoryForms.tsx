@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { changedFrom } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { parseCents, typedCents } from "../../format/cents.ts";
 import { RENTAS } from "../assets/AssetField.tsx";
@@ -230,7 +231,7 @@ function EditForm({
       title={`Editar ${category.name}`}
       submit="Guardar cambios"
       onCancel={onCancel}
-      onSubmit={() => onEdit(category.id, { name, description })}
+      onSubmit={() => onEdit(category.id, changedFrom(category, { name, description }))}
     >
       <label>
         Nombre

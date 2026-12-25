@@ -1,4 +1,4 @@
-import { capturePurchase, hold, openInbox } from "./service.ts";
+import { capturePurchase, hold, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 test("the count beside Bandeja is read again on the way back, after a notice arrived on another screen", async ({
@@ -147,6 +147,78 @@ test("when the connection comes back, the Bandeja sends nothing until it is read
   await others;
   await expect(page.getByText("Sin conexión")).toHaveCount(0);
   await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  await expect(confirm).toBeDisabled();
+
+  inbox.release();
+  await expect(confirm).toBeEnabled();
+});
+
+test("a Bandeja that could not be read is tried again by itself", async ({ page }) => {
+  await openInbox(page);
+  const pending = page.getByRole("status").first();
+  await expect(pending).toHaveText("8 por revisar");
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
+
+  // The first retry fails too.
+  const retried = page.waitForResponse("**/api/inbox");
+  await page.clock.fastForward("00:06");
+  await retried;
+  await page.unroute("**/api/inbox");
+
+  await expect(async () => {
+    await page.clock.fastForward("00:06");
+    await expect(pending).toHaveText("8 por revisar", { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
+});
+
+test("when the connection comes back and the Bandeja fails, its rows stay but send nothing", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Presupuesto" })
+    .click();
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page.unroute("**/api/**");
+
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect(page.getByRole("status").first()).toHaveText("No se ha podido leer la Bandeja.");
+  await expect(confirm).toBeDisabled();
+});
+
+test("when the connection comes back, a slow Bandeja holds only its own rows", async ({ page }) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await openSettings(page, "Reglas");
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+
+  const inbox = await hold(page, "**/api/inbox");
+  await page.unroute("**/api/**");
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
   await expect(confirm).toBeDisabled();
 
   inbox.release();
