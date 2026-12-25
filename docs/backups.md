@@ -18,7 +18,7 @@ When a step fails, nothing is left in the folder, the earlier backups stay, and 
 On your own computer, never on the server, install age (`brew install age`) and create the key pair:
 
 ```sh
-age-keygen -pq=false -o aiberfinance-backup.key
+age-keygen -pq=false -o ~/aiberfinance-backup.key
 ```
 
 `-pq=false` asks for a classic key: the service cannot encrypt with the post-quantum ones that age now makes by default. It prints the public key, `age1…`, 62 characters long. The file holds the private one: keep it somewhere safe outside the server, and a second copy elsewhere. **Without it no backup can ever be opened.**
@@ -54,51 +54,44 @@ It prints the file it wrote, or why it took none and exits with 1. Take the one 
 Every three months, to know that the private key still opens the backups. On the computer that has the key and a clone of this repo, with a backup downloaded from where they are kept outside the server:
 
 ```sh
-uv run --project service python scripts/open_backup.py aiberfinance-20261106T020000Z.db.age aiberfinance-backup.key
+uv run --project service python scripts/open_backup.py aiberfinance-20261106T020000Z.db.age ~/aiberfinance-backup.key
 ```
 
 It prints last month's expenses and income, by category and in total: compare them with the Summary (Resumen) of that month in the app. They differ only if you changed that month after the backup. Last month is the one before the backup was taken, as its name says, so an old backup shows a month it holds whole.
 
-The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. For a backup from another schema version, run it from the commit the service ran when it took it.
+The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. Keep the key outside the clone, as this repo is public. For a backup from another schema version, run it from the commit the service ran when it took it.
 
 ## Restore one
 
-This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The commands are for the containers and run from the repo root.
+This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The `docker compose` commands run from the repo root on the server.
 
 1. **Test the backup** as above, and keep the totals it prints.
 2. **Decrypt it on your own computer.** The private key never goes to the server.
 
    ```sh
-   age -d -i aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
+   (umask 077 && age -d -i ~/aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age)
    ```
 
-   age warns that a future quantum computer could open it: that is the classic key, and expected. `restored.db` is the whole store, unencrypted: copy it to the server over SSH and nowhere else.
+   age warns that a future quantum computer could open it: that is the classic key, and expected. `restored.db` is the whole store, unencrypted: `umask 077` keeps it readable by you alone.
 3. **Stop the service**, on the server:
 
    ```sh
    docker compose --env-file .env -f deploy/compose.yaml stop service
    ```
 
-4. **Put the file in place.** This writes it as the service's own user, and moves the store it replaces to a `replaced-…` folder beside it, so you can go back:
+4. **Put the file in place**, from your own computer. It goes through SSH straight into the store's volume, so no other copy stays on the server. Write your server and the folder of its clone:
 
    ```sh
-   docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service sh -euc '
-     cd /data
-     cat > restored.partial
-     old=replaced-$(date +%Y%m%dT%H%M%S)
-     mkdir "$old"
-     [ ! -e aiberfinance.db ] || mv aiberfinance.db* "$old"
-     mv restored.partial aiberfinance.db
-   ' < restored.db
+   ssh <server> 'cd <clone> && docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service python -m aiberfinance.backups.restore' < restored.db
    ```
 
-5. **Start it**, and look at that month's Summary: it shows the totals of step 1.
+   It checks the file first: when it did not arrive whole, or has another schema version, it says so and the store stays as it was. For another schema version, deploy the commit the service ran when it took the backup and repeat this step. The store it replaces is kept in a `replaced-…` folder beside the new one, so you can go back.
+5. **Start it**, on the server, and look at that month's Summary: it shows the totals of step 1.
 
    ```sh
    docker compose --env-file .env -f deploy/compose.yaml start service
    ```
 
-   When the backup has an older schema version the service does not start, leaves the file as it is and its log says so (`logs service` in place of `start service`): deploy the commit it ran when it took the backup.
-6. **Delete `restored.db`** from your computer and from the server. The `replaced-…` folder can stay until you are sure you do not want to go back.
+6. **Delete `restored.db`** from your computer.
 
-On a new server, do step 4 before the service first starts, and `make containers-up` in place of step 5. Without containers, the file goes where `AIBERFINANCE_STORE` says, with the service stopped; move away the old one and any `-journal` file beside it.
+On a new server, do step 4 before the service first starts, and `make containers-up` in place of step 5. Without containers, step 4 is `uv run python -m aiberfinance.backups.restore < restored.db`, in `service/`, with the service stopped and its same `AIBERFINANCE_STORE`.
