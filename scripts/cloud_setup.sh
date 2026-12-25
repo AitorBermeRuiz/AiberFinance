@@ -3,36 +3,45 @@
 # root). A cloud environment's setup script downloads and runs it; docs/agents/cloud.md says how.
 # The versions come from the repository's own files, so there is no second place to bump them.
 # A step that fails is reported and the rest go on: a non-zero exit would stop the session from
-# starting. The argument is the branch to read, main by default.
-raw=https://raw.githubusercontent.com/AitorBermeRuiz/AiberFinance/${1:-main}
+# starting.
+set -o pipefail
 gitleaks=8.30.1
 gitleaks_sha256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+# Prints a file of the repository: the checkout's own when run inside one, so a branch that bumps a
+# version gets that version, and main's when the machine has no clone yet.
+checkout=$(git rev-parse --show-toplevel 2>/dev/null)
+repo_file() {
+  if [ -f "$checkout/web/.nvmrc" ]; then
+    cat "$checkout/$1"
+  else
+    curl -fsSL "https://raw.githubusercontent.com/AitorBermeRuiz/AiberFinance/main/$1"
+  fi
+}
 
 # Makes `name` run `target`, also where the machine has its own copy earlier in PATH.
 use() {
   local name=$1 target=$2 found
-  ln -sfn "$target" "/usr/local/bin/$name"
-  hash -r
-  found=$(command -v "$name")
+  ln -sfn "$target" "/usr/local/bin/$name" && hash -r && found=$(command -v "$name") || return 1
   [ "$found" = "/usr/local/bin/$name" ] || ln -sfn "$target" "$found"
 }
 
 node_js() {
   local version
-  version=$(curl -fsSL "$raw/web/.nvmrc") && mkdir -p /opt/node &&
+  version=$(repo_file web/.nvmrc) && rm -rf /opt/node && mkdir -p /opt/node &&
     curl -fsSL "https://nodejs.org/dist/v$version/node-v$version-linux-x64.tar.gz" |
     tar -xz -C /opt/node --strip-components 1 &&
-    for name in node npm npx; do use "$name" "/opt/node/bin/$name"; done
+    use node /opt/node/bin/node && use npm /opt/node/bin/npm && use npx /opt/node/bin/npx
 }
 
 uv_and_python() {
   local range
-  range=$(curl -fsSL "$raw/service/pyproject.toml" | sed -n 's/^required-version = "\(.*\)"/\1/p') &&
+  range=$(repo_file service/pyproject.toml | sed -n 's/^required-version = "\(.*\)"/\1/p') &&
     [ -n "$range" ] &&
-    python3 -m pip install --quiet --break-system-packages --root-user-action=ignore \
+    python3 -m pip install --quiet --upgrade --break-system-packages --root-user-action=ignore \
       --target /opt/uv "uv$range" &&
     use uv /opt/uv/bin/uv &&
-    uv python install "$(curl -fsSL "$raw/service/.python-version")"
+    uv python install "$(repo_file service/.python-version)"
 }
 
 # The pre-commit hook refuses to commit without it. The cloud's GitHub proxy can refuse files of
@@ -48,7 +57,7 @@ secret_scanner() {
 # Needs cdn.playwright.dev among the environment's allowed domains.
 browser() {
   local version
-  version=$(curl -fsSL "$raw/web/package-lock.json" |
+  version=$(repo_file web/package-lock.json |
     jq -er '.packages["node_modules/@playwright/test"].version') &&
     npx --yes "playwright@$version" install --with-deps chromium
 }

@@ -8,7 +8,7 @@ A cloud session runs on a fresh Ubuntu machine that holds a clone of this repo a
 - **The guard against real values is off.** The hooks compare what you write with the private samples, and with no samples they pass everything. Use only made-up data, and take a value the owner pastes in the chat as real: it goes in no file, commit, issue or PR.
 - **`gh issue` and `gh pr` fail**, because GitHub's GraphQL is blocked there. Use the session's built-in GitHub tools, or the REST form: `gh api repos/AitorBermeRuiz/AiberFinance/issues/<n>` (add `/comments`, `/sub_issues` or `/dependencies/blocked_by`), `gh api repos/AitorBermeRuiz/AiberFinance/pulls`. The spec: `gh api repos/AitorBermeRuiz/AiberFinance/issues/3 --jq .body > <temp file>`.
 - **`git push` takes minutes.** The pre-push hook runs `make check`: give the push, and `make check` itself, a timeout of 15 minutes. A tag or a branch deletion is refused; the owner does those.
-- **Something is not installed.** `node --version`, `uv --version` and `gitleaks version` say what the setup left. To repeat it: `bash scripts/cloud_setup.sh`.
+- **Something is not installed.** `node --version`, `uv --version` and `gitleaks version` say what the setup left. To repeat it, also after a branch changes one of those versions: `bash scripts/cloud_setup.sh` from the repo, which then reads the branch's own files.
 
 ## Setting up the environment
 
