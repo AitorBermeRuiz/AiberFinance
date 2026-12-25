@@ -20,7 +20,15 @@ const types: Record<string, string> = {
 async function webServer(service: APIRequestContext) {
   let version = "";
   const named = (text: string) => text.replaceAll("/assets/", `/assets/${version.trim()}`);
-  let state: "up" | "starting" | "page only" | "cut off" | "login" | "hangs" | "unreachable" = "up";
+  let state:
+    | "up"
+    | "starting"
+    | "page only"
+    | "cut off"
+    | "stalls"
+    | "login"
+    | "hangs"
+    | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
     if (state === "unreachable") return response.writeHead(502).end();
     // As a network that drops what is sent: no answer and no failure.
@@ -37,9 +45,9 @@ async function webServer(service: APIRequestContext) {
       // The worker may still be reading as the test ends.
       const answer = await service.get(SERVICE + path).catch(() => null);
       if (answer === null) return response.destroy();
-      if (state === "cut off") {
+      if (state === "cut off" || state === "stalls") {
         response.writeHead(200, { "Content-Type": "application/json", "Content-Length": "100" });
-        response.write("{", () => response.destroy());
+        response.write("{", () => state === "cut off" && response.destroy());
         return;
       }
       const body = await answer.body().catch(() => "");
@@ -65,7 +73,8 @@ async function webServer(service: APIRequestContext) {
       version = name;
     },
     /** starting: the web is there and the service is not yet. page only: the page arrives and its
-     * files do not. cut off: each answer of the service breaks after its first byte. unreachable: what the private network's proxy answers while the containers are down. */
+     * files do not. cut off: each answer of the service breaks after its first byte.
+     * stalls: it stops there and never ends. unreachable: what the private network's proxy answers while the containers are down. */
     become: (next: typeof state) => {
       state = next;
     },
@@ -214,21 +223,26 @@ test("a new page whose script does not arrive opens the version kept, not a blan
   }
 });
 
-test("an answer cut off half way counts as no connection", async ({ page, request }) => {
-  const web = await webServer(request);
-  try {
-    await page.goto(web.url);
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+for (const how of ["cut off", "stalls"] as const) {
+  test(`an answer that ${how} half way counts as no connection`, async ({ page, request }) => {
+    test.slow(); // It waits as long as the worker does.
+    const web = await webServer(request);
+    try {
+      await page.goto(web.url);
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
 
-    web.become("cut off");
-    await page.getByRole("button", { name: "Presupuesto" }).click();
+      web.become(how);
+      await page.getByRole("button", { name: "Presupuesto" }).click();
 
-    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
-  } finally {
-    await web.stop();
-  }
-});
+      await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible({
+        timeout: 13_000,
+      });
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
+    } finally {
+      await web.stop();
+    }
+  });
+}

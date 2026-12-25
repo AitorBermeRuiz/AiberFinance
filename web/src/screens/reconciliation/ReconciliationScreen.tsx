@@ -1,7 +1,7 @@
 import "./reconciliation.css";
 import { useRef, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, useRead, useReading, type Written, write } from "../../api/service.ts";
+import { useRead, useReadAnew, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
@@ -20,21 +20,14 @@ type Sent = Promise<Written<Change> | null>;
  * such cards, and the month to look at (the service starts at last month). */
 export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: string }) {
   const [chosen, setChosen] = useState(initialMonth);
-  const address =
-    chosen === "" ? "/api/reconciliation" : (`/api/reconciliation?month=${chosen}` as const);
-  const [shown, setShown] = useState<{ address: string; read: Read<Reconciliation> }>({
-    address,
-    read: { state: "reading" },
-  });
-  const readAgain = useReading(address, "No se ha podido leer el Cuadre.", (read) =>
-    setShown({ address, read }),
+  // Another month blanks the screen until it is read; a change keeps it shown.
+  const [reconciliation, readAgain] = useReadAnew(
+    chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
+    "No se ha podido leer el Cuadre.",
   );
   // For a change to read the month on screen when it is made, not when it was sent.
   const latestRead = useRef(readAgain);
   latestRead.current = readAgain;
-  // Another month blanks the screen until it is read; a change keeps it shown.
-  const reconciliation: Read<Reconciliation> =
-    shown.address === address ? shown.read : { state: "reading" };
   // The summary of the last change, or why it could not be done.
   const [outcome, setOutcome] = useState("");
   // Never shown failed: without them the owner can still do everything but move one.

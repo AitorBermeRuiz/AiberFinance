@@ -155,6 +155,21 @@ export function useRead<A extends AddressOf<"get">>(
   return [read, useReading(address, failed, setRead)];
 }
 
+/** As `useRead`, for an address that changes on the screen: another one, or the same one picked
+ * again, starts blank. With null it stays reading. */
+export function useReadAnew<A extends AddressOf<"get">>(
+  address: A | null,
+  failed: string,
+): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
+  type Shown = Read<Answer<Operation<"get", A>>>;
+  const [shown, setShown] = useState<{ by: unknown; read: Shown } | null>(null);
+  // By its reader and not its address, which the owner can leave and come back to.
+  const by = useRef<unknown>(undefined);
+  const readAgain = useReading(address, failed, (read) => setShown({ by: by.current, read }));
+  by.current = readAgain;
+  return [shown?.by === readAgain ? shown.read : { state: "reading" }, readAgain];
+}
+
 /** What the service made of a change, or the Spanish sentence that says why not. */
 export type Written<T> = { made: T } | { refused: string };
 
@@ -232,6 +247,7 @@ export async function write<
     const response = await ask(address, request);
     const answer = await response?.json().catch(() => null);
     if (response?.ok && answer != null) return { made: answer };
+    if (answer == null && body[0]) noteUnanswered(body[0]);
     // The service refuses in a sentence; its framework's own validation, in a technical list.
     if (typeof answer?.detail === "string") return { refused: answer.detail };
     if (!isUpload) return { refused: fallback };
@@ -256,20 +272,27 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   }
 }
 
-// The fields sent from each form's starting data.
-const sentFrom = new WeakMap<object, Set<PropertyKey>>();
+// What each form's patch starts from, and the fields sent from there that no answer came for.
+const patchedFrom = new WeakMap<object, object>();
+const unanswered = new WeakMap<object, Set<string>>();
 
 /** The fields of a form to send: those that differ from what it opened with, so the others keep
- * what was changed on another device since, and those it sent before, which may have been saved
- * although no answer came. */
+ * what was changed on another device since, and those that may have been saved before although
+ * no answer came. */
 export function changedFrom<T extends object>(before: { [K in keyof T]?: unknown }, now: T) {
-  const sent = sentFrom.get(before) ?? new Set();
-  sentFrom.set(before, sent);
-  const keys = (Object.keys(now) as (keyof T)[]).filter(
-    (key) => now[key] !== before[key] || sent.has(key),
+  const fields = Object.entries(now).filter(
+    ([key, value]) => value !== before[key as keyof T] || unanswered.get(before)?.has(key),
   );
-  for (const key of keys) sent.add(key);
-  return Object.fromEntries(keys.map((key) => [key, now[key]])) as Partial<T>;
+  const patch = Object.fromEntries(fields) as Partial<T>;
+  patchedFrom.set(patch, before);
+  return patch;
+}
+
+function noteUnanswered(patch: object) {
+  const before = patchedFrom.get(patch);
+  if (before === undefined) return;
+  const fields = unanswered.get(before) ?? new Set();
+  unanswered.set(before, new Set([...fields, ...Object.keys(patch)]));
 }
 
 /** Whether changes are held, for a screen to say so by disabling its buttons. */
