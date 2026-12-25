@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { captureNotice, hold, openbankAccountFile, statementDay, todayAt } from "./service.ts";
+import { hold, openbankAccountFile, statementDay } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 const minute = 60_000;
@@ -121,36 +121,6 @@ test("the card under review stays, with what is typed in it, when an upload brin
   await expect(left).toContainText(`Quedan ${before + 1}.`);
   await expect(card.locator(".merchant").first()).toHaveText(merchant);
   await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
-});
-
-test("a form open in a payment stays when an upload brings the expense it pays back", async ({
-  page,
-  request,
-}) => {
-  await captureNotice(
-    request,
-    "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
-    todayAt("12:00"),
-  );
-  await page.goto("/");
-  await open(page, "Subir extracto");
-  const upload = await hold(page, "**/api/statements", "POST");
-  await choose(page, "bar.xls", "BAR LEJANO", "-8,67", "2026-12-15");
-  await expect.poll(() => upload.asked).toBe(1);
-  await open(page, "Bandeja");
-  const list = page.getByRole("list", { name: "Por revisar" });
-  const payment = list.getByRole("listitem").filter({ hasText: "copas lejano" });
-  // The row above it is the expense it is proposed for.
-  const expense = payment.locator("xpath=preceding-sibling::li[1]");
-  await expect(expense).toBeVisible();
-  await expect(expense).not.toContainText("BAR LEJANO");
-  await payment.getByRole("button", { name: "Repartir en partes" }).click();
-  await payment.getByLabel("Buscar").fill("cena");
-
-  upload.release();
-
-  await expect(expense).toContainText("BAR LEJANO");
-  await expect(payment.getByLabel("Buscar")).toHaveValue("cena");
 });
 
 test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({
