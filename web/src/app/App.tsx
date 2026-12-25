@@ -165,7 +165,8 @@ export function App() {
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
-    void refreshInbox();
+    // A change on its way ends by reading it: another read here would only make it end later.
+    if (!busy) void refreshInbox();
   };
   return (
     <div className="app">
