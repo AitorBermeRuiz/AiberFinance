@@ -13,6 +13,13 @@ A backup holds only the SQLite file: no secret, and no original statement, as th
 
 When it cannot take one, nothing is left in the folder, the earlier backups stay, and the log says `The nightly backup failed` and why. The next night tries again. If the service is down at 03:00, that night has no backup.
 
+## What the Inbox says
+
+- **Copia sin hacer**: the newest backup confirmed outside the server was taken two days ago or more, or none was in the two days after the backups were first turned on. The workflow engine confirms each one after uploading it ([contract](workflows-contract.md#confirm-a-backup)), and the next confirmation removes the card. Look first for a backup of last night in the folder: when there is none, the service's log says why; when there is, look at the workflow.
+- **Toca probar una copia**: three months since the last test, or since the backups were first turned on. [Test one](#test-one) and press «Ya la he probado», which can be undone.
+
+A store where the backups were never on shows neither. Once they have been, turning them off does not silence the cards.
+
 ## Turn it on
 
 On your own computer, never on the server, install age (`brew install age`) and create the key pair:
@@ -51,7 +58,7 @@ It prints the file it wrote, or why it took none and exits with 1. Take the one 
 
 ## Test one
 
-Every three months, to know that the private key still opens the backups. On the computer that has the key and a clone of this repo, with a backup downloaded from where they are kept outside the server:
+Every three months, when the Inbox says «Toca probar una copia», to know that the private key still opens the backups. On the computer that has the key and a clone of this repo, with a backup downloaded from where they are kept outside the server:
 
 ```sh
 uv run --project service python scripts/open_backup.py aiberfinance-20261106T020000Z.db.age ~/aiberfinance-backup.key

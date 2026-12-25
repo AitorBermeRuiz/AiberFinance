@@ -17,6 +17,7 @@ A row per pending movement in the list «Por revisar»: merchant, amount, date, 
 | `Repartir en partes` | the parts the service computes, each editable, then confirmed | `splitting-a-bizum-between-a-dinner-and-the-drinks` |
 | «¿Es el que apuntaste?», in the list «Preguntas» | `Es el mismo` joins the notice with the hand entry, `Son dos` keeps both, and each undoes | `a-notice-is-joined-with-the-movement-entered-by-hand` |
 | «<Banco> anuncia un cargo…, ¿se repite?», in «Preguntas» | `Sí` adds the recurring payment, `Ignorar` closes the card, each undoes; unanswered, it leaves by itself 5 days after the announced day | `an-advance-notice-asks-in-the-inbox-and-announces-a-recurring-payment`, `service/tests/test_an_advance_notice_that_matches_nothing_asks_in_the_inbox.py` |
+| «Copia sin hacer» and «Toca probar una copia», in «Preguntas» | both count; `Ya la he probado` closes the second and undoes, the first leaves only when a backup is confirmed. The demo never shows them: its backups were never on | `the-inbox-asks-for-the-backups`, `service/tests/test_confirming_a_backup.py` |
 | The number beside «Bandeja», in it and on the Resumen | always the same: one read in `web/src/app/App.tsx` | `the-nav-count-follows-the-inbox` |
 | A second tap on `Confirmar` | sends nothing more | `a-second-tap-sends-no-second-change` |
 | «Cambios recientes» | lists the changes made, each with its own `Deshacer` | none |

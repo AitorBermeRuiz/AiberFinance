@@ -13,6 +13,7 @@ import sqlite3
 import tempfile
 from base64 import b64encode
 from collections.abc import Callable
+from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,8 @@ from conftest import (
     CAPTURE_TOKEN,
     CARD_PURCHASE,
     CARD_REFUND,
+    NOW,
+    Clock,
     card_purchase_line,
     demo_app,
     openbank_account_file,
@@ -31,6 +34,10 @@ from fastapi.testclient import TestClient
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, rule
+from pyrage import x25519  # type: ignore[import-untyped]
+
+from aiberfinance.backups.backups import Backups
+from aiberfinance.store import Store
 
 type Tables = dict[str, list[tuple[Any, ...]]]
 type Request = tuple[dict[str, Any], dict[str, Any] | None]  # path values, JSON body
@@ -104,8 +111,19 @@ class Changes(RuleBasedStateMachine):
         super().__init__()
         self.folder = tempfile.TemporaryDirectory()
         self.store_path = Path(self.folder.name) / "store.db"
-        self.client = TestClient(demo_app(self.store_path))
+        # The backups were turned on in spring, so a restore test is due.
+        clock = Clock()
+        clock.now -= timedelta(days=200)
+        backups = Backups(
+            Store(self.store_path),
+            Path(self.folder.name) / "backups",
+            str(x25519.Identity.generate().to_public()),
+        )
+        self.client = TestClient(
+            demo_app(self.store_path, clock=clock, backups=backups)
+        )
         self.api = self.client.__enter__()
+        clock.now = NOW
         self.movements: list[int] = []  # every one created, the deleted too
         self.changes: list[int] = []
         self.undos: set[int] = set()  # the changes that are an undo
@@ -608,6 +626,15 @@ class Changes(RuleBasedStateMachine):
     )
     def move_to_account(self, movement: int, account: str) -> Request:
         return {"movement_id": self.movement(movement)}, {"account": account}
+
+    @operation("POST", "/api/backups/tested")
+    def mark_a_backup_tested(self) -> Request:
+        return {}, None
+
+    @operation("POST", "/api/backups/confirm")
+    def confirm_a_backup(self) -> Request:
+        # No backup has it: a confirmation is the workflow engine's, and nothing to undo.
+        return {}, {"sha256": "0" * 64}
 
     @operation(*UNDO, change=nth)
     def undo(self, change: int) -> Request:

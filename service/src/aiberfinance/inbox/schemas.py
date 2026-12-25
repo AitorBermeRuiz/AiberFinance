@@ -4,6 +4,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiberfinance.backups.schemas import BackupReminder
 from aiberfinance.capture.schemas import AdvanceNoticeQuestion, SameAsQuestion
 from aiberfinance.movements.schemas import Movement
 from aiberfinance.recurring.schemas import RepeatSuggestion
@@ -32,6 +33,8 @@ class Inbox(BaseModel):
     same_as: list[SameAsQuestion]  # its two movements are not in movements
     advance_notices: list[AdvanceNoticeQuestion]  # announced charges: no movement
     repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?»: no movement
+    backup_not_done: BackupReminder | None  # «Copia sin hacer»
+    backup_test_due: BackupReminder | None  # «Toca probar una copia»
     # The view by expense: the pending movements again, grouped. A payment split among
     # several expenses waits under each; the others are what no expense holds.
     by_expense: list[ExpenseGroup]

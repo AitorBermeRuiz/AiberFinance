@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from aiberfinance.ai.port import AI
 from aiberfinance.assets.assets import asset_problem
+from aiberfinance.backups.reminders import backup_not_done, backup_test_due
 from aiberfinance.budget.categories import CategoryRetired
 from aiberfinance.capture.advance_notices import advance_notice_questions
 from aiberfinance.capture.same_as import same_as_questions
@@ -97,11 +98,13 @@ def propose_split(
     )
 
 
-def read_inbox(store: Store, today: date) -> Inbox:
-    month = today.strftime("%Y-%m")
+def read_inbox(store: Store, now: datetime) -> Inbox:
+    month = now.strftime("%Y-%m")
     same_as = same_as_questions(store)
-    advance_notices = advance_notice_questions(store, today)
+    advance_notices = advance_notice_questions(store, now.date())
     suggestions = repeat_suggestions(store, month)
+    not_done = backup_not_done(store, now)
+    test_due = backup_test_due(store, now)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [
         Movement.from_store(m)
@@ -121,11 +124,18 @@ def read_inbox(store: Store, today: date) -> Inbox:
             others.append(movement)
     expenses_cents, income_cents = store.month_totals(month)
     return Inbox(
-        count=len(movements) + len(same_as) + len(advance_notices) + len(suggestions),
+        count=len(movements)
+        + len(same_as)
+        + len(advance_notices)
+        + len(suggestions)
+        + (not_done is not None)
+        + (test_due is not None),
         movements=movements,
         same_as=same_as,
         advance_notices=advance_notices,
         repeat_suggestions=suggestions,
+        backup_not_done=not_done,
+        backup_test_due=test_due,
         by_expense=[
             ExpenseGroup(expense=e, payments=payments[e.id])
             for e in sorted(expenses.values(), key=lambda e: (e.date, e.time or ""))

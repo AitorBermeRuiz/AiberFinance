@@ -218,7 +218,7 @@ _Avoid_: preaviso, recibo pendiente
 ### Bandeja y recordatorios
 
 **Bandeja**:
-Pantalla donde está todo lo que espera un toque del dueño: los movimientos pendientes y tres cosas que no son movimientos (la pregunta «¿es el que apuntaste?», el aviso previo de un recibo que no está entre los pagos recurrentes y la sugerencia «¿se repite cada mes?»). Su número cuenta todo ello.
+Pantalla donde está todo lo que espera un toque del dueño: los movimientos pendientes y cinco cosas que no son movimientos (la pregunta «¿es el que apuntaste?», el aviso previo de un recibo que no está entre los pagos recurrentes, la sugerencia «¿se repite cada mes?», «Copia sin hacer» y «Toca probar una copia»). Su número cuenta todo ello.
 _English_: `inbox`
 _Avoid_: bandeja de entrada, pendientes (por la pantalla)
 
@@ -358,3 +358,11 @@ _Avoid_: depósito, garantía
 Duplicado del almacén entero, guardado fuera del servidor, que permite devolver el sistema a un estado anterior. No es una exportación legible.
 _English_: `backup`
 _Avoid_: backup, respaldo, exportación
+
+**Copia confirmada**:
+Copia que está fuera del servidor y se ha comprobado que es igual que la del servidor. Con dos días sin ninguna, la Bandeja dice «Copia sin hacer».
+_English_: `confirmed backup`
+
+**Prueba de una copia**:
+Abrir una copia con la llave del dueño para saber que sirve. La Bandeja la pide cada tres meses: «Toca probar una copia».
+_English_: `backup test`

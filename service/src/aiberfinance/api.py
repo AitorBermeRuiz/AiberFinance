@@ -20,6 +20,7 @@ from aiberfinance.ai.port import AI
 from aiberfinance.ai.providers import ai_from_env
 from aiberfinance.assets.routes import add_asset_routes
 from aiberfinance.backups.backups import Backups, backups_from_env, nightly_backup
+from aiberfinance.backups.routes import add_backup_routes
 from aiberfinance.budget.routes import add_budget_routes
 from aiberfinance.capture.routes import CAPTURE_DOOR, add_capture_routes
 from aiberfinance.changes.routes import add_change_routes
@@ -65,6 +66,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         store.open(startup_data)
+        if backups:
+            store.remember_backups_on(now())
         async with scheduled(nightly_backup(backups, now), now, look_every):
             yield
 
@@ -127,6 +130,7 @@ def create_app(
     add_asset_routes(app, store, now)
     add_budget_routes(app, store, now)
     add_totals_routes(app, store, now)
+    add_backup_routes(app, store, now, backups=backups)
     add_deploy_routes(app, commit)
 
     return app

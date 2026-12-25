@@ -935,6 +935,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description The backup with this digest is safe outside the server. Called by the workflow
+         *     engine over the container network: docs/workflows-contract.md.
+         */
+        post: operations["confirm_api_backups_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/tested": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Tested
+         * @description The restore test the Inbox asks for is done.
+         */
+        post: operations["mark_tested_api_backups_tested_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deploy": {
         parameters: {
             query?: never;
@@ -1189,6 +1230,14 @@ export interface components {
         Assets: {
             /** Assets */
             assets: components["schemas"]["Asset"][];
+        };
+        /**
+         * BackupReminder
+         * @description A card of the Inbox about the backups.
+         */
+        BackupReminder: {
+            /** Last */
+            last: string | null;
         };
         /**
          * BalanceEquation
@@ -1522,6 +1571,11 @@ export interface components {
             /** Cents */
             cents: number;
         };
+        /** ConfirmedBackup */
+        ConfirmedBackup: {
+            /** Backup */
+            backup: string;
+        };
         /**
          * CorrectedAmount
          * @description A movement whose statement line joined it with another amount, which it took.
@@ -1671,6 +1725,8 @@ export interface components {
             advance_notices: components["schemas"]["AdvanceNoticeQuestion"][];
             /** Repeat Suggestions */
             repeat_suggestions: components["schemas"]["RepeatSuggestion"][];
+            backup_not_done: components["schemas"]["BackupReminder"] | null;
+            backup_test_due: components["schemas"]["BackupReminder"] | null;
             /** By Expense */
             by_expense: components["schemas"]["ExpenseGroup"][];
             /** Others */
@@ -2594,6 +2650,14 @@ export interface components {
         UploadAnswer: {
             /** Files */
             files: (components["schemas"]["ImportedFile"] | components["schemas"]["RefusedFile"] | components["schemas"]["NeedsReviewFile"])[];
+        };
+        /**
+         * UploadedBackup
+         * @description A backup the workflow engine uploaded and found equal when it downloaded it back.
+         */
+        UploadedBackup: {
+            /** Sha256 */
+            sha256: string;
         };
         /** UploadedStatement */
         UploadedStatement: {
@@ -4524,6 +4588,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    confirm_api_backups_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadedBackup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedBackup"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mark_tested_api_backups_tested_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
                 };
             };
             /** @description Unprocessable Content */

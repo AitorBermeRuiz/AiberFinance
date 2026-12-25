@@ -2,7 +2,8 @@
 the suite's fixed day, so no test sees another's data and a run is the same on any day.
 
 A test opens its run with PUT /e2e/runs/<run>, sends X-E2E-Run: <run> on every request,
-and closes it with DELETE /e2e/runs/<run>. AIBERFINANCE_STORE is the demo store, generated
+and closes it with DELETE /e2e/runs/<run>. X-E2E-Backups-Since: <day> on the PUT says the
+backups were turned on that day, and none was taken since. AIBERFINANCE_STORE is the demo store, generated
 on the day of AIBERFINANCE_E2E_NOW, the instant every run's clock starts at.
 
 uv run uvicorn --factory --app-dir demo e2e:app
@@ -24,6 +25,7 @@ from starlette.types import Receive, Scope, Send
 
 from aiberfinance.api import create_app
 from aiberfinance.shared.clock import MADRID
+from aiberfinance.store import Store
 
 PREFIX = "/e2e/runs/"
 
@@ -54,6 +56,10 @@ class Runs:
         if scope["method"] == "PUT" and run and run not in self._runs:
             store = self._folder / f"{next(self._stores)}.db"
             shutil.copy(self._demo, store)
+            since = dict(scope["headers"]).get(b"x-e2e-backups-since")
+            if since:
+                day = datetime.fromisoformat(since.decode()).replace(tzinfo=MADRID)
+                Store(store).remember_backups_on(day)
             opened = time.monotonic()
             app = create_app(
                 store,
