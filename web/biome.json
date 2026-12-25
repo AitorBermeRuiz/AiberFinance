@@ -31,7 +31,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/api/**"],
+      "includes": ["src/api/**", "src/offline/sw.ts"],
       "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
     }
   ]

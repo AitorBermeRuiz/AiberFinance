@@ -1,0 +1,140 @@
+import type { Page } from "@playwright/test";
+import { screenshot } from "./screenshot.ts";
+import { capturePurchase, openInbox } from "./service.ts";
+import { expect, test } from "./test.ts";
+
+test.use({ serviceWorkers: "allow" });
+
+const notice = (page: Page) => page.getByRole("status").filter({ hasText: "Sin conexión" });
+
+/** Opens the app once with a connection and waits until its service worker is installed. */
+async function install(page: Page) {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    if (active?.state === "activated") return;
+    await new Promise<void>((resolve) =>
+      active?.addEventListener("statechange", () => active.state === "activated" && resolve()),
+    );
+  });
+}
+
+test("the app can be installed, with its name and icon", async ({ page }) => {
+  await install(page);
+  const browser = await page.context().newCDPSession(page);
+  // Playwright's private contexts cannot install anything: the one reason that is not the app's.
+  const { installabilityErrors } = await browser.send("Page.getInstallabilityErrors");
+  expect(installabilityErrors.map((e) => e.errorId).filter((e) => e !== "in-incognito")).toEqual(
+    [],
+  );
+  const { data } = await browser.send("Page.getAppManifest");
+  expect(JSON.parse(data ?? "")).toMatchObject({ name: "AiberFinance", display: "standalone" });
+  // The iPhone takes its icon from the page.
+  const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  const answer = await page.request.get(icon ?? "");
+  expect(answer.headers()["content-type"]).toBe("image/png");
+});
+
+test("opened once, every screen opens offline with its data and says so", async ({
+  page,
+  context,
+}, testInfo) => {
+  test.slow(); // Thirteen screens in one go.
+  await install(page);
+  await context.setOffline(true);
+  await page.reload();
+
+  const nav = page.getByRole("navigation", { name: "Pantallas" });
+  const tabs = page.getByRole("group", { name: "Ajustes" });
+  const shows = async (name: string) => {
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText("Leyendo")).toHaveCount(0);
+    await expect(notice(page)).toBeVisible();
+    // The sentence of every read that fails.
+    await expect(page.getByText(/^No se (ha|han) podido/), name).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const slug = name.toLowerCase().replace(/\d+$/, "").replaceAll(" ", "-");
+    await page.screenshot({ path: screenshot(testInfo, `offline-${slug}`) });
+  };
+  // Whatever screens there are, so a new one is held to this too.
+  await expect(nav.getByRole("button")).not.toHaveCount(0);
+  for (const button of await nav.getByRole("button").all()) {
+    await button.click();
+    await shows(
+      (await button.getAttribute("aria-label")) ?? ((await button.textContent()) ?? "").trim(),
+    );
+  }
+  for (const tab of await tabs.getByRole("button").all()) {
+    await tab.click();
+    await shows((await tab.textContent()) ?? "");
+  }
+  // The flat's other view is one tap away.
+  await nav.getByRole("button", { name: "Piso" }).click();
+  await page.getByRole("button", { name: "Año" }).click();
+  await shows("Piso año");
+});
+
+test("offline, what writes is dimmed in its place, says why and sends nothing", async ({
+  page,
+  context,
+  request,
+}, testInfo) => {
+  const merchant = "SIN RED";
+  await capturePurchase(request, merchant, "6,15");
+  await install(page);
+  await openInbox(page);
+  const row = page
+    .getByRole("list", { name: "Por revisar" })
+    .getByRole("listitem")
+    .filter({ hasText: merchant });
+  const confirm = row.getByRole("button", { name: "Confirmar" });
+  await expect(confirm).toBeEnabled();
+  const place = await confirm.boundingBox();
+  const changes: string[] = [];
+  context.on("request", (sent) => {
+    if (sent.method() !== "GET") changes.push(sent.url());
+  });
+
+  await context.setOffline(true);
+
+  await expect(notice(page)).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await expect(confirm).toHaveCSS("opacity", "0.45");
+  await expect(confirm).toHaveAccessibleDescription(/Para cambiar algo hace falta conexión/);
+  expect(await confirm.boundingBox()).toEqual(place);
+  await confirm.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: screenshot(testInfo, "offline-dimmed") });
+
+  // Sent as Enter does, which no disabled button stops.
+  await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
+  await page.getByLabel("Importe").fill("6,20");
+  await page.getByLabel("Concepto").fill("Sin red");
+  await page.getByLabel("Categoría").selectOption("Otros");
+  await page.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(page.getByText("No se ha guardado: no había conexión.")).toBeVisible();
+  await expect(page.getByLabel("Importe")).toHaveValue("6,20");
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Apuntar", exact: true })).toBeEnabled();
+  expect(changes).toEqual([]);
+});
+
+test("back online the notice goes away and the screen shows what arrived meanwhile", async ({
+  page,
+  context,
+  request,
+}) => {
+  await install(page);
+  await openInbox(page);
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  const merchant = "LLEGA MIENTRAS";
+  await capturePurchase(request, merchant, "7,45");
+  await expect(page.getByText(merchant)).toHaveCount(0);
+
+  await context.setOffline(false);
+
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
+});

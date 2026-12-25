@@ -1,14 +1,8 @@
 import "./inbox.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import {
-  type Read,
-  useRead,
-  useWriting,
-  type Written,
-  whileReadAgain,
-  write,
-} from "../../api/service.ts";
+import { type Read, useRead, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { AdvanceNoticeCard } from "./AdvanceNoticeCard.tsx";
 import { ByExpenseView } from "./ByExpenseView.tsx";
 import { MonthTotals } from "./MonthTotals.tsx";
@@ -38,7 +32,6 @@ export function InboxScreen() {
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
-  const busy = useWriting();
   // The view by expense opens by default.
   const [view, setView] = useState<"expense" | "one">("expense");
 
@@ -203,15 +196,13 @@ export function InboxScreen() {
           <div className="outcome">
             <p role="status">{outcome.text}</p>
             {lastChangeId !== undefined && (
-              <button
-                type="button"
+              <WriteButton
                 className="link"
                 aria-label="Deshacer el último cambio"
-                disabled={busy}
                 onClick={() => undo(lastChangeId)}
               >
                 Deshacer
-              </button>
+              </WriteButton>
             )}
           </div>
           {inbox.state === "read" &&

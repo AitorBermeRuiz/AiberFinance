@@ -1,0 +1,101 @@
+import { useSyncExternalStore } from "react";
+import { COPY_HEADER, isUnreachable } from "../offline/copy.ts";
+
+// Whether the service can be reached. The answers say it, not only the browser: the phone can be
+// on a network while the private one the service lives in is down.
+
+/** What a control that writes says while it cannot. */
+export const NEEDS_CONNECTION = "Sin conexión: para cambiar algo hace falta conexión.";
+/** Why a change was refused with no connection. Still true once it is back, as it stays on screen. */
+export const NOT_SAVED = "No se ha guardado: no había conexión.";
+
+// How long until the service is tried again: soon at first, as a phone that wakes up or finds a
+// network often fails its first request, then twice as long each time, up to the longest.
+const FIRST_TRY_MS = 1_000;
+const LONGEST_TRY_MS = 8_000;
+
+let watching = false;
+let offline = false;
+// How many times the connection has come back.
+let returns = 0;
+let nextTry: ReturnType<typeof setTimeout> | undefined;
+let wait = FIRST_TRY_MS;
+const watchers = new Set<() => void>();
+const tellAll = () => {
+  for (const tell of watchers) tell();
+};
+
+function lost() {
+  // Unwatched, nothing would find out that it is back, and every change would stay refused.
+  if (offline || !watching) return;
+  offline = true;
+  wait = FIRST_TRY_MS;
+  nextTry = setTimeout(tryAgain, wait);
+  tellAll();
+}
+
+function back() {
+  if (!offline) return;
+  offline = false;
+  returns += 1;
+  clearTimeout(nextTry);
+  tellAll();
+}
+
+async function tryAgain() {
+  if (!offline) return;
+  clearTimeout(nextTry);
+  await ask("/api/accounts", { signal: AbortSignal.timeout(LONGEST_TRY_MS) });
+  if (!offline) return;
+  clearTimeout(nextTry);
+  nextTry = setTimeout(tryAgain, wait);
+  wait = Math.min(2 * wait, LONGEST_TRY_MS);
+}
+
+/** Something changed that may bring it back: tries now, and soon after. */
+function hope() {
+  wait = FIRST_TRY_MS;
+  void tryAgain();
+}
+
+/** Starts following the connection. To call once, as the app starts. */
+export function watchConnection() {
+  watching = true;
+  if (!navigator.onLine) lost();
+  window.addEventListener("offline", lost);
+  window.addEventListener("online", hope);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) hope();
+  });
+}
+
+/** Asks the service and notes whether it was reached. Null when no answer came. */
+export async function ask(address: string, request: RequestInit): Promise<Response | null> {
+  try {
+    const response = await fetch(address, request);
+    if (response.headers.has(COPY_HEADER) || isUnreachable(response)) lost();
+    else back();
+    return response;
+  } catch (error) {
+    // An answer that takes too long says the service is slow, not that it is out of reach.
+    if (!(error instanceof DOMException && error.name === "TimeoutError")) lost();
+    return null;
+  }
+}
+
+export const isOffline = () => offline;
+
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => watchers.delete(tell);
+};
+
+/** Whether the service is out of reach, and what is on screen is the last that was kept. */
+export function useOffline(): boolean {
+  return useSyncExternalStore(watch, isOffline);
+}
+
+/** Changes each time the connection comes back, for an effect that reads to depend on. */
+export function useReturns(): number {
+  return useSyncExternalStore(watch, () => returns);
+}

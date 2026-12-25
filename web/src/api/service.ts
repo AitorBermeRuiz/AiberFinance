@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ask, isOffline, NOT_SAVED, useReturns } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -54,17 +55,15 @@ export function reader<A extends AddressOf<"get">>(
   let newest = 0;
   return async () => {
     const mine = ++newest;
-    const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) }).catch(
-      () => null,
-    );
+    const response = await ask(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (mine !== newest) return;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
 }
 
-/** What an address answers, read when the screen appears, and the function that reads it
- * again. While it is read again the screen keeps what it had. */
+/** What an address answers, read when the screen appears and when the connection comes back,
+ * and the function that reads it again. While it is read again the screen keeps what it had. */
 export function useRead<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -77,9 +76,10 @@ export function useRead<A extends AddressOf<"get">>(
     () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
     [address, failed],
   );
+  const returns = useReturns();
   useEffect(() => {
     readAgain();
-  }, [readAgain]);
+  }, [readAgain, returns]);
   return [read, readAgain];
 }
 
@@ -96,7 +96,8 @@ function setWriting(now: boolean) {
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
  * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
- * does not answer JSON, takes too long, or refuses without a sentence of its own. */
+ * does not answer JSON, takes too long, or refuses without a sentence of its own. With no
+ * connection it is refused here, whatever a control forgets to disable: nothing waits to be sent. */
 export async function write<
   M extends "POST" | "PUT" | "PATCH" | "DELETE",
   A extends AddressOf<Lowercase<M>>,
@@ -107,6 +108,7 @@ export async function write<
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
   if (writing) return null;
+  if (isOffline()) return { refused: NOT_SAVED };
   const request = {
     method,
     signal: AbortSignal.timeout(PATIENCE_MS),
@@ -117,7 +119,7 @@ export async function write<
   };
   setWriting(true);
   try {
-    const response = await fetch(address, request).catch(() => null);
+    const response = await ask(address, request);
     const answer = await response?.json().catch(() => null);
     if (response?.ok && answer != null) return { made: answer };
     // The service refuses in a sentence; its framework's own validation, in a technical list.

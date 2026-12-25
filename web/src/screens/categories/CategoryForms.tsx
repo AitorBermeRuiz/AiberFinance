@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { parseCents, typedCents } from "../../format/cents.ts";
 import { RENTAS } from "../assets/AssetField.tsx";
 
@@ -79,7 +79,6 @@ function Form({
   onCancel?: () => void;
   children: ReactNode;
 }) {
-  const busy = useWriting();
   return (
     <form
       className="entry card"
@@ -91,9 +90,9 @@ function Form({
     >
       <h2>{title}</h2>
       {children}
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         {submit}
-      </button>
+      </WriteButton>
       {onCancel && (
         <button type="button" onClick={onCancel}>
           Cancelar

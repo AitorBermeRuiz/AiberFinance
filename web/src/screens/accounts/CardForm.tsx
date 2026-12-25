@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { typedCents } from "../../format/cents.ts";
 import { signedCents } from "./euros.ts";
 
@@ -58,7 +58,6 @@ export function CardForm({
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
-  const busy = useWriting();
   const noOpening = fields.kind === "debit";
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -169,9 +168,9 @@ export function CardForm({
           />
         </label>
       )}
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         {card === null ? "Añadir tarjeta" : "Guardar tarjeta"}
-      </button>
+      </WriteButton>
       {card !== null && (
         <button type="button" onClick={onCancel}>
           Cancelar

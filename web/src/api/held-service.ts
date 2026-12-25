@@ -2,10 +2,14 @@ import { vi } from "vitest";
 
 // For the tests of service.ts: a stand-in for the service that answers when the test says.
 
-export type Answer = { ok: boolean; json: () => Promise<unknown> };
-export const json = (body: unknown, ok = true): Answer => ({ ok, json: async () => body });
+export type Answer = Pick<Response, "ok" | "status" | "headers"> & { json: () => Promise<unknown> };
+const answered = (ok: boolean) => ({ ok, status: ok ? 200 : 422, headers: new Headers() });
+export const json = (body: unknown, ok = true): Answer => ({
+  ...answered(ok),
+  json: async () => body,
+});
 export const notJson: Answer = {
-  ok: true,
+  ...answered(true),
   json: () => Promise.reject(new SyntaxError("not JSON")),
 };
 

@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents, typedCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 
@@ -81,15 +82,13 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
         <div className="outcome-bar">
           <p role="status">{outcome.text}</p>
           {outcome.undo !== undefined && (
-            <button
-              type="button"
+            <WriteButton
               className="link"
               aria-label="Deshacer el último cambio"
-              disabled={busy}
               onClick={() => undo(outcome.undo as number)}
             >
               Deshacer
-            </button>
+            </WriteButton>
           )}
         </div>
       )}
@@ -177,7 +176,6 @@ function FigureForm({
 }) {
   const [typed, setTyped] = useState(start === null ? "" : typedCents(start));
   const [day, setDay] = useState("");
-  const busy = useWriting();
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,9 +204,9 @@ function FigureForm({
           onChange={(e) => setTyped(e.currentTarget.value)}
         />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Guardar
-      </button>
+      </WriteButton>
       <button type="button" onClick={onCancel}>
         Cancelar
       </button>

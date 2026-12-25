@@ -1,0 +1,164 @@
+import type { components, paths } from "../api/schema.ts";
+import { COPY_HEADER, isUnreachable, KEEP_AGAIN } from "./copy.ts";
+
+// The service worker: it opens the app with no connection, on the last data the service gave.
+// With a connection the network always goes first, so a deploy shows on the next load. Changes
+// are never touched here: they reach the service or fail, and nothing is queued.
+
+/** The app's files and a name of their contents, written in by build/offline-worker.ts. */
+declare const SHELL_FILES: string[];
+declare const SHELL_VERSION: string;
+
+const worker = self as unknown as ServiceWorkerGlobalScope;
+
+// Both of one version: a new app may not understand the data an older one kept.
+const SHELL = `shell-${SHELL_VERSION}`;
+const DATA = `data-${SHELL_VERSION}`;
+
+/** How long the network is waited for when there is a copy to show instead. */
+const PATIENCE_MS = 3_000;
+/** The answers kept; the ones kept longest ago go first. Each search typed is one. */
+const MOST_ANSWERS = 150;
+
+// What each screen reads as it opens. A screen that reads something new adds it here, or it
+// opens empty offline: the end-to-end test of the offline opening goes through every screen.
+const SCREENS_READ = [
+  "/api/inbox",
+  "/api/categories",
+  "/api/summary",
+  "/api/budget/year",
+  "/api/net-worth",
+  "/api/accounts",
+  "/api/changes",
+  "/api/reconciliation",
+  "/api/statements",
+  "/api/recurring",
+  "/api/rules",
+] as const satisfies (keyof paths)[];
+
+worker.addEventListener("install", (event) => {
+  event.waitUntil(install());
+});
+
+async function install() {
+  const shell = await caches.open(SHELL);
+  // Past the browser's own cache, which may still hold the version before.
+  await shell.addAll(SHELL_FILES.map((file) => new Request(file, { cache: "reload" })));
+  await keepEveryScreen();
+  await worker.skipWaiting();
+}
+
+worker.addEventListener("activate", (event) => {
+  event.waitUntil(activate());
+});
+
+async function activate() {
+  for (const name of await caches.keys()) {
+    if (name !== SHELL && name !== DATA) await caches.delete(name);
+  }
+  await worker.clients.claim();
+}
+
+worker.addEventListener("message", (event) => {
+  if (event.data === KEEP_AGAIN) event.waitUntil(keepAgain());
+});
+
+// One round at a time; asked for during one, another follows, as that one may have read before
+// the change.
+let round: Promise<void> | null = null;
+let askedAgain = false;
+function keepAgain(): Promise<void> {
+  askedAgain = true;
+  round ??= (async () => {
+    while (askedAgain) {
+      askedAgain = false;
+      // Out of reach: what was kept stays.
+      await keepEveryScreen().catch(() => {});
+    }
+    round = null;
+  })();
+  return round;
+}
+
+/** Keeps what every screen reads as it opens. Throws when the service is out of reach; an
+ * address it refuses is left as it was. One after another, to leave room for the page's own. */
+async function keepEveryScreen() {
+  for (const address of SCREENS_READ) await keepFresh(address);
+  // Movimientos opens on this month, which the service's clock says.
+  const budget = await keepFresh<components["schemas"]["Budget"]>("/api/budget");
+  if (budget) await keepFresh(`/api/movements?month=${budget.month}`);
+  const assets = await keepFresh<components["schemas"]["Assets"]>("/api/assets");
+  // The flat, as the Piso screen finds it.
+  const flat = assets?.assets.find((asset) => asset.fixed);
+  if (!flat) return;
+  for (const view of ["month", "year", "return"]) {
+    await keepFresh(`/api/assets/${flat.id}/${view}`);
+  }
+}
+
+async function keepFresh<T>(address: string): Promise<T | null> {
+  const response = await fetch(address);
+  if (isUnreachable(response)) throw new Error("The service is out of reach.");
+  if (!response.ok) return null;
+  await keep(address, response.clone());
+  return response.json();
+}
+
+async function keep(address: string, response: Response) {
+  const data = await caches.open(DATA);
+  await data.put(address, response);
+  // Put again, an answer moves to the end: the first ones are the ones kept longest ago.
+  const kept = await data.keys();
+  for (const old of kept.slice(0, Math.max(0, kept.length - MOST_ANSWERS))) await data.delete(old);
+}
+
+worker.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== worker.location.origin) return;
+  if (pathname.startsWith("/api/")) {
+    if (request.mode !== "navigate") answerData(event);
+  } else if (request.mode === "navigate") event.respondWith(openApp(request));
+  else if (SHELL_FILES.includes(pathname)) event.respondWith(appFile(request));
+});
+
+/** The newest page, so a deploy shows on the next load; the kept one when it does not come. */
+async function openApp(request: Request): Promise<Response> {
+  const fresh = fetch(request);
+  const response = await soon(fresh);
+  if (response?.ok) return response;
+  return (await caches.match("/", { cacheName: SHELL })) ?? fresh;
+}
+
+/** A file of this version, whose name changes with its contents. */
+async function appFile(request: Request): Promise<Response> {
+  return (await caches.match(request.url, { cacheName: SHELL })) ?? fetch(request);
+}
+
+/** The service's answer, kept for later; the copy, marked as one, when it does not come. */
+function answerData(event: FetchEvent) {
+  const { url } = event.request;
+  const fresh = fetch(event.request);
+  // Copied before the page reads the answer, which can be read only once.
+  const toKeep = fresh.then((response) => (response.ok ? response.clone() : null));
+  event.waitUntil(toKeep.then((copy) => copy && keep(url, copy)).catch(() => {}));
+  event.respondWith(
+    (async () => {
+      const response = await soon(fresh);
+      if (response && !isUnreachable(response)) return response;
+      const copy = await caches.match(url, { cacheName: DATA, ignoreVary: true });
+      if (!copy) return fresh;
+      const headers = new Headers(copy.headers);
+      headers.set(COPY_HEADER, "1");
+      return new Response(copy.body, { headers });
+    })(),
+  );
+}
+
+/** The answer, or null when it fails or takes longer than there is patience for. */
+function soon(answer: Promise<Response>): Promise<Response | null> {
+  return Promise.race([
+    answer.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(resolve, PATIENCE_MS, null)),
+  ]);
+}
