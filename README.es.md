@@ -142,7 +142,8 @@ Las operaciones de la API están en <http://127.0.0.1:8000/docs>.
 | `AIBERFINANCE_AI_PROVIDER` | La IA externa: hoy, `anthropic`. Sin él, no se usa ninguna. |
 | `AIBERFINANCE_AI_MODEL` | El modelo. Obligatorio si hay proveedor. |
 | `AIBERFINANCE_ANTHROPIC_API_KEY` | La clave del proveedor. |
-| `AIBERFINANCE_API` | Dónde busca la web el servicio. Por defecto, `http://127.0.0.1:8000`. |
+| `AIBERFINANCE_API` | Dónde busca la web el servicio. Por defecto, `http://127.0.0.1:8000`. Los contenedores no lo usan. |
+| `AIBERFINANCE_WEB_PORT` | El puerto de los contenedores en la máquina. Por defecto, `8080`. |
 
 Para usar la IA de verdad, guarda sus ajustes en `.env`, en la raíz del repo, que git ignora:
 
@@ -154,6 +155,24 @@ AIBERFINANCE_ANTHROPIC_API_KEY=<tu clave>
 ```
 
 </details>
+
+## Ejecutarla en contenedores
+
+Así funciona en un servidor. Hacen falta Docker 25 con Compose 2.24.4, o posteriores, y `make`. Para probarla con datos inventados:
+
+```sh
+make containers-demo
+```
+
+Construye las imágenes del servicio y de la web, las arranca y escribe la dirección, <http://127.0.0.1:8081>. `make containers-demo-down` las para y borra esos datos.
+
+Con tus datos, escribe los ajustes en `.env`, en la raíz del repo: como mínimo `AIBERFINANCE_CAPTURE_TOKEN` y, para el primer arranque, `AIBERFINANCE_STARTUP_DATA`, porque sin él un almacén nuevo no tiene cuentas y después ya no lo lee. Luego ejecuta:
+
+```sh
+make containers-up
+```
+
+La app queda en <http://127.0.0.1:8080>, y solo desde esa máquina: publicarla dentro de tu red privada es cosa de un proxy tuyo. El servicio no publica ningún puerto. Repetir la orden reconstruye las imágenes y reinicia la app, y `make containers-down` la para. Las dos conservan el almacén, que vive en el volumen de Docker `aiberfinance_store`. [La guía de desarrollo](docs/development.md#the-containers), en inglés, da los detalles.
 
 ## Privacidad
 
@@ -167,7 +186,7 @@ La app no tiene inicio de sesión propio: está pensada para entrar solo desde u
 
 ## Estado
 
-Se construye en seis hitos. Los cinco primeros están hechos: captura, clasificación, extractos, presupuesto y piso. El sexto, en curso, trae [el despliegue, las copias de seguridad, los recordatorios y la app instalable](https://github.com/AitorBermeRuiz/AiberFinance/issues). Hasta entonces se ejecuta desde el código.
+Se construye en seis hitos. Los cinco primeros están hechos: captura, clasificación, extractos, presupuesto y piso. El sexto, en curso, trae [el despliegue, las copias de seguridad, los recordatorios y la app instalable](https://github.com/AitorBermeRuiz/AiberFinance/issues). Ya funciona [en contenedores](#ejecutarla-en-contenedores).
 
 ## Desarrollo
 
