@@ -2,6 +2,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from contextlib import closing
@@ -180,6 +181,31 @@ def test_a_snapshot_that_fails_verification_is_logged_and_leaves_the_earlier_one
             store.execute("UPDATE account SET kind = 'bank' WHERE id = 1")
         clock.now = datetime(2026, 11, 8, 3, 0, tzinfo=MADRID)
         _wait_until(lambda: len(_finished(folder)) == 2)
+
+
+def test_a_change_made_while_the_backup_is_taken_does_not_spoil_it(
+    service: TestClient, store_path: Path, folder: Path, clock: Clock
+) -> None:
+    done = threading.Event()
+
+    def keep_changing() -> None:
+        with closing(sqlite3.connect(store_path, timeout=30)) as store:
+            while not done.is_set():
+                with store:
+                    store.execute("UPDATE split SET amount_cents = amount_cents + 1")
+                time.sleep(0.0005)
+
+    with service:
+        _capture(service, CARD_PURCHASE)
+        writer = threading.Thread(target=keep_changing)
+        writer.start()
+        try:
+            backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+            for _ in range(50):
+                backups.take(clock.now)  # raises when the copy fails its checks
+        finally:
+            done.set()
+            writer.join()
 
 
 def test_only_the_last_seven_backups_stay(

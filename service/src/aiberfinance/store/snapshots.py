@@ -19,8 +19,10 @@ class SnapshotsStore(StoreBase):
         if not self._path.exists():
             raise SnapshotFailed(f"there is no store at {self._path}")
         with self._connect() as live, closing(sqlite3.connect(":memory:")) as copy:
-            # One read transaction, so nothing written meanwhile sets the two apart.
+            # One read transaction, so nothing written meanwhile sets the two apart. BEGIN
+            # alone holds nothing yet: the first read does.
             live.execute("BEGIN")
+            live.execute("SELECT count(*) FROM sqlite_master").fetchone()
             live.backup(copy)
             content = copy.serialize()
             _verify(content, live)
