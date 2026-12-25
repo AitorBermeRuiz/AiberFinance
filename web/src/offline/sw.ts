@@ -1,5 +1,5 @@
 import type { components, paths } from "../api/schema.ts";
-import { COPY_HEADER, isUnreachable, KEEP_AGAIN } from "./copy.ts";
+import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN } from "./copy.ts";
 
 // The service worker: it opens the app with no connection, on the last data the service gave.
 // With a connection the network always goes first, so a deploy shows on the next load. Changes
@@ -31,7 +31,6 @@ const MOST_OTHERS = 100;
 const SCREENS_READ = [
   "/api/inbox",
   "/api/categories",
-  "/api/summary",
   "/api/budget/year",
   "/api/net-worth",
   "/api/accounts",
@@ -49,7 +48,11 @@ worker.addEventListener("install", (event) => {
 async function install() {
   const shell = await caches.open(SHELL);
   // Past the browser's own cache, which may still hold the version before.
-  await shell.addAll(SHELL_FILES.map((file) => new Request(file, { cache: "reload" })));
+  await shell.addAll(
+    SHELL_FILES.map(
+      (file) => new Request(file, { cache: "reload", signal: AbortSignal.timeout(PATIENCE_MS) }),
+    ),
+  );
   await keepEveryScreen();
   await worker.skipWaiting();
 }
@@ -90,9 +93,15 @@ function keepAgain(): Promise<void> {
  * address it refuses is left as it was. One after another, to leave room for the page's own. */
 async function keepEveryScreen() {
   for (const address of SCREENS_READ) await keepFresh(address);
-  // Movimientos opens on this month, which the service's clock says.
+  // Movimientos opens on this month, which may be the next one by the time it opens offline.
   const budget = await keepFresh<components["schemas"]["Budget"]>("/api/budget");
-  if (budget) await keepFresh(`/api/movements?month=${budget.month}`);
+  if (budget) {
+    await keepFresh(`/api/movements?month=${budget.month}`);
+    await keepFresh(`/api/movements?month=${nextMonth(budget.month)}`);
+  }
+  // The Summary leads to the Cuadre of the month it shows.
+  const summary = await keepFresh<components["schemas"]["Summary"]>("/api/summary");
+  if (summary) await keepFresh(`/api/reconciliation?month=${summary.reconciliation.month}`);
   const assets = await keepFresh<components["schemas"]["Assets"]>("/api/assets");
   // The flat, as the Piso screen finds it.
   const flat = assets?.assets.find((asset) => asset.fixed);
@@ -102,9 +111,15 @@ async function keepEveryScreen() {
   }
 }
 
+/** "2026-12" → "2027-01". */
+function nextMonth(month: string): string {
+  const [year = 0, number = 0] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number)).toISOString().slice(0, 7);
+}
+
 async function keepFresh<T>(address: string): Promise<T | null> {
   const turn = nextTurn();
-  const response = await fetch(address);
+  const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
   if (isUnreachable(response)) throw new Error("The service is out of reach.");
   if (!response.ok) return null;
   await keep(address, response.clone(), turn);
@@ -141,10 +156,13 @@ async function store(address: string, response: Response) {
   }
 }
 
-/** Whether a screen opens on this address, or could: those have no query, except Movimientos,
- * which opens on a month. The rest are searches, months gone through and single movements. */
+/** Whether a screen opens on this address, or could: those have no query, except Movimientos and
+ * the Cuadre, which open on a month. The rest are searches, months gone through and single
+ * movements. */
 function opensAScreen({ pathname, search }: URL): boolean {
-  if (pathname === "/api/movements") return /^\?month=[\d-]+$/.test(search);
+  if (pathname === "/api/movements" || pathname === "/api/reconciliation") {
+    return search === "" || /^\?month=[\d-]+$/.test(search);
+  }
   return search === "" && !pathname.startsWith("/api/movements/");
 }
 
@@ -153,14 +171,19 @@ worker.addEventListener("fetch", (event) => {
   const { origin, pathname } = new URL(request.url);
   if (request.method !== "GET" || origin !== worker.location.origin) return;
   if (pathname.startsWith("/api/")) {
-    if (request.mode !== "navigate") answerData(event);
+    // Just after a deploy, the new app still runs under the version before's worker, whose data
+    // it may not understand.
+    const app = request.headers.get(APP_HEADER);
+    const sameVersion = app === null || SHELL_FILES.includes(app);
+    if (request.mode !== "navigate" && sameVersion) answerData(event);
   } else if (request.mode === "navigate") event.respondWith(openApp(request));
   else if (SHELL_FILES.includes(pathname)) event.respondWith(appFile(request));
 });
 
 /** The newest page, so a deploy shows on the next load; the kept one when it does not come. */
 async function openApp(request: Request): Promise<Response> {
-  const fresh = fetch(request);
+  // Past the browser's own cache, which may still hold the page of the version before.
+  const fresh = fetch(request, { cache: "no-cache" });
   const response = await soon(fresh, PAGE_PATIENCE_MS);
   if (response?.ok) return response;
   return (await caches.match("/", { cacheName: SHELL })) ?? fresh;

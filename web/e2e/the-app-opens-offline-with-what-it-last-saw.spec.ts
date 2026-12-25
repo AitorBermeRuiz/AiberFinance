@@ -72,6 +72,17 @@ test("opened once, every screen opens offline with its data and says so", async 
   await nav.getByRole("button", { name: "Piso" }).click();
   await page.getByRole("button", { name: "Año" }).click();
   await shows("Piso año");
+  // So is the Cuadre of the month the Summary shows.
+  await nav.getByRole("button", { name: "Resumen", exact: true }).click();
+  await page.getByRole("region", { name: "Cuadre con el banco" }).locator("summary").click();
+  await page.getByRole("button", { name: "Ver el detalle en el Cuadre" }).click();
+  await shows("Cuadre del mes");
+
+  // And in the next month, Movimientos opens on it.
+  await page.clock.setSystemTime(new Date("2027-01-02T10:00:00+01:00"));
+  await nav.getByRole("button", { name: "Movimientos" }).click();
+  await expect(page.getByLabel("Mes")).toHaveValue("2027-01");
+  await shows("Movimientos en enero");
 });
 
 test("offline, what writes is dimmed in its place, says why and sends nothing", async ({
@@ -225,4 +236,42 @@ test("many searches do not push what the screens open on out of the offline copy
   await openSettings(page, "Reglas");
   await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
   await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
+});
+
+test("what was typed stays when the screen cannot be read again as the connection returns", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
+  await page.getByLabel("Concepto").fill("A medias");
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/assets", (route) => route.fulfill({ status: 500 }));
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/api/assets") && response.status() === 500,
+  );
+
+  await context.setOffline(false);
+  await refused;
+  await expect(notice(page)).toHaveCount(0);
+
+  await expect(page.getByLabel("Concepto")).toHaveValue("A medias");
+});
+
+test("another version of the app is not given this one's copy", async ({ page, context }) => {
+  await install(page);
+  await context.setOffline(true);
+  const ask = (script: string) =>
+    page.evaluate(
+      (app) =>
+        window.fetch("/api/summary", { headers: { "X-App-Script": app } }).then(
+          (response) => response.status,
+          () => "no answer",
+        ),
+      script,
+    );
+  const mine = await page.locator("script[type=module]").getAttribute("src");
+  expect(await ask(mine ?? "")).toBe(200);
+  expect(await ask("/assets/index-other.js")).toBe("no answer");
 });

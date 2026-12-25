@@ -46,18 +46,21 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. */
+ * takes too long. Asked to keep what is shown, a failure after a read says nothing. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
-): () => Promise<void> {
+): (options?: { keepShown: boolean }) => Promise<void> {
   let newest = 0;
-  return async () => {
+  let hasData = false;
+  return async ({ keepShown } = { keepShown: false }) => {
     const mine = ++newest;
     const response = await ask(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (mine !== newest) return;
+    if (data === null && keepShown && hasData) return;
+    hasData = data !== null;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
 }
@@ -76,9 +79,16 @@ export function useRead<A extends AddressOf<"get">>(
     () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
     [address, failed],
   );
-  const returns = useReturns();
   useEffect(() => {
     readAgain();
+  }, [readAgain]);
+  // Nobody asked for this one: its failure must not take away a form with what was typed in it.
+  const returns = useReturns();
+  const seen = useRef(returns);
+  useEffect(() => {
+    if (seen.current === returns) return;
+    seen.current = returns;
+    readAgain({ keepShown: true });
   }, [readAgain, returns]);
   return [read, readAgain];
 }

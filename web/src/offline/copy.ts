@@ -3,6 +3,10 @@
 /** The header on an answer that is the kept copy, not the service's. */
 export const COPY_HEADER = "X-Offline-Copy";
 
+/** The header that says which version of the app asks: the address of its script, whose name
+ * changes with its contents. */
+export const APP_HEADER = "X-App-Script";
+
 /** The page's message asking the worker to keep every screen's data again. */
 export const KEEP_AGAIN = "keep-again";
 
