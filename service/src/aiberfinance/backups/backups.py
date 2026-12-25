@@ -1,0 +1,76 @@
+"""The backups (glossary: copia): the store's file, verified and encrypted with a public
+key whose private half never touches the server, in a folder that keeps the last ones."""
+
+import logging
+import os
+from collections.abc import Callable
+from datetime import UTC, datetime, time
+from pathlib import Path
+
+from pyrage import RecipientError, encrypt, x25519  # type: ignore[import-untyped]
+
+from aiberfinance.shared.scheduler import DailyJob
+from aiberfinance.store import Store
+
+KEPT = 7
+NIGHTLY_AT = time(3)
+_SUFFIX = ".db.age"
+_log = logging.getLogger(__name__)
+
+
+class Backups:
+    def __init__(self, store: Store, folder: Path, public_key: str) -> None:
+        """public_key is a classic age recipient ('age1...', X25519): pyrage does not
+        take the post-quantum ones age-keygen makes by default."""
+        self._store = store
+        self._folder = folder
+        try:
+            self._recipient = x25519.Recipient.from_str(public_key)
+        except RecipientError:
+            # Without the value: the private key may have been put there by mistake.
+            raise RuntimeError(
+                "AIBERFINANCE_BACKUP_PUBLIC_KEY is not a classic age public key "
+                "(age1..., 62 characters): make one with age-keygen -pq=false"
+            ) from None
+
+    def take(self, now: datetime) -> Path:
+        """A new backup in the folder, and out go the oldest over the last KEPT. When
+        anything fails it raises, and the folder stays as it was."""
+        encrypted = encrypt(self._store.snapshot(), [self._recipient])
+        self._folder.mkdir(parents=True, exist_ok=True)
+        # In UTC, so that the names sort by age also when the clocks go back.
+        name = f"aiberfinance-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}{_SUFFIX}"
+        backup = self._folder / name
+        # Written under another name, so whoever reads the folder never finds half of one.
+        partial = self._folder / f".{name}.{os.getpid()}.partial"
+        try:
+            with partial.open("wb") as file:
+                file.write(encrypted)
+                file.flush()
+                os.fsync(file.fileno())
+            partial.replace(backup)
+        finally:
+            partial.unlink(missing_ok=True)
+        for old in sorted(self._folder.glob(f"aiberfinance-*{_SUFFIX}"))[:-KEPT]:
+            old.unlink(missing_ok=True)
+        return backup
+
+
+def backups_from_env(store: Store) -> Backups | None:
+    """The backups AIBERFINANCE_BACKUP_PUBLIC_KEY turns on, in the folder
+    AIBERFINANCE_BACKUP_FOLDER ('backups' unless given); None without a key."""
+    public_key = os.environ.get("AIBERFINANCE_BACKUP_PUBLIC_KEY", "").strip()
+    if not public_key:
+        return None
+    folder = os.environ.get("AIBERFINANCE_BACKUP_FOLDER") or "backups"
+    return Backups(store, Path(folder), public_key)
+
+
+def nightly_backup(
+    backups: Backups | None, now: Callable[[], datetime]
+) -> list[DailyJob]:
+    """What the scheduler runs each night: nothing, and a warning, with backups off."""
+    if backups is None:
+        _log.warning("Backups are off: AIBERFINANCE_BACKUP_PUBLIC_KEY is not set")
+        return []
+    return [DailyJob("nightly backup", NIGHTLY_AT, lambda: backups.take(now()))]

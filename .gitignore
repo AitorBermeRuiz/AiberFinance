@@ -33,6 +33,7 @@ web/verify/scratch/
 *.db
 *.sqlite
 *.sqlite3
+*.age
 
 # Agent tooling
 odd/

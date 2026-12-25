@@ -43,6 +43,8 @@ The AI receives the expense's trimmed merchant text, memo and contact, its amoun
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. The [README](../README.md#run-the-demo) captures a made-up notice.
 
+Every night at 03:00, Madrid time, it leaves an encrypted backup of the store in a folder, once it has a public key: [Backups](backups.md) says how to turn that on, take one by hand and open one.
+
 ## The web app
 
 `web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs npm and the Node version that `web/.nvmrc` names. Set it up once, and again whenever `web/package-lock.json` changes:

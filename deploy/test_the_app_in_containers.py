@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pyrage import x25519  # type: ignore[import-untyped]
 
 REPO = Path(__file__).parents[1]
 PORT = 8082
@@ -155,6 +156,18 @@ def test_the_store_outlives_a_restart_and_a_rebuild_of_the_containers() -> None:
     compose("down")
     compose("up", "--build", "--detach", "--wait")
     assert inbox_count() == before + 1
+
+
+def test_a_backup_taken_in_the_container_lands_in_its_folder() -> None:
+    key = x25519.Identity.generate().to_public()
+    path = compose(
+        "exec", "-T", "-e", f"AIBERFINANCE_BACKUP_PUBLIC_KEY={key}",
+        "service", "python", "-m", "aiberfinance.backups",
+    ).strip()  # fmt: skip
+
+    assert path.startswith("/backups/aiberfinance-")
+    head = compose("exec", "-T", "service", "head", "-c", "21", path)
+    assert head == "age-encryption.org/v1"
 
 
 def test_the_web_finds_a_service_container_that_was_replaced() -> None:
