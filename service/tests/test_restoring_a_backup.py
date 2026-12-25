@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from aiberfinance.api import create_app
 from aiberfinance.backups.restore import restore
 from aiberfinance.store import Store
+from aiberfinance.store.base import SCHEMA_VERSION
 
 
 def _service(store: Path) -> TestClient:
@@ -190,7 +191,14 @@ def test_a_file_that_is_not_a_whole_store_changes_nothing(
     store: Path, backup: bytes
 ) -> None:
     live = store.read_bytes()
+    with closing(sqlite3.connect(":memory:")) as other:
+        # Another program's, with the store's own version by chance.
+        other.executescript(
+            f"CREATE TABLE a (b); PRAGMA user_version = {SCHEMA_VERSION}"
+        )
+        another = other.serialize()
     for content in (
+        another,
         b"",
         backup[:-1],
         backup[:-10],
