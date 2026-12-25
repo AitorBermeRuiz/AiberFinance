@@ -11,14 +11,14 @@ At 08:00 and 18:00, Madrid time, while the Inbox is not empty, the service sends
    uv run python -m aiberfinance.reminders
    ```
 
-2. Give the service these settings. In the containers both go in `.env`, and `make containers-up` takes them:
+2. Give the service these settings. In the containers both go in `.env`, and `make containers-up` takes them. On a server that has no `Makefile`, run this in the folder that holds `.env`: `docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml up --detach --wait`.
 
    | Variable | What it sets |
    |---|---|
    | `AIBERFINANCE_PUSH_PRIVATE_KEY` | The Web Push (VAPID) private key. It is a secret. Without it the service starts, sends nothing and logs `Reminders are off`, and the switch in the app is dimmed. With a value that is not such a key it does not start. |
    | `AIBERFINANCE_PUSH_CONTACT` | Your email address. The browsers' push services ask every sender for one, and it goes to them with each reminder. With a key and no address the service does not start. |
 
-3. On each device, open the app and turn on the switch in Ajustes, Recordatorios. On the iPhone the app has to be installed first (Share, Add to Home Screen) and opened from its icon: Safari's own tabs cannot receive reminders. The browser asks for permission once.
+3. On each device, open the app over HTTPS, which the browsers require for reminders, and turn on the switch in Ajustes, Recordatorios. On the iPhone the app has to be installed first (Share, Add to Home Screen) and opened from its icon: Safari's own tabs cannot receive reminders. The browser asks for permission once.
 
 Keep the key: with a new one, or with the app under another address, every device has to turn its switch on again.
 
