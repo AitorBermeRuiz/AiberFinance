@@ -172,8 +172,10 @@ verify-down:
 # until they answer. containers-up takes its settings from .env, and containers-down leaves its
 # store in its volume. containers-demo runs beside it on a made-up store, with nothing from
 # .env; containers-demo-down takes that store away.
-CONTAINERS = docker compose --env-file .env -f deploy/compose.yaml
-CONTAINERS_DEMO = docker compose --env-file /dev/null -f deploy/compose.yaml -f deploy/compose.demo.yaml
+# -p, because a COMPOSE_PROJECT_NAME in the shell wins over the files' own name: the demo would
+# then run on the real store, and delete it.
+CONTAINERS = docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml
+CONTAINERS_DEMO = docker compose -p aiberfinance-demo --env-file /dev/null -f deploy/compose.yaml -f deploy/compose.demo.yaml
 # The commit the images are built from, with -dirty when the checkout holds anything else.
 BUILT_FROM = AIBERFINANCE_COMMIT="$$(git rev-parse HEAD)$$([ -z "$$(git status --porcelain)" ] || echo -dirty)"
 
