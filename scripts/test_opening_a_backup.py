@@ -179,3 +179,12 @@ def test_what_opens_but_is_not_a_store_it_can_read_is_said(
         other = mac / "other.db.age"
         other.write_bytes(encrypt(content, [KEY.to_public()]))
         assert reason in refusal(open_backup(mac, other))
+
+
+def test_a_backup_whose_name_does_not_say_when_it_was_taken_is_refused(
+    mac: Path, backup: Path
+) -> None:
+    for name in ("renamed.db.age", "aiberfinance-20261399T020000Z.db.age"):
+        renamed = mac / name
+        renamed.write_bytes(backup.read_bytes())
+        assert "does not say when it was taken" in refusal(open_backup(mac, renamed))

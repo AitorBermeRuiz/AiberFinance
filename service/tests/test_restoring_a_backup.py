@@ -8,6 +8,7 @@ from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, NOW
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
+from aiberfinance.backups.restore import restore
 from aiberfinance.store import Store
 
 
@@ -96,6 +97,20 @@ def test_a_backup_is_restored_where_there_is_no_store(
 
     assert _spent(store) == 1240
     assert not journal.exists()
+
+
+def test_a_restore_cut_before_its_last_step_leaves_the_store_in_its_place(
+    store: Path, backup: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def cut(*_: object) -> None:
+        raise OSError("cut")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "replace", cut)
+        with pytest.raises(OSError, match="cut"):
+            restore(backup, store, NOW)
+
+    assert _spent(store) == 3240
 
 
 def test_a_file_that_is_not_a_whole_store_changes_nothing(

@@ -34,7 +34,12 @@ def restore(content: bytes, store: Path, now: datetime) -> Path | None:
         if kept:
             kept.mkdir(mode=0o700)
             for path in old:
-                path.rename(kept / path.name)
+                (kept / path.name).hardlink_to(path)
+            for path in old:
+                if path != store:
+                    path.unlink()
+        # In one step, so a restore that is cut never leaves the service without a store:
+        # it would start a new, empty one.
         partial.replace(store)
     finally:
         partial.unlink(missing_ok=True)

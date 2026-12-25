@@ -66,11 +66,15 @@ def open_backup(path: Path, key: x25519.Identity) -> Store:
 
 
 def taken_at(backup: Path) -> datetime:
-    """When the backup was taken, in Madrid: its name says it. Now for a renamed one."""
+    """When the backup was taken, in Madrid: only its name says it."""
     written = re.search(r"\d{8}T\d{6}Z", backup.name)
-    if written is None:
-        return datetime.now(MADRID)
-    taken = datetime.strptime(written.group(), "%Y%m%dT%H%M%SZ")
+    try:
+        taken = datetime.strptime(written.group() if written else "", "%Y%m%dT%H%M%SZ")
+    except ValueError:
+        raise CannotOpen(
+            f"the name {backup.name} does not say when it was taken: give it back "
+            "its own, aiberfinance-<UTC date and time>.db.age"
+        ) from None
     return taken.replace(tzinfo=UTC).astimezone(MADRID)
 
 
@@ -101,9 +105,9 @@ def main() -> None:
     arguments = parser.parse_args()
     try:
         store = open_backup(arguments.backup, read_key(arguments.key_file))
+        taken = taken_at(arguments.backup)
     except CannotOpen as error:
         sys.exit(f"The backup was not opened: {error}")
-    taken = taken_at(arguments.backup)
     month = (taken.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     print(f"The key opens {arguments.backup.name}. Its totals of {month}:")
     print(totals(store, month))
