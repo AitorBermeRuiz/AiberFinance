@@ -2,6 +2,7 @@ import { type ChangeEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, whileReadAgain, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { formatDay } from "../../format/day.ts";
 import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
@@ -95,7 +96,7 @@ export function UploadStatementScreen() {
                 <li key={statement.id}>
                   <span className="merchant">{statement.file_name}</span>
                   <span>{statement.account}</span>
-                  <span className="muted wide">hasta el {day(statement.covers_until)}</span>
+                  <span className="muted wide">hasta el {formatDay(statement.covers_until)}</span>
                 </li>
               ))}
             </ul>
@@ -181,9 +182,4 @@ function base64(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
-}
-
-/** '2026-11-05' as '05/11/2026'. */
-function day(iso: string): string {
-  return iso.split("-").reverse().join("/");
 }

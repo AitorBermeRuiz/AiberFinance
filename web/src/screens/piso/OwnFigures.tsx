@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
-import { formatCents, parseCents } from "../../format/cents.ts";
+import { formatCents, parseCents, typedCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 
 type Asset = components["schemas"]["Asset"];
@@ -175,9 +175,7 @@ function FigureForm({
   onCancel: () => void;
   onProblem: (text: string) => void;
 }) {
-  const [typed, setTyped] = useState(
-    start === null ? "" : formatCents(start).replace(/[^\d,]/g, ""),
-  );
+  const [typed, setTyped] = useState(start === null ? "" : typedCents(start));
   const [day, setDay] = useState("");
   const busy = useWriting();
 

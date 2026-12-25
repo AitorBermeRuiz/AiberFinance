@@ -1,11 +1,13 @@
 import "./recurring.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Payment = components["schemas"]["RecurringPayment"];
 type NewRecurring = components["schemas"]["NewRecurring"];
+type Change = components["schemas"]["Change"];
+type RuleChange = components["schemas"]["RuleChange"];
 
 const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 const monthOnly = new Intl.DateTimeFormat("es-ES", { month: "long" });
@@ -26,46 +28,38 @@ export function RecurringScreen() {
   const busy = useWriting();
   const [adding, setAdding] = useState(false);
 
-  async function add(payment: NewRecurring) {
-    const answer = await write(
-      "POST",
-      "/api/recurring",
-      "No se ha podido añadir el pago.",
-      payment,
-    );
+  // undoable: whether the change made can itself be undone (an undo cannot). Whether the
+  // service made the change.
+  async function change(undoable: boolean, sent: Promise<Written<Change | RuleChange> | null>) {
+    const answer = await sent;
     if (answer === null) return false;
-    setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    setUndo("made" in answer ? answer.made.change_id : undefined);
+    const made = "made" in answer;
+    setOutcome(made ? answer.made.summary : answer.refused);
+    setUndo(made && undoable ? answer.made.change_id : undefined);
     // After every change, refused ones too: only the service knows what is expected now.
     await whileReadAgain(readRecurring());
-    if ("made" in answer) setAdding(false);
-    return "made" in answer;
+    return made;
   }
-
-  async function stop(payment: Payment, month: string) {
-    const answer = await write(
-      "POST",
-      `/api/recurring/${payment.id}/stop`,
-      "No se ha podido dejar de esperar el pago.",
-      { month },
+  const add = async (payment: NewRecurring) => {
+    const made = await change(
+      true,
+      write("POST", "/api/recurring", "No se ha podido añadir el pago.", payment),
     );
-    if (answer === null) return;
-    setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    setUndo("made" in answer ? answer.made.change_id : undefined);
-    await whileReadAgain(readRecurring());
-  }
-
-  async function undoLast(changeId: number) {
-    const answer = await write(
-      "POST",
-      `/api/changes/${changeId}/undo`,
-      "No se ha podido deshacer.",
+    if (made) setAdding(false);
+    return made;
+  };
+  const stop = (payment: Payment, month: string) =>
+    change(
+      true,
+      write(
+        "POST",
+        `/api/recurring/${payment.id}/stop`,
+        "No se ha podido dejar de esperar el pago.",
+        { month },
+      ),
     );
-    if (answer === null) return;
-    setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    setUndo(undefined);
-    await whileReadAgain(readRecurring());
-  }
+  const undoLast = (changeId: number) =>
+    change(false, write("POST", `/api/changes/${changeId}/undo`, "No se ha podido deshacer."));
 
   return (
     <section aria-busy={recurring.state === "reading"}>

@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting } from "../../api/service.ts";
-import { signedCents, typed } from "./euros.ts";
+import { typedCents } from "../../format/cents.ts";
+import { signedCents } from "./euros.ts";
 
 type Account = components["schemas"]["Account"];
 type Card = components["schemas"]["Card"];
@@ -53,7 +54,7 @@ export function CardForm({
           kind: card.kind,
           name: card.name,
           start: card.start_date,
-          opening: typed(card.opening_cents),
+          opening: typedCents(card.opening_cents),
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
