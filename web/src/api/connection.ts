@@ -98,7 +98,9 @@ export async function ask(
   let response: Response | null = null;
   let isLate = false;
   try {
-    response = await fetch(address, asked);
+    const answer = await fetch(address, asked);
+    await answer.clone().arrayBuffer(); // Cut off half way, it is no answer.
+    response = answer;
   } catch (error) {
     isLate = error instanceof DOMException && error.name === "TimeoutError";
   }
@@ -107,16 +109,15 @@ export async function ask(
     back();
     return response;
   }
-  if (mine > lastReached) {
-    // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-    if (!isLate) lost();
-    return response;
-  }
-  // One sent later was answered: only this address fails, or the connection was lost since. Shown
-  // with no notice, a copy would pass for what there is now. What asks for no copy is asked again
-  // by whoever sent it, and a change is never sent twice.
+  const isNewest = mine > lastReached;
+  // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
+  if (isNewest && !isLate) lost();
+  if (isNewest && (isLate || response)) return response;
+  // What asks for no copy is asked again by whoever sent it, and a change is never sent twice.
   if (request.method !== undefined || request.cache === "no-store") return null;
-  await askWhetherItIsThere();
+  // One sent later was answered: only this address fails, or the connection was lost since. Shown
+  // with no notice, a copy would pass for what there is now.
+  if (!isNewest) await askWhetherItIsThere();
   if (!offline) return null;
   const headers = { ...asked.headers, [WANTS_COPY_HEADER]: "1" };
   return fetch(address, { headers }).catch(() => null);

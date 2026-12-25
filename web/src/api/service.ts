@@ -62,9 +62,12 @@ export function reader<A extends AddressOf<"get">>(
 ): (options?: { keepShown: boolean }) => Promise<void> {
   let newest = 0;
   let hasData = false;
+  // Whether the newest read keeps what is shown. One sent before it answers keeps it too.
+  let isKeeping = false;
   const read = async ({ keepShown } = { keepShown: false }): Promise<void> => {
     const mine = ++newest;
-    const keeps = keepShown && hasData;
+    const keeps = hasData && (keepShown || isKeeping || isOffline());
+    isKeeping = keeps;
     const response = await ask(address, {
       signal: AbortSignal.timeout(PATIENCE_MS),
       // Only the service will do, however long it takes: the worker's copy is no newer.
@@ -73,6 +76,7 @@ export function reader<A extends AddressOf<"get">>(
     const answer = await response?.json().catch(() => null);
     const data = response?.ok ? (answer ?? null) : null;
     if (mine !== newest || !isShown()) return;
+    isKeeping = false;
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
     const isRefused = status >= 400 && status < 500 && answer != null;
@@ -81,7 +85,7 @@ export function reader<A extends AddressOf<"get">>(
     if (isBehind) {
       setTimeout(() => {
         // Offline, it is read again when the connection returns.
-        if (mine === newest && isShown() && !isOffline()) void read({ keepShown });
+        if (mine === newest && isShown() && !isOffline()) void read({ keepShown: true });
       }, BEHIND_MS);
       return;
     }
@@ -252,10 +256,19 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   }
 }
 
-/** The fields of a form that differ from what it opened with. Sent alone, the others keep what
- * was changed on another device since. */
+// The fields sent from each form's starting data.
+const sentFrom = new WeakMap<object, Set<PropertyKey>>();
+
+/** The fields of a form to send: those that differ from what it opened with, so the others keep
+ * what was changed on another device since, and those it sent before, which may have been saved
+ * although no answer came. */
 export function changedFrom<T extends object>(before: { [K in keyof T]?: unknown }, now: T) {
-  const keys = (Object.keys(now) as (keyof T)[]).filter((key) => now[key] !== before[key]);
+  const sent = sentFrom.get(before) ?? new Set();
+  sentFrom.set(before, sent);
+  const keys = (Object.keys(now) as (keyof T)[]).filter(
+    (key) => now[key] !== before[key] || sent.has(key),
+  );
+  for (const key of keys) sent.add(key);
   return Object.fromEntries(keys.map((key) => [key, now[key]])) as Partial<T>;
 }
 

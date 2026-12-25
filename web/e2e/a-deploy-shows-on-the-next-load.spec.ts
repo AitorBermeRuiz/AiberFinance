@@ -20,7 +20,7 @@ const types: Record<string, string> = {
 async function webServer(service: APIRequestContext) {
   let version = "";
   const named = (text: string) => text.replaceAll("/assets/", `/assets/${version.trim()}`);
-  let state: "up" | "starting" | "login" | "hangs" | "unreachable" = "up";
+  let state: "up" | "starting" | "page only" | "cut off" | "login" | "hangs" | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
     if (state === "unreachable") return response.writeHead(502).end();
     // As a network that drops what is sent: no answer and no failure.
@@ -30,12 +30,18 @@ async function webServer(service: APIRequestContext) {
       return response.end("<title>Entrar</title>");
     }
     if (state === "login") return response.writeHead(302, { Location: "/login" }).end();
+    if (state === "page only" && request.url !== "/") return response.destroy();
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
       if (state === "starting") return response.writeHead(502).end();
       // The worker may still be reading as the test ends.
       const answer = await service.get(SERVICE + path).catch(() => null);
       if (answer === null) return response.destroy();
+      if (state === "cut off") {
+        response.writeHead(200, { "Content-Type": "application/json", "Content-Length": "100" });
+        response.write("{", () => response.destroy());
+        return;
+      }
       const body = await answer.body().catch(() => "");
       response.writeHead(answer.status(), { "Content-Type": "application/json" });
       response.end(body);
@@ -58,7 +64,8 @@ async function webServer(service: APIRequestContext) {
     deploy: (name: string) => {
       version = name;
     },
-    /** starting: the web is there and the service is not yet. unreachable: what the private network's proxy answers while the containers are down. */
+    /** starting: the web is there and the service is not yet. page only: the page arrives and its
+     * files do not. cut off: each answer of the service breaks after its first byte. unreachable: what the private network's proxy answers while the containers are down. */
     become: (next: typeof state) => {
       state = next;
     },
@@ -179,6 +186,48 @@ test("the version in use before a deploy is the one kept, whatever came between"
     expect(await deploy("")).toBe("activated");
     expect(await deploy("Otra ")).toBe("activated");
     expect(await shells()).toEqual(["", "Otra"]);
+  } finally {
+    await web.stop();
+  }
+});
+
+test("a new page whose script does not arrive opens the version kept, not a blank one", async ({
+  page,
+  request,
+}) => {
+  const web = await webServer(request);
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+
+    web.deploy("Nueva ");
+    web.become("page only");
+    await page.reload();
+
+    await expect(page).toHaveTitle("AiberFinance");
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
+  } finally {
+    await web.stop();
+  }
+});
+
+test("an answer cut off half way counts as no connection", async ({ page, request }) => {
+  const web = await webServer(request);
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+
+    web.become("cut off");
+    await page.getByRole("button", { name: "Presupuesto" }).click();
+
+    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
   } finally {
     await web.stop();
   }
