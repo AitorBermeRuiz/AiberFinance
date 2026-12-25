@@ -1,0 +1,25 @@
+#!/bin/bash
+# The server's side of a deploy: scripts/ship_commit.py unpacks the commit into incoming/, in
+# the folder that holds .env, and runs this there. It builds the images, starts them and prints
+# what the service answers when asked for its commit. The rest goes to deploy.log, because
+# whatever is printed ends up in a public CI log.
+set -euo pipefail
+
+export AIBERFINANCE_COMMIT=$1
+exec 3>&1 >deploy.log 2>&1 </dev/null
+
+# Whole folders are replaced, so a file the commit no longer has is gone here too.
+shopt -s dotglob
+for new in incoming/*; do
+  rm -rf "$(basename "$new")"
+  mv "$new" .
+done
+rmdir incoming
+
+compose=(docker compose --env-file .env -f deploy/compose.yaml)
+# A build that fails leaves the running containers as they are.
+"${compose[@]}" up --build --detach --wait
+# Through the web, the way the app asks.
+"${compose[@]}" exec -T web wget -q -O - http://127.0.0.1:8080/api/deploy >&3
+# The images this deploy replaced; without this, each one stays on the disk.
+docker image prune --force --filter label=com.docker.compose.project=aiberfinance || true

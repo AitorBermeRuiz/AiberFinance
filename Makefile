@@ -61,7 +61,7 @@ hunt:
 # so no clone that has been checked commits without them. The path
 # is relative, so each worktree runs the hooks of its own checkout. hooks-check holds the
 # hooks' scripts in scripts/ to the service's standards, with its tools and settings, and the
-# containers' test in deploy/ too, which only `make containers-check` runs.
+# containers' tests in deploy/ too, which only `make containers-check` runs.
 .PHONY: hooks hooks-check
 hooks:
 	git config core.hooksPath .githooks
