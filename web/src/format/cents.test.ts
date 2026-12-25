@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parseCents } from "./cents.ts";
+import { formatCents, parseCents, typedCents } from "./cents.ts";
 
 // Intl puts a no-break space before the euro sign.
 const nbsp = String.fromCharCode(0xa0);
@@ -17,6 +17,13 @@ describe("formatCents", () => {
   it("always shows two decimals", () => {
     expect(formatCents(5)).toBe(`0,05${nbsp}€`);
     expect(formatCents(1200)).toBe(`12,00${nbsp}€`);
+  });
+});
+
+describe("typedCents", () => {
+  it("shows an amount as it is typed, with its minus", () => {
+    expect(typedCents(123456)).toBe("1234,56");
+    expect(typedCents(-5037)).toBe("-50,37");
   });
 });
 

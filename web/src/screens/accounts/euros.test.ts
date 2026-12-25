@@ -2,9 +2,7 @@ import { expect, test } from "vitest";
 import { typedCents } from "../../format/cents.ts";
 import { signedCents } from "./euros.ts";
 
-test("an amount is typed again as it was read, with its minus", () => {
-  expect(typedCents(123456)).toBe("1234,56");
-  expect(typedCents(-5037)).toBe("-50,37");
+test("an amount typed again reads back as it was, with its minus", () => {
   expect(signedCents(typedCents(-5037))).toBe(-5037);
 });
 
