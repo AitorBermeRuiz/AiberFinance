@@ -60,16 +60,17 @@ hunt:
 # The git hooks live in .githooks/; `make hooks` points git at them, and `make check` runs it,
 # so no clone that has been checked commits without them. The path
 # is relative, so each worktree runs the hooks of its own checkout. hooks-check holds the
-# hooks' scripts in scripts/ to the service's standards, with its tools and settings.
+# hooks' scripts in scripts/ to the service's standards, with its tools and settings, and the
+# containers' test in deploy/ too, which only `make containers-check` runs.
 .PHONY: hooks hooks-check
 hooks:
 	git config core.hooksPath .githooks
 	git config rerere.enabled true  # a conflict resolved once is resolved again by itself
 
 hooks-check:
-	$(SERVICE) ruff check ../scripts
-	$(SERVICE) ruff format --check ../scripts
-	$(SERVICE) mypy ../scripts
+	$(SERVICE) ruff check ../scripts ../deploy
+	$(SERVICE) ruff format --check ../scripts ../deploy
+	$(SERVICE) mypy ../scripts ../deploy
 	$(PYTEST) ../scripts
 
 # Not part of `check` nor of CI: it needs the private samples in .scratch/. Run it after
@@ -83,8 +84,8 @@ private-check:
 # Then it runs what the pre-commit hook would refuse over the working tree, so an oversized
 # file or a value from a private sample shows now and not at the commit.
 fix: $(WEB_DEPS)
-	$(SERVICE) ruff check --fix --exit-zero . ../scripts
-	$(SERVICE) ruff format . ../scripts
+	$(SERVICE) ruff check --fix --exit-zero . ../scripts ../deploy
+	$(SERVICE) ruff format . ../scripts ../deploy
 	$(WEB) fix
 	$(SCRIPTS)/check_file_size.py --worktree
 	$(SCRIPTS)/check_private_values.py --worktree
@@ -166,6 +167,36 @@ verify-down:
 	if $(call VERIFY_ANSWERS,$(VERIFY_SERVICE_PORT)) || $(call VERIFY_ANSWERS,$(VERIFY_WEB_PORT)); then \
 	  echo "Port $(VERIFY_SERVICE_PORT) or $(VERIFY_WEB_PORT) still answers: stop it by hand; .verify/ is kept." >&2; exit 1; fi
 	rm -rf $(VERIFY_DIR)
+
+# The app in containers (deploy/), the way a server runs it: it builds both images and waits
+# until they answer. containers-up takes its settings from .env, and containers-down leaves its
+# store in its volume. containers-demo runs beside it on a made-up store, with nothing from
+# .env; containers-demo-down takes that store away.
+# -p, because a COMPOSE_PROJECT_NAME in the shell wins over the files' own name: the demo would
+# then run on the real store, and delete it.
+CONTAINERS = docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml
+CONTAINERS_DEMO = docker compose -p aiberfinance-demo --env-file /dev/null -f deploy/compose.yaml -f deploy/compose.demo.yaml
+# The commit the images are built from, with -dirty when the checkout holds anything else.
+BUILT_FROM = AIBERFINANCE_COMMIT="$$(git rev-parse HEAD)$$([ -z "$$(git status --porcelain)" ] || echo -dirty)"
+
+.PHONY: containers-up containers-down containers-demo containers-demo-down containers-check
+containers-up:
+	$(BUILT_FROM) $(CONTAINERS) up --build --detach --wait
+	echo "Web: http://$$($(CONTAINERS) port web 8080)"
+
+containers-down:
+	$(CONTAINERS) down
+
+containers-demo:
+	$(BUILT_FROM) $(CONTAINERS_DEMO) up --build --detach --wait
+	echo "Web: http://$$($(CONTAINERS_DEMO) port web 8080)"
+
+containers-demo-down:
+	$(CONTAINERS_DEMO) down --volumes
+
+# Not part of `check`: it needs Docker and builds the images. CI runs it in a job of its own.
+containers-check:
+	$(PYTEST) -n 0 ../deploy
 
 # After bumping SCHEMA_VERSION: records the hash of schema.sql and built_in.sql in store/base.py.
 schema-hash:
