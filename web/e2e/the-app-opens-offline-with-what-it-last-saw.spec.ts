@@ -370,6 +370,8 @@ test("a request that fails after a newer one was answered does not say there is 
     await failed;
     await route.abort();
   });
+  // From the start: on a busy machine the request may give up by itself before fail().
+  const answered = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/rules"));
   await openSettings(page, "Reglas");
   const newer = page.waitForResponse("**/api/inbox");
   await page.getByRole("button", { name: /^Bandeja/ }).click();
@@ -378,7 +380,6 @@ test("a request that fails after a newer one was answered does not say there is 
 
   // Taken for a lost connection, it would stay so: this is what asks whether it is back.
   await context.route("**/api/accounts", (route) => route.abort());
-  const answered = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/rules"));
   fail();
   await answered;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
@@ -509,5 +510,66 @@ test("a change sent while the screen is read again says that it was not saved", 
   await page.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
   await expect(page.getByText(/^No se ha guardado: la pantalla se estaba/)).toBeVisible();
   await expect(page.getByLabel("Importe")).toHaveValue("6,20");
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("a screen that was left does not hold the changes of the next one", async ({
+  page,
+  context,
+  request,
+}) => {
+  const merchant = "OTRA PANTALLA";
+  await capturePurchase(request, merchant, "6,15");
+  await install(page);
+  await openSettings(page, "Reglas");
+  const remove = page.getByRole("button", { name: "Borrar" }).first();
+  await expect(remove).toBeEnabled();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/rules", () => {}); // Never answered.
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0);
+  await expect(remove).toBeDisabled();
+  await page.getByRole("button", { name: /^Bandeja/ }).click();
+  const row = page
+    .getByRole("list", { name: "Por revisar" })
+    .getByRole("listitem")
+    .filter({ hasText: merchant });
+  await expect(row.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("one address that fails does not make the next ones be given up sooner", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  let fail = () => {};
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await context.route("**/api/statements", async (route) => {
+    await failed;
+    await route.fulfill({ status: 502 });
+  });
+  await context.route("**/api/changes", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fulfill({ response });
+  });
+  const asked = context.waitForEvent("request", (r) => r.url().endsWith("/api/statements"));
+  const failing = page.evaluate(() => window.fetch("/api/statements").then((r) => r.status));
+  await asked;
+  await page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  fail();
+  expect(await failing).toBe(502);
+
+  const isCopy = await page.evaluate(() =>
+    window.fetch("/api/changes").then((response) => response.headers.has("X-Offline-Copy")),
+  );
+  expect(isCopy).toBe(false);
   await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
 });
