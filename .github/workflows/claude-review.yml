@@ -28,14 +28,14 @@ jobs:
       - run: git remote set-head origin "$DEFAULT_BRANCH"
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      # AGENTS.md, REVIEW.md and .agents/ stay in: they change what an agent does.
+      # AGENTS.md, REVIEW.md, .agents/ and docs/agents/ stay in: they change what an agent does.
       - name: Leave documentation and generated files out of the diff
         id: code
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
-          code=(. ':!docs' ':!README*.md' ':!GLOSSARY.md' ':!LICENSE' ':!web/readme' ':!*.svg' ':!*.png'
-            ':!*.lock' ':!*package-lock.json' ':!web/src/api/schema.ts')
+          code=(. ':(exclude,glob)docs/*.md' ':!docs/adr' ':!docs/assets' ':!README*.md' ':!GLOSSARY.md' ':!LICENSE'
+            ':!web/readme' ':!*.svg' ':!*.png' ':!*.lock' ':!*package-lock.json' ':!web/src/api/schema.ts')
           git diff "$BASE...HEAD" -- "${code[@]}" > "$RUNNER_TEMP/code.diff"
           git diff --numstat "$BASE...HEAD" -- "${code[@]}" |
             awk '{ lines += $1 + $2 } END { print "lines=" lines + 0 }' >> "$GITHUB_OUTPUT"
