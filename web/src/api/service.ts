@@ -52,7 +52,7 @@ export type Read<T> =
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
  * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
- * is behind and tries again for as long as `isShown`. */
+ * is behind and tries again for as long as `isShown`, unless it no longer exists. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -71,8 +71,9 @@ export function reader<A extends AddressOf<"get">>(
     });
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (mine !== newest || !isShown()) return;
-    setBehind(read, data === null && keeps);
-    if (data === null && keeps) {
+    const isBehind = data === null && keeps && response?.status !== 404;
+    setBehind(read, isBehind);
+    if (isBehind) {
       setTimeout(() => {
         // Offline, it is read again when the connection returns.
         if (mine === newest && isShown() && !isOffline()) void read({ keepShown });
@@ -85,18 +86,28 @@ export function reader<A extends AddressOf<"get">>(
   return read;
 }
 
-/** What an address answers, read when the screen appears, when the connection comes back and when
- * an upload of statements ends,
- * and the function that reads it again. While it is read again the screen keeps what it had. */
-export function useRead<A extends AddressOf<"get">>(
-  address: A,
+/** Reads an address when it is first given and each time the connection comes back or an upload
+ * of statements ends, and gives the function that reads it again. `show` gets only answers of
+ * the address given last. With null there is nothing to read yet. */
+export function useReading<A extends AddressOf<"get">>(
+  address: A | null,
   failed: string,
-): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
-  const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
+  show: (read: Read<Answer<Operation<"get", A>>>) => void,
+): () => Promise<void> {
   // A late answer of an address the screen has moved off is dropped, as a late call's is.
-  const current = useRef<A | null>(address);
+  const current = useRef<A | null>(null);
+  const latest = useRef(show);
+  latest.current = show;
   const readAgain = useMemo(
-    () => reader(address, failed, setRead, () => current.current === address),
+    () =>
+      address === null
+        ? async () => {}
+        : reader(
+            address,
+            failed,
+            (read) => latest.current(read),
+            () => current.current === address,
+          ),
     [address, failed],
   );
   useEffect(() => {
@@ -108,13 +119,24 @@ export function useRead<A extends AddressOf<"get">>(
     };
   }, [address, readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
-  useReturn(() => void readAgain({ keepShown: true }));
-  // Nor for this one: an upload lasts long enough to be waited for on any screen.
+  const readUnasked = () => void holdingChanges(readAgain({ keepShown: true }));
+  useReturn(readUnasked);
+  // An upload lasts long enough to be waited for on any screen.
   useChange(
     useSyncExternalStore(watch, () => uploadsEnded),
-    () => void readAgain({ keepShown: true }),
+    readUnasked,
   );
-  return [read, readAgain];
+  return readAgain;
+}
+
+/** What an address answers, read as `useReading` does, and the function that reads it again.
+ * While it is read again the screen keeps what it had. */
+export function useRead<A extends AddressOf<"get">>(
+  address: A,
+  failed: string,
+): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
+  const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
+  return [read, useReading(address, failed, setRead)];
 }
 
 /** What the service made of a change, or the Spanish sentence that says why not. */
@@ -130,17 +152,36 @@ let writing = false;
 let uploading = false;
 // How many uploads have ended, well or not.
 let uploadsEnded = 0;
+// How many reads that nobody asked for (the connection returned, an upload ended) have not answered.
+let returning = 0;
 const watchers = new Set<() => void>();
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => watchers.delete(tell);
+};
+const tellAll = () => {
+  for (const tell of watchers) tell();
+};
 function setWriting(now: boolean) {
   writing = now;
-  for (const tell of watchers) tell();
+  tellAll();
 }
 
-/** Sends a change. Null when nothing was sent because another change is on its way: there is
- * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
- * does not answer JSON, takes too long, or refuses without a sentence of its own; an upload
- * gives two, and is waited for much longer. With no connection it is refused here, whatever a
- * control forgets to disable: nothing waits to be sent. */
+/** Holds every change until a read nobody asked for has answered: what is on
+ * screen may have changed meanwhile. */
+async function holdingChanges(read: Promise<void>) {
+  returning += 1;
+  tellAll();
+  await read;
+  returning -= 1;
+  tellAll();
+}
+
+/** Sends a change. Null when nothing was sent because another change is on its way, or the screen
+ * is being read again: there is then nothing to show. `fallback` is the sentence for when the
+ * service cannot be reached, does not answer JSON, takes too long, or refuses without a sentence
+ * of its own; an upload gives two, and is waited for much longer. With no connection it is refused
+ * here, whatever a control forgets to disable: nothing waits to be sent. */
 export async function write<
   M extends "POST" | "PUT" | "PATCH" | "DELETE",
   A extends AddressOf<Lowercase<M>>,
@@ -150,7 +191,7 @@ export async function write<
   fallback: string | UploadFallback,
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
-  if (writing) return null;
+  if (writing || returning > 0) return null;
   if (isOffline()) return { refused: NOT_SAVED };
   const isUpload = typeof fallback !== "string";
   const request = {
@@ -191,17 +232,18 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   }
 }
 
-const watch = (tell: () => void) => {
-  watchers.add(tell);
-  return () => watchers.delete(tell);
-};
-
-/** Whether a change is on its way, for a screen to say so by disabling its buttons. */
+/** Whether changes are held, for a screen to say so by disabling its buttons. */
 export function useWriting(): boolean {
+  return useSyncExternalStore(watch, () => writing || returning > 0);
+}
+
+/** Whether a change is on its way, for what is read again after each one. */
+export function useSending(): boolean {
   return useSyncExternalStore(watch, () => writing);
 }
 
-/** Whether that change is an upload, for the screens to say why their buttons stay disabled. */
+/** Whether the change on its way is an upload, for the screens to say why their buttons stay
+ * disabled. */
 export function useUploading(): boolean {
   return useSyncExternalStore(watch, () => uploading);
 }

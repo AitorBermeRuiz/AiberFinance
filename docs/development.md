@@ -66,6 +66,16 @@ The web's API types in `web/src/api/schema.ts` are generated from the service's 
 
 The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
 
+### Installed and offline
+
+The built app can be installed: in Safari, Share › Add to Home Screen on the iPhone and File › Add to Dock on the Mac. Browsers only allow it over HTTPS or on `localhost`.
+
+Its service worker, `web/src/offline/sw.ts`, keeps the app and what each screen reads as it opens, unencrypted on the device. The network goes first and the copy is shown only when the service does not answer. Removing the installed app, or the site's data in the browser, removes the copy.
+
+- A new address that a screen reads as it opens goes in the list at the top of `sw.ts`, or that screen opens empty offline.
+- A button that sends a change is a `WriteButton` (`web/src/controls/WriteButton.tsx`), which dims with no connection.
+- `npm run dev` installs no service worker. To see the app open offline, run the end-to-end tests of `web/e2e/the-app-opens-offline-with-what-it-last-saw.spec.ts`, which use the built one.
+
 ## The containers
 
 `deploy/` holds what runs the app on a server, and it runs the same on any machine with Docker:

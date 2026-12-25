@@ -119,8 +119,10 @@ test("an approval that ends unknown while on another screen says so on the way b
     await route.fulfill({ status: 500, body: "Internal Server Error" });
   });
   await page.getByRole("radio", { name: "Usar una cuenta que ya existe" }).check();
-  await page.getByRole("combobox").selectOption("CaixaBank");
+  await page.getByRole("combobox").selectOption("Openbank");
   await page.getByRole("button", { name: "Aprobar y subir" }).click();
+  await expect(page.getByText("Subiendo extractos")).toBeVisible();
+  await page.getByRole("combobox").selectOption("CaixaBank");
   await open(page, "Bandeja");
   await expect(page.getByText("Subiendo extractos")).toBeVisible();
   cut();
@@ -129,7 +131,7 @@ test("an approval that ends unknown while on another screen says so on the way b
   await open(page, "Subir extracto");
   const said = uploadedNow(page).getByText("No se sabe si la subida ha terminado");
   await expect(said).toBeVisible();
-  // A retry goes to the account chosen, not to the one suggested.
+  // A retry goes to the account chosen last, not to the one suggested.
   await expect(page.getByRole("combobox")).toHaveValue("CaixaBank");
 
   // Asked for again while it is open, the screen reads the list and keeps the preview.
