@@ -45,7 +45,7 @@ test("an upload that outlasts the usual wait says it is under way, and then its 
   await page.clock.fastForward(5 * minute);
 
   await expect(page.getByRole("main").getByRole("status")).toHaveText(
-    "Subiendo. Si sales de esta pantalla, no verás el resumen.",
+    "Subiendo. Cuando termine, aquí verás el resumen.",
   );
   await expect(page.getByLabel("Ficheros del banco")).toBeDisabled();
   upload.release();
@@ -56,7 +56,7 @@ test("an upload that outlasts the usual wait says it is under way, and then its 
   await expect(page.getByText("Subiendo")).toHaveCount(0);
 });
 
-test("the other screens say why nothing can be changed during an upload, and the list has it at the end", async ({
+test("an upload that ends on another screen shows there what it brought, and keeps its summary", async ({
   page,
 }) => {
   await page.goto("/");
@@ -74,8 +74,54 @@ test("the other screens say why nothing can be changed during an upload, and the
   await expect(uploadedSoFar(page)).toBeVisible();
   await expect(uploadedSoFar(page)).not.toContainText("aparte.xls");
 
+  await open(page, "Bandeja");
+  const list = page.getByRole("list", { name: "Por revisar" });
+  await expect(list).toBeVisible();
+  await expect(list).not.toContainText("TIENDA APARTE");
+
   upload.release();
+  // The screen left open shows what the upload brought, and the summary waits for the owner.
+  await expect(list).toContainText("TIENDA APARTE");
+  await open(page, "Subir extracto");
+  await expect(uploadedNow(page)).toContainText("Subido aparte.xls a Openbank: 1 línea leída");
   await expect(uploadedSoFar(page)).toContainText("aparte.xls");
+
+  // Once seen and left, it does not come back.
+  await open(page, "Bandeja");
+  await open(page, "Subir extracto");
+  await expect(uploadedSoFar(page)).toBeVisible();
+  await expect(uploadedNow(page)).toHaveCount(0);
+});
+
+test("an approval that ends unknown while on another screen says so on the way back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await open(page, "Subir extracto");
+  await page.getByLabel("Ficheros del banco").setInputFiles({
+    name: "otro.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Banco Lento;Extracto\nFecha L;Concepto L;Importe L;Saldo L\n" +
+        `${statementDay};COMPRA TIENDA LEJANA;-8,53;903,70`,
+    ),
+  });
+  let cut = () => {};
+  const isCut = new Promise<void>((resolve) => {
+    cut = resolve;
+  });
+  await page.route("**/api/statements/previews/*/accept", async (route) => {
+    await isCut;
+    await route.fulfill({ status: 500, body: "Internal Server Error" });
+  });
+  await page.getByRole("button", { name: "Aprobar y subir" }).click();
+  await open(page, "Bandeja");
+  await expect(page.getByText("Subiendo extractos")).toBeVisible();
+  cut();
+  await expect(page.getByText("Subiendo extractos")).toHaveCount(0);
+
+  await open(page, "Subir extracto");
+  await expect(uploadedNow(page)).toContainText("No se sabe si la subida ha terminado");
 });
 
 test("an upload given up is not said to have failed, but how to check it", async ({ page }) => {

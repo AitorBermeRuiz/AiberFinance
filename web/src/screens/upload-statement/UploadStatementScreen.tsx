@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useState } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useUploading, whileReadAgain, write } from "../../api/service.ts";
 import { useWriteControl } from "../../controls/WriteButton.tsx";
@@ -11,23 +11,31 @@ type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 type ImportedFile = components["schemas"]["ImportedFile"];
 type RecurringChange = components["schemas"]["RecurringChange"];
 
+/** What became of the last upload: each file's answer, or why there is none, and why the
+ * approval of one of its previews was refused. */
+type LastUpload = {
+  files: AnsweredFile[];
+  outcome: string;
+  notApproved: { index: number; why: string } | null;
+};
+export const NO_UPLOAD: LastUpload = { files: [], outcome: "", notApproved: null };
+
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
- * order, and reads what became of each; below, the files uploaded so far. */
-export function UploadStatementScreen() {
+ * order, and reads what became of each; below, the files uploaded so far. The app keeps what
+ * became of the last upload, so one that ends while the owner is on another screen is told. */
+export function UploadStatementScreen({
+  last,
+  setLast,
+}: {
+  last: LastUpload;
+  setLast: Dispatch<SetStateAction<LastUpload>>;
+}) {
   const [statements, readStatements] = useRead(
     "/api/statements",
     "No se han podido leer los extractos subidos.",
   );
-  const [answered, setAnswered] = useState<AnsweredFile[]>([]);
-  const [outcome, setOutcome] = useState("");
   const control = useWriteControl();
   const uploading = useUploading();
-  // Opened again during an upload: the screen that sent it is gone, so this one reads the list
-  // when it ends.
-  const [openedDuring] = useState(uploading);
-  useEffect(() => {
-    if (openedDuring && !uploading) void readStatements();
-  }, [openedDuring, uploading, readStatements]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -38,10 +46,12 @@ export function UploadStatementScreen() {
     ).catch(() => null);
     input.value = ""; // so the same file can be chosen again
     if (files === null) {
-      setOutcome("No se han podido leer los ficheros elegidos.");
+      setLast((before) => ({
+        ...before,
+        outcome: "No se han podido leer los ficheros elegidos.",
+      }));
       return;
     }
-    setOutcome("");
     const answer = await write(
       "POST",
       "/api/statements",
@@ -49,8 +59,11 @@ export function UploadStatementScreen() {
       { files },
     );
     if (answer === null) return;
-    setAnswered("made" in answer ? answer.made.files : []);
-    setOutcome("made" in answer ? "" : answer.refused);
+    setLast(
+      "made" in answer
+        ? { ...NO_UPLOAD, files: answer.made.files }
+        : { ...NO_UPLOAD, outcome: answer.refused },
+    );
     await whileReadAgain(readStatements());
   }
 
@@ -71,22 +84,33 @@ export function UploadStatementScreen() {
           </label>
           <p role="status">
             {uploading
-              ? "Subiendo. Si sales de esta pantalla, no verás el resumen."
-              : [outcome, statements.state === "failed" && statements.why]
+              ? "Subiendo. Cuando termine, aquí verás el resumen."
+              : [last.outcome, statements.state === "failed" && statements.why]
                   .filter(Boolean)
                   .join(" ")}
           </p>
-          {answered.length > 0 && (
+          {last.files.length > 0 && (
             <ul className="rows" aria-label="Subidos ahora">
-              {answered.map((file, index) =>
+              {last.files.map((file, index) =>
                 file.outcome === "needs_review" ? (
                   <ReviewNewFormat
                     // Two files may share a name; the answer keeps the order they were sent in.
                     key={index}
                     file={file}
-                    onAnswered={async (files) => {
+                    outcome={last.notApproved?.index === index ? last.notApproved.why : ""}
+                    onAnswered={async (answer) => {
+                      if ("refused" in answer) {
+                        const notApproved = { index, why: answer.refused };
+                        setLast((before) => ({ ...before, notApproved }));
+                        return;
+                      }
                       // The approved file's own answer takes the place of its preview.
-                      setAnswered(answered.flatMap((one, i) => (i === index ? files : [one])));
+                      const { files } = answer.made;
+                      setLast((before) => ({
+                        ...before,
+                        files: before.files.flatMap((one, i) => (i === index ? files : [one])),
+                        notApproved: null,
+                      }));
                       await whileReadAgain(readStatements());
                     }}
                   />

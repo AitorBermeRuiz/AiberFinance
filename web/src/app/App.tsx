@@ -15,9 +15,11 @@ import { PisoScreen } from "../screens/piso/PisoScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
-import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
-import { OfflineNotice } from "./OfflineNotice.tsx";
-import { UploadNotice } from "./UploadNotice.tsx";
+import {
+  NO_UPLOAD,
+  UploadStatementScreen,
+} from "../screens/upload-statement/UploadStatementScreen.tsx";
+import { FootNotice } from "./FootNotice.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -55,7 +57,7 @@ const screens = {
   uploadStatement: {
     text: "Subir extracto",
     icon: "M12 16V4 M8 8l4-4 4 4 M4 14v6h16v-6",
-    show: UploadStatementScreen,
+    // Its `show` is drawn below, which hands it the last upload.
   },
 } as const;
 type Screen = keyof typeof screens | "newMovement" | "settings";
@@ -66,12 +68,17 @@ export function App() {
   const [reconciliationMonth, setReconciliationMonth] = useState("");
   // Ajustes opens again on the tab it was left on, for as long as the app stays open.
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("categories");
+  // What became of the last upload, which may end while the owner is on another screen.
+  const [lastUpload, setLastUpload] = useState(NO_UPLOAD);
   // The Summary is drawn in place below: a component made here would be a new one on every
   // render, and the inbox count's read would remount it.
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary" || screen === "budget" || screen === "settings"
+      : screen === "summary" ||
+          screen === "budget" ||
+          screen === "uploadStatement" ||
+          screen === "settings"
         ? null
         : screens[screen].show;
   // The count beside «Bandeja», read again after every change made on any screen and on every
@@ -113,6 +120,8 @@ export function App() {
   });
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
+    // Seen and left behind. One still under way is kept for when the owner comes back.
+    if (screen === "uploadStatement" && !busy) setLastUpload(NO_UPLOAD);
     setScreen(next);
     setReconciliationMonth(month);
     void readInbox();
@@ -169,6 +178,8 @@ export function App() {
           <Descriptions value={descriptions}>
             {screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
+            ) : screen === "uploadStatement" ? (
+              <UploadStatementScreen last={lastUpload} setLast={setLastUpload} />
             ) : screen === "settings" ? (
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (
@@ -183,8 +194,7 @@ export function App() {
             )}
           </Descriptions>
         </main>
-        <OfflineNotice />
-        <UploadNotice />
+        <FootNotice />
       </div>
     </div>
   );

@@ -1,23 +1,26 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, write } from "../../api/service.ts";
+import { useRead, useUploading, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { UNANSWERED } from "./sentences.ts";
 
 type NeedsReview = components["schemas"]["NeedsReviewFile"];
-type Answered = components["schemas"]["UploadAnswer"]["files"];
+type Answered = Written<components["schemas"]["UploadAnswer"]>;
 
 /** A file of a format no template reads: what the AI's template reads of it, and the account it
  * goes to, the one suggested or one that exists, for the owner to approve. Approving saves the
- * template, so the bank's next file is read without the AI. */
+ * template, so the bank's next file is read without the AI. `outcome`: why the last approval was
+ * refused, or empty. */
 export function ReviewNewFormat({
   file,
+  outcome,
   onAnswered,
 }: {
   file: NeedsReview;
-  onAnswered: (files: Answered) => void;
+  outcome: string;
+  onAnswered: (answer: Answered) => void;
 }) {
   const suggested = file.suggested_account;
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
@@ -25,13 +28,12 @@ export function ReviewNewFormat({
   const [name, setName] = useState(suggested.name);
   const [startDate, setStartDate] = useState(suggested.start_date);
   const [existing, setExisting] = useState("");
-  const [outcome, setOutcome] = useState("");
+  const uploading = useUploading();
   const banks =
     accounts.state === "read" ? accounts.data.accounts.filter((a) => a.kind === "bank") : [];
 
   async function approve(event: FormEvent) {
     event.preventDefault();
-    setOutcome("");
     const chosen = creating
       ? {
           new_account: {
@@ -47,9 +49,7 @@ export function ReviewNewFormat({
       { refused: "No se ha podido aprobar el formato.", unanswered: UNANSWERED },
       chosen,
     );
-    if (answer === null) return;
-    if ("made" in answer) onAnswered(answer.made.files);
-    else setOutcome(answer.refused);
+    if (answer !== null) onAnswered(answer);
   }
 
   return (
@@ -117,7 +117,7 @@ export function ReviewNewFormat({
         >
           Aprobar y subir
         </WriteButton>
-        <p role="status">{outcome}</p>
+        <p role="status">{uploading ? "" : outcome}</p>
       </form>
     </li>
   );

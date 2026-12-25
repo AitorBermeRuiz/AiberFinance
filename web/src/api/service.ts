@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ask, isOffline, NOT_SAVED, setBehind, useReturn } from "./connection.ts";
+import { ask, isOffline, NOT_SAVED, setBehind, useChange, useReturn } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -85,7 +85,8 @@ export function reader<A extends AddressOf<"get">>(
   return read;
 }
 
-/** What an address answers, read when the screen appears and when the connection comes back,
+/** What an address answers, read when the screen appears, when the connection comes back and when
+ * an upload of statements ends,
  * and the function that reads it again. While it is read again the screen keeps what it had. */
 export function useRead<A extends AddressOf<"get">>(
   address: A,
@@ -108,6 +109,11 @@ export function useRead<A extends AddressOf<"get">>(
   }, [address, readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
   useReturn(() => void readAgain({ keepShown: true }));
+  // Nor for this one: an upload lasts long enough to be waited for on any screen.
+  useChange(
+    useSyncExternalStore(watch, () => uploadsEnded),
+    () => void readAgain({ keepShown: true }),
+  );
   return [read, readAgain];
 }
 
@@ -122,6 +128,8 @@ export type UploadFallback = { refused: string; unanswered: string };
 let writing = false;
 // Whether that change is an upload, which may take minutes.
 let uploading = false;
+// How many uploads have ended, well or not.
+let uploadsEnded = 0;
 const watchers = new Set<() => void>();
 function setWriting(now: boolean) {
   writing = now;
@@ -167,6 +175,7 @@ export async function write<
     return { refused: isRefused ? fallback.refused : fallback.unanswered };
   } finally {
     uploading = false;
+    if (isUpload) uploadsEnded += 1;
     setWriting(false);
   }
 }

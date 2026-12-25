@@ -138,7 +138,14 @@ export function useBehind(): boolean {
 
 /** Calls back each time the connection returns, for what is shown to be read again. */
 export function useReturn(callback: () => void) {
-  const now = useSyncExternalStore(watch, () => returns);
+  useChange(
+    useSyncExternalStore(watch, () => returns),
+    callback,
+  );
+}
+
+/** Calls back each time `now` is another one than before, never as the screen appears. */
+export function useChange(now: number, callback: () => void) {
   const seen = useRef(now);
   const latest = useRef(callback);
   latest.current = callback;
