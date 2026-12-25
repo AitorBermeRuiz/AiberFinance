@@ -49,7 +49,8 @@ export type Read<T> =
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
  * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
- * is behind and tries again for as long as `isShown`, unless it no longer exists. */
+ * is behind and tries again for as long as `isShown`, unless the service refuses it for good, as
+ * what no longer exists. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -66,9 +67,13 @@ export function reader<A extends AddressOf<"get">>(
       // Only the service will do, however long it takes: the worker's copy is no newer.
       ...(keeps && { cache: "no-store" }),
     });
-    const data = response?.ok ? await response.json().catch(() => null) : null;
+    const answer = await response?.json().catch(() => null);
+    const data = response?.ok ? (answer ?? null) : null;
     if (mine !== newest || !isShown()) return;
-    const isBehind = data === null && keeps && response?.status !== 404;
+    // The service refuses in JSON; a page put in front, such as a login, does not.
+    const status = response?.status ?? 0;
+    const isRefused = status >= 400 && status < 500 && answer != null;
+    const isBehind = data === null && keeps && !isRefused;
     setBehind(read, isBehind);
     if (isBehind) {
       setTimeout(() => {
@@ -91,30 +96,29 @@ export function useReading<A extends AddressOf<"get">>(
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
 ): () => Promise<void> {
-  // A late answer of an address the screen has moved off is dropped, as a late call's is.
-  const current = useRef<A | null>(null);
+  // A late answer of an address the screen has moved off is dropped, as a late call's is, also
+  // when it has come back to that address since: it has another reader.
+  const current = useRef<ReturnType<typeof reader>>(undefined);
   const latest = useRef(show);
   latest.current = show;
-  const readAgain = useMemo(
-    () =>
-      address === null
-        ? async () => {}
-        : reader(
-            address,
-            failed,
-            (read) => latest.current(read),
-            () => current.current === address,
-          ),
-    [address, failed],
-  );
+  const readAgain = useMemo(() => {
+    if (address === null) return async () => {};
+    const mine: ReturnType<typeof reader> = reader(
+      address,
+      failed,
+      (read) => latest.current(read),
+      () => current.current === mine,
+    );
+    return mine;
+  }, [address, failed]);
   useEffect(() => {
-    current.current = address;
+    current.current = readAgain;
     void readAgain();
     return () => {
-      current.current = null;
+      current.current = undefined;
       setBehind(readAgain, false);
     };
-  }, [address, readAgain]);
+  }, [readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
   useReturn(() => void holdingChanges(readAgain({ keepShown: true })));
   return readAgain;
@@ -150,6 +154,8 @@ function setWriting(now: boolean) {
   tellAll();
 }
 
+const READING = "No se ha guardado: la pantalla se estaba actualizando. Inténtalo otra vez.";
+
 /** Holds every change until a read the return of the connection asked for has answered: what is
  * on screen may have changed meanwhile. */
 async function holdingChanges(read: Promise<void>) {
@@ -160,10 +166,11 @@ async function holdingChanges(read: Promise<void>) {
   tellAll();
 }
 
-/** Sends a change. Null when nothing was sent because another change is on its way, or the screen
- * is being read again: there is then nothing to show. `fallback` is the sentence for when the service cannot be reached,
+/** Sends a change. Null when nothing was sent because another change is on its way: there is
+ * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
  * does not answer JSON, takes too long, or refuses without a sentence of its own. With no
- * connection it is refused here, whatever a control forgets to disable: nothing waits to be sent. */
+ * connection, or until the screen is read again as it returns, it is refused here, whatever a
+ * control forgets to disable: nothing waits to be sent. */
 export async function write<
   M extends "POST" | "PUT" | "PATCH" | "DELETE",
   A extends AddressOf<Lowercase<M>>,
@@ -173,8 +180,9 @@ export async function write<
   fallback: string,
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
-  if (writing || returning > 0) return null;
+  if (writing) return null;
   if (isOffline()) return { refused: NOT_SAVED };
+  if (returning > 0) return { refused: READING };
   const request = {
     method,
     signal: AbortSignal.timeout(PATIENCE_MS),
@@ -204,6 +212,13 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   } finally {
     setWriting(false);
   }
+}
+
+/** The fields of a form that differ from what it opened with. Sent alone, the others keep what
+ * was changed on another device since. */
+export function changedFrom<T extends object>(before: { [K in keyof T]?: unknown }, now: T) {
+  const keys = (Object.keys(now) as (keyof T)[]).filter((key) => now[key] !== before[key]);
+  return Object.fromEntries(keys.map((key) => [key, now[key]])) as Partial<T>;
 }
 
 /** Whether changes are held, for a screen to say so by disabling its buttons. */
