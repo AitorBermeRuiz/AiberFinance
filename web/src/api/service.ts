@@ -50,15 +50,18 @@ export type Read<T> =
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
  * takes too long. Asked to keep what is shown, a failure after a read leaves it and notes that it
  * is behind; shown or not, it tries again for as long as `isShown`, unless the service refuses it
- * for good, as what no longer exists. A call ends once the newest answer is shown, so whoever waits for an
- * older one never goes on with the past still on screen. `fresh`: the worker's copy will not do. */
+ * for good, as what no longer exists. Every call ends when the newest one does: whoever waits for
+ * an older one neither goes on with the past still on screen nor waits for an answer nobody needs.
+ * `fresh`: the worker's copy will not do. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
   isShown: () => boolean = () => true,
 ): (options?: { keepShown?: boolean; fresh?: boolean }) => Promise<void> {
-  let newest: Promise<void> | undefined;
+  let newest = 0;
+  // Ends every call still waiting.
+  let waiting: (() => void)[] = [];
   let hasData = false;
   // Whether a read not asked to keep what is shown is still unanswered: one that replaces it must
   // say its failure too, as whoever waits for it takes what is shown as read again.
@@ -77,7 +80,7 @@ export function reader<A extends AddressOf<"get">>(
     });
     const answer = await response?.json().catch(() => null);
     const data = response?.ok ? (answer ?? null) : null;
-    if (!isNewest()) return newest;
+    if (!isNewest()) return;
     if (!isShown()) return;
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
@@ -96,9 +99,18 @@ export function reader<A extends AddressOf<"get">>(
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
   const read = ({ keepShown = false, fresh = false } = {}): Promise<void> => {
-    const mine: Promise<void> = readNow(keepShown, fresh, () => newest === mine);
-    newest = mine;
-    return mine;
+    newest += 1;
+    const mine = newest;
+    const isNewest = () => newest === mine;
+    return new Promise((resolve) => {
+      waiting.push(resolve);
+      void readNow(keepShown, fresh, isNewest).finally(() => {
+        // An older one may still be on its way, for as long as it is waited for.
+        if (!isNewest()) return;
+        for (const end of waiting) end();
+        waiting = [];
+      });
+    });
   };
   return read;
 }
@@ -191,13 +203,6 @@ function holdChanges(): () => void {
     returning -= 1;
     tellAll();
   };
-}
-
-/** Holds every change until the read given has answered. */
-export async function holdingChanges(read: Promise<void>) {
-  const release = holdChanges();
-  await read;
-  release();
 }
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is

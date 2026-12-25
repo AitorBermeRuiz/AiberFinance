@@ -23,7 +23,7 @@ export function OneByOneView({
   const [skipped, setSkipped] = useState<number[]>([]);
   // The card the owner swiped left: its row opens on a form.
   const [changing, setChanging] = useState<number | null>(null);
-  const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
+  const [from, setFrom] = useState<{ x: number; y: number; card: Movement } | null>(null);
   const waiting = movements.filter((movement) => !skipped.includes(movement.id));
   const card = waiting[0];
 
@@ -31,6 +31,8 @@ export function OneByOneView({
     const start = from;
     setFrom(null);
     if (!start || !card) return;
+    // Read again under the finger, it may be another card, or say another thing.
+    if (JSON.stringify(start.card) !== JSON.stringify(card)) return;
     const across = event.clientX - start.x;
     const down = event.clientY - start.y;
     if (Math.abs(across) < SWIPE_PIXELS || Math.abs(across) < 2 * Math.abs(down)) return;
@@ -62,7 +64,7 @@ export function OneByOneView({
         if ((event.target as Element).closest("button, input, select, textarea")) return;
         // Captured, so the release reaches the card even beyond its edge.
         event.currentTarget.setPointerCapture(event.pointerId);
-        setFrom({ x: event.clientX, y: event.clientY });
+        setFrom({ x: event.clientX, y: event.clientY, card });
       }}
       onPointerUp={release}
       onPointerCancel={() => setFrom(null)}
