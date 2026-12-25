@@ -11,15 +11,20 @@ async function fakePush(page: Page, device: string, permission: NotificationPerm
   await page.addInitScript(
     ({ device, permission }) => {
       const kept = () => localStorage.getItem("subscribed");
+      // Each subscription after an unsubscribe has an address of its own, as in a browser.
+      const endpoint = () =>
+        `https://web.push.apple.com/${device}/${localStorage.getItem("unsubscribed") ?? 0}`;
       const subscription = () => ({
-        endpoint: `https://web.push.apple.com/${device}`,
+        endpoint: endpoint(),
         options: { applicationServerKey: Uint8Array.from(JSON.parse(kept() ?? "[]")).buffer },
         toJSON: () => ({
-          endpoint: `https://web.push.apple.com/${device}`,
+          endpoint: endpoint(),
           keys: { p256dh: `B${"A".repeat(86)}`, auth: "A".repeat(22) },
         }),
         unsubscribe: async () => {
           localStorage.removeItem("subscribed");
+          const times = Number(localStorage.getItem("unsubscribed") ?? 0) + 1;
+          localStorage.setItem("unsubscribed", String(times));
           return true;
         },
       });
@@ -97,6 +102,28 @@ test("a device the service removed shows its reminders off", async ({ page, requ
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await expect(toggle).toBeChecked();
+});
+
+test("with a new key in the service, the device registers again and its old self goes", async ({
+  page,
+  request,
+}) => {
+  await fakePush(page, "old-key", "granted");
+  const toggle = await openReminders(page);
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  const devices = async () => (await (await request.get("/api/reminders")).json()).devices;
+  const [old] = await devices();
+  // As the browser holds it when the service's key was another; the new one gets a new address.
+  await page.evaluate(() => localStorage.setItem("subscribed", JSON.stringify([4, 1, 2])));
+
+  await openReminders(page);
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  const now = await devices();
+  expect(now).toHaveLength(1);
+  expect(now).not.toContain(old);
 });
 
 test("without the owner's permission the switch stays off and says how to give it", async ({

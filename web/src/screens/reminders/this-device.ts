@@ -20,29 +20,43 @@ const NO_SUPPORT =
 const BLOCKED =
   "Las notificaciones de esta app están bloqueadas: permítelas en los ajustes del dispositivo.";
 
-export async function readThisDevice({ public_key, devices }: Reminders): Promise<ThisDevice> {
+export async function readThisDevice(reminders: Reminders): Promise<ThisDevice> {
+  try {
+    return await lookAtBrowser(reminders);
+  } catch {
+    // Some private windows refuse even to be asked.
+    return { state: "unable", why: NO_SUPPORT };
+  }
+}
+
+async function lookAtBrowser({ public_key, devices }: Reminders): Promise<ThisDevice> {
   if (public_key === null) return { state: "unable", why: NO_KEY };
   const worker = await installedWorker();
   if (!worker) return { state: "unable", why: NO_SUPPORT };
   if (Notification.permission === "denied") return { state: "unable", why: BLOCKED };
-  const subscription = await worker.pushManager.getSubscription().catch(() => null);
+  const subscription = await worker.pushManager.getSubscription();
   if (!subscription || !isFor(subscription, public_key)) return { state: "off" };
   const id = await idOf(subscription);
   return devices.includes(id) ? { state: "on", id } : { state: "off" };
 }
 
-/** Asks for permission and subscribes. Null when the owner does not give it. */
-export async function subscribe(publicKey: string): Promise<PushSubscription | null> {
+/** Asks for permission and subscribes. Null when the owner does not give it. `replaced`: which of
+ * the service's devices this one was, when it was subscribed with another key. */
+export async function subscribe(
+  publicKey: string,
+): Promise<{ subscription: PushSubscription; replaced: string | null } | null> {
   // First, and with nothing awaited before it: the iPhone takes the question only from a tap.
   if ((await Notification.requestPermission()) !== "granted") return null;
   const worker = await activeWorker();
   const old = await worker.pushManager.getSubscription();
   // The browser refuses a second subscription with another key.
-  if (old && !isFor(old, publicKey)) await old.unsubscribe();
-  return worker.pushManager.subscribe({
+  const replaced = old && !isFor(old, publicKey) ? await idOf(old) : null;
+  if (replaced !== null) await old?.unsubscribe();
+  const subscription = await worker.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: bytesOf(publicKey),
   });
+  return { subscription, replaced };
 }
 
 /** Leaves the browser without a subscription. The service sends to it no more, or finds out that

@@ -43,10 +43,20 @@ export function RemindersScreen() {
   }, [known]);
 
   async function turnOn(publicKey: string): Promise<string> {
-    const subscription = await subscribe(publicKey);
-    if (!subscription) return "Sin tu permiso, este dispositivo no puede recibir recordatorios.";
-    const answer = await write("POST", "/api/reminders/devices", NOT_ON, toRegister(subscription));
-    if (answer && "made" in answer) return "Recordatorios activados en este dispositivo.";
+    const subscribed = await subscribe(publicKey);
+    if (!subscribed) return "Sin tu permiso, este dispositivo no puede recibir recordatorios.";
+    const answer = await write(
+      "POST",
+      "/api/reminders/devices",
+      NOT_ON,
+      toRegister(subscribed.subscription),
+    );
+    if (answer && "made" in answer) {
+      // With its key gone, the push services may refuse the old one without saying it expired.
+      const { replaced } = subscribed;
+      if (replaced) await write("DELETE", `/api/reminders/devices/${replaced}`, NOT_OFF);
+      return "Recordatorios activados en este dispositivo.";
+    }
     await unsubscribe();
     return answer?.refused ?? NOT_ON;
   }
