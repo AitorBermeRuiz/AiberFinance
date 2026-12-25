@@ -371,11 +371,9 @@ test("a request that fails after a newer one was answered does not say there is 
     await route.abort();
   });
   await openSettings(page, "Reglas");
-  // The one the click asks for: opening Reglas asked for the inbox too, before the rules.
-  const newer = page.waitForRequest("**/api/inbox");
   await page.getByRole("button", { name: /^Bandeja/ }).click();
-  await (await newer).response();
-  await expect(page.getByRole("list", { name: "Por revisar" })).toBeVisible();
+  // The rows already read show at once; they can be answered when the newer request was.
+  await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
 
   // Taken for a lost connection, it would stay so: this is what asks whether it is back.
   await context.route("**/api/accounts", (route) => route.abort());
