@@ -1,5 +1,5 @@
 import "./reconciliation.css";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, useRead, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
@@ -24,6 +24,9 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
     chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
     "No se ha podido leer el Cuadre.",
   );
+  // For a change to read the month on screen when it is made, not when it was sent.
+  const latestRead = useRef(readAgain);
+  latestRead.current = readAgain;
   // Another month blanks the screen until it is read; a change keeps it shown.
   const reconciliation: Read<Reconciliation> =
     read.state === "read" && chosen !== "" && read.data.month !== chosen
@@ -39,7 +42,7 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
     const answer = await sent;
     if (answer === null) return;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    void readAgain();
+    void latestRead.current();
   }
 
   return (

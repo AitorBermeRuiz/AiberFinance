@@ -135,7 +135,7 @@ export function App() {
     }
   }, [busy, refreshInbox, readCategories]);
   useReturn(() => {
-    void readInbox(); // failed, it takes nothing away
+    void readInbox({ keepShown: true });
     void readCategories({ keepShown: true });
     keepAgain();
   });
