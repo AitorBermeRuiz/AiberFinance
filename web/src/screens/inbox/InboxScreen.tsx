@@ -23,11 +23,14 @@ type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 export function InboxScreen({
   inbox,
   problem,
+  refreshing,
   readInbox,
 }: {
   inbox: Read<Inbox>;
   /** Why it could not be read again, while the last one read is still shown; or empty. */
   problem: string;
+  /** Whether it is being read again because what is shown may be out of date. */
+  refreshing: boolean;
   readInbox: () => Promise<void>;
 }) {
   const [changes, readChanges] = useRead(
@@ -174,6 +177,7 @@ export function InboxScreen({
   );
 
   const lastChangeId = outcome.undo;
+  const held = problem || refreshing;
   return (
     <>
       <div className="page-heading">
@@ -198,7 +202,7 @@ export function InboxScreen({
         )}
       </div>
       <div className="splitview">
-        <section className="card" aria-busy={inbox.state === "reading"}>
+        <section className="card" aria-busy={inbox.state === "reading" || refreshing}>
           <p className="info-tag" role="status">
             {problem || describe(inbox)}
           </p>
@@ -214,7 +218,7 @@ export function InboxScreen({
               </WriteButton>
             )}
           </div>
-          <Held value={problem}>
+          <Held value={held}>
             {inbox.state === "read" &&
               (inbox.data.same_as.length > 0 ||
                 inbox.data.advance_notices.length > 0 ||
@@ -263,7 +267,7 @@ export function InboxScreen({
               <OneByOneView
                 movements={inbox.data.movements}
                 // A swipe goes through no button.
-                onConfirm={(movement) => problem === "" && void confirm(movement.id)}
+                onConfirm={(movement) => !held && void confirm(movement.id)}
                 renderRow={(movement, startOpen) => row(movement, false, startOpen)}
               />
             )}

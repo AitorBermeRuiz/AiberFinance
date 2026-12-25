@@ -1,6 +1,6 @@
 import "./tokens.css";
 import "./shell.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
@@ -94,6 +94,20 @@ export function App() {
       }),
     [],
   );
+  // Read again when what is held may be of before a change, or of long ago: until it answers, the
+  // Bandeja sends nothing from its rows, which could say another thing than the service has.
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInbox = useCallback(async () => {
+    setRefreshing(true);
+    await readInbox();
+    setRefreshing(false);
+  }, [readInbox]);
+  // Whether the Bandeja has already waited for its own change to be read.
+  const readItsChange = useRef(false);
+  const readChange = useCallback(() => {
+    readItsChange.current = true;
+    return readInbox();
+  }, [readInbox]);
   // What each category's name shows on demand, read again after every change too.
   const [categories, setCategories] = useState<Read<components["schemas"]["Categories"]>>({
     state: "reading",
@@ -114,11 +128,12 @@ export function App() {
   const busy = useWriting();
   useEffect(() => {
     if (!busy) {
-      void readInbox();
+      void (readItsChange.current ? readInbox() : refreshInbox());
+      readItsChange.current = false;
       void readCategories();
       keepAgain();
     }
-  }, [busy, readInbox, readCategories]);
+  }, [busy, readInbox, refreshInbox, readCategories]);
   useReturn(() => {
     void readInbox(); // failed, it takes nothing away
     void readCategories({ keepShown: true });
@@ -129,7 +144,7 @@ export function App() {
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
-    void readInbox();
+    void refreshInbox();
   };
   return (
     <div className="app">
@@ -184,7 +199,12 @@ export function App() {
         <main>
           <Descriptions value={descriptions}>
             {screen === "inbox" ? (
-              <InboxScreen inbox={inbox} problem={inboxProblem} readInbox={readInbox} />
+              <InboxScreen
+                inbox={inbox}
+                problem={inboxProblem}
+                refreshing={refreshing}
+                readInbox={readChange}
+              />
             ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
             ) : screen === "settings" ? (

@@ -39,8 +39,12 @@ test("the count beside Bandeja, the one in it and the one on the Resumen are one
   await expect(pending).toHaveText("8 por revisar");
   await expect(beside).toHaveText("Bandeja8");
   expect(inbox.asked).toBe(1);
+  // Nor is anything sent from rows that may be out of date.
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeDisabled();
   inbox.release();
   await expect(pending).toHaveText("9 por revisar");
+  await expect(confirm).toBeEnabled();
   await expect(beside).toHaveText("Bandeja9");
 
   await nav.getByRole("button", { name: "Resumen", exact: true }).click();

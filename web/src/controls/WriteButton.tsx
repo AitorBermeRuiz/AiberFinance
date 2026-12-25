@@ -3,9 +3,9 @@ import { type ComponentProps, createContext, useContext } from "react";
 import { NEEDS_CONNECTION, useOffline } from "../api/connection.ts";
 import { useWriting } from "../api/service.ts";
 
-/** Why nothing may be sent from the controls inside, as when what they act on may be out of date;
- * empty when it may. */
-export const Held = createContext("");
+/** Whether nothing may be sent from the controls inside, as what they act on may be out of date:
+ * true for a moment, while it is read again, or why. */
+export const Held = createContext<boolean | string>(false);
 
 /** What a control that sends a change carries: disabled while another is on its way, and, with
  * no connection, dimmed in its place and saying why. `disabled`: its screen's own reason. */
@@ -14,8 +14,8 @@ export function useWriteControl(disabled = false) {
   const offline = useOffline();
   const held = useContext(Held);
   return {
-    disabled: disabled || busy || offline || held !== "",
-    ...(held !== "" && { title: held, "data-dimmed": true }),
+    disabled: disabled || busy || offline || held !== false,
+    ...(typeof held === "string" && { title: held, "data-dimmed": true }),
     ...(offline && {
       title: NEEDS_CONNECTION,
       "aria-describedby": "offline-notice",
