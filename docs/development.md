@@ -66,6 +66,36 @@ The web's API types in `web/src/api/schema.ts` are generated from the service's 
 
 The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
 
+### Installed and offline
+
+The built app can be installed: in Safari, Share › Add to Home Screen on the iPhone and File › Add to Dock on the Mac. Browsers only allow it over HTTPS or on `localhost`.
+
+Its service worker, `web/src/offline/sw.ts`, keeps the app and what each screen reads as it opens, unencrypted on the device. The network goes first and the copy is shown only when the service does not answer. Removing the installed app, or the site's data in the browser, removes the copy.
+
+- A new address that a screen reads as it opens goes in the list at the top of `sw.ts`, or that screen opens empty offline.
+- A button that sends a change is a `WriteButton` (`web/src/controls/WriteButton.tsx`), which dims with no connection.
+- `npm run dev` installs no service worker. To see the app open offline, run the end-to-end tests of `web/e2e/the-app-opens-offline-with-what-it-last-saw.spec.ts`, which use the built one.
+
+## The containers
+
+`deploy/` holds what runs the app on a server, and it runs the same on any machine with Docker:
+
+- `compose.yaml`: two containers. The web one serves the built app and forwards `/api` to the service, so the browser sees one origin. It listens on the machine's loopback only, for a private network's proxy to publish it; the service publishes no port.
+- `service.Dockerfile` and `web.Dockerfile`: their images, built from the repo root. `.dockerignore` lets in only what they need, so a new file they use must be named there.
+- `compose.demo.yaml`: the changes that run them on a made-up store, in a project of its own.
+
+`make containers-up` takes the settings from `.env` when the containers start; no image holds them. Put a value that holds a `$` in single quotes, or Compose cuts it short. Three settings mean something else there:
+
+- `AIBERFINANCE_STORE` is ignored: the store is `/data/aiberfinance.db` in the volume `aiberfinance_store`. Rebuilding, restarting and `make containers-down` leave it alone; `docker volume rm aiberfinance_store`, once they are stopped, deletes it.
+- `AIBERFINANCE_STARTUP_DATA` is the absolute path of the SQL file on the machine, which every user must be able to read. Only the first start uses it; take the line out of `.env` afterwards, because the containers do not start when the file it names is gone.
+- `AIBERFINANCE_WEB_PORT` is the port on the loopback, 8080 by default (`AIBERFINANCE_DEMO_WEB_PORT`, 8081, for the demo).
+
+`GET /api/deploy` answers the commit the service's image was built from, ending in `-dirty` when the checkout held uncommitted changes. Run from source, it answers `null`.
+
+Containers of another compose, such as the workflow engine's, reach the service by joining the network `aiberfinance` and calling `http://aiberfinance-service:8000`.
+
+`make containers-check` builds the images and tests all this on a made-up store: the ports, the token, the commit, the store after a rebuild, and what enters the images. It needs Docker, so it is not part of `make check`; CI runs it in the `containers` job.
+
 ## Checks
 
 ```sh
@@ -74,7 +104,7 @@ make check
 
 runs, from the repo root, everything that must pass before a change lands:
 
-- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests;
+- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests; the linter, formatter and type checker also read the containers' test in `deploy/`;
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
 - the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
@@ -90,7 +120,7 @@ Run `make hooks` once per clone to switch on the git hooks in `.githooks/`, whic
 - commit-msg refuses a message that carries AI attribution: a `Co-Authored-By` trailer or a "Generated with" line;
 - pre-push runs `make check` and refuses the push when it fails.
 
-GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Two more jobs run beside it: gitleaks scans the new commits for secrets and zizmor lints the workflows. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
+GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Three more jobs run beside it: `containers` runs `make containers-check`, gitleaks scans the new commits for secrets and zizmor lints the workflows. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
 
 ## The README's images
 

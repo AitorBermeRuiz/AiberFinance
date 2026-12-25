@@ -49,6 +49,22 @@ jobs:
             web/test-results/
           if-no-files-found: warn
 
+  # The app as a server runs it: the images build, and what they promise holds.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version-file: service/pyproject.toml
+      - run: make containers-check
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
