@@ -1,13 +1,17 @@
 """An advance notice that matches no recurring payment asks in the Inbox whether it
 repeats: the owner adds the payment or ignores the notice. Neither makes a movement."""
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from aiberfinance.ai.port import AI
 from aiberfinance.capture.schemas import AdvanceNoticeAnswer, AdvanceNoticeQuestion
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
-from aiberfinance.recurring.recurring import mark_rule, matching_payment
+from aiberfinance.recurring.recurring import (
+    MISSED_AFTER_DAYS,
+    mark_rule,
+    matching_payment,
+)
 from aiberfinance.rules.schemas import NewRule, RuleChange
 from aiberfinance.store import Store
 
@@ -20,7 +24,11 @@ class NoAdvanceNoticeQuestion(Exception):
     pass
 
 
-def advance_notice_questions(store: Store) -> list[AdvanceNoticeQuestion]:
+def advance_notice_questions(store: Store, today: date) -> list[AdvanceNoticeQuestion]:
+    """The notices that still ask today. One stops asking the day a payment due then could
+    be said not to have arrived; it stays in the store, and still sets the expected
+    payment of a recurring payment it comes to match."""
+    oldest_day = (today - timedelta(days=MISSED_AFTER_DAYS)).isoformat()
     rows = store.recurring_payments()
     return [
         AdvanceNoticeQuestion(
@@ -31,7 +39,8 @@ def advance_notice_questions(store: Store) -> list[AdvanceNoticeQuestion]:
             due_date=notice["due_date"],
         )
         for notice in store.advance_notices()
-        if matching_payment(notice["issuer"], rows) is None
+        if notice["due_date"] > oldest_day
+        and matching_payment(notice["issuer"], rows) is None
     ]
 
 
@@ -44,7 +53,7 @@ def accept_advance_notice(
 ) -> RuleChange:
     """It repeats: the payment is added, expected from the month the notice is due in
     with the announced amount and day, and the card goes (the notice now matches)."""
-    question = _question(store, notice_id)
+    question = _question(store, notice_id, now.date())
     return mark_rule(
         store,
         question.issuer,
@@ -60,7 +69,7 @@ def accept_advance_notice(
 
 def ignore_advance_notice(store: Store, notice_id: int, now: datetime) -> Change:
     """The notice counts in nothing until its charge arrives with the statement."""
-    question = _question(store, notice_id)
+    question = _question(store, notice_id, now.date())
     summary = (
         f"Ignorado el aviso de {euros(question.amount_cents)} de {question.issuer}."
     )
@@ -73,10 +82,10 @@ def ignore_advance_notice(store: Store, notice_id: int, now: datetime) -> Change
 _ANSWERED = "Ese aviso ya no pregunta nada."
 
 
-def _question(store: Store, notice_id: int) -> AdvanceNoticeQuestion:
+def _question(store: Store, notice_id: int, today: date) -> AdvanceNoticeQuestion:
     if store.advance_notice(notice_id) is None:
         raise NoSuchAdvanceNotice("Ese aviso no existe.")
-    for question in advance_notice_questions(store):
+    for question in advance_notice_questions(store, today):
         if question.id == notice_id:
             return question
     raise NoAdvanceNoticeQuestion(_ANSWERED)

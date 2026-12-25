@@ -373,10 +373,9 @@ test("a request that fails after a newer one was answered does not say there is 
   // From the start: on a busy machine the request may give up by itself before fail().
   const answered = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/rules"));
   await openSettings(page, "Reglas");
-  const newer = page.waitForResponse("**/api/inbox");
   await page.getByRole("button", { name: /^Bandeja/ }).click();
-  await newer;
-  await expect(page.getByRole("list", { name: "Por revisar" })).toBeVisible();
+  // The rows already read show at once; they can be answered when the newer request was.
+  await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
 
   fail();
   await answered;

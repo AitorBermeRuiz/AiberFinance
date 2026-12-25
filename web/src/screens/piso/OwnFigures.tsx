@@ -130,6 +130,7 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
         <FigureForm
           label="Lo puesto"
           start={flat.capital_cents}
+          isWritten={(cents) => cents === flat.capital_cents}
           onSave={(cents) => writeFigure("capital_cents", cents)}
           onCancel={() => setOpen(null)}
           onProblem={(text) => setOutcome({ text, undo: undefined })}
@@ -139,6 +140,7 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
         <FigureForm
           label="Fianza guardada"
           start={flat.deposit_cents}
+          isWritten={(cents) => cents === flat.deposit_cents}
           onSave={(cents) => writeFigure("deposit_cents", cents)}
           onCancel={() => setOpen(null)}
           onProblem={(text) => setOutcome({ text, undo: undefined })}
@@ -149,6 +151,9 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
           label="Deuda del préstamo"
           start={latest?.amount_cents ?? null}
           withDay
+          isWritten={(cents, day) =>
+            flat.loan_balances.some((b) => b.date === day && b.amount_cents === cents)
+          }
           onSave={(cents, day) => writeBalance(day, cents)}
           onCancel={() => setOpen(null)}
           onProblem={(text) => setOutcome({ text, undo: undefined })}
@@ -158,11 +163,13 @@ export function OwnFigures({ flat, readAgain }: { flat: Asset; readAgain: () => 
   );
 }
 
-/** One amount in euros, and for the loan the day it was owed. Refused, it keeps what was typed. */
+/** One amount in euros, and for the loan the day it was owed. Refused, it keeps what was typed.
+ * Guardar is dimmed while it would change nothing. */
 function FigureForm({
   label,
   start,
   withDay = false,
+  isWritten,
   onSave,
   onCancel,
   onProblem,
@@ -170,16 +177,19 @@ function FigureForm({
   label: string;
   start: number | null;
   withDay?: boolean;
+  /** Whether the service already has this figure (of that day). */
+  isWritten: (cents: number, day: string) => boolean;
   onSave: (cents: number, day: string) => Promise<boolean>;
   onCancel: () => void;
   onProblem: (text: string) => void;
 }) {
   const [typed, setTyped] = useState(start === null ? "" : typedCents(start));
   const [day, setDay] = useState("");
+  const cents = parseCents(typed);
+  const unchanged = cents !== null && isWritten(cents, day);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cents = parseCents(typed);
     if (cents === null) {
       onProblem("Escribe la cifra en euros, como 1.234,56.");
       return;
@@ -204,7 +214,11 @@ function FigureForm({
           onChange={(e) => setTyped(e.currentTarget.value)}
         />
       </label>
-      <WriteButton type="submit" className="primary">
+      <WriteButton
+        type="submit"
+        className="primary"
+        unchanged={unchanged ? "Ya está apuntado así." : undefined}
+      >
         Guardar
       </WriteButton>
       <button type="button" onClick={onCancel}>

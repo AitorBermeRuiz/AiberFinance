@@ -123,6 +123,27 @@ test("the card under review stays, with what is typed in it, when an upload brin
   await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
 });
 
+test("a notice that arrives during an upload shows when moving to the Bandeja", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await open(page, "Subir extracto");
+  const upload = await hold(page, "**/api/statements", "POST");
+  await choose(page, "bar.xls", "BAR LEJANO", "-8,67", "2026-12-15");
+  await expect.poll(() => upload.asked).toBe(1);
+  await captureNotice(
+    request,
+    "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
+    todayAt("12:00"),
+  );
+
+  await open(page, "Bandeja");
+
+  await expect(page.getByRole("main")).toContainText("copas lejano");
+  upload.release();
+});
+
 /** Opens the split form of a payment whose proposal an upload changes once released: the form,
  * the row of the expense proposed first, the checkbox of the one the upload brings, and how the
  * upload ends. */

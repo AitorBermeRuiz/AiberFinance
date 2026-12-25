@@ -39,7 +39,7 @@ const PATIENCE_MS = 15_000;
 // each new line is, up to 5 s a line. deploy/nginx.conf waits longer: raise both together.
 const UPLOAD_PATIENCE_MS = 10 * 60_000;
 // How long until what could not be read again is tried once more.
-const BEHIND_MS = 5_000;
+export const BEHIND_MS = 5_000;
 
 /** What a screen has of something it reads. The data exists only once it has arrived, and a
  * failed read carries the Spanish sentence to show. */
@@ -53,30 +53,41 @@ export type Read<T> =
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
  * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
  * is behind and tries again for as long as `isShown`, unless the service refuses it for good, as
- * what no longer exists. */
+ * what no longer exists. Every call ends when the newest one does: whoever waits for an older one
+ * neither goes on with the past still on screen nor waits for an answer nobody needs.
+ * `fresh`: the worker's copy will not do, and a failure is shown. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
   isShown: () => boolean = () => true,
-): (options?: { keepShown: boolean }) => Promise<void> {
+): (options?: { keepShown?: boolean; fresh?: boolean }) => Promise<void> {
   let newest = 0;
+  // Ends every call still waiting.
+  let waiting: (() => void)[] = [];
   let hasData = false;
   // Whether the newest read keeps what is shown. One sent before it answers keeps it too.
   let isKeeping = false;
-  const read = async ({ keepShown } = { keepShown: false }): Promise<void> => {
-    const mine = ++newest;
-    const keeps = hasData && (keepShown || isKeeping || isOffline());
+  // The same of a fresh one: what replaces it must not bring the worker's copy instead.
+  let isFresh = false;
+  const readNow = async (
+    keepShown: boolean,
+    fresh: boolean,
+    isNewest: () => boolean,
+  ): Promise<void> => {
+    isFresh ||= fresh;
+    const keeps = hasData && (keepShown || (!isFresh && (isKeeping || isOffline())));
     isKeeping = keeps;
     const response = await ask(address, {
       signal: AbortSignal.timeout(PATIENCE_MS),
       // Only the service will do, however long it takes: the worker's copy is no newer.
-      ...(keeps && { cache: "no-store" }),
+      ...((keeps || isFresh) && { cache: "no-store" }),
     });
     const answer = await response?.json().catch(() => null);
     const data = response?.ok ? (answer ?? null) : null;
-    if (mine !== newest || !isShown()) return;
+    if (!isNewest() || !isShown()) return;
     isKeeping = false;
+    isFresh = false;
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
     const isRefused = status >= 400 && status < 500 && answer != null;
@@ -85,12 +96,26 @@ export function reader<A extends AddressOf<"get">>(
     if (isBehind) {
       setTimeout(() => {
         // Offline, it is read again when the connection returns.
-        if (mine === newest && isShown() && !isOffline()) void read({ keepShown: true });
+        if (isNewest() && isShown() && !isOffline()) void read({ keepShown: true });
       }, BEHIND_MS);
       return;
     }
     hasData = data !== null;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
+  };
+  const read = ({ keepShown = false, fresh = false } = {}): Promise<void> => {
+    newest += 1;
+    const mine = newest;
+    const isNewest = () => newest === mine;
+    return new Promise((resolve) => {
+      waiting.push(resolve);
+      void readNow(keepShown, fresh, isNewest).finally(() => {
+        // An older one may still be on its way, for as long as it is waited for.
+        if (!isNewest()) return;
+        for (const end of waiting) end();
+        waiting = [];
+      });
+    });
   };
   return read;
 }
