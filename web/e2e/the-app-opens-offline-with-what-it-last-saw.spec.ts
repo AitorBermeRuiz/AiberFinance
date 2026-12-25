@@ -378,8 +378,6 @@ test("a request that fails after a newer one was answered does not say there is 
   await newer;
   await expect(page.getByRole("list", { name: "Por revisar" })).toBeVisible();
 
-  // Taken for a lost connection, it would stay so: this is what asks whether it is back.
-  await context.route("**/api/accounts", (route) => route.abort());
   fail();
   await answered;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
@@ -572,4 +570,28 @@ test("one address that fails does not make the next ones be given up sooner", as
   );
   expect(isCopy).toBe(false);
   await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("a read cut off by the lost connection shows the copy, also when a later one was answered", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  let fail = () => {};
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await context.route("**/api/rules", async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await openSettings(page, "Reglas");
+  await page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  // The page itself has had a later answer too.
+  await expect(page.getByLabel("Categoría").getByRole("option", { name: "Ocio" })).toHaveCount(1);
+
+  await context.route("**/api/accounts", (route) => route.abort());
+  fail();
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await expect(notice(page)).toBeVisible();
 });

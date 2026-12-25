@@ -42,14 +42,14 @@ function back() {
   tellAll();
 }
 
+/** Asks the service itself. no-store: the worker lets it through, however long it takes. */
+const askWhetherItIsThere = () =>
+  ask("/api/accounts", { cache: "no-store", signal: AbortSignal.timeout(LONGEST_TRY_MS) });
+
 async function tryAgain() {
   if (!offline) return;
   clearTimeout(nextTry);
-  // no-store: the worker lets it through to the service, however long it takes.
-  await ask("/api/accounts", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(LONGEST_TRY_MS),
-  });
+  await askWhetherItIsThere();
   if (!offline) return;
   clearTimeout(nextTry);
   nextTry = setTimeout(tryAgain, wait);
@@ -80,32 +80,35 @@ const APP = new URL(import.meta.url).pathname;
 let sent = 0;
 let lastReached = 0;
 
-/** Asks the service and notes whether it was reached. Null when no answer came. A request that
- * fails says nothing of the connection when one sent after it was answered: it is back since, or
- * only that address is slow. */
+/** Asks the service and notes whether it was reached. Null when no answer came. */
 export async function ask(
   address: string,
   request: RequestInit & { headers?: Record<string, string> },
 ): Promise<Response | null> {
   const mine = ++sent;
+  const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
+  let response: Response | null = null;
   try {
-    const headers = { ...request.headers, [APP_HEADER]: APP };
-    const response = await fetch(address, { ...request, headers });
-    if (!response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
-      lastReached = Math.max(lastReached, mine);
-      back();
-      return response;
-    }
-    // Shown with no notice, the copy would pass for what there is now.
-    if (mine < lastReached) return null;
-    lost();
-    return response;
+    response = await fetch(address, asked);
   } catch (error) {
     // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-    const late = error instanceof DOMException && error.name === "TimeoutError";
-    if (!late && mine > lastReached) lost();
-    return null;
+    if (error instanceof DOMException && error.name === "TimeoutError") return null;
   }
+  if (response && !response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
+    lastReached = Math.max(lastReached, mine);
+    back();
+    return response;
+  }
+  if (mine > lastReached) {
+    lost();
+    return response;
+  }
+  // One sent later was answered: only this address fails, or the connection was lost since. Shown
+  // with no notice, a copy would pass for what there is now. What asks for no copy is asked again
+  // by whoever sent it, and a change is never sent twice.
+  if (request.method !== undefined || request.cache === "no-store") return null;
+  await askWhetherItIsThere();
+  return offline ? fetch(address, asked).catch(() => null) : null;
 }
 
 export const isOffline = () => offline;
