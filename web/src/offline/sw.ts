@@ -50,6 +50,19 @@ worker.addEventListener("install", (event) => {
 });
 
 async function install() {
+  const isNew = !(await caches.has(SHELL));
+  try {
+    await keepAll();
+  } catch (error) {
+    // Left there, the next version would take it for the one before.
+    if (isNew) await Promise.all([caches.delete(SHELL), caches.delete(DATA)]);
+    throw error;
+  }
+  await worker.skipWaiting();
+}
+
+/** Keeps the app and what its screens read. */
+async function keepAll() {
   const shell = await caches.open(SHELL);
   // Past the browser's own cache, which may still hold the version before.
   await shell.addAll(
@@ -58,7 +71,6 @@ async function install() {
     ),
   );
   await keepEveryScreen();
-  await worker.skipWaiting();
 }
 
 worker.addEventListener("activate", (event) => {
@@ -222,6 +234,8 @@ async function dataFor(request: Request): Promise<string | null> {
 
 // Whether the last answer waited for did not come. One that comes late says it is not so.
 let outOfReach = false;
+// The turn of the last request known to have reached the service.
+let lastReached = 0;
 
 /** The service's answer, kept for later; the copy, marked as one, when it does not come. */
 function answerData(event: FetchEvent) {
@@ -229,7 +243,10 @@ function answerData(event: FetchEvent) {
   const turn = nextTurn();
   const fresh = fetch(event.request, { signal: AbortSignal.timeout(GIVE_UP_MS) }).then(
     (response) => {
-      if (!isUnreachable(response)) outOfReach = false;
+      if (!isUnreachable(response)) {
+        outOfReach = false;
+        lastReached = Math.max(lastReached, turn);
+      }
       return response;
     },
   );
@@ -249,6 +266,8 @@ function answerData(event: FetchEvent) {
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
       if (response && !isUnreachable(response)) return response;
+      // One asked for later was answered: only this address is slow, so its answer is waited for.
+      if (!response && lastReached > turn) return fresh;
       outOfReach = true;
       const cacheName = await kept;
       const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));

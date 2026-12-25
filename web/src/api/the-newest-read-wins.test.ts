@@ -39,3 +39,21 @@ it("an older read ends only once the newest is shown", async () => {
   await Promise.all([older, newer]);
   expect(shown).toEqual([{ state: "read", data: inbox(0) }]);
 });
+
+it("says the failure of a read that keeps what is shown when it replaces one that does not", async () => {
+  const calls = heldService();
+  const shown: Read<unknown>[] = [];
+  const why = "No se ha podido leer la Bandeja.";
+  const read = reader("/api/inbox", why, (r) => shown.push(r));
+  const first = read();
+  calls[0]?.answer(json(inbox(1)));
+  await first;
+
+  const afterChange = read();
+  void read({ keepShown: true });
+  calls[2]?.answer(json({}, false));
+  calls[1]?.answer(json(inbox(0)));
+  await afterChange;
+
+  expect(shown.at(-1)).toEqual({ state: "failed", why });
+});

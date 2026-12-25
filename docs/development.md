@@ -68,6 +68,16 @@ The web's API types in `web/src/api/schema.ts` are generated from the service's 
 
 The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
 
+### Installed and offline
+
+The built app can be installed: in Safari, Share › Add to Home Screen on the iPhone and File › Add to Dock on the Mac. Browsers only allow it over HTTPS or on `localhost`.
+
+Its service worker, `web/src/offline/sw.ts`, keeps the app and what each screen reads as it opens, unencrypted on the device. The network goes first and the copy is shown only when the service does not answer. Removing the installed app, or the site's data in the browser, removes the copy.
+
+- A new address that a screen reads as it opens goes in the list at the top of `sw.ts`, or that screen opens empty offline.
+- A button that sends a change is a `WriteButton` (`web/src/controls/WriteButton.tsx`), which dims with no connection.
+- `npm run dev` installs no service worker. To see the app open offline, run the end-to-end tests of `web/e2e/the-app-opens-offline-with-what-it-last-saw.spec.ts`, which use the built one.
+
 ## The containers
 
 `deploy/` holds what runs the app on a server, and it runs the same on any machine with Docker:
@@ -76,7 +86,7 @@ The web stays on TypeScript 6 for now: the type generator (openapi-typescript) n
 - `service.Dockerfile` and `web.Dockerfile`: their images, built from the repo root. `.dockerignore` lets in only what they need, so a new file they use must be named there.
 - `compose.demo.yaml`: the changes that run them on a made-up store, in a project of its own.
 
-`make containers-up` takes the settings from `.env` when the containers start; no image holds them. Three of them mean something else there:
+`make containers-up` takes the settings from `.env` when the containers start; no image holds them. Put a value that holds a `$` in single quotes, or Compose cuts it short. Three settings mean something else there:
 
 - `AIBERFINANCE_STORE` is ignored: the store is `/data/aiberfinance.db` in the volume `aiberfinance_store`. Rebuilding, restarting and `make containers-down` leave it alone; `docker volume rm aiberfinance_store`, once they are stopped, deletes it.
 - `AIBERFINANCE_STARTUP_DATA` is the absolute path of the SQL file on the machine, which every user must be able to read. Only the first start uses it; take the line out of `.env` afterwards, because the containers do not start when the file it names is gone.

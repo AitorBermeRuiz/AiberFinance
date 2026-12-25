@@ -378,9 +378,76 @@ test("a request that fails after a newer one was answered does not say there is 
 
   // Taken for a lost connection, it would stay so: this is what asks whether it is back.
   await context.route("**/api/accounts", (route) => route.abort());
-  const answered = page.waitForResponse("**/api/rules");
+  const answered = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/rules"));
   fail();
   await answered;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
   expect(await notice(page).count()).toBe(0);
+});
+
+test("an answer slower than the worker's patience is shown when others are answered", async ({
+  page,
+  context,
+}) => {
+  test.slow(); // It waits longer than the worker does.
+  await install(page);
+  await context.route("**/api/rules", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 12_000));
+    await route.fulfill({ response });
+  });
+  await openSettings(page, "Reglas");
+  await page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible({
+    timeout: 14_000,
+  });
+  await expect(notice(page)).toHaveCount(0);
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("back online nothing can be changed until the screen is read again", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await openSettings(page, "Reglas");
+  const remove = page.getByRole("button", { name: "Borrar" }).first();
+  await expect(remove).toBeEnabled();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route("**/api/rules", async (route) => {
+    await released;
+    await route.continue();
+  });
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0);
+  await expect(remove).toBeDisabled();
+  release();
+  await expect(remove).toBeEnabled();
+});
+
+test("a movement deleted meanwhile is not shown as if it were only out of date", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await page.getByRole("button", { name: "Movimientos" }).click();
+  await page.getByRole("button", { name: "Ver detalle" }).first().click();
+  const detail = page.getByRole("region", { name: "Detalle" });
+  await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route(/\/api\/movements\/\d+$/, (route) =>
+    route.fulfill({ status: 404, json: { detail: "No existe." } }),
+  );
+
+  await context.setOffline(false);
+  await expect(page.getByText("No se ha podido leer el movimiento.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Se repite" })).toHaveCount(0);
+  await expect(page.getByText("Sin actualizar")).toHaveCount(0);
 });

@@ -127,3 +127,28 @@ test("the Bandeja reads its own change once, so no later read can fail and hold 
   await expect(pending).toHaveText("7 por revisar");
   await expect(confirm).toBeEnabled();
 });
+
+test("when the connection comes back, the Bandeja sends nothing until it is read again", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+
+  const inbox = await hold(page, "**/api/inbox");
+  const others = page.waitForResponse("**/api/changes");
+  await page.unroute("**/api/**");
+  await others;
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  await expect(confirm).toBeDisabled();
+
+  inbox.release();
+  await expect(confirm).toBeEnabled();
+});

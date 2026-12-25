@@ -3,7 +3,7 @@ import "./shell.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
-import { type Read, reader, useWriting } from "../api/service.ts";
+import { holdingChanges, type Read, reader, useSending } from "../api/service.ts";
 import { keepAgain } from "../offline/register.ts";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
@@ -125,7 +125,7 @@ export function App() {
       ),
     [categories],
   );
-  const busy = useWriting();
+  const busy = useSending();
   useEffect(() => {
     if (!busy) {
       if (!readItsChange.current) void refreshInbox();
@@ -135,7 +135,7 @@ export function App() {
     }
   }, [busy, refreshInbox, readCategories]);
   useReturn(() => {
-    void readInbox({ keepShown: true });
+    void holdingChanges(readInbox({ keepShown: true }));
     void readCategories({ keepShown: true });
     keepAgain();
   });
