@@ -1,0 +1,19 @@
+# On top of compose.yaml, the same containers on a made-up store: `make containers-demo`.
+# A project, a network, a volume and a port of its own, and nothing from .env, so it never
+# meets the real store.
+
+name: aiberfinance-demo
+
+services:
+  service:
+    env_file: !reset []
+    environment:
+      AIBERFINANCE_CAPTURE_TOKEN: dev-token
+    # The demo's generator and made-up AI are not in the image. Its volume keeps the store.
+    volumes:
+      - ../service/demo:/demo:ro
+    command: ["sh", "/demo/in_container.sh"]
+
+  web:
+    ports: !override
+      - "127.0.0.1:${AIBERFINANCE_DEMO_WEB_PORT:-8081}:8080"

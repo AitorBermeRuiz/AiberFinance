@@ -1,5 +1,22 @@
-.scratch/
-design/
-.git/
-.env
-.env.*
+# Only what the images are built from enters the build context. Everything else stays out, the
+# private folders, .env and any store file among them: name here what an image needs.
+*
+!deploy/nginx.conf
+!service/pyproject.toml
+!service/uv.lock
+!service/src
+!web/index.html
+!web/package.json
+!web/package-lock.json
+!web/public
+!web/src
+!web/tsconfig*.json
+!web/vite.config.ts
+
+# Never, not even inside a folder let in above.
+**/.scratch
+**/design
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/__pycache__
