@@ -48,11 +48,11 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. Asked to keep what is shown, a failure after a read leaves it and notes that it
- * is behind; shown or not, it tries again for as long as `isShown`, unless the service refuses it
- * for good, as what no longer exists. Every call ends when the newest one does: whoever waits for
- * an older one neither goes on with the past still on screen nor waits for an answer nobody needs.
- * `fresh`: the worker's copy will not do. */
+ * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
+ * is behind and tries again for as long as `isShown`, unless the service refuses it for good, as
+ * what no longer exists. Every call ends when the newest one does: whoever waits for an older one
+ * neither goes on with the past still on screen nor waits for an answer nobody needs.
+ * `fresh`: the worker's copy will not do, and a failure is shown. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
@@ -63,16 +63,15 @@ export function reader<A extends AddressOf<"get">>(
   // Ends every call still waiting.
   let waiting: (() => void)[] = [];
   let hasData = false;
-  // Whether a read not asked to keep what is shown is still unanswered: one that replaces it must
-  // say its failure too, as whoever waits for it takes what is shown as read again.
-  let owed = false;
+  // Whether the newest read keeps what is shown. One sent before it answers keeps it too.
+  let isKeeping = false;
   const readNow = async (
     keepShown: boolean,
     fresh: boolean,
     isNewest: () => boolean,
   ): Promise<void> => {
-    owed ||= !keepShown;
-    const keeps = keepShown && hasData && !owed;
+    const keeps = hasData && (keepShown || (!fresh && (isKeeping || isOffline())));
+    isKeeping = keeps;
     const response = await ask(address, {
       signal: AbortSignal.timeout(PATIENCE_MS),
       // Only the service will do, however long it takes: the worker's copy is no newer.
@@ -80,22 +79,21 @@ export function reader<A extends AddressOf<"get">>(
     });
     const answer = await response?.json().catch(() => null);
     const data = response?.ok ? (answer ?? null) : null;
-    if (!isNewest()) return;
-    if (!isShown()) return;
+    if (!isNewest() || !isShown()) return;
+    isKeeping = false;
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
     const isRefused = status >= 400 && status < 500 && answer != null;
-    const isMissed = data === null && !isRefused;
-    setBehind(read, isMissed && keeps);
-    if (isMissed && keepShown) {
+    const isBehind = data === null && keeps && !isRefused;
+    setBehind(read, isBehind);
+    if (isBehind) {
       setTimeout(() => {
         // Offline, it is read again when the connection returns.
-        if (isNewest() && isShown() && !isOffline()) void read({ keepShown });
+        if (isNewest() && isShown() && !isOffline()) void read({ keepShown: true });
       }, BEHIND_MS);
+      return;
     }
-    if (isMissed && keeps) return;
     hasData = data !== null;
-    owed = false;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
   const read = ({ keepShown = false, fresh = false } = {}): Promise<void> => {
@@ -253,10 +251,19 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   }
 }
 
-/** The fields of a form that differ from what it opened with. Sent alone, the others keep what
- * was changed on another device since. */
+// The fields sent from each form's starting data.
+const sentFrom = new WeakMap<object, Set<PropertyKey>>();
+
+/** The fields of a form to send: those that differ from what it opened with, so the others keep
+ * what was changed on another device since, and those it sent before, which may have been saved
+ * although no answer came. */
 export function changedFrom<T extends object>(before: { [K in keyof T]?: unknown }, now: T) {
-  const keys = (Object.keys(now) as (keyof T)[]).filter((key) => now[key] !== before[key]);
+  const sent = sentFrom.get(before) ?? new Set();
+  sentFrom.set(before, sent);
+  const keys = (Object.keys(now) as (keyof T)[]).filter(
+    (key) => now[key] !== before[key] || sent.has(key),
+  );
+  for (const key of keys) sent.add(key);
   return Object.fromEntries(keys.map((key) => [key, now[key]])) as Partial<T>;
 }
 

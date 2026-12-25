@@ -613,3 +613,34 @@ test("a network that drops what is sent ends in the copy, also when a later read
   await expect(notice(page)).toBeVisible();
   await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
 });
+
+test("a form stays when what it sent is refused and the screen cannot be read again", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await openSettings(page, "Cuentas y tarjetas");
+  await page
+    .getByRole("button", { name: /^Editar/ })
+    .first()
+    .click();
+  const form = page.getByRole("form", { name: "Editar cuenta" });
+  await form.getByLabel("Nombre de la cuenta").fill("A medias");
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  let answers = 0;
+  await context.route("**/api/accounts", async (route) => {
+    answers += 1;
+    if (answers === 1) return route.continue(); // Says that the connection is back.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.fulfill({ status: 500 });
+  });
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0);
+  await form.evaluate((element: HTMLFormElement) => element.requestSubmit());
+  await expect(page.getByText(/^No se ha guardado: la pantalla se estaba/)).toBeVisible();
+  await expect(page.getByText("Sin actualizar")).toBeVisible();
+  await expect(form.getByLabel("Nombre de la cuenta")).toHaveValue("A medias");
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
