@@ -1,4 +1,4 @@
-import { capturePurchase, hold, openInbox } from "./service.ts";
+import { capturePurchase, hold, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 test("the count beside Bandeja is read again on the way back, after a notice arrived on another screen", async ({
@@ -89,8 +89,11 @@ test("the Bandeja reads again when the connection comes back while a change ends
   const pending = page.getByRole("status").first();
   await expect(pending).toHaveText("8 por revisar");
   let down = true;
-  await page.route("**/api/inbox", (route) => (down ? route.abort() : route.continue()));
-  // The inbox is out of reach until it has said so; only then do the changes answer.
+  // Every read, as one that answers says that the connection is there.
+  await page.route("**/api/**", (route) =>
+    down && route.request().method() === "GET" ? route.abort() : route.continue(),
+  );
+  // Out of reach until the inbox has said so; only then do the changes answer.
   await page.route("**/api/changes", async (route) => {
     await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
     down = false;
@@ -151,4 +154,98 @@ test("when the connection comes back, the Bandeja sends nothing until it is read
 
   inbox.release();
   await expect(confirm).toBeEnabled();
+});
+
+test("a Bandeja that could not be read is tried again by itself", async ({ page }) => {
+  await openInbox(page);
+  const pending = page.getByRole("status").first();
+  await expect(pending).toHaveText("8 por revisar");
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
+
+  // The first retry fails too.
+  const retried = page.waitForResponse("**/api/inbox");
+  await page.clock.fastForward("00:06");
+  await retried;
+  await page.unroute("**/api/inbox");
+
+  await expect(async () => {
+    await page.clock.fastForward("00:06");
+    await expect(pending).toHaveText("8 por revisar", { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
+});
+
+test("when the connection comes back and the Bandeja fails, its rows stay but send nothing", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Presupuesto" })
+    .click();
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page.unroute("**/api/**");
+
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect(page.getByRole("status").first()).toHaveText("No se ha podido leer la Bandeja.");
+  await expect(confirm).toBeDisabled();
+});
+
+test("when the connection comes back, a slow Bandeja holds only its own rows", async ({ page }) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await openSettings(page, "Reglas");
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+
+  const inbox = await hold(page, "**/api/inbox");
+  await page.unroute("**/api/**");
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await expect(confirm).toBeDisabled();
+  await expect(confirm).toHaveCSS("opacity", "0.45");
+
+  inbox.release();
+  await expect(confirm).toBeEnabled();
+  await expect(confirm).toHaveCSS("opacity", "1");
+});
+
+test("moving between screens does not make a change of the Bandeja end later", async ({ page }) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/movements/*/confirm", (route) =>
+    route.fulfill({ status: 409, json: { detail: "Ya estaba confirmado." } }),
+  );
+  const inbox = await hold(page, "**/api/inbox");
+  await confirm.click();
+  await expect(page.getByText("Ya estaba confirmado.")).toBeVisible();
+  await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  const asked = inbox.asked;
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  expect(inbox.asked).toBe(asked);
+
+  inbox.release();
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
 });

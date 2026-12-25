@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { APP_HEADER, COPY_HEADER, isUnreachable } from "../offline/copy.ts";
+import { APP_HEADER, COPY_HEADER, isUnreachable, WANTS_COPY_HEADER } from "../offline/copy.ts";
 
 // Whether the service can be reached. The answers say it, not only the browser: the phone can be
 // on a network while the private one the service lives in is down.
@@ -42,14 +42,30 @@ function back() {
   tellAll();
 }
 
+// The request that finds out whether the service is there.
+let probe: object | null = null;
+let asking: Promise<void> | null = null;
+
+/** Finds out whether the service is there, and notes it. One at a time, for all who ask. */
+function askWhetherItIsThere(): Promise<void> {
+  asking ??= (async () => {
+    const before = lastReached;
+    // no-store: the worker lets it through to the service, however long it takes.
+    const signal = AbortSignal.timeout(LONGEST_TRY_MS);
+    const request = { cache: "no-store" as const, signal };
+    probe = request;
+    const answer = await ask("/api/accounts", request);
+    // Also when it only takes too long, as with a network that drops what is sent.
+    if (answer === null && lastReached === before) lost();
+    asking = null;
+  })();
+  return asking;
+}
+
 async function tryAgain() {
   if (!offline) return;
   clearTimeout(nextTry);
-  // no-store: the worker lets it through to the service, however long it takes.
-  await ask("/api/accounts", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(LONGEST_TRY_MS),
-  });
+  await askWhetherItIsThere();
   if (!offline) return;
   clearTimeout(nextTry);
   nextTry = setTimeout(tryAgain, wait);
@@ -80,32 +96,52 @@ const APP = new URL(import.meta.url).pathname;
 let sent = 0;
 let lastReached = 0;
 
-/** Asks the service and notes whether it was reached. Null when no answer came. A request that
- * fails says nothing of the connection when one sent after it was answered: it is back since, or
- * only that address is slow. */
+/** Asks the service and notes whether it was reached. Null when no answer came. */
 export async function ask(
   address: string,
   request: RequestInit & { headers?: Record<string, string> },
+  isSecondTry = false,
 ): Promise<Response | null> {
   const mine = ++sent;
+  const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
+  let response: Response | null = null;
+  let isLate = false;
   try {
-    const headers = { ...request.headers, [APP_HEADER]: APP };
-    const response = await fetch(address, { ...request, headers });
-    if (!response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
-      lastReached = Math.max(lastReached, mine);
-      back();
-      return response;
-    }
-    // Shown with no notice, the copy would pass for what there is now.
-    if (mine < lastReached) return null;
+    const answer = await fetch(address, asked);
+    await answer.clone().arrayBuffer(); // Cut off half way, it is no answer.
+    response = answer;
+  } catch (error) {
+    isLate = error instanceof DOMException && error.name === "TimeoutError";
+  }
+  if (response && !response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
+    lastReached = Math.max(lastReached, mine);
+    back();
+    return response;
+  }
+  // Unwatched, there is nobody to tell and no copy to ask for.
+  if (!watching) return response;
+  const isNewest = mine > lastReached;
+  const isRead = request.method === undefined && request !== probe;
+  // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
+  if (isNewest && isLate) return null;
+  // The worker has already waited long enough for this copy to show at once.
+  if (isNewest && (!isRead || response?.headers.get(COPY_HEADER) === "late")) {
     lost();
     return response;
-  } catch (error) {
-    // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-    const late = error instanceof DOMException && error.name === "TimeoutError";
-    if (!late && mine > lastReached) lost();
-    return null;
   }
+  // A change is never sent twice.
+  if (!isRead) return null;
+  // Only this address may fail, or the connection may be gone. A copy shown with no notice would
+  // pass for what there is now.
+  if (!offline || !isNewest) await askWhetherItIsThere();
+  if (offline && response?.headers.has(COPY_HEADER)) return response;
+  // What wants no copy is asked again by whoever sent it.
+  if (request.cache === "no-store") return null;
+  const signal = AbortSignal.timeout(LONGEST_TRY_MS);
+  // A phone that wakes up often fails its first request and not the next.
+  if (!offline) return isSecondTry ? null : ask(address, { ...request, signal }, true);
+  const headers = { ...asked.headers, [WANTS_COPY_HEADER]: "1" };
+  return fetch(address, { headers, signal }).catch(() => null);
 }
 
 export const isOffline = () => offline;

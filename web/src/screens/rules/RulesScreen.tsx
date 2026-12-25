@@ -1,7 +1,14 @@
 import "./rules.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import {
+  changedFrom,
+  useRead,
+  useWriting,
+  type Written,
+  whileReadAgain,
+  write,
+} from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { parseCents, typedCents } from "../../format/cents.ts";
 
@@ -55,7 +62,12 @@ export function RulesScreen() {
     const made = await change(
       editing === null
         ? write("POST", "/api/rules", "No se ha podido crear la regla.", rule)
-        : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", fields),
+        : write(
+            "PATCH",
+            `/api/rules/${editing.id}`,
+            "No se ha podido cambiar la regla.",
+            changedFrom(editing, fields),
+          ),
       clear,
     );
     if (made) setEditing(null);
