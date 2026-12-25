@@ -15,10 +15,16 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const SHELL = `shell-${SHELL_VERSION}`;
 const DATA = `data-${SHELL_VERSION}`;
 
-/** How long the network is waited for when there is a copy to show instead. */
-const PATIENCE_MS = 3_000;
-/** The answers kept; the ones kept longest ago go first. Each search typed is one. */
-const MOST_ANSWERS = 150;
+/** How long the page is waited for before the kept one opens: they are the same app. */
+const PAGE_PATIENCE_MS = 3_000;
+/** How long an answer is waited for before the service counts as out of reach, less than the page
+ * waits (src/api/service.ts). Far more than a busy service takes: calling it out of reach shows
+ * old data and stops every change. */
+const PATIENCE_MS = 10_000;
+/** The same once it is out of reach, so each screen does not wait as long again. */
+const NO_PATIENCE_MS = 2_000;
+/** The answers kept besides the ones the screens open on; the ones kept longest ago go first. */
+const MOST_OTHERS = 100;
 
 // What each screen reads as it opens. A screen that reads something new adds it here, or it
 // opens empty offline: the end-to-end test of the offline opening goes through every screen.
@@ -129,8 +135,17 @@ async function store(address: string, response: Response) {
   const data = await caches.open(DATA);
   await data.put(address, response);
   // Put again, an answer moves to the end: the first ones are the ones kept longest ago.
-  const kept = await data.keys();
-  for (const old of kept.slice(0, Math.max(0, kept.length - MOST_ANSWERS))) await data.delete(old);
+  const others = (await data.keys()).filter(({ url }) => !opensAScreen(new URL(url)));
+  for (const old of others.slice(0, Math.max(0, others.length - MOST_OTHERS))) {
+    await data.delete(old);
+  }
+}
+
+/** Whether a screen opens on this address, or could: those have no query, except Movimientos,
+ * which opens on a month. The rest are searches, months gone through and single movements. */
+function opensAScreen({ pathname, search }: URL): boolean {
+  if (pathname === "/api/movements") return /^\?month=[\d-]+$/.test(search);
+  return search === "" && !pathname.startsWith("/api/movements/");
 }
 
 worker.addEventListener("fetch", (event) => {
@@ -146,7 +161,7 @@ worker.addEventListener("fetch", (event) => {
 /** The newest page, so a deploy shows on the next load; the kept one when it does not come. */
 async function openApp(request: Request): Promise<Response> {
   const fresh = fetch(request);
-  const response = await soon(fresh);
+  const response = await soon(fresh, PAGE_PATIENCE_MS);
   if (response?.ok) return response;
   return (await caches.match("/", { cacheName: SHELL })) ?? fresh;
 }
@@ -155,6 +170,9 @@ async function openApp(request: Request): Promise<Response> {
 async function appFile(request: Request): Promise<Response> {
   return (await caches.match(request.url, { cacheName: SHELL })) ?? fetch(request);
 }
+
+// Whether the last answer waited for did not come.
+let outOfReach = false;
 
 /** The service's answer, kept for later; the copy, marked as one, when it does not come. */
 function answerData(event: FetchEvent) {
@@ -166,8 +184,11 @@ function answerData(event: FetchEvent) {
   event.waitUntil(toKeep.then((copy) => copy && keep(url, copy, turn)).catch(() => {}));
   event.respondWith(
     (async () => {
-      const response = await soon(fresh);
-      if (response && !isUnreachable(response)) return response;
+      const response = await soon(fresh, outOfReach ? NO_PATIENCE_MS : PATIENCE_MS);
+      // The page gave it up, as when it closes: that says nothing of the service.
+      if (event.request.signal.aborted) return fresh;
+      outOfReach = response === null || isUnreachable(response);
+      if (response && !outOfReach) return response;
       const copy = await caches.match(url, { cacheName: DATA, ignoreVary: true });
       if (!copy) return fresh;
       const headers = new Headers(copy.headers);
@@ -178,9 +199,9 @@ function answerData(event: FetchEvent) {
 }
 
 /** The answer, or null when it fails or takes longer than there is patience for. */
-function soon(answer: Promise<Response>): Promise<Response | null> {
+function soon(answer: Promise<Response>, patience: number): Promise<Response | null> {
   return Promise.race([
     answer.catch(() => null),
-    new Promise<null>((resolve) => setTimeout(resolve, PATIENCE_MS, null)),
+    new Promise<null>((resolve) => setTimeout(resolve, patience, null)),
   ]);
 }

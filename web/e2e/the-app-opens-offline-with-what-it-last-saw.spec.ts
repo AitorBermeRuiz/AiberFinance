@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, openInbox } from "./service.ts";
+import { capturePurchase, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 test.use({ serviceWorkers: "allow" });
@@ -105,6 +105,12 @@ test("offline, what writes is dimmed in its place, says why and sends nothing", 
   await confirm.scrollIntoViewIfNeeded();
   await page.screenshot({ path: screenshot(testInfo, "offline-dimmed") });
 
+  await openSettings(page, "Recurrentes");
+  for (const stop of await page.getByRole("button", { name: /^Ya no lo pago/ }).all()) {
+    await expect(stop).toBeDisabled();
+    await expect(stop).toHaveAccessibleDescription(/hace falta conexión/);
+  }
+
   // Sent as Enter does, which no disabled button stops.
   await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
   await page.getByLabel("Importe").fill("6,20");
@@ -178,4 +184,45 @@ test("an answer that arrives late does not replace a newer one in the offline co
   await page.getByRole("navigation").getByRole("button", { name: "Bandeja" }).click();
 
   await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
+});
+
+test("a slow answer is waited for and is not taken for a lost connection", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await context.route("**/api/rules", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await route.fulfill({ response });
+  });
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible({
+    timeout: 9_000,
+  });
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("many searches do not push what the screens open on out of the offline copy", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await context.route("**/api/movements?text=*", (route) => route.fulfill({ json: {} }));
+  await page.evaluate(async () => {
+    for (let n = 0; n < 160; n += 1) await window.fetch(`/api/movements?text=${n}`);
+  });
+  const searches = () =>
+    page.evaluate(async () => {
+      const name = (await caches.keys()).find((cache) => cache.startsWith("data-")) ?? "";
+      const kept = await (await caches.open(name)).keys();
+      return kept.filter(({ url }) => url.includes("text=")).length;
+    });
+  await expect.poll(searches).toBe(100);
+
+  await context.setOffline(true);
+  await page.reload();
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
 });

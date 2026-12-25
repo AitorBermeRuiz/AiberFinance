@@ -77,7 +77,7 @@ export async function ask(address: string, request: RequestInit): Promise<Respon
     else back();
     return response;
   } catch (error) {
-    // An answer that takes too long says the service is slow, not that it is out of reach.
+    // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
     if (!(error instanceof DOMException && error.name === "TimeoutError")) lost();
     return null;
   }
