@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { APP_HEADER, COPY_HEADER, isUnreachable } from "../offline/copy.ts";
+import { APP_HEADER, COPY_HEADER, isUnreachable, WANTS_COPY_HEADER } from "../offline/copy.ts";
 
 // Whether the service can be reached. The answers say it, not only the browser: the phone can be
 // on a network while the private one the service lives in is down.
@@ -42,9 +42,17 @@ function back() {
   tellAll();
 }
 
-/** Asks the service itself. no-store: the worker lets it through, however long it takes. */
-const askWhetherItIsThere = () =>
-  ask("/api/accounts", { cache: "no-store", signal: AbortSignal.timeout(LONGEST_TRY_MS) });
+/** Finds out whether the service is there, and notes it. */
+async function askWhetherItIsThere() {
+  const before = lastReached;
+  // no-store: the worker lets it through to the service, however long it takes.
+  const answer = await ask("/api/accounts", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LONGEST_TRY_MS),
+  });
+  // Also when it only takes too long, as with a network that drops what is sent.
+  if (answer === null && lastReached === before) lost();
+}
 
 async function tryAgain() {
   if (!offline) return;
@@ -88,11 +96,11 @@ export async function ask(
   const mine = ++sent;
   const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
   let response: Response | null = null;
+  let isLate = false;
   try {
     response = await fetch(address, asked);
   } catch (error) {
-    // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-    if (error instanceof DOMException && error.name === "TimeoutError") return null;
+    isLate = error instanceof DOMException && error.name === "TimeoutError";
   }
   if (response && !response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
     lastReached = Math.max(lastReached, mine);
@@ -100,7 +108,8 @@ export async function ask(
     return response;
   }
   if (mine > lastReached) {
-    lost();
+    // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
+    if (!isLate) lost();
     return response;
   }
   // One sent later was answered: only this address fails, or the connection was lost since. Shown
@@ -108,7 +117,9 @@ export async function ask(
   // by whoever sent it, and a change is never sent twice.
   if (request.method !== undefined || request.cache === "no-store") return null;
   await askWhetherItIsThere();
-  return offline ? fetch(address, asked).catch(() => null) : null;
+  if (!offline) return null;
+  const headers = { ...asked.headers, [WANTS_COPY_HEADER]: "1" };
+  return fetch(address, { headers }).catch(() => null);
 }
 
 export const isOffline = () => offline;

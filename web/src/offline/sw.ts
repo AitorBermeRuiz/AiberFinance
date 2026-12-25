@@ -1,5 +1,5 @@
 import type { components, paths } from "../api/schema.ts";
-import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN } from "./copy.ts";
+import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN, WANTS_COPY_HEADER } from "./copy.ts";
 
 // The service worker: it opens the app with no connection, on the last data the service gave.
 // With a connection the network always goes first, so a deploy shows on the next load. Changes
@@ -256,7 +256,9 @@ function answerData(event: FetchEvent) {
   if (event.request.cache === "no-store") return event.respondWith(fresh);
   event.respondWith(
     (async () => {
-      const response = await soon(fresh, outOfReach ? NO_PATIENCE_MS : PATIENCE_MS);
+      const wantsCopy = event.request.headers.has(WANTS_COPY_HEADER);
+      const patience = wantsCopy ? 0 : outOfReach ? NO_PATIENCE_MS : PATIENCE_MS;
+      const response = await soon(fresh, patience);
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
       if (response && !isUnreachable(response)) return response;
