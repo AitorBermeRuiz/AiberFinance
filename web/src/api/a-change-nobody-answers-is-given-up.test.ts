@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { heldService, json, notJson } from "./held-service.ts";
+import { heldService, json } from "./held-service.ts";
 import { type Read, reader, write } from "./service.ts";
 
 afterEach(() => {
@@ -46,8 +46,8 @@ it("waits for an upload longer than for any other change, and then says it does 
 
 it.each([
   ["cannot be reached", null, sentences.unanswered],
-  ["is cut off by a proxy", { ...notJson, ok: false, status: 504 }, sentences.unanswered],
-  ["breaks", { ...notJson, ok: false, status: 500 }, sentences.unanswered],
+  ["is cut off by a proxy", new Response("not JSON", { status: 504 }), sentences.unanswered],
+  ["breaks", new Response("not JSON", { status: 500 }), sentences.unanswered],
   ["refuses without a sentence", json({ detail: [] }, false), sentences.refused],
   ["refuses in a sentence", json({ detail: "Súbelo otra vez." }, false), "Súbelo otra vez."],
 ])("says of an upload what is known when the service %s", async (_, answer, said) => {
