@@ -29,16 +29,27 @@ class SnapshotsStore(StoreBase):
 
 def _verify(content: bytes, live: sqlite3.Connection) -> None:
     """Reads the bytes that will be kept, not the copy they came from."""
-    with closing(sqlite3.connect(":memory:")) as kept:
-        kept.deserialize(content)
-        [version] = kept.execute("PRAGMA user_version").fetchone()
-        if version != SCHEMA_VERSION:
-            raise SnapshotFailed(
-                f"it has schema version {version}; "
-                f"this service knows version {SCHEMA_VERSION}"
-            )
-        [found] = kept.execute("PRAGMA integrity_check(1)").fetchone()
-        if found != "ok":
-            raise SnapshotFailed(f"SQLite's integrity check says: {found}")
+    with closing(in_memory(content)) as kept:
+        check(kept)
         if totals_of_every_month(kept) != totals_of_every_month(live):
             raise SnapshotFailed("its month totals are not the store's")
+
+
+def in_memory(content: bytes) -> sqlite3.Connection:
+    """The store file these bytes are, opened without writing it to the disk."""
+    connection = sqlite3.connect(":memory:")
+    connection.deserialize(content)
+    return connection
+
+
+def check(copy: sqlite3.Connection) -> None:
+    """Refuses a copy this service could not run on: another schema version, or damaged."""
+    [version] = copy.execute("PRAGMA user_version").fetchone()
+    if version != SCHEMA_VERSION:
+        raise SnapshotFailed(
+            f"it has schema version {version}; "
+            f"this service knows version {SCHEMA_VERSION}"
+        )
+    [found] = copy.execute("PRAGMA integrity_check(1)").fetchone()
+    if found != "ok":
+        raise SnapshotFailed(f"SQLite's integrity check says: {found}")

@@ -1,6 +1,6 @@
 # Backups
 
-Every night at 03:00, Madrid time, the service takes a backup of the store and leaves it encrypted in a folder. This page says how to turn that on, how to take one by hand and how to open one.
+Every night at 03:00, Madrid time, the service takes a backup of the store and leaves it encrypted in a folder. This page says how to turn that on, how to take one by hand, how to test one and how to restore one.
 
 ## What the service does
 
@@ -49,14 +49,56 @@ docker compose --env-file .env -f deploy/compose.yaml exec service python -m aib
 
 It prints the file it wrote, or why it took none and exits with 1. Take the one before a schema change **before** deploying it: the new version refuses a store with the older schema, and so does its backup command.
 
-## Open one
+## Test one
 
-On the computer that has the private key:
+Every three months, to know that the private key still opens the backups. On the computer that has the key and a clone of this repo, with a backup downloaded from where they are kept outside the server:
 
 ```sh
-age -d -i aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
+uv run --project service python scripts/open_backup.py aiberfinance-20261106T020000Z.db.age aiberfinance-backup.key
 ```
 
-age warns that a future quantum computer could open it: that is the classic key, and expected.
+It prints last month's expenses and income, by category and in total: compare them with the Summary (Resumen) of that month in the app. They differ only if you changed that month after the backup. Last month is the one before the backup was taken, as its name says, so an old backup shows a month it holds whole.
 
-`restored.db` is the whole store, unencrypted: delete it when you finish. At start-up the service says when a store comes from an older schema version, and refuses it without touching it.
+The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. For a backup from another schema version, run it from the commit the service ran when it took it.
+
+## Restore one
+
+This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The commands are for the containers and run from the repo root.
+
+1. **Test the backup** as above, and keep the totals it prints.
+2. **Decrypt it on your own computer.** The private key never goes to the server.
+
+   ```sh
+   age -d -i aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
+   ```
+
+   age warns that a future quantum computer could open it: that is the classic key, and expected. `restored.db` is the whole store, unencrypted: copy it to the server over SSH and nowhere else.
+3. **Stop the service**, on the server:
+
+   ```sh
+   docker compose --env-file .env -f deploy/compose.yaml stop service
+   ```
+
+4. **Put the file in place.** This writes it as the service's own user, and moves the store it replaces to a `replaced-…` folder beside it, so you can go back:
+
+   ```sh
+   docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service sh -euc '
+     cd /data
+     cat > restored.partial
+     old=replaced-$(date +%Y%m%dT%H%M%S)
+     mkdir "$old"
+     [ ! -e aiberfinance.db ] || mv aiberfinance.db* "$old"
+     mv restored.partial aiberfinance.db
+   ' < restored.db
+   ```
+
+5. **Start it**, and look at that month's Summary: it shows the totals of step 1.
+
+   ```sh
+   docker compose --env-file .env -f deploy/compose.yaml start service
+   ```
+
+   When the backup has an older schema version the service does not start, leaves the file as it is and its log says so (`logs service` in place of `start service`): deploy the commit it ran when it took the backup.
+6. **Delete `restored.db`** from your computer and from the server. The `replaced-…` folder can stay until you are sure you do not want to go back.
+
+On a new server, do step 4 before the service first starts, and `make containers-up` in place of step 5. Without containers, the file goes where `AIBERFINANCE_STORE` says, with the service stopped; move away the old one and any `-journal` file beside it.

@@ -58,9 +58,12 @@ class StoreBase:
                 f"PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
             )
 
+    def _open_file(self) -> sqlite3.Connection:
+        return sqlite3.connect(self._path)
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self._path)
+        connection = self._open_file()
         try:
             # SQLite forgets this setting with every new connection.
             connection.execute("PRAGMA foreign_keys = ON")
