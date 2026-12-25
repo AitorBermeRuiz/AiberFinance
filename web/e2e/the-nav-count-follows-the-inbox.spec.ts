@@ -152,3 +152,27 @@ test("when the connection comes back, the Bandeja sends nothing until it is read
   inbox.release();
   await expect(confirm).toBeEnabled();
 });
+
+test("a Bandeja that could not be read is tried again by itself", async ({ page }) => {
+  await openInbox(page);
+  const pending = page.getByRole("status").first();
+  await expect(pending).toHaveText("8 por revisar");
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
+
+  // The first retry fails too.
+  const retried = page.waitForResponse("**/api/inbox");
+  await page.clock.fastForward("00:06");
+  await retried;
+  await page.unroute("**/api/inbox");
+
+  await expect(async () => {
+    await page.clock.fastForward("00:06");
+    await expect(pending).toHaveText("8 por revisar", { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
+});

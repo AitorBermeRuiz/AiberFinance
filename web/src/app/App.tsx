@@ -1,9 +1,9 @@
 import "./tokens.css";
 import "./shell.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useReturn } from "../api/connection.ts";
+import { isOffline, useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
-import { holdingChanges, type Read, reader, useSending } from "../api/service.ts";
+import { BEHIND_MS, holdingChanges, type Read, reader, useSending } from "../api/service.ts";
 import { keepAgain } from "../offline/register.ts";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
@@ -94,6 +94,23 @@ export function App() {
       }),
     [],
   );
+  // Tried again until it is read: the Bandeja is held meanwhile. Offline, the return reads it.
+  useEffect(() => {
+    if (inboxProblem === "") return;
+    let next: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const wait = () => {
+      next = setTimeout(async () => {
+        if (!isOffline()) await readInbox();
+        if (!stopped) wait();
+      }, BEHIND_MS);
+    };
+    wait();
+    return () => {
+      stopped = true;
+      clearTimeout(next);
+    };
+  }, [inboxProblem, readInbox]);
   // Read again when what is held may be of before a change, or of long ago: until it answers, the
   // Bandeja sends nothing from its rows, which could say another thing than the service has.
   const [refreshing, setRefreshing] = useState(false);

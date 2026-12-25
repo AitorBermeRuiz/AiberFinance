@@ -36,7 +36,7 @@ type Body<O> = O extends { requestBody: infer Content } ? [body: Json<Content>] 
 // reading and every change held, with nothing said.
 const PATIENCE_MS = 15_000;
 // How long until what could not be read again is tried once more.
-const BEHIND_MS = 5_000;
+export const BEHIND_MS = 5_000;
 
 /** What a screen has of something it reads. The data exists only once it has arrived, and a
  * failed read carries the Spanish sentence to show. */
