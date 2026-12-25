@@ -280,6 +280,10 @@ function answerData(event: FetchEvent) {
     (async () => {
       const wantsCopy = event.request.headers.has(WANTS_COPY_HEADER);
       const patience = wantsCopy ? 0 : outOfReach ? NO_PATIENCE_MS : PATIENCE_MS;
+      let hasFailed = false;
+      fresh.catch(() => {
+        hasFailed = true;
+      });
       const response = await soon(fresh, patience);
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
@@ -292,7 +296,7 @@ function answerData(event: FetchEvent) {
       const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));
       if (!copy) return fresh;
       const headers = new Headers(copy.headers);
-      headers.set(COPY_HEADER, "1");
+      headers.set(COPY_HEADER, hasFailed || response ? "failed" : "late");
       return new Response(copy.body, { headers });
     })(),
   );
