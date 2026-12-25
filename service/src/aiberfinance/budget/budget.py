@@ -34,12 +34,14 @@ def read_categories(store: Store, month: str) -> Categories:
 
 
 def expected_payments(store: Store, month: str) -> list[RecurringPayment]:
-    """The payments the surplus takes off as still to go out this month: the flat's apart."""
+    """The payments the surplus takes off as still to go out this month: neither the flat's
+    nor those of a category that counts in no total."""
+    counted = {c["name"] for c in store.categories() if c["counts_in_totals"]}
     recurring = read_recurring(store, month)
     return [
         p
         for p in recurring.payments + recurring.yearly
-        if p.status == "expected" and not p.flat
+        if p.status == "expected" and not p.flat and p.category in counted
     ]
 
 

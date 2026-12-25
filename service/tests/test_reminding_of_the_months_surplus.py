@@ -82,6 +82,24 @@ def test_the_last_day_at_eighteen_each_device_gets_the_month_and_what_is_left_ov
     assert budget["personal"]["surplus_cents"] == reminder.surplus_cents
 
 
+def test_a_payment_that_counts_in_no_total_is_not_named(
+    service: TestClient, push: FakePush, clock: Clock
+) -> None:
+    new = {
+        "name": "Depósitos",
+        "kind": "expense",
+        "description": "Pasa por el banco.",
+        "counts_in_totals": False,
+    }
+    assert service.post("/api/categories", json=new).is_success
+    add(service, match_text="FONDO EJEMPLO", category="Depósitos", day=28)
+
+    _at(clock, 2026, 11, 30, 18)
+
+    reminder = _reminded(push, 2)[0][1]
+    assert (reminder.expected_cents, reminder.expected) == (0, ())
+
+
 def test_a_month_is_never_reminded_twice_also_across_a_restart(
     service: TestClient, push: FakePush, clock: Clock, store_path: Path
 ) -> None:
@@ -156,10 +174,10 @@ def test_with_every_statement_up_to_the_day_none_is_missing(
     assert [r.statements_missing for _, r in _reminded(push, 2)] == [False, False]
 
 
-def _upload_all(api: TestClient, downloaded: str) -> list[dict[str, Any]]:
+def _files(downloaded: str) -> list[tuple[str, bytes]]:
     """Every bank account's and the credit card's file, downloaded that day: a purchase of
     12,40 on the 3rd, and a charge of 20,00 of the second bank, which sends no notice."""
-    files = [
+    return [
         (
             "cuenta.xls",
             openbank_account_file(
@@ -190,7 +208,10 @@ def _upload_all(api: TestClient, downloaded: str) -> list[dict[str, Any]]:
             ),
         ),
     ]
-    answered = upload(api, *files).json()["files"]
+
+
+def _upload_all(api: TestClient, downloaded: str) -> list[dict[str, Any]]:
+    answered = upload(api, *_files(downloaded)).json()["files"]
     assert [a["outcome"] for a in answered] == ["imported"] * 3, answered
     return list(answered)
 
@@ -244,3 +265,27 @@ def test_a_firm_surplus_as_it_was_reminded_or_never_reminded_is_not_said(
     answered = _settle_november(service, clock)
 
     assert [a["firm_surpluses"] for a in answered] == [[], [], []]
+
+
+def test_the_first_file_of_an_account_settles_months_long_before_its_lines(
+    service: TestClient, push: FakePush, clock: Clock
+) -> None:
+    _at(clock, 2026, 11, 30, 18)
+    _reminded(push, 2)
+    _at(clock, 2027, 2, 10, 10)
+    cuenta, tarjeta, _ = _files("10/02/2027")
+    caixabank = caixabank_account_file((date(2027, 2, 9), "TIENDA", "", -20.0, 780.0))
+
+    answered = upload(service, cuenta, tarjeta, ("caixabank.xls", caixabank)).json()
+
+    assert [a["firm_surpluses"] for a in answered["files"]] == [
+        [],
+        [],
+        [
+            {
+                "month": "2026-11",
+                "surplus_cents": BUDGET - 1240 - 735,
+                "reminded_cents": BUDGET,
+            }
+        ],
+    ]
