@@ -37,13 +37,14 @@ def held(path: Path) -> Iterator[None]:
     try:
         try:
             connection.execute("BEGIN EXCLUSIVE")
-        except sqlite3.OperationalError as error:
-            if error.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY:
+        except sqlite3.DatabaseError as error:
+            code = error.sqlite_errorcode & 0xFF  # the rest of it is a detail
+            if code == sqlite3.SQLITE_BUSY:
                 raise RuntimeError(
                     f"{path} is being written: stop the service first"
                 ) from None
-        except sqlite3.DatabaseError:
-            pass
+            if code not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                raise
         yield
     finally:
         connection.close()

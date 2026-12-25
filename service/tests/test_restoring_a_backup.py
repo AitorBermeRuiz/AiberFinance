@@ -149,6 +149,33 @@ def test_a_store_being_written_is_not_replaced(store: Path, backup: bytes) -> No
     assert store.read_bytes() == live
 
 
+def test_a_store_behind_a_link_is_the_one_replaced_and_kept(
+    store: Path, backup: bytes, tmp_path: Path
+) -> None:
+    link = tmp_path / "link.db"
+    link.symlink_to(store.relative_to(tmp_path))
+
+    assert _restore(backup, link).returncode == 0
+
+    assert link.is_symlink()
+    assert _spent(store) == 1240
+    [kept] = store.parent.glob("replaced-*")
+    assert _spent(kept / store.name) == 3240
+
+
+def test_a_store_that_cannot_be_held_is_not_replaced(
+    store: Path, backup: bytes
+) -> None:
+    # A journal that cannot be opened: SQLite cannot tell what it would undo.
+    store.with_name("store.db-journal").mkdir()
+    live = store.read_bytes()
+
+    assert _restore(backup, store).returncode == 1
+
+    assert not list(store.parent.glob("replaced-*"))
+    assert store.read_bytes() == live
+
+
 def test_a_damaged_store_is_replaced_and_kept(store: Path, backup: bytes) -> None:
     store.write_bytes(b"damaged" * 1000)
 

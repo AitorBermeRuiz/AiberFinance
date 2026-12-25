@@ -18,6 +18,7 @@ def restore(content: bytes, store: Path, now: datetime) -> Path | None:
     """The folder that keeps the store it replaced, None when there was none. A content
     that is not a whole store this service can run on raises, and nothing changes."""
     DecryptedBackup(content)
+    store = store.resolve()  # the file itself, when the path is a link to it
     # Whatever is written here ends in .db, which git ignores.
     partial = store.with_name(f".restored-{store.name}")
     # Left beside the restored store, SQLite would write it over it.
