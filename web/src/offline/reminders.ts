@@ -63,7 +63,7 @@ function surplusText(surplus: Surplus): string {
     sentences.push(`Ya descuenta ${formatCents(surplus.expected_cents)} por llegar: ${listed}.`);
   }
   if (surplus.statements_missing) {
-    sentences.push("Puede cambiar: faltan cargos que solo trae el extracto.");
+    sentences.push("Puede cambiar: falta lo que solo trae el extracto.");
   }
   return sentences.join(" ");
 }

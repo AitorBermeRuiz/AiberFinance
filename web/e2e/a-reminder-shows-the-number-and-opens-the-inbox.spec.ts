@@ -145,7 +145,7 @@ test("the surplus reminder says the month, the amount and what it counted", asyn
   await push({ surplus });
   const whole =
     "Excedente de marzo: 1.214,30 €. Ya descuenta 52,47 € por llegar: Gimnasio y Luz. " +
-    "Puede cambiar: faltan cargos que solo trae el extracto.";
+    "Puede cambiar: falta lo que solo trae el extracto.";
   await expect.poll(shown).toEqual([whole]);
   // The Bandeja's comes at the same hour, and neither takes the other's place.
   await push({ count: 1 });
