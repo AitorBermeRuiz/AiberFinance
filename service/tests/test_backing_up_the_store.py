@@ -241,6 +241,20 @@ def test_backups_dated_by_a_clock_that_was_ahead_make_room_for_the_new_ones(
     assert _in(folder) == taken
 
 
+def test_a_clock_put_back_a_little_still_drops_the_oldest_backup(
+    service: TestClient, store_path: Path, folder: Path
+) -> None:
+    with service:
+        backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+        nights = [
+            backups.take(datetime(2026, 11, day, 3, 0, tzinfo=MADRID))
+            for day in range(1, 8)
+        ]
+        late = backups.take(datetime(2026, 11, 7, 2, 59, tzinfo=MADRID))
+
+    assert _in(folder) == sorted([*nights[1:], late])
+
+
 def test_an_old_backup_that_cannot_be_deleted_does_not_hide_the_new_one(
     service: TestClient,
     store_path: Path,

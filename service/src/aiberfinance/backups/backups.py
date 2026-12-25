@@ -5,7 +5,7 @@ import logging
 import os
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from datetime import time as hour
 from pathlib import Path
 
@@ -40,8 +40,7 @@ class Backups:
         no backup can be taken it raises, and the folder stays as it was."""
         encrypted = encrypt(self._store.snapshot(), [self._recipient])
         self._folder.mkdir(parents=True, exist_ok=True)
-        # In UTC, so that the names sort by age also when the clocks go back.
-        name = f"aiberfinance-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}{_SUFFIX}"
+        name = _name(now)
         backup = self._folder / name
         # Written under another name, so whoever reads the folder never finds half of one.
         partial = self._folder / f".{name}.{os.getpid()}.partial"
@@ -54,20 +53,25 @@ class Backups:
         finally:
             partial.unlink(missing_ok=True)
         try:
-            self._tidy(backup)
+            self._tidy(backup, now)
         except OSError as error:
             # The new backup is there all the same.
             _log.warning("The old backups could not be deleted: %s", error)
         return backup
 
-    def _tidy(self, newest: Path) -> None:
+    def _tidy(self, newest: Path, now: datetime) -> None:
         """Out go the oldest backups over the last KEPT, and what a service killed while
         it wrote one left half done: another may be writing its own now."""
-        # One dated after the newest comes from a clock that was ahead: it counts as the
-        # oldest, or it would keep its place for years and push the new ones out.
+        # One dated over a day ahead comes from a wrong clock: it counts as the oldest, or
+        # it would keep its place for years and push the new ones out.
+        tomorrow = _name(now + timedelta(days=1))
         by_age = sorted(
             self._folder.glob(f"aiberfinance-*{_SUFFIX}"),
-            key=lambda backup: (backup.name <= newest.name, backup.name),
+            key=lambda backup: (
+                backup == newest,
+                backup.name <= tomorrow,
+                backup.name,
+            ),
         )
         for old in by_age[:-KEPT]:
             old.unlink(missing_ok=True)
@@ -75,6 +79,11 @@ class Backups:
         for partial in self._folder.glob(".aiberfinance-*.partial"):
             if partial.stat().st_mtime < an_hour_ago:
                 partial.unlink(missing_ok=True)
+
+
+def _name(taken: datetime) -> str:
+    """In UTC, so that the names sort by age also when the clocks go back."""
+    return f"aiberfinance-{taken.astimezone(UTC):%Y%m%dT%H%M%SZ}{_SUFFIX}"
 
 
 def backups_from_env(store: Store) -> Backups | None:
