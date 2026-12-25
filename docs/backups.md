@@ -1,6 +1,6 @@
 # Backups
 
-Every night at 03:00, Madrid time, the service takes a backup of the store and leaves it encrypted in a folder. This page says how to turn that on, how to take one by hand and how to open one.
+Every night at 03:00, Madrid time, the service takes a backup of the store and leaves it encrypted in a folder. This page says how to turn that on, how to take one by hand, how to test one and how to restore one.
 
 ## What the service does
 
@@ -49,14 +49,49 @@ docker compose --env-file .env -f deploy/compose.yaml exec service python -m aib
 
 It prints the file it wrote, or why it took none and exits with 1. Take the one before a schema change **before** deploying it: the new version refuses a store with the older schema, and so does its backup command.
 
-## Open one
+## Test one
 
-On the computer that has the private key:
+Every three months, to know that the private key still opens the backups. On the computer that has the key and a clone of this repo, with a backup downloaded from where they are kept outside the server:
 
 ```sh
-age -d -i ~/aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
+uv run --project service python scripts/open_backup.py aiberfinance-20261106T020000Z.db.age ~/aiberfinance-backup.key
 ```
 
-age warns that a future quantum computer could open it: that is the classic key, and expected.
+It prints last month's expenses and income, by category and in total: compare them with the Summary (Resumen) of that month in the app. They differ only if you changed that month after the backup. Last month is the one before the backup was taken, as its name says, so an old backup shows a month it holds whole.
 
-`restored.db` is the whole store, unencrypted: delete it when you finish. At start-up the service says when a store comes from an older schema version, and refuses it without touching it.
+The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. Keep the key outside the clone, as this repo is public. For a backup from another schema version, run it from the commit the service ran when it took it.
+
+## Restore one
+
+This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The `docker compose` commands run from the repo root on the server.
+
+1. **Test the backup** as above, and keep the totals it prints.
+2. **Decrypt it on your own computer.** The private key never goes to the server.
+
+   ```sh
+   (umask 077 && age -d -i ~/aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age)
+   ```
+
+   age warns that a future quantum computer could open it: that is the classic key, and expected. `restored.db` is the whole store, unencrypted: `umask 077` keeps it readable by you alone.
+3. **Stop the service**, on the server:
+
+   ```sh
+   docker compose --env-file .env -f deploy/compose.yaml stop service
+   ```
+
+4. **Put the file in place**, from your own computer. It goes through SSH straight into the store's volume, so no other copy stays on the server. Write your server and the folder of its clone:
+
+   ```sh
+   ssh <server> 'cd <clone> && docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service python -m aiberfinance.backups.restore' < restored.db
+   ```
+
+   It checks the file first: when it did not arrive whole, or has another schema version, it says so and the store stays as it was. It cannot tell that the service is running, unless it is writing at that moment, so do not skip step 3. For another schema version, deploy the commit the service ran when it took the backup and repeat this step. The store it replaces is kept in a `replaced-…` folder beside the new one, so you can go back.
+5. **Start it**, on the server, and look at that month's Summary: it shows the totals of step 1.
+
+   ```sh
+   docker compose --env-file .env -f deploy/compose.yaml start service
+   ```
+
+6. **Delete `restored.db`** from your computer.
+
+On a new server, do step 4 before the service first starts, and `make containers-up` in place of step 5. Without containers, step 4 is `uv run python -m aiberfinance.backups.restore < restored.db`, in `service/`, with the service stopped and its same `AIBERFINANCE_STORE`.
