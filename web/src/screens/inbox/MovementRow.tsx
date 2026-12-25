@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { useReturn } from "../../api/connection.ts";
+import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader } from "../../api/service.ts";
+import { type Read, useReading } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
@@ -430,25 +429,18 @@ export function RuleForm({
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const category = picked ?? preselected(proposed, choices);
-  const [suggestion, setSuggestion] = useState<Read<RuleSuggestion>>({ state: "reading" });
-  // The last read, to repeat it when the connection returns.
-  const again = useRef<ReturnType<typeof reader>>(undefined);
-  useReturn(() => void again.current?.({ keepShown: true }));
-  useEffect(() => {
-    if (category === undefined) return;
-    // An answer for a category no longer picked is never shown.
-    let current = true;
-    setSuggestion({ state: "reading" });
-    again.current = reader(
-      `/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}`,
-      "No se ha podido leer la regla.",
-      (read) => current && setSuggestion(read),
-    );
-    void again.current();
-    return () => {
-      current = false;
-    };
-  }, [id, category]);
+  const address =
+    category === undefined
+      ? null
+      : (`/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}` as const);
+  const [shown, setShown] = useState<{ address: string | null; read: Read<RuleSuggestion> }>({
+    address,
+    read: { state: "reading" },
+  });
+  useReading(address, "No se ha podido leer la regla.", (read) => setShown({ address, read }));
+  // Another category's rule is not offered while this one's is read.
+  const suggestion: Read<RuleSuggestion> =
+    shown.address === address ? shown.read : { state: "reading" };
   return (
     <form
       className="actions"
