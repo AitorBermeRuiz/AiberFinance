@@ -135,6 +135,6 @@ Example, made-up:
 
 Confirming one again changes nothing, so a call that got no answer can be repeated.
 
-Errors are `{"detail": "<one sentence in Spanish>"}`: `409` when no backup in the folder has that digest, and nothing is confirmed; `422` for the body.
+Errors are `{"detail": "<one sentence in Spanish>"}`: `409`, and nothing is confirmed, when no backup in the folder has that digest, when its name is dated over a day ahead (a wrong clock took it) or when the service has its backups off; `422` for the body.
 
 When the newest confirmed backup was taken two days ago or more, the Inbox shows «Copia sin hacer» until a newer one is confirmed.

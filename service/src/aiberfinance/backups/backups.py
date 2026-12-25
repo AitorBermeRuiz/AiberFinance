@@ -62,17 +62,20 @@ class Backups:
         return backup
 
     def with_digest(self, sha256: str, now: datetime) -> tuple[Path, datetime] | None:
-        """The backup in the folder whose file has this digest, and when it was taken, in
-        now's zone. One dated over a day ahead does not count: a wrong clock took it, so it
-        cannot say how old it is."""
+        """The backup in the folder whose file has this digest, and when its name says it
+        was taken, in now's zone."""
         for backup in self._folder.glob(f"aiberfinance-*{_SUFFIX}"):
             try:
                 taken = datetime.strptime(backup.name, _NAME).replace(tzinfo=UTC)
                 with backup.open("rb") as file:
                     digest = hashlib.file_digest(file, "sha256").hexdigest()
-            except (ValueError, FileNotFoundError, IsADirectoryError):
+            except (ValueError, FileNotFoundError):
                 continue  # not a backup, or one just deleted to make room
-            if digest == sha256 and taken <= now + timedelta(days=1):
+            except OSError as error:
+                # It must not stop the good ones from being confirmed.
+                _log.warning("%s could not be read: %s", backup.name, error)
+                continue
+            if digest == sha256:
                 return backup, taken.astimezone(now.tzinfo)
         return None
 

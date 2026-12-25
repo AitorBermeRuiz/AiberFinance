@@ -118,7 +118,26 @@ def test_a_backup_dated_by_a_clock_that_was_ahead_confirms_nothing(
 ) -> None:
     misdated = backups.take(datetime(2030, 1, 1, 3, 0, tzinfo=MADRID))
 
-    assert confirm(service, digest(misdated)).status_code == 409
+    answer = confirm(service, digest(misdated))
+    assert answer.status_code == 409
+    assert "fecha futura" in answer.json()["detail"]
+
+
+def test_a_file_that_cannot_be_read_does_not_stop_the_good_ones(
+    service: TestClient,
+    backups: Backups,
+    tmp_path: Path,
+    clock: Clock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    good = backups.take(clock.now)
+    # A link to itself: unlike a file without permissions, root cannot read it either.
+    broken = tmp_path / "backups" / "aiberfinance-20261101T020000Z.db.age"
+    broken.symlink_to(broken)
+
+    assert confirm(service, "0" * 64).status_code == 409
+    assert f"{broken.name} could not be read" in caplog.text
+    assert confirm(service, digest(good)).status_code == 200
 
 
 def test_a_clock_that_was_ahead_when_one_was_confirmed_does_not_hide_the_card(
@@ -141,7 +160,9 @@ def test_a_service_that_lost_its_backup_key_still_says_the_backup_is_not_done(
     clock.now += timedelta(days=2)
     with TestClient(demo_app(store_path, clock=clock)) as without_backups:
         assert not_done(without_backups) == {"last": None}
-        assert confirm(without_backups, "0" * 64).status_code == 409
+        answer = confirm(without_backups, "0" * 64)
+        assert answer.status_code == 409
+        assert "apagadas" in answer.json()["detail"]
 
 
 def test_a_service_that_never_had_backups_asks_for_none(

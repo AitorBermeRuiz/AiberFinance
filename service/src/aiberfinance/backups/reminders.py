@@ -25,10 +25,15 @@ class NoTestDue(Exception):
 def confirm_backup(
     store: Store, backups: Backups | None, sha256: str, now: datetime
 ) -> ConfirmedBackup:
-    found = backups.with_digest(sha256, now) if backups else None
+    if backups is None:
+        raise NoSuchBackup("Las copias están apagadas: falta la clave pública.")
+    found = backups.with_digest(sha256, now)
     if found is None:
         raise NoSuchBackup("Ninguna copia de la carpeta tiene esa huella.")
     backup, taken = found
+    if taken > now + timedelta(days=1):
+        # A wrong clock took it, so it cannot say how old it is.
+        raise NoSuchBackup("Esa copia tiene una fecha futura: no se puede confirmar.")
     # When it was taken, not when it was confirmed: an old one confirmed night after night
     # would hide that there are no new ones.
     store.remember_backup_confirmed(backup.name, min(taken, now), now)
