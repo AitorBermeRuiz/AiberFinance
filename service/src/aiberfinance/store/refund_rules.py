@@ -16,7 +16,7 @@ type Rows = dict[str, list[dict[str, Any]]]
 
 
 class _Transaction(Store):
-    """Let the capture search read the expense and reservations before commit."""
+    """The store as an open transaction sees it: its reads see what is not committed."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
