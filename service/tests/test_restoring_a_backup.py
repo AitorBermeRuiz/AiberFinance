@@ -1,6 +1,8 @@
 import os
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -70,10 +72,6 @@ def backup(store: Path) -> bytes:
 def test_a_restored_backup_is_the_store_and_the_one_it_replaced_is_kept(
     store: Path, backup: bytes
 ) -> None:
-    # A journal of the old store, which SQLite would write over the restored one.
-    journal = store.with_name("store.db-journal")
-    journal.write_bytes(b"left behind")
-
     done = _restore(backup, store)
 
     assert (done.returncode, done.stderr) == (0, b"")
@@ -81,8 +79,6 @@ def test_a_restored_backup_is_the_store_and_the_one_it_replaced_is_kept(
     [kept] = store.parent.glob("replaced-*")
     assert str(kept) in done.stdout.decode()
     assert {p.name for p in store.parent.iterdir()} == {store.name, kept.name}
-    assert (kept / journal.name).read_bytes() == b"left behind"
-    (kept / journal.name).unlink()
     assert _spent(kept / store.name) == 3240
 
 
@@ -99,12 +95,41 @@ def test_a_backup_is_restored_where_there_is_no_store(
     assert not journal.exists()
 
 
+def _kill_while_writing(store: Path) -> None:
+    """Leaves the store as a service killed in the middle of a write does: the file half
+    written, and beside it the journal that undoes it."""
+    journal = store.with_name(f"{store.name}-journal")
+    with closing(sqlite3.connect(store, isolation_level=None)) as writer:
+        writer.execute("PRAGMA cache_size = 1")  # it writes before the commit
+        writer.execute("BEGIN")
+        writer.execute("CREATE TABLE half AS SELECT randomblob(200000) AS written")
+        writer.execute("UPDATE split SET amount_cents = 1")
+        writer.execute("CREATE TABLE more AS SELECT randomblob(200000) AS written")
+        half = store.read_bytes(), journal.read_bytes()
+        writer.execute("ROLLBACK")
+    store.write_bytes(half[0])
+    journal.write_bytes(half[1])
+
+
+def test_the_store_of_a_killed_service_is_kept_whole(
+    store: Path, backup: bytes
+) -> None:
+    _kill_while_writing(store)
+
+    assert _restore(backup, store).returncode == 0
+
+    assert _spent(store) == 1240
+    [kept] = store.parent.glob("replaced-*")
+    assert _spent(kept / store.name) == 3240
+
+
 def test_a_restore_cut_before_its_last_step_leaves_the_store_in_its_place(
     store: Path, backup: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def cut(*_: object) -> None:
         raise OSError("cut")
 
+    _kill_while_writing(store)
     with monkeypatch.context() as patched:
         patched.setattr(Path, "replace", cut)
         with pytest.raises(OSError, match="cut"):
@@ -113,11 +138,39 @@ def test_a_restore_cut_before_its_last_step_leaves_the_store_in_its_place(
     assert _spent(store) == 3240
 
 
+def test_a_store_being_written_is_not_replaced(store: Path, backup: bytes) -> None:
+    live = store.read_bytes()
+    with closing(sqlite3.connect(store, isolation_level=None)) as service:
+        service.execute("BEGIN IMMEDIATE")
+        done = _restore(backup, store)
+    assert done.returncode == 1
+    assert b"stop the service first" in done.stderr
+    assert [p.name for p in store.parent.iterdir()] == [store.name]
+    assert store.read_bytes() == live
+
+
+def test_a_damaged_store_is_replaced_and_kept(store: Path, backup: bytes) -> None:
+    store.write_bytes(b"damaged" * 1000)
+
+    assert _restore(backup, store).returncode == 0
+
+    assert _spent(store) == 1240
+    [kept] = store.parent.glob("replaced-*")
+    assert (kept / store.name).read_bytes() == b"damaged" * 1000
+
+
 def test_a_file_that_is_not_a_whole_store_changes_nothing(
     store: Path, backup: bytes
 ) -> None:
     live = store.read_bytes()
-    for content in (b"", backup[:-4096], backup[:5000], b"not a store" * 1000):
+    for content in (
+        b"",
+        backup[:-1],
+        backup[:-10],
+        backup[:-4096],
+        backup[:5000],
+        b"not a store" * 1000,
+    ):
         done = _restore(content, store)
         assert (done.returncode, done.stdout) == (1, b"")
         [sentence] = done.stderr.decode().splitlines()

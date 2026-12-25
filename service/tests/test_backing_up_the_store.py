@@ -1,13 +1,14 @@
+import os
 import re
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, Clock
@@ -16,11 +17,11 @@ from pyrage import decrypt, x25519  # type: ignore[import-untyped]
 
 from aiberfinance.api import app_from_env, create_app
 from aiberfinance.backups.backups import Backups
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 
 KEY = x25519.Identity.generate()
 PUBLIC_KEY = str(KEY.to_public())
-MADRID = ZoneInfo("Europe/Madrid")
 MONTHS = ("2026-10", "2026-11")
 
 
@@ -180,6 +181,110 @@ def test_a_snapshot_that_fails_verification_is_logged_and_leaves_the_earlier_one
             store.execute("UPDATE account SET kind = 'bank' WHERE id = 1")
         clock.now = datetime(2026, 11, 8, 3, 0, tzinfo=MADRID)
         _wait_until(lambda: len(_finished(folder)) == 2)
+
+
+def test_a_change_made_while_the_backup_is_taken_does_not_spoil_it(
+    service: TestClient, store_path: Path, folder: Path, clock: Clock
+) -> None:
+    done = threading.Event()
+
+    def keep_changing() -> None:
+        with closing(sqlite3.connect(store_path, timeout=30)) as store:
+            while not done.is_set():
+                with store:
+                    store.execute("UPDATE split SET amount_cents = amount_cents + 1")
+                time.sleep(0.0005)
+
+    with service:
+        _capture(service, CARD_PURCHASE)
+        writer = threading.Thread(target=keep_changing)
+        writer.start()
+        try:
+            backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+            for _ in range(50):
+                backups.take(clock.now)  # raises when the copy fails its checks
+        finally:
+            done.set()
+            writer.join()
+
+
+def test_a_clock_put_right_neither_stops_the_backups_nor_repeats_one(
+    service: TestClient, folder: Path, clock: Clock
+) -> None:
+    with service:
+        clock.now = datetime(2030, 1, 1, 3, 0, tzinfo=MADRID)  # a wrong clock
+        _wait_until(lambda: len(_finished(folder)) == 1)
+        clock.now = datetime(2026, 11, 6, 2, 0, tzinfo=MADRID)
+        time.sleep(0.1)
+        clock.now = datetime(2026, 11, 6, 3, 0, tzinfo=MADRID)
+        _wait_until(lambda: len(_finished(folder)) == 2)
+
+        clock.now = datetime(2026, 11, 6, 2, 59, 50, tzinfo=MADRID)
+        time.sleep(0.1)
+        clock.now = datetime(2026, 11, 6, 3, 0, 5, tzinfo=MADRID)
+        time.sleep(0.1)
+        assert len(_finished(folder)) == 2
+
+
+def test_backups_dated_by_a_clock_that_was_ahead_make_room_for_the_new_ones(
+    service: TestClient, store_path: Path, folder: Path, clock: Clock
+) -> None:
+    with service:
+        backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+        for day in range(1, 8):
+            backups.take(datetime(2030, 1, day, 3, 0, tzinfo=MADRID))
+        taken = [
+            backups.take(datetime(2026, 11, day, 3, 0, tzinfo=MADRID))
+            for day in range(6, 13)
+        ]
+
+    assert _in(folder) == taken
+
+
+def test_a_clock_put_back_a_little_still_drops_the_oldest_backup(
+    service: TestClient, store_path: Path, folder: Path
+) -> None:
+    with service:
+        backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+        nights = [
+            backups.take(datetime(2026, 11, day, 3, 0, tzinfo=MADRID))
+            for day in range(1, 8)
+        ]
+        late = backups.take(datetime(2026, 11, 7, 2, 59, tzinfo=MADRID))
+
+    assert _in(folder) == sorted([*nights[1:], late])
+
+
+def test_an_old_backup_that_cannot_be_deleted_does_not_hide_the_new_one(
+    service: TestClient,
+    store_path: Path,
+    folder: Path,
+    clock: Clock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A folder with a backup's name cannot be deleted like a file.
+    for day in range(1, 8):
+        (folder / f"aiberfinance-202610{day:02d}T020000Z.db.age").mkdir(parents=True)
+    with service:
+        backup = Backups(Store(store_path), folder, PUBLIC_KEY).take(clock.now)
+
+    assert decrypt(backup.read_bytes(), [KEY])[:16] == b"SQLite format 3\0"
+    assert "old backups could not be deleted" in caplog.text
+
+
+def test_a_half_written_file_left_by_a_killed_service_goes_with_the_next_backup(
+    service: TestClient, store_path: Path, folder: Path, clock: Clock
+) -> None:
+    folder.mkdir()
+    left, being_written = (folder / f".aiberfinance-{n}.db.age.partial" for n in "12")
+    for partial in (left, being_written):
+        partial.touch()
+    two_hours_ago = time.time() - 7200
+    os.utime(left, (two_hours_ago, two_hours_ago))
+    with service:
+        backup = Backups(Store(store_path), folder, PUBLIC_KEY).take(clock.now)
+
+    assert _in(folder) == sorted([being_written, backup])
 
 
 def test_only_the_last_seven_backups_stay(

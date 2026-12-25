@@ -21,8 +21,8 @@ from pyrage import (  # type: ignore[import-untyped]
     x25519,
 )
 
-from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.movements.movements import euros
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 from aiberfinance.store.decrypted import DecryptedBackup
 from aiberfinance.store.snapshots import SnapshotFailed

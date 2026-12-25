@@ -15,8 +15,8 @@ from pyrage import encrypt, x25519  # type: ignore[import-untyped]
 
 from aiberfinance.api import create_app
 from aiberfinance.backups.backups import Backups
-from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.movements.movements import euros
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 
 REPO = Path(__file__).parents[1]

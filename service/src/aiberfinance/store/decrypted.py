@@ -21,6 +21,11 @@ class DecryptedBackup(Store):
         try:
             with closing(self._open_file()) as connection:
                 check(connection)
+                # The integrity check reads what a cut takes off the last page as zeros.
+                [pages] = connection.execute("PRAGMA page_count").fetchone()
+                [page_size] = connection.execute("PRAGMA page_size").fetchone()
+                if len(content) != pages * page_size:
+                    raise SnapshotFailed("it is not whole: its last bytes are missing")
         except sqlite3.DatabaseError as error:
             raise SnapshotFailed(f"SQLite cannot read it: {error}") from None
 

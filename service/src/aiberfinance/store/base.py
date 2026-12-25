@@ -25,6 +25,30 @@ def store_path_from_env() -> Path:
     return Path(os.environ.get("AIBERFINANCE_STORE", "aiberfinance.db"))
 
 
+@contextmanager
+def held(path: Path) -> Iterator[None]:
+    """Holds a store's file, so that it can be replaced: nobody writes to it meanwhile,
+    and what a killed service left half written is first undone. A file SQLite cannot
+    read is left as it is: it may be the reason to replace it."""
+    if not path.exists():
+        yield  # connecting would create it
+        return
+    connection = sqlite3.connect(path)
+    try:
+        try:
+            connection.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY:
+                raise RuntimeError(
+                    f"{path} is being written: stop the service first"
+                ) from None
+        except sqlite3.DatabaseError:
+            pass
+        yield
+    finally:
+        connection.close()
+
+
 class StoreBase:
     def __init__(self, path: Path) -> None:
         self._path = path

@@ -7,11 +7,11 @@ Every night at 03:00, Madrid time, the service takes a backup of the store and l
 1. It asks SQLite for a consistent copy of the store. The copy stays in memory: it is never on the disk without encryption.
 2. It verifies the copy: SQLite's integrity check, the schema version, and the expenses and income of every month, equal to the store's.
 3. It encrypts it with the public key, in the [age](https://age-encryption.org) format, and writes it to the folder as `aiberfinance-<UTC date and time>.db.age`. The file appears whole or not at all.
-4. It deletes the oldest ones until 7 are left. A backup taken by hand counts as one of the 7.
+4. It deletes the oldest ones until 7 are left. If it cannot, the log says so and the new one stays. A backup taken by hand counts as one of the 7.
 
 A backup holds only the SQLite file: no secret, and no original statement, as the store has neither.
 
-When a step fails, nothing is left in the folder, the earlier backups stay, and the log says `The nightly backup failed` and why. The next night tries again. If the service is down at 03:00, that night has no backup.
+When it cannot take one, nothing is left in the folder, the earlier backups stay, and the log says `The nightly backup failed` and why. The next night tries again. If the service is down at 03:00, that night has no backup.
 
 ## Turn it on
 
@@ -85,7 +85,7 @@ This replaces the store with the backup: whatever came in after it is lost, unle
    ssh <server> 'cd <clone> && docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service python -m aiberfinance.backups.restore' < restored.db
    ```
 
-   It checks the file first: when it did not arrive whole, or has another schema version, it says so and the store stays as it was. For another schema version, deploy the commit the service ran when it took the backup and repeat this step. The store it replaces is kept in a `replaced-…` folder beside the new one, so you can go back.
+   It checks the file first: when it did not arrive whole, or has another schema version, it says so and the store stays as it was. It cannot tell that the service is running, unless it is writing at that moment, so do not skip step 3. For another schema version, deploy the commit the service ran when it took the backup and repeat this step. The store it replaces is kept in a `replaced-…` folder beside the new one, so you can go back.
 5. **Start it**, on the server, and look at that month's Summary: it shows the totals of step 1.
 
    ```sh

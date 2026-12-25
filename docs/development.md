@@ -78,7 +78,7 @@ The web stays on TypeScript 6 for now: the type generator (openapi-typescript) n
 
 `make containers-up` takes the settings from `.env` when the containers start; no image holds them. Three of them mean something else there:
 
-- `AIBERFINANCE_STORE` is ignored: the store is `/data/aiberfinance.db` in the volume `aiberfinance_store`. Rebuilding, restarting and `make containers-down` leave it alone; `docker compose down --volumes` deletes it.
+- `AIBERFINANCE_STORE` is ignored: the store is `/data/aiberfinance.db` in the volume `aiberfinance_store`. Rebuilding, restarting and `make containers-down` leave it alone; `docker volume rm aiberfinance_store`, once they are stopped, deletes it.
 - `AIBERFINANCE_STARTUP_DATA` is the absolute path of the SQL file on the machine, which every user must be able to read. Only the first start uses it; take the line out of `.env` afterwards, because the containers do not start when the file it names is gone.
 - `AIBERFINANCE_WEB_PORT` is the port on the loopback, 8080 by default (`AIBERFINANCE_DEMO_WEB_PORT`, 8081, for the demo).
 

@@ -91,14 +91,15 @@ fix: $(WEB_DEPS)
 	$(SCRIPTS)/check_private_values.py --worktree
 
 # Service and web together on the demo store (demo.db, git-ignored), generated anew on every
-# start so its purchases always end yesterday; Ctrl+C stops both.
+# start so its purchases always end yesterday; Ctrl+C stops both. No backups, even with a key in
+# .env: the demo's would push the real ones out of their folder.
 # kill 0 ends the whole process group, so no --reload child survives the exit. It signals this
 # shell too, so the traps are cleared first: bash 5 crashes when they re-enter themselves.
 dev: $(WEB_DEPS)
 	rm -f demo.db
 	$(SERVICE) python demo/generate.py $(CURDIR)/demo.db
 	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
-	AIBERFINANCE_STORE=$(CURDIR)/demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+	AIBERFINANCE_STORE=$(CURDIR)/demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token AIBERFINANCE_BACKUP_PUBLIC_KEY= \
 	  $(SERVICE) $(if $(wildcard .env),--env-file $(CURDIR)/.env) \
 	  uvicorn --factory --app-dir demo serve:app --reload & \
 	$(WEB) dev & \
@@ -128,7 +129,7 @@ verify-up: $(WEB_DEPS)
 	  echo ".verify/ is there: an app from this checkout may still run. make verify-down first." >&2; exit 1; fi
 	mkdir $(VERIFY_DIR)
 	$(SERVICE) python demo/generate.py $(VERIFY_DIR)/store.db
-	AIBERFINANCE_STORE=$(VERIFY_DIR)/store.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
+	AIBERFINANCE_STORE=$(VERIFY_DIR)/store.db AIBERFINANCE_CAPTURE_TOKEN=dev-token AIBERFINANCE_BACKUP_PUBLIC_KEY= \
 	  $(SERVICE) $(if $(wildcard .env),--env-file $(CURDIR)/.env) \
 	  uvicorn --factory --app-dir demo serve:app --reload --port $(VERIFY_SERVICE_PORT) \
 	  >$(VERIFY_DIR)/service.log 2>&1 </dev/null &
@@ -172,8 +173,10 @@ verify-down:
 # until they answer. containers-up takes its settings from .env, and containers-down leaves its
 # store in its volume. containers-demo runs beside it on a made-up store, with nothing from
 # .env; containers-demo-down takes that store away.
-CONTAINERS = docker compose --env-file .env -f deploy/compose.yaml
-CONTAINERS_DEMO = docker compose --env-file /dev/null -f deploy/compose.yaml -f deploy/compose.demo.yaml
+# -p, because a COMPOSE_PROJECT_NAME in the shell wins over the files' own name: the demo would
+# then run on the real store, and delete it.
+CONTAINERS = docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml
+CONTAINERS_DEMO = docker compose -p aiberfinance-demo --env-file /dev/null -f deploy/compose.yaml -f deploy/compose.demo.yaml
 # The commit the images are built from, with -dirty when the checkout holds anything else.
 BUILT_FROM = AIBERFINANCE_COMMIT="$$(git rev-parse HEAD)$$([ -z "$$(git status --porcelain)" ] || echo -dirty)"
 
