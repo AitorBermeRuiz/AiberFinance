@@ -20,7 +20,7 @@ const types: Record<string, string> = {
 async function webServer(service: APIRequestContext) {
   let version = "";
   const named = (text: string) => text.replaceAll("/assets/", `/assets/${version.trim()}`);
-  let state: "up" | "login" | "hangs" | "unreachable" = "up";
+  let state: "up" | "starting" | "login" | "hangs" | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
     if (state === "unreachable") return response.writeHead(502).end();
     // As a network that drops what is sent: no answer and no failure.
@@ -32,12 +32,13 @@ async function webServer(service: APIRequestContext) {
     if (state === "login") return response.writeHead(302, { Location: "/login" }).end();
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
+      if (state === "starting") return response.writeHead(502).end();
       const answer = await service.get(SERVICE + path);
       response.writeHead(answer.status(), { "Content-Type": "application/json" });
       response.end(await answer.body());
       return;
     }
-    const file = await readFile(join(DIST, path.replace("/assets/Nueva", "/assets/"))).catch(
+    const file = await readFile(join(DIST, path.replace(/(?<=^\/assets\/)(Rota|Nueva)/, ""))).catch(
       () => null,
     );
     if (file === null) return response.writeHead(404).end();
@@ -54,7 +55,7 @@ async function webServer(service: APIRequestContext) {
     deploy: (name: string) => {
       version = name;
     },
-    /** unreachable: what the private network's proxy answers while the containers are down. */
+    /** starting: the web is there and the service is not yet. unreachable: what the private network's proxy answers while the containers are down. */
     become: (next: typeof state) => {
       state = next;
     },
@@ -128,5 +129,35 @@ test("after a deploy the next load is the new version, and so is the next one of
     await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible({
       timeout: 15_000,
     });
+  }
+});
+
+test("a version that could not be kept whole leaves nothing behind", async ({ page, request }) => {
+  const web = await webServer(request);
+  const shells = () => caches.keys().then((names) => names.filter((n) => n.startsWith("shell-")));
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const before = await page.evaluate(shells);
+    expect(before).toHaveLength(1);
+
+    web.deploy("Rota ");
+    web.become("starting");
+    const installed = await page.evaluate(async () => {
+      const at = await navigator.serviceWorker.ready;
+      const ended = new Promise<string>((resolve) =>
+        at.addEventListener("updatefound", () => {
+          const next = at.installing;
+          next?.addEventListener("statechange", () => resolve(next.state));
+        }),
+      );
+      await at.update().catch(() => {});
+      return ended;
+    });
+
+    expect(installed).toBe("redundant");
+    expect(await page.evaluate(shells)).toEqual(before);
+  } finally {
+    await web.stop();
   }
 });
