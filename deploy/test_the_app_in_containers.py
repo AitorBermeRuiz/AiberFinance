@@ -107,7 +107,7 @@ def test_one_address_serves_the_web_app_and_the_api() -> None:
     assert ask("/api/summary")[0] == 200
 
 
-def test_the_service_worker_and_the_manifest_are_asked_for_again_on_every_load() -> None:
+def test_the_service_worker_and_the_manifest_are_never_reused() -> None:
     for path, kind in [
         ("/sw.js", "application/javascript"),
         ("/manifest.webmanifest", "application/manifest+json"),
