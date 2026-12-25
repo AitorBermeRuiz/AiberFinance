@@ -63,6 +63,7 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "recurring_missed": [],
         "recurring_changed": [],
         "repeat_suggestions": [],
+        "firm_surpluses": [],
     }
     assert len(imported["movements_created"]) == 3
     assert api.get("/api/changes").json()["changes"][0]["summary"] == SUMMARY
