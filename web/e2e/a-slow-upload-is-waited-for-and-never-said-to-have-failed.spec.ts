@@ -3,6 +3,8 @@ import { hold, openbankAccountFile, statementDay } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 const minute = 60_000;
+// Today in Madrid, as the text of a card purchase's line writes it.
+const isoDay = statementDay.split("/").reverse().join("-");
 
 /** Puts how long the web waits for an answer on the test's clock, which leaves
  * AbortSignal.timeout on the real one: page.clock.fastForward then makes the wait pass. */
@@ -19,12 +21,12 @@ async function waitOnTheTestsClock(page: Page) {
 const open = (page: Page, screen: string) =>
   page.getByRole("navigation", { name: "Pantallas" }).getByRole("button", { name: screen }).click();
 
-const choose = (page: Page, name: string, text: string, amount: string) =>
+const choose = (page: Page, name: string, text: string, amount: string, day = isoDay) =>
   page.getByLabel("Ficheros del banco").setInputFiles({
     name,
     mimeType: "application/vnd.ms-excel",
     buffer: openbankAccountFile([
-      `COMPRA EN ${text}, CON LA TARJETA : 0000000000000000 EL ${statementDay}`,
+      `COMPRA EN ${text}, CON LA TARJETA : 0000000000000000 EL ${day}`,
       amount,
     ]),
   });
@@ -95,6 +97,30 @@ test("an upload that ends on another screen shows there what it brought, and kee
   await open(page, "Subir extracto");
   await expect(uploadedSoFar(page)).toBeVisible();
   await expect(uploadedNow(page)).toHaveCount(0);
+});
+
+test("the card under review stays, with what is typed in it, when an upload brings an older one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await open(page, "Subir extracto");
+  const upload = await hold(page, "**/api/statements", "POST");
+  await choose(page, "anterior.xls", "TIENDA ANTERIOR", "-8,61", "2026-12-01");
+  await expect.poll(() => upload.asked).toBe(1);
+  await open(page, "Bandeja");
+  await page.getByRole("button", { name: "Una a una" }).click();
+  const card = page.getByRole("region", { name: "Una a una" });
+  const left = card.getByText(/Quedan \d+/);
+  const before = Number((await left.innerText()).match(/\d+/)?.[0]);
+  const merchant = await card.locator(".merchant").first().innerText();
+  await card.getByRole("button", { name: "Cambiar categoría" }).click();
+  await card.getByLabel("Categoría").selectOption("Ocio");
+
+  upload.release();
+
+  await expect(left).toContainText(`Quedan ${before + 1}.`);
+  await expect(card.locator(".merchant").first()).toHaveText(merchant);
+  await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
 });
 
 test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({

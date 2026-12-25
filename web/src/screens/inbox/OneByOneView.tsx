@@ -25,7 +25,11 @@ export function OneByOneView({
   const [changing, setChanging] = useState<number | null>(null);
   const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
   const waiting = movements.filter((movement) => !skipped.includes(movement.id));
-  const card = waiting[0];
+  // An older movement may arrive while a card is on screen, from a statement or a notice: the
+  // card stays, with what is typed in it, until it is done or skipped.
+  const [shown, setShown] = useState<number | null>(null);
+  const card = waiting.find((movement) => movement.id === shown) ?? waiting[0];
+  if (card && card.id !== shown) setShown(card.id);
 
   function release(event: PointerEvent) {
     const start = from;
