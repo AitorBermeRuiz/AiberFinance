@@ -21,13 +21,13 @@ export function SplitForm({
   onSplit: (parts: Part[]) => void;
 }) {
   const refunds = movement.splits.filter((split) => split.refund_of !== null);
-  const [ticked, setTicked] = useState(() => refunds.map((split) => split.refund_of as number));
-  // Cents typed for an expense, by its id. It opens with the refund parts' own amounts, so the
-  // proposal shows as proposed; those are not the owner's, and their first change drops them.
-  const [typed, setTyped] = useState(
-    () => new Map(refunds.map((split) => [split.refund_of as number, split.amount_cents])),
-  );
-  const [proposed, setProposed] = useState(true);
+  // The expenses the owner ticked and the cents they typed, by expense; null until their first
+  // change. Until then it shows the proposal, also when an upload changes it, with the refund
+  // parts' own amounts: those are not the owner's, so their first change drops them.
+  const [own, setOwn] = useState<{ ticked: number[]; typed: Map<number, number> } | null>(null);
+  const ticked = own?.ticked ?? refunds.map((split) => split.refund_of as number);
+  const typed =
+    own?.typed ?? new Map(refunds.map((split) => [split.refund_of as number, split.amount_cents]));
   const [text, setText] = useState("");
   const query = new URLSearchParams([
     ...(text.trim() ? [["q", text.trim()]] : []),
@@ -45,20 +45,20 @@ export function SplitForm({
     (read) => setShown({ query, read }),
   );
 
-  const owned = () => {
-    setProposed(false);
-    return proposed ? new Map<number, number>() : new Map(typed);
-  };
   const tick = (id: number, on: boolean) => {
-    const amounts = owned();
+    const amounts = new Map(own?.typed);
     if (!on) amounts.delete(id);
-    setTyped(amounts);
-    setTicked(on ? [...ticked, id] : ticked.filter((other) => other !== id));
+    setOwn({
+      ticked: on ? [...ticked, id] : ticked.filter((other) => other !== id),
+      typed: amounts,
+    });
   };
   // An amount typed ticks its expense.
   const type = (id: number, cents: number) => {
-    setTyped(owned().set(id, cents));
-    if (!ticked.includes(id)) setTicked([...ticked, id]);
+    setOwn({
+      ticked: ticked.includes(id) ? ticked : [...ticked, id],
+      typed: new Map(own?.typed).set(id, cents),
+    });
   };
 
   const split = shown.read.state === "read" ? shown.read.data : null;

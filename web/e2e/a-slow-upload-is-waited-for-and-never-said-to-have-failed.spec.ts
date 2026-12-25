@@ -123,7 +123,7 @@ test("the card under review stays, with what is typed in it, when an upload brin
   await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
 });
 
-test("a split form open in a payment closes when an upload proposes it for another expense", async ({
+test("a split form open in a payment takes the new proposal when an upload changes it", async ({
   page,
   request,
 }) => {
@@ -149,15 +149,16 @@ test("a split form open in a payment closes when an upload proposes it for anoth
   await expect(card).toContainText("copas lejano");
   await card.getByRole("button", { name: "Repartir en partes" }).click();
   const form = card.getByRole("form", { name: "Repartir en partes" });
-  await expect(form).toBeVisible();
+  const newer = form.getByRole("checkbox", { name: /BAR LEJANO/ });
+  await expect(form.getByRole("checkbox").first()).toBeVisible();
+  await expect(newer).toHaveCount(0);
 
   upload.release();
 
   await expect(left).toContainText("Quedan 2.");
   await expect(card).toContainText("copas lejano");
-  await expect(form).toHaveCount(0);
-  await card.getByRole("button", { name: "Repartir en partes" }).click();
-  await expect(form.getByRole("checkbox", { name: /BAR LEJANO/ })).toBeChecked();
+  // Saved untouched, it records what it shows.
+  await expect(newer).toBeChecked();
 });
 
 test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({

@@ -57,10 +57,7 @@ export function OneByOneView({
       </section>
     );
   }
-  const refunds = card.splits.filter((split) => split.kind === "refund");
-  // Drawn anew when it is proposed as the refund of another expense: a split form open in it
-  // would save the proposal before.
-  const proposal = refunds.map((split) => `${split.refund_of}:${split.amount_cents}`).join();
+  const isRefund = card.splits.some((split) => split.kind === "refund");
   return (
     <section
       aria-label="Una a una"
@@ -79,11 +76,8 @@ export function OneByOneView({
         Quedan {waiting.length}. Desliza a la derecha para confirmar y a la izquierda para cambiar.
       </p>
       <ul className="rows">
-        <Fragment key={`${card.id}-${changing === card.id}-${proposal}`}>
-          {renderRow(
-            card,
-            changing === card.id ? (refunds.length > 0 ? "split" : "category") : null,
-          )}
+        <Fragment key={`${card.id}-${changing === card.id}`}>
+          {renderRow(card, changing === card.id ? (isRefund ? "split" : "category") : null)}
         </Fragment>
       </ul>
       <button type="button" className="link" onClick={() => setSkipped([...skipped, card.id])}>
