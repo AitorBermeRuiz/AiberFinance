@@ -10,6 +10,9 @@ from datetime import datetime, time, timedelta
 # How often it looks at the clock. It looks, rather than sleeping until the hour, so a
 # machine that was suspended or a clock put right never makes it miss or repeat one.
 LOOK_EVERY_SECONDS = 20.0
+# A job due further off than this was set by a clock that was ahead and has been put right.
+# The hour over a day is for one put back a little just after a job ran: it does not repeat.
+_FURTHEST = timedelta(days=1, hours=1)
 _log = logging.getLogger(__name__)
 
 
@@ -41,7 +44,10 @@ async def _run_daily(
     due = _next(job.at, now())
     while True:
         await asyncio.sleep(look_every)
-        if (moment := now()) < due:
+        moment = now()
+        if due - moment > _FURTHEST:
+            due = _next(job.at, moment)
+        if moment < due:
             continue
         due = _next(job.at, moment)
         try:

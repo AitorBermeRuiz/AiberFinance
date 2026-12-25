@@ -7,11 +7,11 @@ Every night at 03:00, Madrid time, the service takes a backup of the store and l
 1. It asks SQLite for a consistent copy of the store. The copy stays in memory: it is never on the disk without encryption.
 2. It verifies the copy: SQLite's integrity check, the schema version, and the expenses and income of every month, equal to the store's.
 3. It encrypts it with the public key, in the [age](https://age-encryption.org) format, and writes it to the folder as `aiberfinance-<UTC date and time>.db.age`. The file appears whole or not at all.
-4. It deletes the oldest ones until 7 are left. A backup taken by hand counts as one of the 7.
+4. It deletes the oldest ones until 7 are left. If it cannot, the log says so and the new one stays. A backup taken by hand counts as one of the 7.
 
 A backup holds only the SQLite file: no secret, and no original statement, as the store has neither.
 
-When a step fails, nothing is left in the folder, the earlier backups stay, and the log says `The nightly backup failed` and why. The next night tries again. If the service is down at 03:00, that night has no backup.
+When it cannot take one, nothing is left in the folder, the earlier backups stay, and the log says `The nightly backup failed` and why. The next night tries again. If the service is down at 03:00, that night has no backup.
 
 ## Turn it on
 

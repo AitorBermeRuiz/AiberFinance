@@ -21,7 +21,6 @@ from aiberfinance.ai.providers import ai_from_env
 from aiberfinance.assets.routes import add_asset_routes
 from aiberfinance.backups.backups import Backups, backups_from_env, nightly_backup
 from aiberfinance.budget.routes import add_budget_routes
-from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.capture.routes import CAPTURE_DOOR, add_capture_routes
 from aiberfinance.changes.routes import add_change_routes
 from aiberfinance.deploy.routes import add_deploy_routes
@@ -30,6 +29,7 @@ from aiberfinance.movements.routes import add_movement_routes
 from aiberfinance.recurring.routes import add_recurring_routes
 from aiberfinance.refusals import REFUSALS
 from aiberfinance.rules.routes import add_rule_routes
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.shared.scheduler import LOOK_EVERY_SECONDS, scheduled
 from aiberfinance.statements.routes import add_statement_routes
 from aiberfinance.store import Store

@@ -8,7 +8,7 @@ import sys
 from datetime import datetime
 
 from aiberfinance.backups.backups import backups_from_env
-from aiberfinance.capture.notice_reader import MADRID
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 from aiberfinance.store.base import store_path_from_env
 
