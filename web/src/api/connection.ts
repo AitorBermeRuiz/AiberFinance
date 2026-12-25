@@ -100,6 +100,7 @@ let lastReached = 0;
 export async function ask(
   address: string,
   request: RequestInit & { headers?: Record<string, string> },
+  isSecondTry = false,
 ): Promise<Response | null> {
   const mine = ++sent;
   const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
@@ -133,11 +134,12 @@ export async function ask(
   // Only this address may fail, or the connection may be gone. A copy shown with no notice would
   // pass for what there is now.
   if (!offline || !isNewest) await askWhetherItIsThere();
-  if (!offline) return null;
-  if (response?.headers.has(COPY_HEADER)) return response;
+  if (offline && response?.headers.has(COPY_HEADER)) return response;
   // What wants no copy is asked again by whoever sent it.
   if (request.cache === "no-store") return null;
   const signal = AbortSignal.timeout(LONGEST_TRY_MS);
+  // A phone that wakes up often fails its first request and not the next.
+  if (!offline) return isSecondTry ? null : ask(address, { ...request, signal }, true);
   const headers = { ...asked.headers, [WANTS_COPY_HEADER]: "1" };
   return fetch(address, { headers, signal }).catch(() => null);
 }
