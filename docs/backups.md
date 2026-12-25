@@ -70,7 +70,7 @@ The decrypted copy stays in memory and is never written to the disk, so nothing 
 
 ## Restore one
 
-This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The `docker compose` commands run from the repo root on the server.
+This replaces the store with the backup: whatever came in after it is lost, unless a newer backup has it. The `docker compose` commands run on the server, in the folder that holds `.env` and `deploy/`. They name the project with `-p`, because a `COMPOSE_PROJECT_NAME` in `.env` or in the shell would take them to another, empty store.
 
 1. **Test the backup** as above, and keep the totals it prints.
 2. **Decrypt it on your own computer.** The private key never goes to the server.
@@ -83,22 +83,28 @@ This replaces the store with the backup: whatever came in after it is lost, unle
 3. **Stop the service**, on the server:
 
    ```sh
-   docker compose --env-file .env -f deploy/compose.yaml stop service
+   docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml stop service
    ```
 
-4. **Put the file in place**, from your own computer. It goes through SSH straight into the store's volume, so no other copy stays on the server. Write your server and the folder of its clone:
+4. **Put the file in place**, from your own computer. It goes through SSH straight into the store's volume, so no other copy stays on the server. Write your server and that folder:
 
    ```sh
-   ssh <server> 'cd <clone> && docker compose --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service python -m aiberfinance.backups.restore' < restored.db
+   ssh <server> 'cd <folder> && docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml run --rm --no-deps -T service python -m aiberfinance.backups.restore' < restored.db
    ```
 
    It checks the file first: when it did not arrive whole, or has another schema version, it says so and the store stays as it was. It cannot tell that the service is running, unless it is writing at that moment, so do not skip step 3. For another schema version, deploy the commit the service ran when it took the backup and repeat this step. The store it replaces is kept in a `replaced-…` folder beside the new one, so you can go back.
 5. **Start it**, on the server, and look at that month's Summary: it shows the totals of step 1.
 
    ```sh
-   docker compose --env-file .env -f deploy/compose.yaml start service
+   docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml start service
    ```
 
 6. **Delete `restored.db`** from your computer.
 
-On a new server, do step 4 before the service first starts, and `make containers-up` in place of step 5. Without containers, step 4 is `uv run python -m aiberfinance.backups.restore < restored.db`, in `service/`, with the service stopped and its same `AIBERFINANCE_STORE`.
+On a new server, do step 4 before the service first starts, and this in place of step 5:
+
+```sh
+docker compose -p aiberfinance --env-file .env -f deploy/compose.yaml up --build --detach --wait
+```
+
+Without containers, step 4 is `uv run python -m aiberfinance.backups.restore < restored.db`, in `service/`, with the service stopped and its same `AIBERFINANCE_STORE`.

@@ -65,22 +65,26 @@ export function reader<A extends AddressOf<"get">>(
   let hasData = false;
   // Whether the newest read keeps what is shown. One sent before it answers keeps it too.
   let isKeeping = false;
+  // The same of a fresh one: what replaces it must not bring the worker's copy instead.
+  let isFresh = false;
   const readNow = async (
     keepShown: boolean,
     fresh: boolean,
     isNewest: () => boolean,
   ): Promise<void> => {
-    const keeps = hasData && (keepShown || (!fresh && (isKeeping || isOffline())));
+    isFresh ||= fresh;
+    const keeps = hasData && (keepShown || (!isFresh && (isKeeping || isOffline())));
     isKeeping = keeps;
     const response = await ask(address, {
       signal: AbortSignal.timeout(PATIENCE_MS),
       // Only the service will do, however long it takes: the worker's copy is no newer.
-      ...((keeps || fresh) && { cache: "no-store" }),
+      ...((keeps || isFresh) && { cache: "no-store" }),
     });
     const answer = await response?.json().catch(() => null);
     const data = response?.ok ? (answer ?? null) : null;
     if (!isNewest() || !isShown()) return;
     isKeeping = false;
+    isFresh = false;
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
     const isRefused = status >= 400 && status < 500 && answer != null;
