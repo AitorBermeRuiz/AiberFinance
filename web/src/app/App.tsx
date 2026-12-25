@@ -111,9 +111,7 @@ export function App() {
     <div className="app">
       <header className="sidebar">
         <p className="brand">
-          <span className="brandmark" aria-hidden="true">
-            a·
-          </span>
+          <img className="brandmark" src="/logo.svg" alt="" />
           <span>
             aiber<span>finance</span>
           </span>

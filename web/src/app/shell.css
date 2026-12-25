@@ -363,16 +363,8 @@ main {
 }
 
 .brandmark {
-  display: grid;
-  place-items: center;
   width: 37px;
   height: 37px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: var(--on);
-  font:
-    700 29px Georgia,
-    serif;
 }
 
 .nav-label {

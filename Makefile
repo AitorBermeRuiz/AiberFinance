@@ -45,6 +45,12 @@ e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
 
+# Takes the README's screenshots again, into docs/assets/. Run it after a change they would show.
+.PHONY: readme-shots
+readme-shots: $(WEB_DEPS)
+	cd web && npx playwright install chromium
+	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) readme-shots
+
 # The undo property test with 2,000 sequences instead of the few every run tries: 3 to 5
 # minutes. Run it after changing what a change records or undoes. It is one test, so -n 0: more
 # processes would only add their start.

@@ -11,7 +11,8 @@
     "fix": "biome check --write",
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "readme-shots": "playwright test -c readme/playwright.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
