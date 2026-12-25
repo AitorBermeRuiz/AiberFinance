@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { hold, openbankAccountFile, statementDay } from "./service.ts";
+import { captureNotice, hold, openbankAccountFile, statementDay, todayAt } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 const minute = 60_000;
@@ -121,6 +121,43 @@ test("the card under review stays, with what is typed in it, when an upload brin
   await expect(left).toContainText(`Quedan ${before + 1}.`);
   await expect(card.locator(".merchant").first()).toHaveText(merchant);
   await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
+});
+
+test("a split form open in a payment closes when an upload proposes it for another expense", async ({
+  page,
+  request,
+}) => {
+  await captureNotice(
+    request,
+    "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
+    todayAt("12:00"),
+  );
+  await page.goto("/");
+  await open(page, "Subir extracto");
+  const upload = await hold(page, "**/api/statements", "POST");
+  await choose(page, "bar.xls", "BAR LEJANO", "-8,67", "2026-12-15");
+  await expect.poll(() => upload.asked).toBe(1);
+  await open(page, "Bandeja");
+  await page.getByRole("button", { name: "Una a una" }).click();
+  const card = page.getByRole("region", { name: "Una a una" });
+  const left = card.getByText(/Quedan \d+/);
+  const count = Number((await left.innerText()).match(/\d+/)?.[0]);
+  // The payment arrived last, so it is the last one.
+  for (let skipped = 1; skipped < count; skipped++) {
+    await card.getByRole("button", { name: "Saltar" }).click();
+  }
+  await expect(card).toContainText("copas lejano");
+  await card.getByRole("button", { name: "Repartir en partes" }).click();
+  const form = card.getByRole("form", { name: "Repartir en partes" });
+  await expect(form).toBeVisible();
+
+  upload.release();
+
+  await expect(left).toContainText("Quedan 2.");
+  await expect(card).toContainText("copas lejano");
+  await expect(form).toHaveCount(0);
+  await card.getByRole("button", { name: "Repartir en partes" }).click();
+  await expect(form.getByRole("checkbox", { name: /BAR LEJANO/ })).toBeChecked();
 });
 
 test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({
