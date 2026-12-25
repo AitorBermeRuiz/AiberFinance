@@ -6,7 +6,9 @@ import random
 from pathlib import Path
 
 import pytest
-from benchmark import Measurement, initial_javascript, run
+from benchmark import Measurement, initial_javascript, request, run
+from conftest import demo_app
+from fastapi.testclient import TestClient
 
 WITHIN = Measurement("Reading a screen", 300, "ms", lambda _: 300.0)
 OVER = Measurement("Capturing a notice", 200, "ms", lambda _: 200.4)
@@ -63,3 +65,17 @@ def test_a_page_that_names_no_script_is_not_taken_as_zero(tmp_path: Path) -> Non
 
     with pytest.raises(ValueError, match="names no script"):
         initial_javascript(tmp_path)
+
+
+def test_a_refused_request_is_not_taken_as_a_fast_one(store_path: Path) -> None:
+    with TestClient(demo_app(store_path)):
+        pass  # opening it creates the store
+    ignored = request(
+        "POST",
+        "/api/capture/notices",
+        {"source": "openbank", "raw_text": "Un aviso que no es de un movimiento."},
+        done=lambda capture: capture["status"] == "created",
+    )
+
+    with pytest.raises(RuntimeError, match="did not do what is being timed"):
+        ignored(store_path)

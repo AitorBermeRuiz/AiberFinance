@@ -50,9 +50,16 @@ class Measurement:
     measure: Callable[[Path], float]  # takes the demo store's path
 
 
-def request(method: str, path: str, body: Any = None) -> Callable[[Path], float]:
+def request(
+    method: str,
+    path: str,
+    body: Any = None,
+    *,
+    done: Callable[[Any], bool] = lambda _: True,
+) -> Callable[[Path], float]:
     """Times the request in milliseconds, each time on a fresh copy of the demo store, so no
-    sample finds what an earlier one wrote."""
+    sample finds what an earlier one wrote. done says whether the answer did the work: a file
+    refused or a notice ignored also answers 200, and fast."""
 
     def sample(demo: Path) -> float:
         with tempfile.TemporaryDirectory() as folder:
@@ -68,6 +75,8 @@ def request(method: str, path: str, body: Any = None) -> Callable[[Path], float]
                 answer = api.request(method, path, json=body)
                 elapsed = time.perf_counter() - start
             answer.raise_for_status()
+            if not done(answer.json()):
+                raise RuntimeError(f"{method} {path} did not do what is being timed")
             return elapsed * 1000
 
     return lambda demo: statistics.median(sample(demo) for _ in range(SAMPLES))
@@ -126,13 +135,22 @@ MEASUREMENTS = (
                 "raw_text": "Openbank info: pago con tu tarjeta **0000 el 16/12 12:45 "
                 "por 12,40 EUR en RESTAURANTE EJEMPLO ES.",
             },
+            done=lambda capture: capture["status"] == "created",
         ),
     ),
     Measurement(
         "Uploading a statement of 300 lines",
         STATEMENT_UPLOAD_MS,
         "ms",
-        request("POST", "/api/statements", three_hundred_lines()),
+        request(
+            "POST",
+            "/api/statements",
+            three_hundred_lines(),
+            done=lambda upload: (
+                upload["files"][0].get("lines_read") == 300
+                and upload["files"][0]["outcome"] == "imported"
+            ),
+        ),
     ),
     Measurement(
         "Initial web JavaScript, gzipped",
