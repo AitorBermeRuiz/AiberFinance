@@ -107,6 +107,17 @@ def test_one_address_serves_the_web_app_and_the_api() -> None:
     assert ask("/api/summary")[0] == 200
 
 
+def test_the_service_worker_and_the_manifest_are_asked_for_again_on_every_load() -> None:
+    for path, kind in [
+        ("/sw.js", "application/javascript"),
+        ("/manifest.webmanifest", "application/manifest+json"),
+    ]:
+        status, headers, _ = ask(path)
+        assert status == 200
+        assert headers["Content-Type"] == kind
+        assert headers["Cache-Control"] == "no-cache"
+
+
 def test_a_script_of_an_older_build_is_missing_and_not_the_page() -> None:
     assert ask("/assets/index-older.js")[0] == 404
 
@@ -186,6 +197,7 @@ def test_the_build_context_leaves_every_private_file_out(tmp_path: Path) -> None
         "deploy/nginx.conf",
         "service/pyproject.toml",
         "service/src/aiberfinance/api.py",
+        "web/build/offline-worker.ts",
         "web/package.json",
         "web/src/main.tsx",
     }
