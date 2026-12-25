@@ -1,7 +1,7 @@
 import "./tokens.css";
 import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
-import { useReturns } from "../api/connection.ts";
+import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
 import { keepAgain } from "../offline/register.ts";
@@ -98,14 +98,18 @@ export function App() {
     [categories],
   );
   const busy = useWriting();
-  const returns = useReturns();
   useEffect(() => {
     if (!busy) {
       void readInbox();
       void readCategories();
       keepAgain();
     }
-  }, [busy, returns, readInbox, readCategories]);
+  }, [busy, readInbox, readCategories]);
+  useReturn(() => {
+    void readInbox({ keepShown: true });
+    void readCategories({ keepShown: true });
+    keepAgain();
+  });
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
     setScreen(next);

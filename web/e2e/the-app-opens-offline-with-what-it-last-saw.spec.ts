@@ -212,6 +212,7 @@ test("a slow answer is waited for and is not taken for a lost connection", async
     timeout: 9_000,
   });
   await expect(notice(page)).toHaveCount(0);
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
 });
 
 test("many searches do not push what the screens open on out of the offline copy", async ({
@@ -274,4 +275,46 @@ test("another version of the app is not given this one's copy", async ({ page, c
   const mine = await page.locator("script[type=module]").getAttribute("src");
   expect(await ask(mine ?? "")).toBe(200);
   expect(await ask("/assets/index-other.js")).toBe("no answer");
+});
+
+test("a connection that comes back slow is still a connection", async ({ page, context }) => {
+  await install(page);
+  await context.setOffline(true);
+  // A read that fails, so the worker also knows that the service is out of reach.
+  await page.getByRole("button", { name: "Piso" }).click();
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/{accounts,inbox}", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fulfill({ response });
+  });
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0, { timeout: 12_000 });
+  // The slow reads that follow do not bring it back.
+  await page.getByRole("button", { name: /^Bandeja/ }).click();
+  await page.waitForResponse("**/api/inbox");
+  await expect(notice(page)).toHaveCount(0);
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("the Cuadre stays when it cannot be read again as the connection returns", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await page.getByRole("button", { name: "Cuadre" }).click();
+  const account = page.getByRole("heading", { name: "Openbank" }).first();
+  await expect(account).toBeVisible();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/reconciliation", (route) => route.fulfill({ status: 500 }));
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/api/reconciliation") && response.status() === 500,
+  );
+
+  await context.setOffline(false);
+  await refused;
+  await expect(notice(page)).toHaveCount(0);
+  await expect(account).toBeVisible();
 });

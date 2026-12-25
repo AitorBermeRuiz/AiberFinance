@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ask, isOffline, NOT_SAVED, useReturns } from "./connection.ts";
+import { ask, isOffline, NOT_SAVED, useReturn } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -83,13 +83,7 @@ export function useRead<A extends AddressOf<"get">>(
     readAgain();
   }, [readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
-  const returns = useReturns();
-  const seen = useRef(returns);
-  useEffect(() => {
-    if (seen.current === returns) return;
-    seen.current = returns;
-    readAgain({ keepShown: true });
-  }, [readAgain, returns]);
+  useReturn(() => void readAgain({ keepShown: true }));
   return [read, readAgain];
 }
 

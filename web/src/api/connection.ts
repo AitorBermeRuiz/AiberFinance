@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { APP_HEADER, COPY_HEADER, isUnreachable } from "../offline/copy.ts";
 
 // Whether the service can be reached. The answers say it, not only the browser: the phone can be
@@ -45,7 +45,11 @@ function back() {
 async function tryAgain() {
   if (!offline) return;
   clearTimeout(nextTry);
-  await ask("/api/accounts", { signal: AbortSignal.timeout(LONGEST_TRY_MS) });
+  // no-store: the worker lets it through to the service, however long it takes.
+  await ask("/api/accounts", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LONGEST_TRY_MS),
+  });
   if (!offline) return;
   clearTimeout(nextTry);
   nextTry = setTimeout(tryAgain, wait);
@@ -102,7 +106,15 @@ export function useOffline(): boolean {
   return useSyncExternalStore(watch, isOffline);
 }
 
-/** Changes each time the connection comes back, for an effect that reads to depend on. */
-export function useReturns(): number {
-  return useSyncExternalStore(watch, () => returns);
+/** Calls back each time the connection returns, for what is shown to be read again. */
+export function useReturn(callback: () => void) {
+  const now = useSyncExternalStore(watch, () => returns);
+  const seen = useRef(now);
+  const latest = useRef(callback);
+  latest.current = callback;
+  useEffect(() => {
+    if (seen.current === now) return;
+    seen.current = now;
+    latest.current();
+  }, [now]);
 }

@@ -23,6 +23,9 @@ const PAGE_PATIENCE_MS = 3_000;
 const PATIENCE_MS = 10_000;
 /** The same once it is out of reach, so each screen does not wait as long again. */
 const NO_PATIENCE_MS = 2_000;
+/** When a request is given up, copy or not: with a network that drops it, it would wait for good
+ * and hold the ones after it. */
+const GIVE_UP_MS = 15_000;
 /** The answers kept besides the ones the screens open on; the ones kept longest ago go first. */
 const MOST_OTHERS = 100;
 
@@ -183,9 +186,10 @@ worker.addEventListener("fetch", (event) => {
 /** The newest page, so a deploy shows on the next load; the kept one when it does not come. */
 async function openApp(request: Request): Promise<Response> {
   // Past the browser's own cache, which may still hold the page of the version before.
-  const fresh = fetch(request, { cache: "no-cache" });
+  const fresh = fetch(request, { cache: "no-cache", signal: AbortSignal.timeout(GIVE_UP_MS) });
   const response = await soon(fresh, PAGE_PATIENCE_MS);
-  if (response?.ok) return response;
+  // Also a redirect, to the login a proxy in front may ask for.
+  if (response && !isUnreachable(response)) return response;
   return (await caches.match("/", { cacheName: SHELL })) ?? fresh;
 }
 
@@ -194,24 +198,31 @@ async function appFile(request: Request): Promise<Response> {
   return (await caches.match(request.url, { cacheName: SHELL })) ?? fetch(request);
 }
 
-// Whether the last answer waited for did not come.
+// Whether the last answer waited for did not come. One that comes late says it is not so.
 let outOfReach = false;
 
 /** The service's answer, kept for later; the copy, marked as one, when it does not come. */
 function answerData(event: FetchEvent) {
   const { url } = event.request;
   const turn = nextTurn();
-  const fresh = fetch(event.request);
+  const fresh = fetch(event.request, { signal: AbortSignal.timeout(GIVE_UP_MS) }).then(
+    (response) => {
+      if (!isUnreachable(response)) outOfReach = false;
+      return response;
+    },
+  );
   // Copied before the page reads the answer, which can be read only once.
   const toKeep = fresh.then((response) => (response.ok ? response.clone() : null));
   event.waitUntil(toKeep.then((copy) => copy && keep(url, copy, turn)).catch(() => {}));
+  // The page asks whether the service is back: only the service can say.
+  if (event.request.cache === "no-store") return event.respondWith(fresh);
   event.respondWith(
     (async () => {
       const response = await soon(fresh, outOfReach ? NO_PATIENCE_MS : PATIENCE_MS);
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
-      outOfReach = response === null || isUnreachable(response);
-      if (response && !outOfReach) return response;
+      if (response && !isUnreachable(response)) return response;
+      outOfReach = true;
       const copy = await caches.match(url, { cacheName: DATA, ignoreVary: true });
       if (!copy) return fresh;
       const headers = new Headers(copy.headers);

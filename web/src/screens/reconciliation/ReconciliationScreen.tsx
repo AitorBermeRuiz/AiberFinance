@@ -1,8 +1,7 @@
 import "./reconciliation.css";
-import { useEffect, useState } from "react";
-import { useReturns } from "../../api/connection.ts";
+import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader, useRead, type Written, write } from "../../api/service.ts";
+import { type Read, useRead, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
@@ -21,33 +20,26 @@ type Sent = Promise<Written<Change> | null>;
  * such cards, and the month to look at (the service starts at last month). */
 export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: string }) {
   const [chosen, setChosen] = useState(initialMonth);
-  const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
-  // Bumped after a change, to read the month again.
-  const [changes, setChanges] = useState(0);
+  const [read, readAgain] = useRead(
+    chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
+    "No se ha podido leer el Cuadre.",
+  );
+  // Another month blanks the screen until it is read; a change keeps it shown.
+  const reconciliation: Read<Reconciliation> =
+    read.state === "read" && chosen !== "" && read.data.month !== chosen
+      ? { state: "reading" }
+      : read;
   // The summary of the last change, or why it could not be done.
   const [outcome, setOutcome] = useState("");
   // Never shown failed: without them the owner can still do everything but move one.
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const names = accounts.state === "read" ? accounts.data.accounts.map((a) => a.name) : [];
-  const returns = useReturns();
-  useEffect(() => {
-    // A late answer for a month no longer chosen is dropped.
-    let current = true;
-    reader(
-      chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
-      "No se ha podido leer el Cuadre.",
-      (read) => current && setReconciliation(read),
-    )();
-    return () => {
-      current = false;
-    };
-  }, [chosen, changes, returns]);
 
   async function change(sent: Sent) {
     const answer = await sent;
     if (answer === null) return;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    setChanges((n) => n + 1);
+    void readAgain();
   }
 
   return (
@@ -63,11 +55,7 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
           <input
             type="month"
             value={reconciliation.state === "read" ? reconciliation.data.month : chosen}
-            onChange={(event) => {
-              // Another month blanks the screen until it is read; a change keeps it shown.
-              setReconciliation({ state: "reading" });
-              setChosen(event.currentTarget.value);
-            }}
+            onChange={(event) => setChosen(event.currentTarget.value)}
           />
         </label>
       </div>
