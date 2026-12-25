@@ -9,6 +9,9 @@ type PaymentSplit = components["schemas"]["PaymentSplit"];
 type Part = components["schemas"]["Part"];
 type Candidate = components["schemas"]["Candidate"];
 
+/** The expenses ticked and the cents typed for them, by expense. */
+type Chosen = { ticked: number[]; typed: Map<number, number>; isProposed: boolean };
+
 /** Money in split into parts among the expenses the owner ticks, with amounts they may type: the
  * service computes every part, and the form shows and saves what it last answered. */
 export function SplitForm({
@@ -21,13 +24,17 @@ export function SplitForm({
   onSplit: (parts: Part[]) => void;
 }) {
   const refunds = movement.splits.filter((split) => split.refund_of !== null);
-  // The expenses the owner ticked and the cents they typed, by expense; null until their first
-  // change. Until then it shows the proposal, also when an upload changes it, with the refund
-  // parts' own amounts: those are not the owner's, so their first change drops them.
-  const [own, setOwn] = useState<{ ticked: number[]; typed: Map<number, number> } | null>(null);
-  const ticked = own?.ticked ?? refunds.map((split) => split.refund_of as number);
-  const typed =
-    own?.typed ?? new Map(refunds.map((split) => [split.refund_of as number, split.amount_cents]));
+  // The proposal, with the refund parts' own amounts: those are not the owner's, so their first
+  // change drops them.
+  const proposal: Chosen = {
+    ticked: refunds.map((split) => split.refund_of as number),
+    typed: new Map(refunds.map((split) => [split.refund_of as number, split.amount_cents])),
+    isProposed: true,
+  };
+  // null while the owner changes nothing: the form then follows the proposal, which an upload may
+  // change. It is held as shown while they type, and theirs once they choose something.
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const { ticked, typed, isProposed } = chosen ?? proposal;
   const [text, setText] = useState("");
   const query = new URLSearchParams([
     ...(text.trim() ? [["q", text.trim()]] : []),
@@ -45,19 +52,22 @@ export function SplitForm({
     (read) => setShown({ query, read }),
   );
 
+  const owned = () => new Map(isProposed ? [] : typed);
   const tick = (id: number, on: boolean) => {
-    const amounts = new Map(own?.typed);
+    const amounts = owned();
     if (!on) amounts.delete(id);
-    setOwn({
+    setChosen({
       ticked: on ? [...ticked, id] : ticked.filter((other) => other !== id),
       typed: amounts,
+      isProposed: false,
     });
   };
   // An amount typed ticks its expense.
   const type = (id: number, cents: number) => {
-    setOwn({
+    setChosen({
       ticked: ticked.includes(id) ? ticked : [...ticked, id],
-      typed: new Map(own?.typed).set(id, cents),
+      typed: owned().set(id, cents),
+      isProposed: false,
     });
   };
 
@@ -95,7 +105,9 @@ export function SplitForm({
                 ticked={ticked.includes(candidate.id)}
                 part={split.parts.find((part) => part.refund_of === candidate.id)}
                 onTick={(on) => tick(candidate.id, on)}
+                onTyping={() => setChosen(chosen ?? proposal)}
                 onType={(cents) => type(candidate.id, cents)}
+                onLeave={() => setChosen(isProposed ? null : chosen)}
               />
             ))}
             {income && (
@@ -128,17 +140,24 @@ function CandidateRow({
   ticked,
   part,
   onTick,
+  onTyping,
   onType,
+  onLeave,
 }: {
   candidate: Candidate;
   ticked: boolean;
   part: Part | undefined;
   onTick: (on: boolean) => void;
+  /** An amount is being typed, and is not taken yet. */
+  onTyping: () => void;
   onType: (cents: number) => void;
+  /** The field was left with no new amount in it. */
+  onLeave: () => void;
 }) {
   const name = candidate.merchant ?? "Sin comercio";
   const shows = part ? formatCents(part.amount_cents) : "";
   const field = useRef<HTMLInputElement>(null);
+  const isTyped = useRef(false);
   // A new part from the service replaces what is in the field, unless the owner is typing in it:
   // that is taken when they leave it.
   useEffect(() => {
@@ -168,14 +187,21 @@ function CandidateRow({
           inputMode="decimal"
           placeholder="—"
           defaultValue={shows}
+          onChange={() => {
+            isTyped.current = true;
+            onTyping();
+          }}
           onBlur={(event) => {
             const field = event.currentTarget;
-            if (field.value === field.defaultValue) return;
-            const cents = parseCents(field.value);
+            // The part may have changed under the owner: only what they typed is an amount.
+            const isNew = isTyped.current && field.value !== field.defaultValue;
+            isTyped.current = false;
+            const cents = isNew ? parseCents(field.value) : null;
             // The field shows the service's part, never what was typed: capped at what the expense
             // has left, the part may not change at all.
             field.value = field.defaultValue;
             if (cents !== null) onType(cents);
+            else onLeave();
           }}
           onKeyDown={(event) => {
             // Enter takes the amount; it does not save the parts computed before it.

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { captureNotice, hold, openbankAccountFile, statementDay, todayAt } from "./service.ts";
 import { expect, test } from "./test.ts";
 
@@ -123,10 +123,10 @@ test("the card under review stays, with what is typed in it, when an upload brin
   await expect(card.getByLabel("Categoría")).toHaveValue("Ocio");
 });
 
-test("a split form open in a payment takes the new proposal when an upload changes it", async ({
-  page,
-  request,
-}) => {
+/** Opens the split form of a payment whose proposal an upload changes once released: the form,
+ * the row of the expense proposed first, the checkbox of the one the upload brings, and how the
+ * upload ends. */
+async function openSplitForm(page: Page, request: APIRequestContext) {
   await captureNotice(
     request,
     "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
@@ -150,15 +150,54 @@ test("a split form open in a payment takes the new proposal when an upload chang
   await card.getByRole("button", { name: "Repartir en partes" }).click();
   const form = card.getByRole("form", { name: "Repartir en partes" });
   const newer = form.getByRole("checkbox", { name: /BAR LEJANO/ });
-  await expect(form.getByRole("checkbox").first()).toBeVisible();
+  const proposed = form
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { checked: true }) });
+  // Several expenses share its merchant: only its date tells it apart.
+  const day = await proposed.locator(".muted").innerText();
   await expect(newer).toHaveCount(0);
+  const older = form.getByRole("listitem").filter({ hasText: day });
+  const endUpload = async () => {
+    upload.release();
+    await expect(left).toContainText("Quedan 2.");
+    await expect(card).toContainText("copas lejano");
+  };
+  return { older, newer, endUpload };
+}
 
-  upload.release();
+test("a split form open in a payment takes the new proposal when an upload changes it", async ({
+  page,
+  request,
+}) => {
+  const { older, newer, endUpload } = await openSplitForm(page, request);
+  // In an amount, with nothing typed.
+  const amount = older.getByRole("textbox");
+  await amount.focus();
 
-  await expect(left).toContainText("Quedan 2.");
-  await expect(card).toContainText("copas lejano");
-  // Saved untouched, it records what it shows.
+  await endUpload();
   await expect(newer).toBeChecked();
+  await page.keyboard.press("Tab");
+
+  // Saved as it is, it records the new proposal: the amount left is not taken as typed.
+  await expect(newer).toBeChecked();
+  await expect(older.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("an amount being typed when an upload changes the proposal goes with the expenses it was typed for", async ({
+  page,
+  request,
+}) => {
+  const { older, newer, endUpload } = await openSplitForm(page, request);
+  const amount = older.getByRole("textbox");
+  await amount.fill("1");
+
+  await endUpload();
+  await expect(amount).toHaveValue("1");
+  await amount.blur();
+
+  await expect(amount).toHaveValue(/^1,00/);
+  await expect(older.getByRole("checkbox")).toBeChecked();
+  await expect(newer).not.toBeChecked();
 });
 
 test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({
