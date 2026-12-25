@@ -4,7 +4,7 @@ import { NEEDS_CONNECTION, useOffline } from "../api/connection.ts";
 import { useWriting } from "../api/service.ts";
 
 /** Whether nothing may be sent from the controls inside, as what they act on may be out of date:
- * true for a moment, while it is read again, or why. */
+ * true while it is read again, dimmed only if that takes long, or why. */
 export const Held = createContext<boolean | string>(false);
 
 /** What a control that sends a change carries: disabled while another is on its way, and, with
@@ -16,6 +16,7 @@ export function useWriteControl(disabled = false) {
   return {
     disabled: disabled || busy || offline || held !== false,
     ...(typeof held === "string" && { title: held, "data-dimmed": true }),
+    ...(held === true && { title: "Se está actualizando.", "data-dimmed": "late" }),
     ...(offline && {
       title: NEEDS_CONNECTION,
       "aria-describedby": "offline-notice",

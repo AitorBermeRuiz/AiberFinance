@@ -89,8 +89,11 @@ test("the Bandeja reads again when the connection comes back while a change ends
   const pending = page.getByRole("status").first();
   await expect(pending).toHaveText("8 por revisar");
   let down = true;
-  await page.route("**/api/inbox", (route) => (down ? route.abort() : route.continue()));
-  // The inbox is out of reach until it has said so; only then do the changes answer.
+  // Every read, as one that answers says that the connection is there.
+  await page.route("**/api/**", (route) =>
+    down && route.request().method() === "GET" ? route.abort() : route.continue(),
+  );
+  // Out of reach until the inbox has said so; only then do the changes answer.
   await page.route("**/api/changes", async (route) => {
     await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
     down = false;
@@ -220,7 +223,29 @@ test("when the connection comes back, a slow Bandeja holds only its own rows", a
     .getByRole("button", { name: "Bandeja" })
     .click();
   await expect(confirm).toBeDisabled();
+  await expect(confirm).toHaveCSS("opacity", "0.45");
 
   inbox.release();
   await expect(confirm).toBeEnabled();
+  await expect(confirm).toHaveCSS("opacity", "1");
+});
+
+test("moving between screens does not make a change of the Bandeja end later", async ({ page }) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/movements/*/confirm", (route) =>
+    route.fulfill({ status: 409, json: { detail: "Ya estaba confirmado." } }),
+  );
+  const inbox = await hold(page, "**/api/inbox");
+  await confirm.click();
+  await expect(page.getByText("Ya estaba confirmado.")).toBeVisible();
+  await expect.poll(() => inbox.asked).toBeGreaterThan(0);
+  const asked = inbox.asked;
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  expect(inbox.asked).toBe(asked);
+
+  inbox.release();
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
 });
