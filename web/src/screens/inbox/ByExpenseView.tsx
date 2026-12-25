@@ -15,25 +15,37 @@ export function ByExpenseView({
   inbox: Inbox;
   renderRow: (movement: Movement, under: boolean) => ReactNode;
 }) {
+  // Each row's key is its movement's, wherever it sits, so a form open in it stays when a new read
+  // puts it under another expense. A payment for several expenses is drawn under each.
+  const drawn = new Set<number>();
+  const row = (movement: Movement, expense?: Movement) => {
+    const isFirst = !drawn.has(movement.id);
+    drawn.add(movement.id);
+    return (
+      <Fragment key={isFirst ? movement.id : `${movement.id} under ${expense?.id}`}>
+        {renderRow(movement, expense !== undefined)}
+      </Fragment>
+    );
+  };
   return (
     <ul className="rows" aria-label="Por revisar">
-      {inbox.by_expense.map(({ expense, payments }) => (
-        <Fragment key={expense.id}>
-          {expense.status === "pending" ? (
-            renderRow(expense, false)
+      {[
+        ...inbox.by_expense.flatMap(({ expense, payments }) => [
+          expense.status === "pending" ? (
+            row(expense)
           ) : (
-            <ConfirmedExpense expense={expense} />
-          )}
-          {payments.map((payment) => renderRow(payment, true))}
-          {payments.length > 0 && expense.remaining_cents !== null && (
-            <li className="under left muted">
+            <ConfirmedExpense key={`confirmed ${expense.id}`} expense={expense} />
+          ),
+          ...payments.map((payment) => row(payment, expense)),
+          payments.length > 0 && expense.remaining_cents !== null && (
+            <li key={`left ${expense.id}`} className="under left muted">
               <span>Le quedan por devolver</span>
               <span className="amount">{formatCents(expense.remaining_cents)}</span>
             </li>
-          )}
-        </Fragment>
-      ))}
-      {inbox.others.map((movement) => renderRow(movement, false))}
+          ),
+        ]),
+        ...inbox.others.map((movement) => row(movement)),
+      ]}
     </ul>
   );
 }

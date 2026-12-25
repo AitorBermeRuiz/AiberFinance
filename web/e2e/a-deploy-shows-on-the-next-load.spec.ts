@@ -33,14 +33,17 @@ async function webServer(service: APIRequestContext) {
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
       if (state === "starting") return response.writeHead(502).end();
-      const answer = await service.get(SERVICE + path);
+      // The worker may still be reading as the test ends.
+      const answer = await service.get(SERVICE + path).catch(() => null);
+      if (answer === null) return response.destroy();
+      const body = await answer.body().catch(() => "");
       response.writeHead(answer.status(), { "Content-Type": "application/json" });
-      response.end(await answer.body());
+      response.end(body);
       return;
     }
-    const file = await readFile(join(DIST, path.replace(/(?<=^\/assets\/)(Rota|Nueva)/, ""))).catch(
-      () => null,
-    );
+    const file = await readFile(
+      join(DIST, path.replace(/(?<=^\/assets\/)(Rota|Nueva|Otra)/, "")),
+    ).catch(() => null);
     if (file === null) return response.writeHead(404).end();
     response.writeHead(200, { "Content-Type": types[extname(path)] ?? "application/octet-stream" });
     if (path === "/index.html") {
@@ -132,31 +135,49 @@ test("after a deploy the next load is the new version, and so is the next one of
   }
 });
 
-test("a version that could not be kept whole leaves nothing behind", async ({ page, request }) => {
+test("the version in use before a deploy is the one kept, whatever came between", async ({
+  page,
+  request,
+}) => {
   const web = await webServer(request);
-  const shells = () => caches.keys().then((names) => names.filter((n) => n.startsWith("shell-")));
-  try {
-    await page.goto(web.url);
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    const before = await page.evaluate(shells);
-    expect(before).toHaveLength(1);
-
-    web.deploy("Rota ");
-    web.become("starting");
-    const installed = await page.evaluate(async () => {
+  /** Deploys a version and waits until its worker takes over or fails. */
+  const deploy = async (name: string) => {
+    web.deploy(name);
+    return page.evaluate(async () => {
       const at = await navigator.serviceWorker.ready;
       const ended = new Promise<string>((resolve) =>
         at.addEventListener("updatefound", () => {
           const next = at.installing;
-          next?.addEventListener("statechange", () => resolve(next.state));
+          next?.addEventListener("statechange", () => {
+            if (next.state === "activated" || next.state === "redundant") resolve(next.state);
+          });
         }),
       );
       await at.update().catch(() => {});
       return ended;
     });
+  };
+  const shells = async () =>
+    (await page.evaluate(() => caches.keys()))
+      .filter((name) => name.startsWith("shell-"))
+      .map((name) => name.replace(/shell-|[0-9a-f]{12}/g, "").trim())
+      .sort();
+  try {
+    await page.goto(web.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(shells).toEqual([""]);
 
-    expect(installed).toBe("redundant");
-    expect(await page.evaluate(shells)).toEqual(before);
+    // One that could not be kept whole was never in use.
+    web.become("starting");
+    expect(await deploy("Rota ")).toBe("redundant");
+    web.become("up");
+    expect(await deploy("Nueva ")).toBe("activated");
+    expect(await shells()).toEqual(["", "Nueva"]);
+
+    // Nor is the newest the one before, after going back to an older one.
+    expect(await deploy("")).toBe("activated");
+    expect(await deploy("Otra ")).toBe("activated");
+    expect(await shells()).toEqual(["", "Otra"]);
   } finally {
     await web.stop();
   }

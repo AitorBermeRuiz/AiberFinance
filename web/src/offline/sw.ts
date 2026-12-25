@@ -15,6 +15,8 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const SHELL = `shell-${SHELL_VERSION}`;
 const dataOf = (shell: string) => shell.replace("shell-", "data-");
 const DATA = dataOf(SHELL);
+/** The cache that holds only the name of the version in use. */
+const IN_USE = "in-use";
 
 /** How long the page is waited for before the kept one opens: they are the same app. */
 const PAGE_PATIENCE_MS = 3_000;
@@ -50,19 +52,6 @@ worker.addEventListener("install", (event) => {
 });
 
 async function install() {
-  const isNew = !(await caches.has(SHELL));
-  try {
-    await keepAll();
-  } catch (error) {
-    // Left there, the next version would take it for the one before.
-    if (isNew) await Promise.all([caches.delete(SHELL), caches.delete(DATA)]);
-    throw error;
-  }
-  await worker.skipWaiting();
-}
-
-/** Keeps the app and what its screens read. */
-async function keepAll() {
   const shell = await caches.open(SHELL);
   // Past the browser's own cache, which may still hold the version before.
   await shell.addAll(
@@ -71,6 +60,7 @@ async function keepAll() {
     ),
   );
   await keepEveryScreen();
+  await worker.skipWaiting();
 }
 
 worker.addEventListener("activate", (event) => {
@@ -78,12 +68,16 @@ worker.addEventListener("activate", (event) => {
 });
 
 async function activate() {
-  const names = await caches.keys(); // In the order they were made.
-  // The version before stays too: a page of it may still be open.
-  const before = names.filter((name) => name.startsWith("shell-") && name !== SHELL).at(-1);
-  const wanted = [SHELL, DATA, ...(before ? [before, dataOf(before)] : [])];
-  for (const name of names) {
-    if (!wanted.includes(name)) await caches.delete(name);
+  const inUse = await caches.open(IN_USE);
+  const before = await (await inUse.match("/"))?.text();
+  // The same when only the worker changed: what the version before it left still stays.
+  if (before !== SHELL) {
+    // The version before stays too: a page of it may still be open.
+    const wanted = [IN_USE, SHELL, DATA, ...(before ? [before, dataOf(before)] : [])];
+    for (const name of await caches.keys()) {
+      if (!wanted.includes(name)) await caches.delete(name);
+    }
+    await inUse.put("/", new Response(SHELL));
   }
   await worker.clients.claim();
 }
