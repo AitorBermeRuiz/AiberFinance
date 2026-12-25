@@ -89,8 +89,11 @@ test("the Bandeja reads again when the connection comes back while a change ends
   const pending = page.getByRole("status").first();
   await expect(pending).toHaveText("8 por revisar");
   let down = true;
-  await page.route("**/api/inbox", (route) => (down ? route.abort() : route.continue()));
-  // The inbox is out of reach until it has said so; only then do the changes answer.
+  // Every read, as one that answers says that the connection is there.
+  await page.route("**/api/**", (route) =>
+    down && route.request().method() === "GET" ? route.abort() : route.continue(),
+  );
+  // Out of reach until the inbox has said so; only then do the changes answer.
   await page.route("**/api/changes", async (route) => {
     await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
     down = false;
