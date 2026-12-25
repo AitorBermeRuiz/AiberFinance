@@ -60,8 +60,12 @@ export function reader<A extends AddressOf<"get">>(
 ): (options?: { keepShown: boolean }) => Promise<void> {
   let newest: Promise<void> | undefined;
   let hasData = false;
+  // Whether a read not asked to keep what is shown is still unanswered: one that replaces it must
+  // say its failure too, as whoever waits for it takes what is shown as read again.
+  let owed = false;
   const readNow = async (keepShown: boolean, isNewest: () => boolean): Promise<void> => {
-    const keeps = keepShown && hasData;
+    owed ||= !keepShown;
+    const keeps = keepShown && hasData && !owed;
     const response = await ask(address, {
       signal: AbortSignal.timeout(PATIENCE_MS),
       // Only the service will do, however long it takes: the worker's copy is no newer.
@@ -80,6 +84,7 @@ export function reader<A extends AddressOf<"get">>(
       return;
     }
     hasData = data !== null;
+    owed = false;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
   const read = ({ keepShown } = { keepShown: false }): Promise<void> => {
@@ -159,7 +164,7 @@ function setWriting(now: boolean) {
 
 /** Holds every change until a read the return of the connection asked for has answered: what is
  * on screen may have changed meanwhile. */
-async function holdingChanges(read: Promise<void>) {
+export async function holdingChanges(read: Promise<void>) {
   returning += 1;
   tellAll();
   await read;
