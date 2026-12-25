@@ -61,3 +61,41 @@ test("the capital, the deposit and the loan balance are written by hand and undo
   const undone = await page.request.post(`/api/changes/${first}/undo`);
   expect(undone.ok()).toBe(true);
 });
+
+test("Guardar is dimmed while a figure is the one already written", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Piso" })
+    .click();
+  const figures = page.getByRole("region", { name: "Lo que escribes tú" });
+  const save = page.getByRole("button", { name: "Guardar" });
+
+  // The capital: once written, it opens dimmed and wakes with another amount only.
+  await figures.getByRole("button", { name: "Apuntar lo puesto" }).click();
+  const capital = page.getByRole("form", { name: "Lo puesto" }).getByLabel("Lo puesto");
+  await capital.fill("23.418,00");
+  await save.click();
+  await figures.getByRole("button", { name: "Cambiar lo puesto" }).click();
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveCSS("opacity", "0.45");
+  await page.screenshot({ path: screenshot(testInfo, "piso-capital-unchanged"), fullPage: true });
+  await capital.fill("23.418,01");
+  await expect(save).toBeEnabled();
+  await capital.fill("23418");
+  await expect(save).toBeDisabled();
+
+  // The loan balance: the same amount is a new entry on any other day.
+  const openLoan = figures.getByRole("button", { name: "Apuntar la deuda del préstamo" });
+  await openLoan.click();
+  const loan = page.getByRole("form", { name: "Deuda del préstamo" });
+  await loan.getByLabel("Fecha del apunte").fill("2026-03-01");
+  await loan.getByLabel("Deuda del préstamo").fill("61.204,33");
+  await save.click();
+  await expect(loan).toHaveCount(0);
+  await openLoan.click();
+  await loan.getByLabel("Fecha del apunte").fill("2026-03-01");
+  await expect(save).toBeDisabled();
+  await loan.getByLabel("Fecha del apunte").fill("2026-03-02");
+  await expect(save).toBeEnabled();
+});

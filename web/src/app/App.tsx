@@ -30,7 +30,11 @@ const screens = {
     icon: "M4 20V10 M10 20V4 M16 20v-7 M3 20h18",
     show: AnnualScreen,
   },
-  inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
+  inbox: {
+    text: "Bandeja",
+    icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5",
+    // Its `show` is drawn below, which hands it the inbox.
+  },
   movements: {
     text: "Movimientos",
     icon: "M4 6h16 M4 12h16 M4 18h10",
@@ -70,11 +74,12 @@ export function App() {
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary" || screen === "budget" || screen === "settings"
+      : screen === "summary" || screen === "inbox" || screen === "budget" || screen === "settings"
         ? null
         : screens[screen].show;
-  // The count beside «Bandeja», read again after every change made on any screen and on every
-  // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.
+  // The inbox, read once for every place that shows its number: beside «Bandeja», the Bandeja
+  // itself and the Resumen, so they never disagree. Read again after every change made on any
+  // screen and on every move to another screen, so a notice that arrived meanwhile shows.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
   const readInbox = useMemo(
     () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
@@ -162,12 +167,15 @@ export function App() {
       <div className="screen">
         <main>
           <Descriptions value={descriptions}>
-            {screen === "budget" ? (
+            {screen === "inbox" ? (
+              <InboxScreen inbox={inbox} readInbox={readInbox} />
+            ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
             ) : screen === "settings" ? (
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (
               <SummaryScreen
+                inbox={inbox}
                 onOpenReconciliation={(month) => open("reconciliation", month)}
                 onOpenInbox={() => open("inbox")}
               />

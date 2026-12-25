@@ -1,6 +1,6 @@
 import "./summary.css";
 import type { components } from "../../api/schema.ts";
-import { useRead } from "../../api/service.ts";
+import { type Read, useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { RentNotCollected } from "../piso/RentNotCollected.tsx";
 import { categorySlices } from "./categorySlices.ts";
@@ -16,9 +16,11 @@ const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "l
 
 /** The start screen: this month in detail, and the year it belongs to. */
 export function SummaryScreen({
+  inbox,
   onOpenReconciliation,
   onOpenInbox,
 }: {
+  inbox: Read<components["schemas"]["Inbox"]>;
   onOpenReconciliation: (month: string) => void;
   onOpenInbox: () => void;
 }) {
@@ -64,7 +66,11 @@ export function SummaryScreen({
           {totals && (
             <MonthFigures summary={summary.data} totals={totals} onOpenInbox={onOpenInbox} />
           )}
-          <StatementsBlock summary={summary.data} onOpenReconciliation={onOpenReconciliation} />
+          <StatementsBlock
+            summary={summary.data}
+            inbox={inbox}
+            onOpenReconciliation={onOpenReconciliation}
+          />
           <div className="summary-grid">
             <section className="card" aria-labelledby="categories-title">
               <ChartHeading

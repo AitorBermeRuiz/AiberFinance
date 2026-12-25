@@ -211,7 +211,7 @@ _Totales_: no cuenta en el gastado, en los gastos del mes, en lo pagado del piso
 _Avoid_: previsto (es el tope de Piso), pendiente, provisional, gasto futuro
 
 **Aviso previo**:
-Aviso con el que el banco anuncia, días antes, un cargo que va a hacer: un recibo domiciliado o la liquidación de tarjeta. No es un movimiento y no crea ninguno.
+Aviso con el que el banco anuncia, días antes, un cargo que va a hacer: un recibo domiciliado o la liquidación de tarjeta. No es un movimiento y no crea ninguno. Si no está entre los pagos recurrentes, pregunta en la bandeja si se repite, hasta 5 días después del día anunciado; el aviso sigue guardado.
 _English_: `advance notice`
 _Avoid_: preaviso, recibo pendiente
 

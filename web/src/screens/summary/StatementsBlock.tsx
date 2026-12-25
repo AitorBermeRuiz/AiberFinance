@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema.ts";
-import { useRead } from "../../api/service.ts";
+import type { Read } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 
 type Summary = components["schemas"]["Summary"];
@@ -13,13 +13,14 @@ const dayAndMonth = (day: string) => `${Number(day.slice(8))}/${Number(day.slice
  * opened to what each account and card lacks. What is left to review is kept apart. */
 export function StatementsBlock({
   summary,
+  inbox,
   onOpenReconciliation,
 }: {
   summary: Summary;
+  inbox: Read<components["schemas"]["Inbox"]>;
   onOpenReconciliation: (month: string) => void;
 }) {
   const { reconciliation } = summary;
-  const [inbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
   const checked: Checked[] = [
     ...reconciliation.accounts.map((a) => ({
       name: a.account,

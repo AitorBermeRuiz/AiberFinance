@@ -19,8 +19,14 @@ type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type Part = components["schemas"]["Part"];
 type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 
-export function InboxScreen() {
-  const [inbox, readInbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
+/** The inbox is the app's own read, so its number here and beside «Bandeja» are always the same. */
+export function InboxScreen({
+  inbox,
+  readInbox,
+}: {
+  inbox: Read<Inbox>;
+  readInbox: () => Promise<void>;
+}) {
   const [changes, readChanges] = useRead(
     "/api/changes",
     "No se han podido leer los cambios recientes.",
