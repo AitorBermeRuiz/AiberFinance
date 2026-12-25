@@ -144,10 +144,9 @@ test("a notice that arrives during an upload shows when moving to the Bandeja", 
   upload.release();
 });
 
-/** Opens the split form of a payment whose proposal an upload changes once released: the form,
- * the row of the expense proposed first, the checkbox of the one the upload brings, and how the
- * upload ends. */
-async function openSplitForm(page: Page, request: APIRequestContext) {
+/** Shows in «Una a una» a payment whose proposal an upload changes once it ends: its card, and how
+ * to end the upload. */
+async function openPayment(page: Page, request: APIRequestContext) {
   await captureNotice(
     request,
     "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
@@ -168,6 +167,18 @@ async function openSplitForm(page: Page, request: APIRequestContext) {
     await card.getByRole("button", { name: "Saltar" }).click();
   }
   await expect(card).toContainText("copas lejano");
+  const endUpload = async () => {
+    upload.release();
+    await expect(left).toContainText("Quedan 2.");
+    await expect(card).toContainText("copas lejano");
+  };
+  return { card, endUpload };
+}
+
+/** Opens its split form: the row of the expense proposed first and the checkbox of the one the
+ * upload brings. */
+async function openSplitForm(page: Page, request: APIRequestContext) {
+  const { card, endUpload } = await openPayment(page, request);
   await card.getByRole("button", { name: "Repartir en partes" }).click();
   const form = card.getByRole("form", { name: "Repartir en partes" });
   const newer = form.getByRole("checkbox", { name: /BAR LEJANO/ });
@@ -178,11 +189,6 @@ async function openSplitForm(page: Page, request: APIRequestContext) {
   const day = await proposed.locator(".muted").innerText();
   await expect(newer).toHaveCount(0);
   const older = form.getByRole("listitem").filter({ hasText: day });
-  const endUpload = async () => {
-    upload.release();
-    await expect(left).toContainText("Quedan 2.");
-    await expect(card).toContainText("copas lejano");
-  };
   return { older, newer, endUpload };
 }
 
@@ -202,6 +208,41 @@ test("a split form open in a payment takes the new proposal when an upload chang
   // Saved as it is, it records the new proposal: the amount left is not taken as typed.
   await expect(newer).toBeChecked();
   await expect(older.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("a category form keeps the category it shows when an upload changes the proposal", async ({
+  page,
+  request,
+}) => {
+  const { categories } = await (await request.get("/api/categories")).json();
+  const income = categories.find((one: { kind: string }) => one.kind === "income").name;
+  // Proposed as that income until the upload ends, and then as a refund.
+  let ended = false;
+  await page.route("**/api/inbox", async (route) => {
+    const response = await route.fetch();
+    const inbox = await response.json();
+    const payment = inbox.movements.find((one: { memo: string }) => one.memo === "copas lejano");
+    if (!ended) {
+      payment.splits = [
+        { ...payment.splits[0], kind: "income", category: income, refund_of: null },
+      ];
+    }
+    await route.fulfill({ response, json: inbox });
+  });
+  const { card, endUpload } = await openPayment(page, request);
+  await card.getByRole("button", { name: "Es un ingreso" }).click();
+  const category = card.getByLabel("Categoría");
+  await expect(category).toHaveValue(income);
+  await card.getByLabel("Nota").fill("cena de Ana");
+
+  ended = true;
+  await endUpload();
+
+  await expect(card.locator(".proposal")).toContainText("Reembolso");
+  await expect(category).toHaveValue(income);
+  await expect(card.getByLabel("Nota")).toHaveValue("cena de Ana");
+  // A read still on its way would fail the test as it ends.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("an amount being typed when an upload changes the proposal goes with the expenses it was typed for", async ({

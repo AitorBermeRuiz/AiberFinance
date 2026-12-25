@@ -361,11 +361,10 @@ function CategoryForm({
   assets: Asset[];
   onChoose: (category: string, note: string, asset: string | null) => void;
 }) {
-  // null until the owner picks one.
-  const [picked, setPicked] = useState<string | null>(null);
+  // The one it opens with stays: an upload that ends may change the proposal under the owner.
+  const [category, setCategory] = useState(() => preselected(proposed, choices));
   const [note, setNote] = useState("");
   const [asset, setAsset] = useState(proposedAsset);
-  const category = picked ?? preselected(proposed, choices);
   return (
     <form
       className="actions"
@@ -380,7 +379,7 @@ function CategoryForm({
         <select
           name="category"
           value={category}
-          onChange={(event) => setPicked(event.currentTarget.value)}
+          onChange={(event) => setCategory(event.currentTarget.value)}
         >
           {choices.map((choice) => (
             <option key={choice.name} title={choice.description}>
