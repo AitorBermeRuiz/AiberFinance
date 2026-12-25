@@ -18,7 +18,7 @@ When it cannot take one, nothing is left in the folder, the earlier backups stay
 On your own computer, never on the server, install age (`brew install age`) and create the key pair:
 
 ```sh
-age-keygen -pq=false -o aiberfinance-backup.key
+age-keygen -pq=false -o ~/aiberfinance-backup.key
 ```
 
 `-pq=false` asks for a classic key: the service cannot encrypt with the post-quantum ones that age now makes by default. It prints the public key, `age1…`, 62 characters long. The file holds the private one: keep it somewhere safe outside the server, and a second copy elsewhere. **Without it no backup can ever be opened.**
@@ -54,7 +54,7 @@ It prints the file it wrote, or why it took none and exits with 1. Take the one 
 On the computer that has the private key:
 
 ```sh
-age -d -i aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
+age -d -i ~/aiberfinance-backup.key -o restored.db aiberfinance-20261106T020000Z.db.age
 ```
 
 age warns that a future quantum computer could open it: that is the classic key, and expected.

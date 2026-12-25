@@ -54,16 +54,22 @@ class Backups:
         finally:
             partial.unlink(missing_ok=True)
         try:
-            self._tidy()
+            self._tidy(backup)
         except OSError as error:
             # The new backup is there all the same.
             _log.warning("The old backups could not be deleted: %s", error)
         return backup
 
-    def _tidy(self) -> None:
+    def _tidy(self, newest: Path) -> None:
         """Out go the oldest backups over the last KEPT, and what a service killed while
         it wrote one left half done: another may be writing its own now."""
-        for old in sorted(self._folder.glob(f"aiberfinance-*{_SUFFIX}"))[:-KEPT]:
+        # One dated after the newest comes from a clock that was ahead: it counts as the
+        # oldest, or it would keep its place for years and push the new ones out.
+        by_age = sorted(
+            self._folder.glob(f"aiberfinance-*{_SUFFIX}"),
+            key=lambda backup: (backup.name <= newest.name, backup.name),
+        )
+        for old in by_age[:-KEPT]:
             old.unlink(missing_ok=True)
         an_hour_ago = time.time() - 3600
         for partial in self._folder.glob(".aiberfinance-*.partial"):

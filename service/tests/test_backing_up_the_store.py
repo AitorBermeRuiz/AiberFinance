@@ -226,6 +226,21 @@ def test_a_clock_put_right_neither_stops_the_backups_nor_repeats_one(
         assert len(_finished(folder)) == 2
 
 
+def test_backups_dated_by_a_clock_that_was_ahead_make_room_for_the_new_ones(
+    service: TestClient, store_path: Path, folder: Path, clock: Clock
+) -> None:
+    with service:
+        backups = Backups(Store(store_path), folder, PUBLIC_KEY)
+        for day in range(1, 8):
+            backups.take(datetime(2030, 1, day, 3, 0, tzinfo=MADRID))
+        taken = [
+            backups.take(datetime(2026, 11, day, 3, 0, tzinfo=MADRID))
+            for day in range(6, 13)
+        ]
+
+    assert _in(folder) == taken
+
+
 def test_an_old_backup_that_cannot_be_deleted_does_not_hide_the_new_one(
     service: TestClient,
     store_path: Path,
