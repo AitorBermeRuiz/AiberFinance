@@ -1,7 +1,14 @@
 import "./accounts.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import {
+  changedFrom,
+  useRead,
+  useWriting,
+  type Written,
+  whileReadAgain,
+  write,
+} from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { AccountForm } from "./AccountForm.tsx";
@@ -50,7 +57,7 @@ export function AccountsScreen() {
             "PATCH",
             `/api/accounts/${editingAccount.id}`,
             "No se ha podido cambiar la cuenta.",
-            fields,
+            changedFrom(editingAccount, fields),
           ),
       { clear },
     );

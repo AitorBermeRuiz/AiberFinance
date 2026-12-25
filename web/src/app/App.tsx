@@ -101,7 +101,7 @@ export function App() {
     let stopped = false;
     const wait = () => {
       next = setTimeout(async () => {
-        if (!isOffline()) await readInbox();
+        if (!isOffline()) await readInbox({ fresh: true });
         if (!stopped) wait();
       }, BEHIND_MS);
     };
@@ -153,7 +153,7 @@ export function App() {
   }, [busy, refreshInbox, readCategories]);
   useReturn(() => {
     // Failed, it keeps the rows by itself, held until a retry is answered.
-    void holdingChanges(readInbox());
+    void holdingChanges(readInbox({ fresh: true }));
     void readCategories({ keepShown: true });
     keepAgain();
   });

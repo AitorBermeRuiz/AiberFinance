@@ -432,23 +432,83 @@ test("back online nothing can be changed until the screen is read again", async 
   await expect(remove).toBeEnabled();
 });
 
-test("a movement deleted meanwhile is not shown as if it were only out of date", async ({
+// Gone, or no longer possible, as a refund of an expense deleted on another device.
+for (const status of [404, 422]) {
+  test(`what the service refuses with ${status} is not shown as only out of date`, async ({
+    page,
+    context,
+  }) => {
+    await install(page);
+    await page.getByRole("button", { name: "Movimientos" }).click();
+    await page.getByRole("button", { name: "Ver detalle" }).first().click();
+    const detail = page.getByRole("region", { name: "Detalle" });
+    await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();
+    await context.setOffline(true);
+    await expect(notice(page)).toBeVisible();
+    await context.route(/\/api\/movements\/\d+$/, (route) =>
+      route.fulfill({ status, json: { detail: "No existe." } }),
+    );
+
+    await context.setOffline(false);
+    await expect(page.getByText("No se ha podido leer el movimiento.")).toBeVisible();
+    await expect(detail.getByRole("button", { name: "Se repite" })).toHaveCount(0);
+    await expect(page.getByText("Sin actualizar")).toHaveCount(0);
+  });
+}
+
+test("a form opened on old data sends only what was changed in it", async ({
+  page,
+  context,
+  request,
+}) => {
+  await install(page);
+  await openSettings(page, "Cuentas y tarjetas");
+  await expect(page.getByRole("button", { name: /^Editar/ }).first()).toBeEnabled();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Editar/ })
+    .first()
+    .click();
+  const form = page.getByRole("form", { name: "Editar cuenta" });
+  const was = await form.getByLabel("Nombre de la cuenta").inputValue();
+  await form.getByLabel("Nombre de la cuenta").fill("Cuenta Ejemplo");
+
+  // Meanwhile, on another device.
+  const accounts = async () => (await (await request.get("/api/accounts")).json()).accounts;
+  const { id } = (await accounts()).find((account: { name: string }) => account.name === was);
+  const other = await request.patch(`/api/accounts/${id}`, {
+    data: { opening_balance_cents: 12345 },
+  });
+  expect(other.ok()).toBe(true);
+
+  await context.setOffline(false);
+  await form.getByRole("button", { name: "Guardar cuenta" }).click();
+  await expect(page.getByText("ahora se llama «Cuenta Ejemplo»")).toBeVisible();
+  const saved = (await accounts()).find((account: { id: number }) => account.id === id);
+  expect(saved).toMatchObject({ name: "Cuenta Ejemplo", opening_balance_cents: 12345 });
+});
+
+test("a change sent while the screen is read again says that it was not saved", async ({
   page,
   context,
 }) => {
   await install(page);
-  await page.getByRole("button", { name: "Movimientos" }).click();
-  await page.getByRole("button", { name: "Ver detalle" }).first().click();
-  const detail = page.getByRole("region", { name: "Detalle" });
-  await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();
+  await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
+  await page.getByLabel("Importe").fill("6,20");
+  await page.getByLabel("Concepto").fill("Al volver");
+  await page.getByLabel("Categoría").selectOption("Otros");
   await context.setOffline(true);
   await expect(notice(page)).toBeVisible();
-  await context.route(/\/api\/movements\/\d+$/, (route) =>
-    route.fulfill({ status: 404, json: { detail: "No existe." } }),
-  );
+  await context.route("**/api/assets", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.continue();
+  });
 
   await context.setOffline(false);
-  await expect(page.getByText("No se ha podido leer el movimiento.")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Se repite" })).toHaveCount(0);
-  await expect(page.getByText("Sin actualizar")).toHaveCount(0);
+  await expect(notice(page)).toHaveCount(0);
+  await page.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(page.getByText(/^No se ha guardado: la pantalla se estaba/)).toBeVisible();
+  await expect(page.getByLabel("Importe")).toHaveValue("6,20");
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
 });
