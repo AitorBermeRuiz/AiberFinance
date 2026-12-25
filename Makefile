@@ -73,6 +73,14 @@ hooks-check:
 	$(SERVICE) mypy ../scripts ../deploy
 	$(PYTEST) ../scripts
 
+# Measures what the owner waits for against its budgets, on the demo store and the built web, and
+# fails when something is over. Not part of `check`: run it when a change could slow the app
+# down. CI runs it in a job of its own.
+.PHONY: bench
+bench: $(WEB_DEPS)
+	$(WEB) build
+	$(SERVICE) python demo/benchmark.py
+
 # Not part of `check` nor of CI: it needs the private samples in .scratch/. Run it after
 # changing the notice reader or the text trimming; it prints counts, never a sample's text.
 .PHONY: private-check

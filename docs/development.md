@@ -110,7 +110,19 @@ Run `make hooks` once per clone to switch on the git hooks in `.githooks/`, whic
 - commit-msg refuses a message that carries AI attribution: a `Co-Authored-By` trailer or a "Generated with" line;
 - pre-push runs `make check` and refuses the push when it fails.
 
-GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Three more jobs run beside it: `containers` runs `make containers-check`, gitleaks scans the new commits for secrets and zizmor lints the workflows. On main, once all four are green and deploys are switched on, a commit that changes what the server runs is deployed: [Deploying](deploy.md) says how, and how to roll back. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
+GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Three more jobs run beside it: `containers` runs `make containers-check`, gitleaks scans the new commits for secrets and zizmor lints the workflows. A fifth, `bench`, runs [the benchmark](#the-benchmark) and holds nothing back. On main, once the first four are green and deploys are switched on, a commit that changes what the server runs is deployed: [Deploying](deploy.md) says how, and how to roll back. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
+
+## The benchmark
+
+```sh
+make bench
+```
+
+builds the web and measures what the owner waits for: reading each screen, capturing a notice, uploading a statement of 300 lines, and the size of the JavaScript the web starts with. It prints one table with each result beside its budget and fails when any is over. Each request is timed ten times on a fresh copy of the demo store, generated on a fixed day, with the made-up AI; its result is the median.
+
+It takes under a minute and is not part of `make check` nor of the pre-push hook: run it when a change could slow the app down. CI runs it in the `bench` job on every pull request and every push to main, and writes the table to the run's summary. A red `bench` blocks neither a merge nor a deploy, until its timings on GitHub's machines are known.
+
+The budgets are at the top of `service/demo/benchmark.py` and are raised only with the owner's approval. To measure something else, add an entry to `MEASUREMENTS` there.
 
 ## The README's images
 
