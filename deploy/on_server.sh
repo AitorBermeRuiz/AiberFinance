@@ -16,10 +16,13 @@ for new in incoming/*; do
 done
 rmdir incoming
 
-compose=(docker compose --env-file .env -f deploy/compose.yaml)
+# -p, because a COMPOSE_PROJECT_NAME in .env or in the shell wins over the file's own name: the
+# app would then start on another, empty store. Only the containers' test uses another.
+project=${DEPLOY_PROJECT:-aiberfinance}
+compose=(docker compose -p "$project" --env-file .env -f deploy/compose.yaml)
 # A build that fails leaves the running containers as they are.
 "${compose[@]}" up --build --detach --wait
 # Through the web, the way the app asks.
 "${compose[@]}" exec -T web wget -q -O - http://127.0.0.1:8080/api/deploy >&3
 # The images this deploy replaced; without this, each one stays on the disk.
-docker image prune --force --filter label=com.docker.compose.project=aiberfinance || true
+docker image prune --force --filter "label=com.docker.compose.project=$project" || true

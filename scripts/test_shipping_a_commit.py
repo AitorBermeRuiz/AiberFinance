@@ -48,6 +48,10 @@ class Server:
         self.commit = commit
         # Runs what it is told on this machine, as the server would.
         self.program("tailscale", 'shift 2; cd / && exec sh -c "$*"')
+        # macOS has no flock. Like the real one, it locks the open file it is handed.
+        self.program(
+            "flock", 'python3 -c "import fcntl; fcntl.flock($1, fcntl.LOCK_EX)"'
+        )
         self.answers('{"commit":"$AIBERFINANCE_COMMIT"}')
 
     def program(self, name: str, script: str) -> None:
