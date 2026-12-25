@@ -166,7 +166,7 @@ make containers-demo
 
 It builds the images of the service and the web, starts them and prints the address, <http://127.0.0.1:8081>. `make containers-demo-down` stops them and deletes that store.
 
-With your own data, write the settings in `.env` at the repo root, at least `AIBERFINANCE_CAPTURE_TOKEN`, and run:
+With your own data, write the settings in `.env` at the repo root: at least `AIBERFINANCE_CAPTURE_TOKEN` and, for the first start, `AIBERFINANCE_STARTUP_DATA`, because a new store has no accounts without it and does not take it later. Then run:
 
 ```sh
 make containers-up

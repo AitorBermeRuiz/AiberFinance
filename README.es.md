@@ -166,7 +166,7 @@ make containers-demo
 
 Construye las imágenes del servicio y de la web, las arranca y escribe la dirección, <http://127.0.0.1:8081>. `make containers-demo-down` las para y borra esos datos.
 
-Con tus datos, escribe los ajustes en `.env`, en la raíz del repo, como mínimo `AIBERFINANCE_CAPTURE_TOKEN`, y ejecuta:
+Con tus datos, escribe los ajustes en `.env`, en la raíz del repo: como mínimo `AIBERFINANCE_CAPTURE_TOKEN` y, para el primer arranque, `AIBERFINANCE_STARTUP_DATA`, porque sin él un almacén nuevo no tiene cuentas y después ya no lo lee. Luego ejecuta:
 
 ```sh
 make containers-up
