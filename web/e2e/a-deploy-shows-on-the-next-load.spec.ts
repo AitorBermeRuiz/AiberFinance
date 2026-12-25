@@ -33,9 +33,12 @@ async function webServer(service: APIRequestContext) {
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
       if (state === "starting") return response.writeHead(502).end();
-      const answer = await service.get(SERVICE + path);
+      // The worker may still be reading as the test ends.
+      const answer = await service.get(SERVICE + path).catch(() => null);
+      if (answer === null) return response.destroy();
+      const body = await answer.body().catch(() => "");
       response.writeHead(answer.status(), { "Content-Type": "application/json" });
-      response.end(await answer.body());
+      response.end(body);
       return;
     }
     const file = await readFile(
