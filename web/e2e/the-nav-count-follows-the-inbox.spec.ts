@@ -101,3 +101,29 @@ test("the Bandeja reads again when the connection comes back while a change ends
 
   await expect(pending).toHaveText("7 por revisar");
 });
+
+test("the Bandeja reads its own change once, so no later read can fail and hold its buttons", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const pending = page.getByRole("status").first();
+  await expect(pending).toHaveText("8 por revisar");
+  // Every read asked after the first one that knows of the change fails.
+  let known = false;
+  await page.route("**/api/inbox", async (route) => {
+    if (known) return route.fulfill({ status: 500, body: "{}" });
+    const response = await route.fetch();
+    if ((await response.json()).count === 7) known = true;
+    await route.fulfill({ response });
+  });
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  // What the app reads as the change ends goes with this other read.
+  const ended = page.waitForResponse("**/api/categories");
+  await confirm.click();
+
+  await expect(pending).toHaveText("7 por revisar");
+  await ended;
+  await page.waitForLoadState("networkidle");
+  await expect(pending).toHaveText("7 por revisar");
+  await expect(confirm).toBeEnabled();
+});

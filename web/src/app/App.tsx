@@ -128,12 +128,12 @@ export function App() {
   const busy = useWriting();
   useEffect(() => {
     if (!busy) {
-      void (readItsChange.current ? readInbox() : refreshInbox());
+      if (!readItsChange.current) void refreshInbox();
       readItsChange.current = false;
       void readCategories();
       keepAgain();
     }
-  }, [busy, readInbox, refreshInbox, readCategories]);
+  }, [busy, refreshInbox, readCategories]);
   useReturn(() => {
     void readInbox(); // failed, it takes nothing away
     void readCategories({ keepShown: true });
