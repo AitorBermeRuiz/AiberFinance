@@ -1,8 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { heldService, json } from "./held-service.ts";
-import { type Read, reader } from "./service.ts";
+import { BEHIND_MS, type Read, reader } from "./service.ts";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const inbox = (count: number) => ({ count, movements: [], same_as: [] });
 
@@ -56,4 +59,26 @@ it("says the failure of a read that keeps what is shown when it replaces one tha
   await afterChange;
 
   expect(shown.at(-1)).toEqual({ state: "failed", why });
+});
+
+it("tries again by itself after saying the failure of a read that keeps what is shown", async () => {
+  vi.useFakeTimers();
+  const calls = heldService();
+  const shown: Read<unknown>[] = [];
+  const why = "No se ha podido leer la Bandeja.";
+  const read = reader("/api/inbox", why, (r) => shown.push(r));
+  const first = read();
+  calls[0]?.answer(json(inbox(1)));
+  await first;
+
+  void read();
+  const onReturn = read({ keepShown: true });
+  calls[2]?.answer({ ...json({}, false), status: 500 });
+  await onReturn;
+  expect(shown.at(-1)).toEqual({ state: "failed", why });
+
+  await vi.advanceTimersByTimeAsync(BEHIND_MS);
+  calls[3]?.answer(json(inbox(0)));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(shown.at(-1)).toEqual({ state: "read", data: inbox(0) });
 });

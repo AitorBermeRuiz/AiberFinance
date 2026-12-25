@@ -48,9 +48,9 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
- * is behind and tries again for as long as `isShown`, unless the service refuses it for good, as
- * what no longer exists. A call ends once the newest answer is shown, so whoever waits for an
+ * takes too long. Asked to keep what is shown, a failure after a read leaves it and notes that it
+ * is behind; shown or not, it tries again for as long as `isShown`, unless the service refuses it
+ * for good, as what no longer exists. A call ends once the newest answer is shown, so whoever waits for an
  * older one never goes on with the past still on screen. `fresh`: the worker's copy will not do. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
@@ -82,15 +82,15 @@ export function reader<A extends AddressOf<"get">>(
     // The service refuses in JSON; a page put in front, such as a login, does not.
     const status = response?.status ?? 0;
     const isRefused = status >= 400 && status < 500 && answer != null;
-    const isBehind = data === null && keeps && !isRefused;
-    setBehind(read, isBehind);
-    if (isBehind) {
+    const isMissed = data === null && !isRefused;
+    setBehind(read, isMissed && keeps);
+    if (isMissed && keepShown) {
       setTimeout(() => {
         // Offline, it is read again when the connection returns.
         if (isNewest() && isShown() && !isOffline()) void read({ keepShown });
       }, BEHIND_MS);
-      return;
     }
+    if (isMissed && keeps) return;
     hasData = data !== null;
     owed = false;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
@@ -116,6 +116,8 @@ export function useReading<A extends AddressOf<"get">>(
   const current = useRef<ReturnType<typeof reader>>(undefined);
   const latest = useRef(show);
   latest.current = show;
+  // Lets changes go: once the read that holds them answers, or nobody waits for it any more.
+  const release = useRef(() => {});
   const readAgain = useMemo(() => {
     if (address === null) return async () => {};
     const mine: ReturnType<typeof reader> = reader(
@@ -132,10 +134,16 @@ export function useReading<A extends AddressOf<"get">>(
     return () => {
       current.current = undefined;
       setBehind(readAgain, false);
+      release.current();
     };
   }, [readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
-  useReturn(() => void holdingChanges(readAgain({ keepShown: true })));
+  useReturn(() => {
+    release.current();
+    const mine = holdChanges();
+    release.current = mine;
+    void readAgain({ keepShown: true }).then(mine);
+  });
   return readAgain;
 }
 
@@ -171,14 +179,25 @@ function setWriting(now: boolean) {
 
 const READING = "No se ha guardado: la pantalla se estaba actualizando. Inténtalo otra vez.";
 
-/** Holds every change until a read the return of the connection asked for has answered: what is
- * on screen may have changed meanwhile. */
-export async function holdingChanges(read: Promise<void>) {
+/** Holds every change until what it returns is called: while a read the return of the connection
+ * asked for has not answered, what is on screen may have changed meanwhile. */
+function holdChanges(): () => void {
+  let held = true;
   returning += 1;
   tellAll();
+  return () => {
+    if (!held) return;
+    held = false;
+    returning -= 1;
+    tellAll();
+  };
+}
+
+/** Holds every change until the read given has answered. */
+export async function holdingChanges(read: Promise<void>) {
+  const release = holdChanges();
   await read;
-  returning -= 1;
-  tellAll();
+  release();
 }
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
