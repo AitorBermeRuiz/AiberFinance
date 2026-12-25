@@ -30,6 +30,8 @@ An SQL file in the shape of [the demo's](../service/demo/startup.sql): accounts,
 
 A wrong figure can be put right in the app, in Ajustes, Cuentas y tarjetas.
 
+A transfer between your own banks that left one before the start date and reached the other after it needs care: the first bank's opening balance already lacks that money. When its line arrives, do not mark it as a transfer, which would take the money out again. Put it in an income category with «No cuenta en ningún total», which you can create in Ajustes, Categorías.
+
 Your rules can go in it too, by the category's name:
 
 ```sql
@@ -46,8 +48,11 @@ INSERT INTO rule (kind, match_text, category_id, created_at) VALUES
    - CaixaBank's file does not say when it was downloaded, so the app takes it to reach the day you upload it. One that stops earlier would look complete without being so.
    - Upload the credit card's file once, whole. A second one that repeats some of its lines leaves the card «Sin cuadrar», because the app only adds up the new ones.
 4. **Enter what no statement holds.** Cash goes in by hand. The purchases with the virtual card only arrive as notices, and the statement shows nothing but its top-ups: if you still have those notices, send each one's text to the capture operation with its `received_at`; if not, its remainder will read too high, and that is an explained difference.
-5. **Empty the Inbox** (Bandeja).
-6. **Open Cuadre on that month.** Every account and the credit card say «Cuadrado» or «Cuadrada», or you know why not. Under the cards, it also says «La cuenta sale»: the opening figures are right.
+5. **Empty the Inbox** (Bandeja). Look first for a card settlement or a virtual card top-up that came in as an expense, because the app did not know the bank's words for it: it would count twice, and no check would say so. Delete that expense, and in Cuadre press «Es una liquidación» or «Es una carga de la tarjeta virtual» on its line.
+6. **Open Cuadre on that month.** Every account and the credit card say «Cuadrado» or «Cuadrada», or you know why not. Three more things say whether the opening figures are right:
+   - «La cuenta sale», under the cards. It cannot see a wrong figure of a card, because the bank's was worked out from it.
+   - «Coincide con el límite menos el disponible del fichero» says «Sí», in the credit card's block.
+   - What is left on the virtual card is what the bank says, less any purchase missing from step 4.
 7. **Try the rest while it is only a trial**: a real notice captured by the workflow, which you then turn off again; a night's backup that leaves the server, is confirmed and [opens with your key](backups.md#test-one); a reminder on each device; and [restoring a backup](backups.md#restore-one).
 
 Each problem becomes an issue, written with made-up data.
@@ -75,13 +80,13 @@ The start date is the first of the month of the cutover. Choose a day soon after
    cp "$private/real.db" "$private/before-history.db"
    ```
 
-5. **Load the history.** How that file is made is [issue 164](https://github.com/AitorBermeRuiz/AiberFinance/issues/164); here it is `$private/history.sql`, which starts with `PRAGMA foreign_keys = ON;` and `BEGIN;` and ends with `COMMIT;`:
+5. **Load the history.** How that file is made is [issue 164](https://github.com/AitorBermeRuiz/AiberFinance/issues/164); here the spreadsheet's totals are `$private/history.sql`, which starts with `PRAGMA foreign_keys = ON;` and `BEGIN;` and ends with `COMMIT;`. It holds nothing else: whatever comes from old statements goes in a file of its own, in the same shape and loaded the same way, and the rules in the start-up data.
 
    ```sh
    sqlite3 -bail "$private/real.db" < "$private/history.sql"
    ```
 
-   For each late line you added to the opening balance, take its amount off its month and category in the file: its statement will bring it into that month, and it would count twice.
+   Its statement will bring each late line you added to the opening balance into the month before. If the spreadsheet's total already counts it, take its amount off that month and category in the file, or it counts twice. Leave alone what the spreadsheet never had: CaixaBank's lines, transfers and settlements.
 
    With `-bail` the first error stops it and nothing is loaded. Without it, SQLite would go on past the error and keep the rest. To load it again, always start from the copy, or everything counts twice:
 
@@ -150,7 +155,7 @@ Merge nothing into main that day: a deploy would start the service halfway throu
 6. **Take a backup now**, with the command of step 2, and run the backup workflow so that it leaves the server and is confirmed. Until then the newest backup is the trial's.
 7. **Stop the old pieces and turn on the new capture**, in that order, with the inventory in the private notes. Stop them, do not delete them. An account's or the credit card's notice lost between the two comes back with the statement. Cash and the virtual card do not: enter the cash by hand, and send that card's notice again as in the trial.
 8. **Pay something, or send a notice**, and see it arrive in the Inbox. Do the same with cash from the iPhone.
-9. **Upload the bank accounts' statements from the start date to today**, leave the credit card's for the end of the window, and enter the cash and the virtual card's purchases since then, as in the trial. In the month before the start date, the only new movements are the late lines you took off the history. For any other, correct the opening balance in Ajustes, Cuentas y tarjetas, and that month's total as [below](#going-back).
+9. **Upload the bank accounts' statements from the start date to today**, leave the credit card's for the end of the window, and enter the cash and the virtual card's purchases made from then until the new capture was on. Look in Movimientos first: nothing warns you of one entered twice. In the month before the start date, the only new movements are the late lines you already knew. For any other, correct the opening balance in Ajustes, Cuentas y tarjetas, and that month's total, if it counts it, as [below](#going-back).
 10. **On each device, remove the app and install it again**, so that no screen of the trial is left to open offline. Then turn its reminders on in Ajustes, Recordatorios.
 11. **Delete from your computer** `real.db`, `before-history.db` and any decrypted copy. Keep `startup.sql` and `history.sql` with the private notes.
 
@@ -160,14 +165,14 @@ The old pieces are only stopped, so until the window ends you can return to them
 
 If only an opening figure is wrong, correct it in the app. If the history is wrong, correct it in a copy of the store as it is now, so that nothing entered since the cutover is lost:
 
-1. Turn the new capture off and leave the app alone until the end: what enters after the backup is lost.
-2. Take a backup as on cutover day, copy it to your computer and decrypt it there:
+1. Turn the new capture off. In Movimientos, find the refunds linked to one of the spreadsheet's totals and correct them to something else, as a total with a refund cannot be replaced; link them again at the end.
+2. Leave the app alone from here to the end, because what enters after the backup is lost. Take a backup as on cutover day, copy it to your computer and decrypt it there:
 
    ```sh
    age -d -i ~/aiberfinance-backup.key -o "$private/real.db" <backup>
    ```
 
-3. Correct `history.sql` and load it in place of what is there. This takes away the spreadsheet's totals only; what the history took from old statements needs its own correction:
+3. Correct `history.sql` and load it in place of what is there. This replaces the spreadsheet's totals and touches nothing else:
 
    ```sh
    cp "$private/real.db" "$private/before-correction.db"
@@ -175,7 +180,14 @@ If only an opening figure is wrong, correct it in the app. If the history is wro
      sqlite3 -bail "$private/real.db" < "$private/history.sql"
    ```
 
-   If either fails, start again from the copy.
+   If either fails, start again from the copy. `FOREIGN KEY constraint failed` in the first means that a refund is still linked: put the copy aside, correct it in the app and go back to step 2. This lists them:
+
+   ```sh
+   sqlite3 "$private/before-correction.db" "
+     SELECT p.date, s.amount_cents / 100.0, e.date FROM split s
+       JOIN movement p ON p.id = s.movement_id JOIN movement e ON e.id = s.refund_of_id
+      WHERE e.source = 'sheets'"
+   ```
 
 4. Check the integrity and the totals as in step 6 of [the real store](#make-the-real-store), then repeat steps 3 to 6 of cutover day, turn the capture on again and delete the copies from your computer.
 
@@ -186,7 +198,8 @@ To look at the trial again, do not put its store back on the server. Decrypt its
 Once the 5th of the next month has passed, upload the statements up to that day: the bank accounts' from the last upload, and the credit card's whole, from the start date.
 
 - [ ] Cuadre says «Cuadrado» for every account and «Cuadrada» for the credit card in the first month.
-- [ ] The balances agree with the bank: Cuadre says «La cuenta sale» for the account with cards, and in Resumen «En el banco» and «Saldo del sistema» are equal for one without. «Cuadrado» alone does not check this.
+- [ ] The balances agree with the bank: Cuadre says «La cuenta sale» for the account with cards, and in Resumen «En el banco» and «Saldo del sistema» are equal for one without. «Cuadrado» alone does not check this. A payment captured and not booked yet explains a difference of its amount: do not correct an opening figure for it.
+- [ ] The credit card says «Sí» in «Coincide con el límite menos el disponible del fichero», with the same exception, and what is left on the virtual card is what the bank says.
 - [ ] «Copia sin hacer» is not in the Inbox, and a backup taken since the cutover [opens](backups.md#test-one).
 - [ ] The inventory has nothing left that only the old system does.
 
