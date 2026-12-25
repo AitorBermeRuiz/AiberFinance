@@ -36,7 +36,7 @@ async function install(page: Page) {
   await expect.poll(() => page.context().serviceWorkers().length).toBe(1);
   const [worker] = page.context().serviceWorkers();
   if (!worker) throw new Error("There is no service worker.");
-  const push = async (data: { count: number }) =>
+  const push = async (data: unknown) =>
     browser.send("ServiceWorker.deliverPushMessage", {
       origin: new URL(page.url()).origin,
       registrationId: await registration,
@@ -67,6 +67,9 @@ test("a reminder says only how many things wait, and the badge the same", async 
   await expect
     .poll(shown)
     .toEqual([{ title: "AiberFinance", body: "Te espera 1 cosa en la Bandeja." }]);
+  // One without a number still shows, or the browser would take the permission away.
+  await push("another thing");
+  await expect.poll(shown).toEqual([{ title: "AiberFinance", body: "Hay algo en la Bandeja." }]);
   expect(await worker.evaluate(() => (self as unknown as Scope).badges)).toEqual([3, 1]);
 });
 

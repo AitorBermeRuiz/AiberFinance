@@ -62,6 +62,7 @@ def test_no_answer_shows_what_could_send_to_a_device(service: TestClient) -> Non
     [
         {"endpoint": "http://web.push.apple.com/iphone"},
         {"endpoint": "https://127.0.0.1/iphone"},
+        {"endpoint": "https://storage.googleapis.com/iphone"},
         {"endpoint": "https://push.apple.com.example.com/iphone"},
         {"endpoint": "https://example.com@web.push.apple.com/iphone"},
         {"endpoint": "https://web.push.apple.com:8443/iphone"},

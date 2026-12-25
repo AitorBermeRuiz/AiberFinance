@@ -8,8 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 # The browsers' push services: Chrome's, Safari's, Firefox's and Edge's. The service sends
 # to no other place, whatever address it is asked to register.
 PUSH_SERVICES = (
-    "googleapis.com",
-    "google.com",
+    "fcm.googleapis.com",
     "push.apple.com",
     "push.services.mozilla.com",
     "notify.windows.com",
@@ -18,7 +17,7 @@ PUSH_SERVICES = (
 
 def _of_a_push_service(endpoint: str) -> str:
     url = urlsplit(endpoint)
-    known = any(url.netloc.endswith(f".{service}") for service in PUSH_SERVICES)
+    known = any(f".{url.netloc}".endswith(f".{service}") for service in PUSH_SERVICES)
     if url.scheme != "https" or not known:
         raise ValueError("not the address of a browser's push service")
     return endpoint
