@@ -146,6 +146,7 @@ test("the version in use before a deploy is the one kept, whatever came between"
   page,
   request,
 }) => {
+  test.slow(); // It installs five versions, and each reads every screen.
   const web = await webServer(request);
   /** Deploys a version and waits until its worker takes over or fails. */
   const deploy = async (name: string) => {
