@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import type { Asset } from "../assets/AssetField.tsx";
 
 /** What pays the income of Rentas, and the form that adds one. A new origin counts whole in the
@@ -11,7 +11,6 @@ export function Origins({
   assets: Asset[];
   onAdd: (name: string, clear: () => void) => Promise<boolean>;
 }) {
-  const busy = useWriting();
   const [name, setName] = useState("");
   return (
     <>
@@ -41,9 +40,9 @@ export function Origins({
             onChange={(event) => setName(event.currentTarget.value)}
           />
         </label>
-        <button type="submit" className="primary" disabled={busy}>
+        <WriteButton type="submit" className="primary">
           Añadir origen
-        </button>
+        </WriteButton>
       </form>
     </>
   );

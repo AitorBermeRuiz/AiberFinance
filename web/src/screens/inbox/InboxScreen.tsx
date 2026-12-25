@@ -1,14 +1,8 @@
 import "./inbox.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import {
-  type Read,
-  useRead,
-  useWriting,
-  type Written,
-  whileReadAgain,
-  write,
-} from "../../api/service.ts";
+import { type Read, useRead, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { Held, WriteButton } from "../../controls/WriteButton.tsx";
 import { AdvanceNoticeCard } from "./AdvanceNoticeCard.tsx";
 import { ByExpenseView } from "./ByExpenseView.tsx";
 import { MonthTotals } from "./MonthTotals.tsx";
@@ -25,8 +19,20 @@ type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type Part = components["schemas"]["Part"];
 type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 
-export function InboxScreen() {
-  const [inbox, readInbox] = useRead("/api/inbox", "No se ha podido leer la Bandeja.");
+/** The inbox is the app's own read, so its number here and beside «Bandeja» are always the same. */
+export function InboxScreen({
+  inbox,
+  problem,
+  refreshing,
+  readInbox,
+}: {
+  inbox: Read<Inbox>;
+  /** Why it could not be read again, while the last one read is still shown; or empty. */
+  problem: string;
+  /** Whether it is being read again because what is shown may be out of date. */
+  refreshing: boolean;
+  readInbox: () => Promise<void>;
+}) {
   const [changes, readChanges] = useRead(
     "/api/changes",
     "No se han podido leer los cambios recientes.",
@@ -38,7 +44,6 @@ export function InboxScreen() {
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   // The summary of the last change, or why it could not be done; undo: the change it made.
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
-  const busy = useWriting();
   // The view by expense opens by default.
   const [view, setView] = useState<"expense" | "one">("expense");
 
@@ -172,6 +177,7 @@ export function InboxScreen() {
   );
 
   const lastChangeId = outcome.undo;
+  const held = problem || refreshing;
   return (
     <>
       <div className="page-heading">
@@ -196,75 +202,76 @@ export function InboxScreen() {
         )}
       </div>
       <div className="splitview">
-        <section className="card" aria-busy={inbox.state === "reading"}>
+        <section className="card" aria-busy={inbox.state === "reading" || refreshing}>
           <p className="info-tag" role="status">
-            {describe(inbox)}
+            {problem || describe(inbox)}
           </p>
           <div className="outcome">
             <p role="status">{outcome.text}</p>
             {lastChangeId !== undefined && (
-              <button
-                type="button"
+              <WriteButton
                 className="link"
                 aria-label="Deshacer el último cambio"
-                disabled={busy}
                 onClick={() => undo(lastChangeId)}
               >
                 Deshacer
-              </button>
+              </WriteButton>
             )}
           </div>
-          {inbox.state === "read" &&
-            (inbox.data.same_as.length > 0 ||
-              inbox.data.advance_notices.length > 0 ||
-              inbox.data.repeat_suggestions.length > 0) && (
-              <ul className="rows" aria-label="Preguntas">
-                {inbox.data.advance_notices.map((question) => (
-                  <AdvanceNoticeCard
-                    key={`notice-${question.id}`}
-                    question={question}
-                    categories={
-                      categories.state === "read"
-                        ? categories.data.categories.filter((c) => c.kind === "expense")
-                        : []
-                    }
-                    onAccept={(category, frequency) =>
-                      acceptNotice(question.id, { category, frequency })
-                    }
-                    onIgnore={() => ignoreNotice(question.id)}
-                  />
-                ))}
-                {inbox.data.repeat_suggestions.map((suggestion) => (
-                  <RepeatSuggestionCard
-                    key={`repeat-${suggestion.merchant}-${suggestion.amount_cents}`}
-                    suggestion={suggestion}
-                    onYes={() => repeats(suggestion.movement_id)}
-                    onNo={() => doesNotRepeat(suggestion.merchant)}
-                  />
-                ))}
-                {inbox.data.same_as.map((question) => (
-                  <SameAsCard
-                    key={question.notice.id}
-                    question={question}
-                    onSame={() => same(question.notice.id, question.entered.id)}
-                    onTwo={() => two(question.notice.id, question.entered.id)}
-                  />
-                ))}
-              </ul>
+          <Held value={held}>
+            {inbox.state === "read" &&
+              (inbox.data.same_as.length > 0 ||
+                inbox.data.advance_notices.length > 0 ||
+                inbox.data.repeat_suggestions.length > 0) && (
+                <ul className="rows" aria-label="Preguntas">
+                  {inbox.data.advance_notices.map((question) => (
+                    <AdvanceNoticeCard
+                      key={`notice-${question.id}`}
+                      question={question}
+                      categories={
+                        categories.state === "read"
+                          ? categories.data.categories.filter((c) => c.kind === "expense")
+                          : []
+                      }
+                      onAccept={(category, frequency) =>
+                        acceptNotice(question.id, { category, frequency })
+                      }
+                      onIgnore={() => ignoreNotice(question.id)}
+                    />
+                  ))}
+                  {inbox.data.repeat_suggestions.map((suggestion) => (
+                    <RepeatSuggestionCard
+                      key={`repeat-${suggestion.merchant}-${suggestion.amount_cents}`}
+                      suggestion={suggestion}
+                      onYes={() => repeats(suggestion.movement_id)}
+                      onNo={() => doesNotRepeat(suggestion.merchant)}
+                    />
+                  ))}
+                  {inbox.data.same_as.map((question) => (
+                    <SameAsCard
+                      key={question.notice.id}
+                      question={question}
+                      onSame={() => same(question.notice.id, question.entered.id)}
+                      onTwo={() => two(question.notice.id, question.entered.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
+              <ByExpenseView
+                inbox={inbox.data}
+                renderRow={(movement, under) => row(movement, under, null)}
+              />
             )}
-          {inbox.state === "read" && view === "expense" && inbox.data.movements.length > 0 && (
-            <ByExpenseView
-              inbox={inbox.data}
-              renderRow={(movement, under) => row(movement, under, null)}
-            />
-          )}
-          {inbox.state === "read" && view === "one" && (
-            <OneByOneView
-              movements={inbox.data.movements}
-              onConfirm={(movement) => confirm(movement.id)}
-              renderRow={(movement, startOpen) => row(movement, false, startOpen)}
-            />
-          )}
+            {inbox.state === "read" && view === "one" && (
+              <OneByOneView
+                movements={inbox.data.movements}
+                // A swipe goes through no button.
+                onConfirm={(movement) => !held && void confirm(movement.id)}
+                renderRow={(movement, startOpen) => row(movement, false, startOpen)}
+              />
+            )}
+          </Held>
         </section>
         <aside>
           <RecentChanges changes={changes} onUndo={undo} />

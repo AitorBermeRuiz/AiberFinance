@@ -97,9 +97,10 @@ def propose_split(
     )
 
 
-def read_inbox(store: Store, month: str) -> Inbox:
+def read_inbox(store: Store, today: date) -> Inbox:
+    month = today.strftime("%Y-%m")
     same_as = same_as_questions(store)
-    advance_notices = advance_notice_questions(store)
+    advance_notices = advance_notice_questions(store, today)
     suggestions = repeat_suggestions(store, month)
     asked = {m.id for q in same_as for m in (q.notice, q.entered)}
     movements = [

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, useWriting } from "../../api/service.ts";
+import type { Read } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 
 type Changes = components["schemas"]["RecentChanges"];
 
@@ -30,7 +31,6 @@ export function RecentChanges({
   changes: Read<Changes>;
   onUndo: (id: number) => void;
 }) {
-  const busy = useWriting();
   const [open, setOpen] = useState(wasOpen);
   const count = changes.state === "read" ? changes.data.changes.length : null;
   return (
@@ -62,14 +62,9 @@ export function RecentChanges({
                 {change.is_undo ? null : change.undone ? (
                   <span className="muted">Ya deshecho</span>
                 ) : (
-                  <button
-                    type="button"
-                    className="link"
-                    disabled={busy}
-                    onClick={() => onUndo(change.id)}
-                  >
+                  <WriteButton className="link" onClick={() => onUndo(change.id)}>
                     Deshacer
-                  </button>
+                  </WriteButton>
                 )}
                 <small className="muted when">{change.changed_at}</small>
               </li>

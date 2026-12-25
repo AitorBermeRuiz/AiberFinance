@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 
 type SameAsQuestion = components["schemas"]["SameAsQuestion"];
@@ -14,7 +14,6 @@ export function SameAsCard({
   onSame: () => void;
   onTwo: () => void;
 }) {
-  const busy = useWriting();
   const who =
     notice.display_name ?? notice.merchant ?? notice.contact ?? notice.memo ?? "Sin comercio";
   return (
@@ -31,12 +30,10 @@ export function SameAsCard({
         {entered.splits.map((split) => split.category ?? "Reembolso").join(", ")}
       </span>
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={onSame}>
+        <WriteButton className="primary" onClick={onSame}>
           Es el mismo
-        </button>
-        <button type="button" disabled={busy} onClick={onTwo}>
-          Son dos
-        </button>
+        </WriteButton>
+        <WriteButton onClick={onTwo}>Son dos</WriteButton>
       </div>
     </li>
   );

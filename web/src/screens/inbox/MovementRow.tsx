@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useReturn } from "../../api/connection.ts";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader, useWriting } from "../../api/service.ts";
+import { type Read, reader } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 import { CategoryName } from "../categories/CategoryName.tsx";
@@ -57,7 +59,6 @@ export function MovementRow({
   /** Marks the expense as repeating, which makes its rule a recurring payment; whether it did. */
   onRepeat: (frequency: Frequency) => Promise<boolean>;
 }) {
-  const busy = useWriting();
   // The form open under the row, if any.
   const [open, setOpen] = useState<Form | null>(startOpen);
   const toggle = (form: Form) => setOpen(open === form ? null : form);
@@ -133,18 +134,14 @@ export function MovementRow({
       </div>
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
-        <button
-          type="button"
+        <WriteButton
           className="primary"
-          disabled={busy}
           onClick={needsAsset ? () => setOpen("category") : onConfirm}
         >
           Confirmar
-        </button>
+        </WriteButton>
         {aiCategory && (
-          <button
-            type="button"
-            disabled={busy}
+          <WriteButton
             onClick={() =>
               aiCategory.category === RENTAS
                 ? setOpen("category")
@@ -152,12 +149,12 @@ export function MovementRow({
             }
           >
             {aiCategory.category}, según la IA
-          </button>
+          </WriteButton>
         )}
         {aiParts && (
-          <button type="button" disabled={busy} onClick={() => void split(aiParts)}>
+          <WriteButton onClick={() => void split(aiParts)}>
             {aiParts.map((part) => part.category ?? "Reembolso").join(", ")}, según la IA
-          </button>
+          </WriteButton>
         )}
         {canChoose && (
           <button
@@ -230,7 +227,6 @@ export function MovementRow({
 
 /** How often an expense repeats: it becomes a recurring payment from what it already says. */
 export function RepeatForm({ onRepeat }: { onRepeat: (frequency: Frequency) => void }) {
-  const busy = useWriting();
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   return (
     <form
@@ -252,9 +248,9 @@ export function RepeatForm({ onRepeat }: { onRepeat: (frequency: Frequency) => v
           <option value="yearly">Cada año</option>
         </select>
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Guardar
-      </button>
+      </WriteButton>
     </form>
   );
 }
@@ -268,7 +264,6 @@ function ExpectedRefundForm({
   owed: number;
   onExpect: (expected: ExpectedRefund) => void;
 }) {
-  const busy = useWriting();
   const [amount, setAmount] = useState("");
   return (
     <form
@@ -282,9 +277,9 @@ function ExpectedRefundForm({
     >
       {/* The service works out the fraction of what the expense cost. */}
       {FRACTIONS.map((fraction) => (
-        <button key={fraction} type="button" disabled={busy} onClick={() => onExpect({ fraction })}>
+        <WriteButton key={fraction} onClick={() => onExpect({ fraction })}>
           {fraction}
-        </button>
+        </WriteButton>
       ))}
       <label>
         Otro importe
@@ -307,14 +302,10 @@ function ExpectedRefundForm({
           }}
         />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Guardar
-      </button>
-      {owed > 0 && (
-        <button type="button" disabled={busy} onClick={() => onExpect({})}>
-          Quitar la marca
-        </button>
-      )}
+      </WriteButton>
+      {owed > 0 && <WriteButton onClick={() => onExpect({})}>Quitar la marca</WriteButton>}
     </form>
   );
 }
@@ -327,7 +318,6 @@ function TransferForm({
   others: string[];
   onTransfer: (account: string) => void;
 }) {
-  const busy = useWriting();
   const [account, setAccount] = useState(others[0]);
   return (
     <form
@@ -350,9 +340,9 @@ function TransferForm({
           ))}
         </select>
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Guardar
-      </button>
+      </WriteButton>
     </form>
   );
 }
@@ -373,7 +363,6 @@ function CategoryForm({
   assets: Asset[];
   onChoose: (category: string, note: string, asset: string | null) => void;
 }) {
-  const busy = useWriting();
   // null until the owner picks one.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -413,9 +402,9 @@ function CategoryForm({
           onChange={(event) => setNote(event.currentTarget.value)}
         />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Guardar y confirmar
-      </button>
+      </WriteButton>
     </form>
   );
 }
@@ -439,20 +428,23 @@ export function RuleForm({
   choices: Category[];
   onAddRule: (match_text: string, category: string) => void;
 }) {
-  const busy = useWriting();
   const [picked, setPicked] = useState<string | null>(null);
   const category = picked ?? preselected(proposed, choices);
   const [suggestion, setSuggestion] = useState<Read<RuleSuggestion>>({ state: "reading" });
+  // The last read, to repeat it when the connection returns.
+  const again = useRef<ReturnType<typeof reader>>(undefined);
+  useReturn(() => void again.current?.({ keepShown: true }));
   useEffect(() => {
     if (category === undefined) return;
     // An answer for a category no longer picked is never shown.
     let current = true;
     setSuggestion({ state: "reading" });
-    reader(
+    again.current = reader(
       `/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}`,
       "No se ha podido leer la regla.",
       (read) => current && setSuggestion(read),
-    )();
+    );
+    void again.current();
     return () => {
       current = false;
     };
@@ -488,9 +480,9 @@ export function RuleForm({
             ? suggestion.why
             : `Busca «${suggestion.data.match_text}» en el comercio: ${suggestion.data.sentence}`}
       </p>
-      <button type="submit" className="primary" disabled={busy || suggestion.state !== "read"}>
+      <WriteButton type="submit" className="primary" disabled={suggestion.state !== "read"}>
         Crear regla
-      </button>
+      </WriteButton>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 
 type AdvanceNoticeQuestion = components["schemas"]["AdvanceNoticeQuestion"];
@@ -22,7 +22,6 @@ export function AdvanceNoticeCard({
   onAccept: (category: string, frequency: Frequency) => Promise<boolean>;
   onIgnore: () => void;
 }) {
-  const busy = useWriting();
   const [adding, setAdding] = useState(false);
   const [category, setCategory] = useState(categories[0]?.name ?? "");
   const [frequency, setFrequency] = useState<Frequency>("monthly");
@@ -32,18 +31,15 @@ export function AdvanceNoticeCard({
     <li aria-label={asked}>
       <h2 className="wide">{asked}</h2>
       <div className="actions">
-        <button
-          type="button"
+        <WriteButton
           className="primary"
           aria-expanded={adding}
-          disabled={busy || categories.length === 0}
+          disabled={categories.length === 0}
           onClick={() => setAdding(!adding)}
         >
           Sí
-        </button>
-        <button type="button" disabled={busy} onClick={onIgnore}>
-          Ignorar
-        </button>
+        </WriteButton>
+        <WriteButton onClick={onIgnore}>Ignorar</WriteButton>
       </div>
       {adding && (
         <form
@@ -77,9 +73,9 @@ export function AdvanceNoticeCard({
               <option value="yearly">Cada año</option>
             </select>
           </label>
-          <button type="submit" className="primary" disabled={busy}>
+          <WriteButton type="submit" className="primary">
             Guardar
-          </button>
+          </WriteButton>
         </form>
       )}
     </li>

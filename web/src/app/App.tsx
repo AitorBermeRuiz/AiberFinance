@@ -1,8 +1,10 @@
 import "./tokens.css";
 import "./shell.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
+import { keepAgain } from "../offline/register.ts";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { Descriptions } from "../screens/categories/CategoryName.tsx";
@@ -14,6 +16,7 @@ import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationSc
 import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
+import { OfflineNotice } from "./OfflineNotice.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -27,7 +30,11 @@ const screens = {
     icon: "M4 20V10 M10 20V4 M16 20v-7 M3 20h18",
     show: AnnualScreen,
   },
-  inbox: { text: "Bandeja", icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5", show: InboxScreen },
+  inbox: {
+    text: "Bandeja",
+    icon: "M4 5h16v14H4z M4 13h5l2 3h2l2-3h5",
+    // Its `show` is drawn below, which hands it the inbox.
+  },
   movements: {
     text: "Movimientos",
     icon: "M4 6h16 M4 12h16 M4 18h10",
@@ -67,16 +74,40 @@ export function App() {
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary" || screen === "budget" || screen === "settings"
+      : screen === "summary" || screen === "inbox" || screen === "budget" || screen === "settings"
         ? null
         : screens[screen].show;
-  // The count beside «Bandeja», read again after every change made on any screen and on every
-  // move to another screen, so a notice that arrived meanwhile is counted as the inbox shows it.
+  // The inbox, read once for every place that shows its number: beside «Bandeja», the Bandeja
+  // itself and the Resumen, so they never disagree. Read again after every change made on any
+  // screen and on every move to another screen, so a notice that arrived meanwhile shows.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
+  // Why the last read failed, or empty. What was read before it stays, with any form open in the
+  // Bandeja, which says the failure beside it and sends no change from its rows until it is read.
+  // Its number is shown nowhere meanwhile.
+  const [inboxProblem, setInboxProblem] = useState("");
   const readInbox = useMemo(
-    () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
+    () =>
+      reader("/api/inbox", "No se ha podido leer la Bandeja.", (read) => {
+        const failed = read.state === "failed";
+        setInboxProblem(failed ? read.why : "");
+        setInbox((held) => (failed && held.state === "read" ? held : read));
+      }),
     [],
   );
+  // Read again when what is held may be of before a change, or of long ago: until it answers, the
+  // Bandeja sends nothing from its rows, which could say another thing than the service has.
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInbox = useCallback(async () => {
+    setRefreshing(true);
+    await readInbox();
+    setRefreshing(false);
+  }, [readInbox]);
+  // Whether the Bandeja has already waited for its own change to be read.
+  const readItsChange = useRef(false);
+  const readChange = useCallback(() => {
+    readItsChange.current = true;
+    return readInbox();
+  }, [readInbox]);
   // What each category's name shows on demand, read again after every change too.
   const [categories, setCategories] = useState<Read<components["schemas"]["Categories"]>>({
     state: "reading",
@@ -97,15 +128,23 @@ export function App() {
   const busy = useWriting();
   useEffect(() => {
     if (!busy) {
-      void readInbox();
+      if (!readItsChange.current) void refreshInbox();
+      readItsChange.current = false;
       void readCategories();
+      keepAgain();
     }
-  }, [busy, readInbox, readCategories]);
-  const pending = inbox.state === "read" ? inbox.data.count : 0;
+  }, [busy, refreshInbox, readCategories]);
+  useReturn(() => {
+    void readInbox({ keepShown: true });
+    void readCategories({ keepShown: true });
+    keepAgain();
+  });
+  // Null while it is not known.
+  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
-    void readInbox();
+    void refreshInbox();
   };
   return (
     <div className="app">
@@ -129,7 +168,9 @@ export function App() {
                 <path d={screens[name].icon} />
               </svg>
               <span>{screens[name].text}</span>
-              {name === "inbox" && pending > 0 && <b className="nav-count">{pending}</b>}
+              {name === "inbox" && pending !== null && pending > 0 && (
+                <b className="nav-count">{pending}</b>
+              )}
             </button>
           ))}
           <button
@@ -154,24 +195,35 @@ export function App() {
           </button>
         </nav>
       </header>
-      <main>
-        <Descriptions value={descriptions}>
-          {screen === "budget" ? (
-            <BudgetScreen onOpenYear={() => open("annual")} />
-          ) : screen === "settings" ? (
-            <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
-          ) : Shown === null ? (
-            <SummaryScreen
-              onOpenReconciliation={(month) => open("reconciliation", month)}
-              onOpenInbox={() => open("inbox")}
-            />
-          ) : screen === "reconciliation" ? (
-            <ReconciliationScreen initialMonth={reconciliationMonth} />
-          ) : (
-            <Shown />
-          )}
-        </Descriptions>
-      </main>
+      <div className="screen">
+        <main>
+          <Descriptions value={descriptions}>
+            {screen === "inbox" ? (
+              <InboxScreen
+                inbox={inbox}
+                problem={inboxProblem}
+                refreshing={refreshing}
+                readInbox={readChange}
+              />
+            ) : screen === "budget" ? (
+              <BudgetScreen onOpenYear={() => open("annual")} />
+            ) : screen === "settings" ? (
+              <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
+            ) : Shown === null ? (
+              <SummaryScreen
+                pending={pending}
+                onOpenReconciliation={(month) => open("reconciliation", month)}
+                onOpenInbox={() => open("inbox")}
+              />
+            ) : screen === "reconciliation" ? (
+              <ReconciliationScreen initialMonth={reconciliationMonth} />
+            ) : (
+              <Shown />
+            )}
+          </Descriptions>
+        </main>
+        <OfflineNotice />
+      </div>
     </div>
   );
 }

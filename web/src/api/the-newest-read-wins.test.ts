@@ -20,3 +20,22 @@ it("shows the newest read's answer when an older one arrives late", async () => 
 
   expect(shown).toEqual([{ state: "read", data: inbox(0) }]);
 });
+
+it("an older read ends only once the newest is shown", async () => {
+  const calls = heldService();
+  const shown: unknown[] = [];
+  const read = reader("/api/inbox", "No se ha podido leer la Bandeja.", (r) => shown.push(r));
+  let ended = false;
+  const older = read().then(() => {
+    ended = true;
+  });
+  const newer = read();
+
+  calls[0]?.answer(json(inbox(1)));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(ended).toBe(false);
+
+  calls[1]?.answer(json(inbox(0)));
+  await Promise.all([older, newer]);
+  expect(shown).toEqual([{ state: "read", data: inbox(0) }]);
+});

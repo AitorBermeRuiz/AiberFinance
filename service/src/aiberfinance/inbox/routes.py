@@ -38,7 +38,7 @@ def add_inbox_routes(
 ) -> None:
     @app.get("/api/inbox")
     def get_inbox() -> Inbox:
-        return read_inbox(store, now().strftime("%Y-%m"))
+        return read_inbox(store, now().date())
 
     @app.get("/api/movements/{movement_id}/refund-candidates")
     def get_refund_candidates(

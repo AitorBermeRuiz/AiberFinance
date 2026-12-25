@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 
 type RepeatSuggestion = components["schemas"]["RepeatSuggestion"];
@@ -15,18 +15,15 @@ export function RepeatSuggestionCard({
   onYes: () => void;
   onNo: () => void;
 }) {
-  const busy = useWriting();
   const asked = `¿Se repite cada mes? ${suggestion.merchant} · ${formatCents(suggestion.amount_cents)}`;
   return (
     <li aria-label={asked}>
       <h2 className="wide">{asked}</h2>
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={onYes}>
+        <WriteButton className="primary" onClick={onYes}>
           Sí
-        </button>
-        <button type="button" disabled={busy} onClick={onNo}>
-          No
-        </button>
+        </WriteButton>
+        <WriteButton onClick={onNo}>No</WriteButton>
       </div>
     </li>
   );
