@@ -152,7 +152,8 @@ export function App() {
     }
   }, [busy, refreshInbox, readCategories]);
   useReturn(() => {
-    void holdingChanges(readInbox({ keepShown: true }));
+    // Failed, it keeps the rows by itself, held until a retry is answered.
+    void holdingChanges(readInbox());
     void readCategories({ keepShown: true });
     keepAgain();
   });

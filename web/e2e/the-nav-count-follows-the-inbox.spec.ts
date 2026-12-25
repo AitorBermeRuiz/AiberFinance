@@ -176,3 +176,28 @@ test("a Bandeja that could not be read is tried again by itself", async ({ page 
   }).toPass();
   await expect(page.getByRole("button", { name: "Confirmar" }).first()).toBeEnabled();
 });
+
+test("when the connection comes back and the Bandeja fails, its rows stay but send nothing", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const confirm = page.getByRole("button", { name: "Confirmar" }).first();
+  await expect(confirm).toBeEnabled();
+  await page.route("**/api/**", (route) => route.abort());
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Presupuesto" })
+    .click();
+  await expect(page.getByText("Sin conexión")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page.unroute("**/api/**");
+
+  await expect(page.getByText("Sin conexión")).toHaveCount(0);
+  await expect(page.getByRole("status").first()).toHaveText("No se ha podido leer la Bandeja.");
+  await expect(confirm).toBeDisabled();
+});
