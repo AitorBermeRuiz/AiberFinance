@@ -196,14 +196,13 @@ function PaymentRow({
               ? `No llegó en ${monthOnly.format(new Date(2026, monthIndex, 1))}`
               : ""}
       </span>
-      <button
-        type="button"
+      <WriteButton
         className={missed ? "primary" : undefined}
         aria-label={`Ya no lo pago ${payment.display_name}`}
         onClick={onStop}
       >
         Ya no lo pago
-      </button>
+      </WriteButton>
     </li>
   );
 }

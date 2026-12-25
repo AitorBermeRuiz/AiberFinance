@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { screenshot } from "./screenshot.ts";
-import { capturePurchase, openInbox } from "./service.ts";
+import { capturePurchase, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
 
 test.use({ serviceWorkers: "allow" });
@@ -72,6 +72,17 @@ test("opened once, every screen opens offline with its data and says so", async 
   await nav.getByRole("button", { name: "Piso" }).click();
   await page.getByRole("button", { name: "Año" }).click();
   await shows("Piso año");
+  // So is the Cuadre of the month the Summary shows.
+  await nav.getByRole("button", { name: "Resumen", exact: true }).click();
+  await page.getByRole("region", { name: "Cuadre con el banco" }).locator("summary").click();
+  await page.getByRole("button", { name: "Ver el detalle en el Cuadre" }).click();
+  await shows("Cuadre del mes");
+
+  // And in the next month, Movimientos opens on it.
+  await page.clock.setSystemTime(new Date("2027-01-02T10:00:00+01:00"));
+  await nav.getByRole("button", { name: "Movimientos" }).click();
+  await expect(page.getByLabel("Mes")).toHaveValue("2027-01");
+  await shows("Movimientos en enero");
 });
 
 test("offline, what writes is dimmed in its place, says why and sends nothing", async ({
@@ -105,6 +116,12 @@ test("offline, what writes is dimmed in its place, says why and sends nothing", 
   await confirm.scrollIntoViewIfNeeded();
   await page.screenshot({ path: screenshot(testInfo, "offline-dimmed") });
 
+  await openSettings(page, "Recurrentes");
+  for (const stop of await page.getByRole("button", { name: /^Ya no lo pago/ }).all()) {
+    await expect(stop).toBeDisabled();
+    await expect(stop).toHaveAccessibleDescription(/hace falta conexión/);
+  }
+
   // Sent as Enter does, which no disabled button stops.
   await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
   await page.getByLabel("Importe").fill("6,20");
@@ -137,4 +154,167 @@ test("back online the notice goes away and the screen shows what arrived meanwhi
 
   await expect(notice(page)).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
+});
+
+test("an answer that arrives late does not replace a newer one in the offline copy", async ({
+  page,
+  context,
+  request,
+}) => {
+  await install(page);
+  // The first inbox asked for from here on is answered at once and arrives when released.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let answered = () => {};
+  const late = new Promise<void>((resolve) => {
+    answered = resolve;
+  });
+  await context.route(
+    "**/api/inbox",
+    async (route) => {
+      const response = await route.fetch();
+      answered();
+      await released;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const slow = page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  await late;
+  const merchant = "LLEGA DESPUES";
+  await capturePurchase(request, merchant, "8,15");
+  const newer = await page.evaluate(() => window.fetch("/api/inbox").then((r) => r.text()));
+  expect(newer).toContain(merchant);
+  release();
+  expect(await slow).not.toContain(merchant);
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole("navigation").getByRole("button", { name: "Bandeja" }).click();
+
+  await expect(page.getByRole("list", { name: "Por revisar" }).getByText(merchant)).toBeVisible();
+});
+
+test("a slow answer is waited for and is not taken for a lost connection", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await context.route("**/api/rules", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await route.fulfill({ response });
+  });
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible({
+    timeout: 9_000,
+  });
+  await expect(notice(page)).toHaveCount(0);
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("many searches do not push what the screens open on out of the offline copy", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await context.route("**/api/movements?text=*", (route) => route.fulfill({ json: {} }));
+  await page.evaluate(async () => {
+    for (let n = 0; n < 160; n += 1) await window.fetch(`/api/movements?text=${n}`);
+  });
+  const searches = () =>
+    page.evaluate(async () => {
+      const name = (await caches.keys()).find((cache) => cache.startsWith("data-")) ?? "";
+      const kept = await (await caches.open(name)).keys();
+      return kept.filter(({ url }) => url.includes("text=")).length;
+    });
+  await expect.poll(searches).toBe(100);
+
+  await context.setOffline(true);
+  await page.reload();
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await expect(page.getByText(/^No se (ha|han) podido/)).toHaveCount(0);
+});
+
+test("what was typed stays when the screen cannot be read again as the connection returns", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
+  await page.getByLabel("Concepto").fill("A medias");
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/assets", (route) => route.fulfill({ status: 500 }));
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/api/assets") && response.status() === 500,
+  );
+
+  await context.setOffline(false);
+  await refused;
+  await expect(notice(page)).toHaveCount(0);
+
+  await expect(page.getByLabel("Concepto")).toHaveValue("A medias");
+});
+
+test("another version of the app is not given this one's copy", async ({ page, context }) => {
+  await install(page);
+  await context.setOffline(true);
+  const ask = (script: string) =>
+    page.evaluate(
+      (app) =>
+        window.fetch("/api/summary", { headers: { "X-App-Script": app } }).then(
+          (response) => response.status,
+          () => "no answer",
+        ),
+      script,
+    );
+  const mine = await page.locator("script[type=module]").getAttribute("src");
+  expect(await ask(mine ?? "")).toBe(200);
+  expect(await ask("/assets/index-other.js")).toBe("no answer");
+});
+
+test("a connection that comes back slow is still a connection", async ({ page, context }) => {
+  await install(page);
+  await context.setOffline(true);
+  // A read that fails, so the worker also knows that the service is out of reach.
+  await page.getByRole("button", { name: "Piso" }).click();
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/{accounts,inbox}", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fulfill({ response });
+  });
+
+  await context.setOffline(false);
+  await expect(notice(page)).toHaveCount(0, { timeout: 12_000 });
+  // The slow reads that follow do not bring it back.
+  await page.getByRole("button", { name: /^Bandeja/ }).click();
+  await page.waitForResponse("**/api/inbox");
+  await expect(notice(page)).toHaveCount(0);
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
+
+test("the Cuadre stays when it cannot be read again as the connection returns", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await page.getByRole("button", { name: "Cuadre" }).click();
+  const account = page.getByRole("heading", { name: "Openbank" }).first();
+  await expect(account).toBeVisible();
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.route("**/api/reconciliation", (route) => route.fulfill({ status: 500 }));
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/api/reconciliation") && response.status() === 500,
+  );
+
+  await context.setOffline(false);
+  await refused;
+  await expect(notice(page)).toHaveCount(0);
+  await expect(account).toBeVisible();
 });

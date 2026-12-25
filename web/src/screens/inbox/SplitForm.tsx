@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useReturns } from "../../api/connection.ts";
+import { useReturn } from "../../api/connection.ts";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
@@ -40,19 +40,22 @@ export function SplitForm({
     query,
     read: { state: "reading" },
   });
-  const returns = useReturns();
+  // The last read, to repeat it when the connection returns.
+  const again = useRef<ReturnType<typeof reader>>(undefined);
+  useReturn(() => void again.current?.({ keepShown: true }));
   useEffect(() => {
     // An answer for a query no longer asked is never shown.
     let current = true;
-    reader(
+    again.current = reader(
       `/api/movements/${movement.id}/refund-candidates?${query}`,
       "No se ha podido repartir la entrada.",
       (read) => current && setShown({ query, read }),
-    )();
+    );
+    void again.current();
     return () => {
       current = false;
     };
-  }, [movement.id, query, returns]);
+  }, [movement.id, query]);
 
   const owned = () => {
     setProposed(false);

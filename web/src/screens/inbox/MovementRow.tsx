@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useReturns } from "../../api/connection.ts";
+import { useEffect, useRef, useState } from "react";
+import { useReturn } from "../../api/connection.ts";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
@@ -431,21 +431,24 @@ export function RuleForm({
   const [picked, setPicked] = useState<string | null>(null);
   const category = picked ?? preselected(proposed, choices);
   const [suggestion, setSuggestion] = useState<Read<RuleSuggestion>>({ state: "reading" });
-  const returns = useReturns();
+  // The last read, to repeat it when the connection returns.
+  const again = useRef<ReturnType<typeof reader>>(undefined);
+  useReturn(() => void again.current?.({ keepShown: true }));
   useEffect(() => {
     if (category === undefined) return;
     // An answer for a category no longer picked is never shown.
     let current = true;
     setSuggestion({ state: "reading" });
-    reader(
+    again.current = reader(
       `/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}`,
       "No se ha podido leer la regla.",
       (read) => current && setSuggestion(read),
-    )();
+    );
+    void again.current();
     return () => {
       current = false;
     };
-  }, [id, category, returns]);
+  }, [id, category]);
   return (
     <form
       className="actions"

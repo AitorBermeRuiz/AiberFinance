@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ask, isOffline, NOT_SAVED, useReturns } from "./connection.ts";
+import { ask, isOffline, NOT_SAVED, useReturn } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -46,22 +46,26 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. A call ends once the newest answer is shown, so whoever waits for an older
- * one never goes on with the past still on screen. */
+ * takes too long. Asked to keep what is shown, a failure after a read says nothing. A call ends
+ * once the newest answer is shown, so whoever waits for an older one never goes on with the past
+ * still on screen. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
-): () => Promise<void> {
+): (options?: { keepShown: boolean }) => Promise<void> {
   let newest: Promise<void> | undefined;
-  const readNow = async (isNewest: () => boolean) => {
+  let hasData = false;
+  const readNow = async (keepShown: boolean, isNewest: () => boolean) => {
     const response = await ask(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (!isNewest()) return newest;
+    if (data === null && keepShown && hasData) return;
+    hasData = data !== null;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
-  return () => {
-    const mine: Promise<void> = readNow(() => newest === mine);
+  return ({ keepShown } = { keepShown: false }) => {
+    const mine: Promise<void> = readNow(keepShown, () => newest === mine);
     newest = mine;
     return mine;
   };
@@ -81,10 +85,11 @@ export function useRead<A extends AddressOf<"get">>(
     () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
     [address, failed],
   );
-  const returns = useReturns();
   useEffect(() => {
     readAgain();
-  }, [readAgain, returns]);
+  }, [readAgain]);
+  // Nobody asked for this one: its failure must not take away a form with what was typed in it.
+  useReturn(() => void readAgain({ keepShown: true }));
   return [read, readAgain];
 }
 

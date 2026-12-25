@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build, type Plugin } from "vite";
-
-/** The files of public/ the app shows, which Vite copies without listing them. */
-const PUBLIC_FILES = ["logo.svg"];
 
 /** Builds src/offline/sw.ts into /sw.js, holding the list of the app's files and a version made
  * of their contents: any change in the app changes the worker, so the browser installs it. */
@@ -25,7 +22,10 @@ export function offlineWorker(): Plugin {
         for (const file of Object.values(bundle)) {
           contents.set(file.fileName, file.type === "chunk" ? file.code : file.source);
         }
-        for (const name of PUBLIC_FILES) contents.set(name, readFileSync(join(publicDir, name)));
+        // The files of public/, which Vite copies without listing them: all at its top.
+        for (const name of readdirSync(publicDir)) {
+          contents.set(name, readFileSync(join(publicDir, name)));
+        }
         const version = createHash("sha256");
         for (const [name, content] of contents) version.update(name).update(content);
         // The page is asked for as "/".

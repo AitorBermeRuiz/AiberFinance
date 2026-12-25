@@ -1,7 +1,7 @@
 import "./tokens.css";
 import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
-import { useReturns } from "../api/connection.ts";
+import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
 import { keepAgain } from "../offline/register.ts";
@@ -112,15 +112,20 @@ export function App() {
     [categories],
   );
   const busy = useWriting();
-  const returns = useReturns();
   useEffect(() => {
     if (!busy) {
       void readInbox();
       void readCategories();
       keepAgain();
     }
-  }, [busy, returns, readInbox, readCategories]);
-  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : 0;
+  }, [busy, readInbox, readCategories]);
+  useReturn(() => {
+    void readInbox(); // failed, it takes nothing away
+    void readCategories({ keepShown: true });
+    keepAgain();
+  });
+  // Null while it is not known.
+  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
@@ -148,7 +153,9 @@ export function App() {
                 <path d={screens[name].icon} />
               </svg>
               <span>{screens[name].text}</span>
-              {name === "inbox" && pending > 0 && <b className="nav-count">{pending}</b>}
+              {name === "inbox" && pending !== null && pending > 0 && (
+                <b className="nav-count">{pending}</b>
+              )}
             </button>
           ))}
           <button
@@ -184,7 +191,7 @@ export function App() {
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (
               <SummaryScreen
-                pending={inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null}
+                pending={pending}
                 onOpenReconciliation={(month) => open("reconciliation", month)}
                 onOpenInbox={() => open("inbox")}
               />

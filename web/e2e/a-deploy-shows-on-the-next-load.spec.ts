@@ -19,9 +19,16 @@ const types: Record<string, string> = {
  * version in its place: another title, and the worker that goes with it. */
 async function webServer(service: APIRequestContext) {
   let version = "";
-  let unreachable = false;
+  let state: "up" | "login" | "hangs" | "unreachable" = "up";
   const server: Server = createServer(async (request, response) => {
-    if (unreachable) return response.writeHead(502).end();
+    if (state === "unreachable") return response.writeHead(502).end();
+    // As a network that drops what is sent: no answer and no failure.
+    if (state === "hangs") return;
+    if (request.url === "/login") {
+      response.writeHead(200, { "Content-Type": "text/html" });
+      return response.end("<title>Entrar</title>");
+    }
+    if (state === "login") return response.writeHead(302, { Location: "/login" }).end();
     const path = request.url === "/" ? "/index.html" : (request.url ?? "");
     if (path.startsWith("/api/")) {
       const answer = await service.get(SERVICE + path);
@@ -44,9 +51,9 @@ async function webServer(service: APIRequestContext) {
     deploy: (name: string) => {
       version = name;
     },
-    /** What the private network's proxy answers while the containers are down. */
-    goDown: () => {
-      unreachable = true;
+    /** unreachable: what the private network's proxy answers while the containers are down. */
+    become: (next: typeof state) => {
+      state = next;
     },
     stop: () => {
       server.closeAllConnections();
@@ -59,6 +66,7 @@ test("after a deploy the next load is the new version, and so is the next one of
   page,
   request,
 }) => {
+  test.slow(); // It waits for a network that does not answer.
   const web = await webServer(request);
   try {
     await page.goto(web.url);
@@ -75,7 +83,15 @@ test("after a deploy the next load is the new version, and so is the next one of
       .poll(() => page.evaluate(shells), { timeout: 20_000 })
       .toEqual([expect.stringContaining("Nueva")]);
 
-    web.goDown();
+    // A login put in front is reached, not hidden by the copy.
+    web.become("login");
+    await page.reload();
+    await expect(page).toHaveTitle("Entrar");
+
+    web.become("unreachable");
+    await page.goto(web.url);
+    await opensOffline();
+    web.become("hangs");
     await opensOffline();
   } finally {
     await web.stop();
@@ -87,7 +103,11 @@ test("after a deploy the next load is the new version, and so is the next one of
   async function opensOffline() {
     await page.reload();
     await expect(page).toHaveTitle("Nueva AiberFinance");
-    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Sin conexión" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible({
+      timeout: 15_000,
+    });
   }
 });
