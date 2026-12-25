@@ -3,9 +3,10 @@ import { useUploading } from "../api/service.ts";
 
 /** At the foot of every screen, one notice at a time. While the service is out of reach: every
  * dimmed control points to it, so it also says why they are. While statements are uploaded, which
- * may take minutes: why nothing can be changed meanwhile. And for as long as something on screen
- * could not be read again. */
-export function FootNotice() {
+ * may take minutes: why nothing can be changed meanwhile. For as long as something on screen
+ * could not be read again. `uploadToSee`: an upload ended, well or not, and the owner has not
+ * seen how. */
+export function FootNotice({ uploadToSee }: { uploadToSee: boolean }) {
   const offline = useOffline();
   const uploading = useUploading();
   const behind = useBehind();
@@ -25,11 +26,18 @@ export function FootNotice() {
       </p>
     );
   }
-  if (!behind) return null;
+  if (behind) {
+    return (
+      <p className="foot-notice" role="status">
+        <strong>Sin actualizar</strong>{" "}
+        <span>No se ha podido leer todo de nuevo. Se vuelve a intentar.</span>
+      </p>
+    );
+  }
+  if (!uploadToSee) return null;
   return (
     <p className="foot-notice" role="status">
-      <strong>Sin actualizar</strong>{" "}
-      <span>No se ha podido leer todo de nuevo. Se vuelve a intentar.</span>
+      <strong>Subida por revisar</strong> <span>Mira en «Subir extracto» cómo ha quedado.</span>
     </p>
   );
 }

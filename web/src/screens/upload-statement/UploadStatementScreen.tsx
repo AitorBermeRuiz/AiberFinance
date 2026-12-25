@@ -1,39 +1,44 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from "react";
+import { useChange } from "../../api/connection.ts";
 import type { components } from "../../api/schema.ts";
 import { useRead, useUploading, whileReadAgain, write } from "../../api/service.ts";
 import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
-import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
+import { type Approval, ReviewNewFormat, suggestedApproval } from "./ReviewNewFormat.tsx";
 import { UNANSWERED } from "./sentences.ts";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 type ImportedFile = components["schemas"]["ImportedFile"];
 type RecurringChange = components["schemas"]["RecurringChange"];
 
-/** What became of the last upload: each file's answer, or why there is none, and why the
- * approval of one of its previews was refused. */
+/** What became of the last upload: each file's answer, or why there is none, and how the owner
+ * is approving its previews, by their id. */
 type LastUpload = {
   files: AnsweredFile[];
   outcome: string;
-  notApproved: { index: number; why: string } | null;
+  approvals: Record<number, Approval>;
 };
-export const NO_UPLOAD: LastUpload = { files: [], outcome: "", notApproved: null };
+export const NO_UPLOAD: LastUpload = { files: [], outcome: "", approvals: {} };
 
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
  * order, and reads what became of each; below, the files uploaded so far. The app keeps what
- * became of the last upload, so one that ends while the owner is on another screen is told. */
+ * became of the last upload, so one that ends while the owner is on another screen is told.
+ * `opened` changes when the screen is asked for again while it is open: the list is read again. */
 export function UploadStatementScreen({
   last,
   setLast,
+  opened,
 }: {
   last: LastUpload;
   setLast: Dispatch<SetStateAction<LastUpload>>;
+  opened: number;
 }) {
   const [statements, readStatements] = useRead(
     "/api/statements",
     "No se han podido leer los extractos subidos.",
   );
+  useChange(opened, () => void readStatements());
   const control = useWriteControl();
   const uploading = useUploading();
 
@@ -97,19 +102,18 @@ export function UploadStatementScreen({
                     // Two files may share a name; the answer keeps the order they were sent in.
                     key={index}
                     file={file}
-                    outcome={last.notApproved?.index === index ? last.notApproved.why : ""}
-                    onAnswered={async (answer) => {
-                      if ("refused" in answer) {
-                        const notApproved = { index, why: answer.refused };
-                        setLast((before) => ({ ...before, notApproved }));
-                        return;
-                      }
+                    approval={last.approvals[file.preview_id] ?? suggestedApproval(file)}
+                    setApproval={(approval) =>
+                      setLast((before) => ({
+                        ...before,
+                        approvals: { ...before.approvals, [file.preview_id]: approval },
+                      }))
+                    }
+                    onApproved={async (files) => {
                       // The approved file's own answer takes the place of its preview.
-                      const { files } = answer.made;
                       setLast((before) => ({
                         ...before,
                         files: before.files.flatMap((one, i) => (i === index ? files : [one])),
-                        notApproved: null,
                       }));
                       await whileReadAgain(readStatements());
                     }}

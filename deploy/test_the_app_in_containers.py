@@ -186,6 +186,7 @@ def test_the_build_context_leaves_every_private_file_out(tmp_path: Path) -> None
         "deploy/nginx.conf",
         "service/pyproject.toml",
         "service/src/aiberfinance/api.py",
+        "web/build/offline-worker.ts",
         "web/package.json",
         "web/src/main.tsx",
     }

@@ -82,18 +82,22 @@ test("an upload that ends on another screen shows there what it brought, and kee
   upload.release();
   // The screen left open shows what the upload brought, and the summary waits for the owner.
   await expect(list).toContainText("TIENDA APARTE");
+  const toSee = page.getByText("Mira en «Subir extracto» cómo ha quedado.");
+  await expect(toSee).toBeVisible();
   await open(page, "Subir extracto");
   await expect(uploadedNow(page)).toContainText("Subido aparte.xls a Openbank: 1 línea leída");
   await expect(uploadedSoFar(page)).toContainText("aparte.xls");
 
   // Once seen and left, it does not come back.
   await open(page, "Bandeja");
+  await expect(list).toBeVisible();
+  await expect(toSee).toHaveCount(0);
   await open(page, "Subir extracto");
   await expect(uploadedSoFar(page)).toBeVisible();
   await expect(uploadedNow(page)).toHaveCount(0);
 });
 
-test("an approval that ends unknown while on another screen says so on the way back", async ({
+test("an approval that ends unknown while on another screen says so on the way back, with the account chosen", async ({
   page,
 }) => {
   await page.goto("/");
@@ -114,6 +118,8 @@ test("an approval that ends unknown while on another screen says so on the way b
     await isCut;
     await route.fulfill({ status: 500, body: "Internal Server Error" });
   });
+  await page.getByRole("radio", { name: "Usar una cuenta que ya existe" }).check();
+  await page.getByRole("combobox").selectOption("CaixaBank");
   await page.getByRole("button", { name: "Aprobar y subir" }).click();
   await open(page, "Bandeja");
   await expect(page.getByText("Subiendo extractos")).toBeVisible();
@@ -121,7 +127,16 @@ test("an approval that ends unknown while on another screen says so on the way b
   await expect(page.getByText("Subiendo extractos")).toHaveCount(0);
 
   await open(page, "Subir extracto");
-  await expect(uploadedNow(page)).toContainText("No se sabe si la subida ha terminado");
+  const said = uploadedNow(page).getByText("No se sabe si la subida ha terminado");
+  await expect(said).toBeVisible();
+  // A retry goes to the account chosen, not to the one suggested.
+  await expect(page.getByRole("combobox")).toHaveValue("CaixaBank");
+
+  // Asked for again while it is open, the screen reads the list and keeps the preview.
+  const readAgain = page.waitForRequest("**/api/statements");
+  await open(page, "Subir extracto");
+  await readAgain;
+  await expect(said).toBeVisible();
 });
 
 test("an upload given up is not said to have failed, but how to check it", async ({ page }) => {
