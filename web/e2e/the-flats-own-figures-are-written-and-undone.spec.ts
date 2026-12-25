@@ -79,6 +79,7 @@ test("Guardar is dimmed while a figure is the one already written", async ({ pag
   await figures.getByRole("button", { name: "Cambiar lo puesto" }).click();
   await expect(save).toBeDisabled();
   await expect(save).toHaveCSS("opacity", "0.45");
+  await expect(save).toHaveAttribute("title", "Ya está apuntado así.");
   await page.screenshot({ path: screenshot(testInfo, "piso-capital-unchanged"), fullPage: true });
   await capital.fill("23.418,01");
   await expect(save).toBeEnabled();

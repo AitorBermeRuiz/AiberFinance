@@ -18,11 +18,21 @@ export function useWriteControl(disabled = false) {
   };
 }
 
-/** A button that sends a change. One that only opens a form is a plain button. */
+/** A button that sends a change. One that only opens a form is a plain button. `unchanged`: why
+ * it would change nothing now, if so; it is dimmed and says it. */
 export function WriteButton({
-  disabled,
+  disabled = false,
+  unchanged,
   type = "button",
   ...button
-}: Omit<ComponentProps<"button">, "title" | "aria-describedby">) {
-  return <button type={type} {...button} {...useWriteControl(disabled)} />;
+}: Omit<ComponentProps<"button">, "title" | "aria-describedby"> & { unchanged?: string }) {
+  const control = useWriteControl(disabled || unchanged !== undefined);
+  return (
+    <button
+      type={type}
+      {...button}
+      {...(unchanged !== undefined && { title: unchanged, "data-unchanged": true })}
+      {...control}
+    />
+  );
 }

@@ -7,12 +7,13 @@ from aiberfinance.ai.port import AI
 from aiberfinance.capture.schemas import AdvanceNoticeAnswer, AdvanceNoticeQuestion
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros
-from aiberfinance.recurring.recurring import mark_rule, matching_payment
+from aiberfinance.recurring.recurring import (
+    MISSED_AFTER_DAYS,
+    mark_rule,
+    matching_payment,
+)
 from aiberfinance.rules.schemas import NewRule, RuleChange
 from aiberfinance.store import Store
-
-# How long after the announced day a notice still asks: by then its charge has come or not.
-_ASKS_FOR_DAYS = 5
 
 
 class NoSuchAdvanceNotice(Exception):
@@ -24,9 +25,9 @@ class NoAdvanceNoticeQuestion(Exception):
 
 
 def advance_notice_questions(store: Store, today: date) -> list[AdvanceNoticeQuestion]:
-    """The notices that still ask today. One past its days stays in the store, and still
-    sets the expected payment of a recurring payment it comes to match."""
-    oldest_day = (today - timedelta(days=_ASKS_FOR_DAYS)).isoformat()
+    """The notices that still ask today. One stops asking the day a payment due then could
+    be said not to have arrived; it stays in the store, and still sets the expected payment of a recurring payment it comes to match."""
+    oldest_day = (today - timedelta(days=MISSED_AFTER_DAYS)).isoformat()
     rows = store.recurring_payments()
     return [
         AdvanceNoticeQuestion(

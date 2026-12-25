@@ -217,8 +217,7 @@ function FigureForm({
       <WriteButton
         type="submit"
         className="primary"
-        disabled={unchanged}
-        data-unchanged={unchanged || undefined}
+        unchanged={unchanged ? "Ya está apuntado así." : undefined}
       >
         Guardar
       </WriteButton>
