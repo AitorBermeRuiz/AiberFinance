@@ -595,3 +595,22 @@ test("a read cut off by the lost connection shows the copy, also when a later on
   await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
   await expect(notice(page)).toBeVisible();
 });
+
+test("a network that drops what is sent ends in the copy, also when a later read was answered", async ({
+  page,
+  context,
+}) => {
+  test.slow(); // It waits as long as the page does.
+  await install(page);
+  await context.route("**/api/rules", () => {}); // Never answered.
+  await openSettings(page, "Reglas");
+  await expect(page.getByLabel("Categoría").getByRole("option", { name: "Ocio" })).toHaveCount(1);
+  await page.evaluate(() => window.fetch("/api/inbox").then((response) => response.text()));
+  await context.route("**/api/accounts", () => {});
+
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(notice(page)).toBeVisible();
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
+});
