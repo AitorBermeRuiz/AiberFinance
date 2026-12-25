@@ -1,6 +1,6 @@
 import "./tokens.css";
 import "./shell.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReturns } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
 import { type Read, reader, useWriting } from "../api/service.ts";
@@ -85,6 +85,13 @@ export function App() {
     () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
     [],
   );
+  // Whether the Bandeja has read it after its own change: one more read as the change ends would
+  // add nothing, and if it failed would take away what is on screen.
+  const readAfterChange = useRef(false);
+  const readInboxAfterChange = useCallback(() => {
+    readAfterChange.current = true;
+    return readInbox();
+  }, [readInbox]);
   // What each category's name shows on demand, read again after every change too.
   const [categories, setCategories] = useState<Read<components["schemas"]["Categories"]>>({
     state: "reading",
@@ -106,7 +113,8 @@ export function App() {
   const returns = useReturns();
   useEffect(() => {
     if (!busy) {
-      void readInbox();
+      if (!readAfterChange.current) void readInbox();
+      readAfterChange.current = false;
       void readCategories();
       keepAgain();
     }
@@ -168,7 +176,7 @@ export function App() {
         <main>
           <Descriptions value={descriptions}>
             {screen === "inbox" ? (
-              <InboxScreen inbox={inbox} readInbox={readInbox} />
+              <InboxScreen inbox={inbox} readInbox={readInboxAfterChange} />
             ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
             ) : screen === "settings" ? (

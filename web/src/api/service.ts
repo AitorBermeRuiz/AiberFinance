@@ -46,19 +46,24 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. */
+ * takes too long. A call ends once the newest answer is shown, so whoever waits for an older
+ * one never goes on with the past still on screen. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
 ): () => Promise<void> {
-  let newest = 0;
-  return async () => {
-    const mine = ++newest;
+  let newest: Promise<void> | undefined;
+  const readNow = async (isNewest: () => boolean) => {
     const response = await ask(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
     const data = response?.ok ? await response.json().catch(() => null) : null;
-    if (mine !== newest) return;
+    if (!isNewest()) return newest;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
+  };
+  return () => {
+    const mine: Promise<void> = readNow(() => newest === mine);
+    newest = mine;
+    return mine;
   };
 }
 
