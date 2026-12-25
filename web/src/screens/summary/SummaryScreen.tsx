@@ -1,6 +1,6 @@
 import "./summary.css";
 import type { components } from "../../api/schema.ts";
-import { type Read, useRead } from "../../api/service.ts";
+import { useRead } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 import { RentNotCollected } from "../piso/RentNotCollected.tsx";
 import { categorySlices } from "./categorySlices.ts";
@@ -16,11 +16,12 @@ const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "l
 
 /** The start screen: this month in detail, and the year it belongs to. */
 export function SummaryScreen({
-  inbox,
+  pending,
   onOpenReconciliation,
   onOpenInbox,
 }: {
-  inbox: Read<components["schemas"]["Inbox"]>;
+  /** The Bandeja's number, or null while it is not known. */
+  pending: number | null;
   onOpenReconciliation: (month: string) => void;
   onOpenInbox: () => void;
 }) {
@@ -68,7 +69,7 @@ export function SummaryScreen({
           )}
           <StatementsBlock
             summary={summary.data}
-            inbox={inbox}
+            pending={pending}
             onOpenReconciliation={onOpenReconciliation}
           />
           <div className="summary-grid">

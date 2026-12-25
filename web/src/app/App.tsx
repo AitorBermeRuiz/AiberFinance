@@ -82,7 +82,8 @@ export function App() {
   // screen and on every move to another screen, so a notice that arrived meanwhile shows.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
   // Why the last read failed, or empty. What was read before it stays, with any form open in the
-  // Bandeja, which says the failure beside it.
+  // Bandeja, which says the failure beside it and sends no change from its rows until it is read.
+  // Its number is shown nowhere meanwhile.
   const [inboxProblem, setInboxProblem] = useState("");
   const readInbox = useMemo(
     () =>
@@ -119,7 +120,7 @@ export function App() {
       keepAgain();
     }
   }, [busy, returns, readInbox, readCategories]);
-  const pending = inbox.state === "read" ? inbox.data.count : 0;
+  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
@@ -183,7 +184,7 @@ export function App() {
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (
               <SummaryScreen
-                inbox={inbox}
+                pending={inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null}
                 onOpenReconciliation={(month) => open("reconciliation", month)}
                 onOpenInbox={() => open("inbox")}
               />

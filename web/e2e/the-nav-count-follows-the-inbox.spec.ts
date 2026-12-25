@@ -62,6 +62,20 @@ test("a read that fails is said in the Bandeja, and leaves its rows and what was
 
   await expect(page.getByRole("status").first()).toHaveText("No se ha podido leer la Bandeja.");
   await expect(page.getByLabel("Nota")).toHaveValue("Regalo de Ana");
+  // What is shown may be out of date: nothing is sent from it, and its number is not repeated.
+  const save = page.getByRole("button", { name: "Guardar y confirmar" });
+  await expect(save).toBeDisabled();
+  const beside = page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" });
+  await expect(beside).toHaveText("Bandeja");
+
+  await page.unroute("**/api/inbox");
+  await beside.click();
+
+  await expect(beside).toHaveText("Bandeja8");
+  await expect(save).toBeEnabled();
+  await expect(page.getByLabel("Nota")).toHaveValue("Regalo de Ana");
 });
 
 test("the Bandeja reads again when the connection comes back while a change ends", async ({

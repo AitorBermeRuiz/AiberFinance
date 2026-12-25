@@ -1,5 +1,4 @@
 import type { components } from "../../api/schema.ts";
-import type { Read } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
 
 type Summary = components["schemas"]["Summary"];
@@ -13,11 +12,12 @@ const dayAndMonth = (day: string) => `${Number(day.slice(8))}/${Number(day.slice
  * opened to what each account and card lacks. What is left to review is kept apart. */
 export function StatementsBlock({
   summary,
-  inbox,
+  pending,
   onOpenReconciliation,
 }: {
   summary: Summary;
-  inbox: Read<components["schemas"]["Inbox"]>;
+  /** The Bandeja's number, or null while it is not known. */
+  pending: number | null;
   onOpenReconciliation: (month: string) => void;
 }) {
   const { reconciliation } = summary;
@@ -86,9 +86,7 @@ export function StatementsBlock({
             Ver el detalle en el Cuadre
           </button>
         </details>
-        {inbox.state === "read" && (
-          <p className="apart">Por revisar, aparte del cuadre: {inbox.data.count}</p>
-        )}
+        {pending !== null && <p className="apart">Por revisar, aparte del cuadre: {pending}</p>}
       </section>
     </>
   );
