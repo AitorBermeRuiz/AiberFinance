@@ -81,15 +81,20 @@ export function App() {
   // itself and the Resumen, so they never disagree. Read again after every change made on any
   // screen and on every move to another screen, so a notice that arrived meanwhile shows.
   const [inbox, setInbox] = useState<Read<components["schemas"]["Inbox"]>>({ state: "reading" });
+  // Whether what is held may be wrong, as after a change or when the Bandeja opens: a read that
+  // fails then says so. Otherwise it leaves the Bandeja, and any form open in it, as it was.
+  const outdated = useRef(true);
   const readInbox = useMemo(
-    () => reader("/api/inbox", "No se ha podido leer la Bandeja.", setInbox),
+    () =>
+      reader("/api/inbox", "No se ha podido leer la Bandeja.", (read) => {
+        if (read.state === "failed" && !outdated.current) return;
+        outdated.current = false;
+        setInbox(read);
+      }),
     [],
   );
-  // Whether the Bandeja has read it after its own change: one more read as the change ends would
-  // add nothing, and if it failed would take away what is on screen.
-  const readAfterChange = useRef(false);
-  const readInboxAfterChange = useCallback(() => {
-    readAfterChange.current = true;
+  const readChangedInbox = useCallback(() => {
+    outdated.current = true;
     return readInbox();
   }, [readInbox]);
   // What each category's name shows on demand, read again after every change too.
@@ -111,19 +116,21 @@ export function App() {
   );
   const busy = useWriting();
   const returns = useReturns();
+  const inInbox = useRef(false);
+  inInbox.current = screen === "inbox";
   useEffect(() => {
     if (!busy) {
-      if (!readAfterChange.current) void readInbox();
-      readAfterChange.current = false;
+      // The Bandeja has already read its own change.
+      void (inInbox.current ? readInbox() : readChangedInbox());
       void readCategories();
       keepAgain();
     }
-  }, [busy, returns, readInbox, readCategories]);
+  }, [busy, returns, readInbox, readChangedInbox, readCategories]);
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
-    void readInbox();
+    void (screen === "inbox" ? readInbox() : readChangedInbox());
   };
   return (
     <div className="app">
@@ -176,7 +183,7 @@ export function App() {
         <main>
           <Descriptions value={descriptions}>
             {screen === "inbox" ? (
-              <InboxScreen inbox={inbox} readInbox={readInboxAfterChange} />
+              <InboxScreen inbox={inbox} readInbox={readChangedInbox} />
             ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
             ) : screen === "settings" ? (

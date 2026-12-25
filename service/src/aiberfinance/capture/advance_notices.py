@@ -26,7 +26,8 @@ class NoAdvanceNoticeQuestion(Exception):
 
 def advance_notice_questions(store: Store, today: date) -> list[AdvanceNoticeQuestion]:
     """The notices that still ask today. One stops asking the day a payment due then could
-    be said not to have arrived; it stays in the store, and still sets the expected payment of a recurring payment it comes to match."""
+    be said not to have arrived; it stays in the store, and still sets the expected
+    payment of a recurring payment it comes to match."""
     oldest_day = (today - timedelta(days=MISSED_AFTER_DAYS)).isoformat()
     rows = store.recurring_payments()
     return [

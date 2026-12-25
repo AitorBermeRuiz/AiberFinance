@@ -70,3 +70,42 @@ test("the Bandeja read again after a change is not taken away by a later read th
   await page.waitForLoadState("networkidle");
   await expect(pending).toHaveText("7 por revisar");
 });
+
+test("a read that fails with the Bandeja already open leaves its form and what was typed", async ({
+  page,
+}) => {
+  await openInbox(page);
+  await page.getByRole("button", { name: "Cambiar categoría" }).first().click();
+  await page.getByLabel("Nota").fill("Regalo de Ana");
+  await page.route("**/api/inbox", (route) => route.fulfill({ status: 500, body: "{}" }));
+
+  const failed = page.waitForResponse("**/api/inbox");
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Bandeja" })
+    .click();
+  await failed;
+  await page.waitForLoadState("networkidle");
+
+  await expect(page.getByLabel("Nota")).toHaveValue("Regalo de Ana");
+});
+
+test("the Bandeja reads again when the connection comes back while a change ends", async ({
+  page,
+}) => {
+  await openInbox(page);
+  const pending = page.getByRole("status").first();
+  await expect(pending).toHaveText("8 por revisar");
+  let down = true;
+  await page.route("**/api/inbox", (route) => (down ? route.abort() : route.continue()));
+  // The inbox is out of reach until it has said so; only then do the changes answer.
+  await page.route("**/api/changes", async (route) => {
+    await expect(pending).toHaveText("No se ha podido leer la Bandeja.");
+    down = false;
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Confirmar" }).first().click();
+
+  await expect(pending).toHaveText("7 por revisar");
+});
