@@ -675,3 +675,27 @@ test("one address that always fails is not taken for a lost connection", async (
   expect(lost).toBe(0);
   expect(asked).toBeLessThan(8);
 });
+
+test("a first read that fails once is asked again", async ({ page, context }) => {
+  await install(page);
+  let asked = 0;
+  await context.route("**/api/rules", (route) => {
+    asked += 1;
+    return asked === 1 ? route.abort() : route.continue();
+  });
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("one address that fails does not keep the other screens out of the offline copy", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/api/budget/year", (route) => route.fulfill({ status: 502 }));
+  await install(page);
+  await context.setOffline(true);
+  await page.reload();
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+});
