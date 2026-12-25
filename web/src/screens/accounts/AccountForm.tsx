@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting } from "../../api/service.ts";
-import { signedCents, typed } from "./euros.ts";
+import { typedCents } from "../../format/cents.ts";
+import { signedCents } from "./euros.ts";
 
 type Account = components["schemas"]["Account"];
 type AccountToAdd = components["schemas"]["AccountToAdd"];
@@ -40,7 +41,7 @@ export function AccountForm({
           kind: account.kind,
           bank: account.bank ?? "",
           start: account.start_date,
-          opening: typed(account.opening_balance_cents),
+          opening: typedCents(account.opening_balance_cents),
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));

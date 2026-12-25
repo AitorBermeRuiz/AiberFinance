@@ -4,7 +4,7 @@ payments a new or changed rule decides what it gives them."""
 import sqlite3
 from collections.abc import Callable
 from datetime import date
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from aiberfinance.store.changes import _rows_of
 from aiberfinance.store.movements import (
@@ -14,7 +14,9 @@ from aiberfinance.store.movements import (
     propose_transfer,
     write_splits,
 )
-from aiberfinance.store.pay_back import ExpensesReading
+
+if TYPE_CHECKING:
+    from aiberfinance.store import Store
 
 # The income or refund rule for a payment of :amount from :contact: one with that
 # amount before one without. Rules of one contact and amount never collide.
@@ -50,9 +52,9 @@ class Proposed(Protocol):
     def other_account_id(self) -> int | None: ...
 
 
-# What a rule gives a payment: (the expenses as the transaction sees them, the rule
-# as MOST_SPECIFIC reads it, the payment's day, its amount).
-Propose = Callable[[ExpensesReading, dict[str, Any], date, int], Proposed]
+# What a rule gives a payment: (the store as the transaction sees it, the rule as
+# MOST_SPECIFIC reads it, the payment's day, its amount).
+type Propose = Callable[[Store, dict[str, Any], date, int], Proposed]
 
 
 def give_pending_payments(
@@ -66,6 +68,9 @@ def give_pending_payments(
     so each sees what the earlier took: confirmed when its basis is 'rule', pending
     when it needs the owner or waits for an expense, as capture leaves it. Adds the rows
     it touched to before, for undo; the ids of the payments it confirmed."""
+    # Here, not above: refund_rules reads the Store this module is part of.
+    from aiberfinance.store.refund_rules import _Transaction
+
     text, amount = connection.execute(
         "SELECT match_text, amount_cents FROM rule WHERE id = ?", (rule_id,)
     ).fetchone()
@@ -88,7 +93,7 @@ def give_pending_payments(
             continue
         rows = release_payment(connection, payment_id)
         proposal = propose(
-            ExpensesReading(connection), dict(rule), date.fromisoformat(day), cents
+            _Transaction(connection), dict(rule), date.fromisoformat(day), cents
         )
         apply_payment(connection, payment_id, cents, proposal, created, rows)
         if proposal.basis == "rule":

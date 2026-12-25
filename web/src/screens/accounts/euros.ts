@@ -1,11 +1,4 @@
-import { formatCents, parseCents } from "../../format/cents.ts";
-
-/** An amount as it is typed again: "-12,40", without the euro sign or the grouping dots. */
-export function typed(cents: number): string {
-  return formatCents(cents)
-    .replace("−", "-")
-    .replace(/[^\d,-]/g, "");
-}
+import { parseCents } from "../../format/cents.ts";
 
 /** Cents from what was typed, which may start with a minus; null when it is not an amount. */
 export function signedCents(text: string): number | null {

@@ -2,7 +2,7 @@ import "./rules.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
-import { formatCents, parseCents } from "../../format/cents.ts";
+import { parseCents, typedCents } from "../../format/cents.ts";
 
 type Rule = components["schemas"]["Rule"];
 type Category = components["schemas"]["Category"];
@@ -174,9 +174,7 @@ function RuleForm({
           match_text: rule.match_text,
           category: rule.category ?? "",
           asset: rule.asset ?? "",
-          // As typed: "12,40", without the sign or grouping formatCents shows.
-          amount:
-            rule.amount_cents === null ? "" : formatCents(rule.amount_cents).replace(/[^\d,]/g, ""),
+          amount: rule.amount_cents === null ? "" : typedCents(rule.amount_cents),
           display_name: rule.display_name ?? "",
           refund_merchant: rule.refund_merchant ?? "",
         },

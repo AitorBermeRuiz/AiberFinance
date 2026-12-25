@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { useWriting } from "../../api/service.ts";
-import { formatCents, parseCents } from "../../format/cents.ts";
+import { parseCents, typedCents } from "../../format/cents.ts";
 import { RENTAS } from "../assets/AssetField.tsx";
 
 export type Category = components["schemas"]["Category"];
@@ -272,7 +272,7 @@ function CapForm({
   onOutcome: (text: string) => void;
 }) {
   const [amount, setAmount] = useState(
-    category.cap_cents === null ? "" : formatCents(category.cap_cents).replace(/[^\d,]/g, ""),
+    category.cap_cents === null ? "" : typedCents(category.cap_cents),
   );
   const [from, setFrom] = useState(month);
   return (

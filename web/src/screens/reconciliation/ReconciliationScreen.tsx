@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { type Read, reader, useRead, useWriting, type Written, write } from "../../api/service.ts";
 import { formatCents } from "../../format/cents.ts";
+import { formatDay } from "../../format/day.ts";
 import { BalanceEquationBlock, CardChecks } from "./CardBlocks.tsx";
 
 type Reconciliation = components["schemas"]["Reconciliation"];
@@ -131,7 +132,7 @@ function AccountChecks({
           {account.missing_stretches.map((stretch) => (
             <li key={stretch.after + stretch.before}>
               <span className="wide">
-                Falta un tramo entre el {day(stretch.after)} y el {day(stretch.before)}
+                Falta un tramo entre el {formatDay(stretch.after)} y el {formatDay(stretch.before)}
               </span>
             </li>
           ))}
@@ -146,7 +147,7 @@ function AccountChecks({
               <li key={index}>
                 <span className="merchant">{line.text}</span>
                 <span className="amount">{formatCents(line.amount_cents)}</span>
-                <span className="muted">{day(line.date)}</span>
+                <span className="muted">{formatDay(line.date)}</span>
                 {/* A wording the service does not know: the owner says what the line is. */}
                 {(["settlement", "topup"] as const).map((kind) => (
                   <button
@@ -184,7 +185,7 @@ function AccountChecks({
               <li key={movement.id}>
                 <span className="merchant">{movement.text}</span>
                 <span className="amount">{formatCents(movement.amount_cents)}</span>
-                <span className="muted">{day(movement.date)}</span>
+                <span className="muted">{formatDay(movement.date)}</span>
                 {movement.flagged && (
                   <Choices
                     movement={movement}
@@ -207,7 +208,7 @@ function AccountChecks({
                 <span className="merchant">{movement.text}</span>
                 <span className="amount">{formatCents(movement.amount_cents)}</span>
                 <span className="muted wide">
-                  {day(movement.date)}: importe corregido, el aviso decía{" "}
+                  {formatDay(movement.date)}: importe corregido, el aviso decía{" "}
                   {formatCents(movement.notice_amount_cents)}
                 </span>
                 <button
@@ -284,7 +285,7 @@ function Choices({
             <select value={line} onChange={(event) => setLine(Number(event.currentTarget.value))}>
               {movement.lines_to_join.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
-                  {day(candidate.date)} {candidate.text} {formatCents(candidate.amount_cents)}
+                  {formatDay(candidate.date)} {candidate.text} {formatCents(candidate.amount_cents)}
                 </option>
               ))}
             </select>
@@ -320,9 +321,4 @@ function Choices({
       )}
     </fieldset>
   );
-}
-
-/** '2026-11-05' as '05/11/2026'. */
-function day(iso: string): string {
-  return iso.split("-").reverse().join("/");
 }

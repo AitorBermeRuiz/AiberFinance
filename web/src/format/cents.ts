@@ -10,6 +10,13 @@ export function formatCents(cents: number): string {
   return euros.format(cents / 100);
 }
 
+/** An amount as it is typed again: "-12,40", without the euro sign or the grouping dots. */
+export function typedCents(cents: number): string {
+  return formatCents(cents)
+    .replace("−", "-")
+    .replace(/[^\d,-]/g, "");
+}
+
 /** Euros as the owner types them, in integer cents: "12,40" → 1240; null when it is not an
  * amount. Read from the text, never through a float, so no cent is lost (ADR 0007). */
 export function parseCents(typed: string): number | null {

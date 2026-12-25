@@ -25,7 +25,6 @@ from aiberfinance.rules.proposals import (
 )
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
-from aiberfinance.store.pay_back import ExpensesReading
 
 
 def propose_incoming_payment(
@@ -154,7 +153,7 @@ def _contact_rule(
 
 
 def rule_proposal(
-    expenses: Store | ExpensesReading,
+    store: Store,
     rule: dict[str, Any],
     day: date,
     amount_cents: int,
@@ -171,8 +170,8 @@ def rule_proposal(
             (
                 e
                 for read in (
-                    expenses.refund_candidates,
-                    expenses.refund_candidates_after,
+                    store.refund_candidates,
+                    store.refund_candidates_after,
                 )
                 for e in read(day, amount_cents)
                 if e["merchant"] and merchant in e["merchant"].casefold()
@@ -186,9 +185,7 @@ def rule_proposal(
         rule["category"], "rule", rule_id=rule["id"], asset_id=rule["asset_id"]
     )
     owed = (
-        expenses.owed_refunds_of_asset(rule["asset_id"], day)
-        if rule["asset_id"]
-        else []
+        store.owed_refunds_of_asset(rule["asset_id"], day) if rule["asset_id"] else []
     )
     parts: list[tuple[int | None, int]] = []
     rest = amount_cents
