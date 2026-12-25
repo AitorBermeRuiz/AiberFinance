@@ -105,17 +105,17 @@ The service is the only owner of the data, a single SQLite file. The part that r
 | Openbank notices | Card payments, transfers, Bizum and advance notices of direct debits |
 | CaixaBank alert emails | Transfers made |
 | Openbank and CaixaBank statements | Built in |
-| Another bank's statement (CSV, Excel or HTML table) | The AI proposes how to read the columns, you approve a preview, and from then on the code reads that format by itself |
+| Another bank's statement (CSV, Excel or HTML table) | The AI proposes how to read the columns, you approve a preview, and from then on the code reads that bank's files by itself |
 
 ## Run the demo
 
-It needs [uv](https://docs.astral.sh/uv/), `make` and the Node version in [`web/.nvmrc`](web/.nvmrc). From the repo root:
+For the author, and for anyone with written permission (see [License](#license)). It needs [uv](https://docs.astral.sh/uv/), `make` and the Node version in [`web/.nvmrc`](web/.nvmrc). From the repo root:
 
 ```sh
 make dev
 ```
 
-Open <http://localhost:5173>. It starts the service and the web on about three years of made-up movements, generated anew on every start, with a made-up AI that needs no key. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops both.
+Open <http://localhost:5173>. It starts the service and the web on about three years of made-up movements, generated anew on every start, with a made-up AI that needs no key, unless `.env` sets up the real one (see Settings below). <kbd>Ctrl</kbd>+<kbd>C</kbd> stops both.
 
 To see an expense arrive, send it a made-up notice from another terminal and look in the inbox (*Bandeja*):
 

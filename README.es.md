@@ -105,17 +105,17 @@ El servicio es el único dueño de los datos, un solo fichero SQLite. La parte q
 | Avisos de Openbank | Pagos con tarjeta, transferencias, Bizum y avisos previos de recibos |
 | Correos de alerta de CaixaBank | Transferencias enviadas |
 | Extractos de Openbank y CaixaBank | De serie |
-| Extracto de otro banco (CSV, Excel o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee ese formato sin ayuda |
+| Extracto de otro banco (CSV, Excel o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee los ficheros de ese banco sin ayuda |
 
 ## Probar la demo
 
-Hacen falta [uv](https://docs.astral.sh/uv/), `make` y la versión de Node que dice [`web/.nvmrc`](web/.nvmrc). Desde la raíz del repo:
+Para el autor y para quien tenga su permiso escrito (consulta la [Licencia](#licencia)). Hacen falta [uv](https://docs.astral.sh/uv/), `make` y la versión de Node que dice [`web/.nvmrc`](web/.nvmrc). Desde la raíz del repo:
 
 ```sh
 make dev
 ```
 
-Abre <http://localhost:5173>. Arranca el servicio y la web con unos tres años de movimientos inventados, que se generan de nuevo en cada arranque, y con una IA de mentira que no necesita clave. <kbd>Ctrl</kbd>+<kbd>C</kbd> para los dos.
+Abre <http://localhost:5173>. Arranca el servicio y la web con unos tres años de movimientos inventados, que se generan de nuevo en cada arranque, y con una IA de mentira que no necesita clave, salvo que `.env` configure la de verdad (en Ajustes, más abajo). <kbd>Ctrl</kbd>+<kbd>C</kbd> para los dos.
 
 Para ver llegar un gasto, mándale un aviso inventado desde otra terminal y mira en la Bandeja:
 
