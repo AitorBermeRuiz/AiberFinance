@@ -10,9 +10,9 @@ from conftest import CAPTURE_TOKEN, DEMO_STARTUP_DATA, NOW
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
-from aiberfinance.backups.restore import restore
 from aiberfinance.store import Store
 from aiberfinance.store.base import SCHEMA_VERSION
+from aiberfinance.store.replacing import replace_store
 
 
 def _service(store: Path) -> TestClient:
@@ -134,7 +134,7 @@ def test_a_restore_cut_before_its_last_step_leaves_the_store_in_its_place(
     with monkeypatch.context() as patched:
         patched.setattr(Path, "replace", cut)
         with pytest.raises(OSError, match="cut"):
-            restore(backup, store, NOW)
+            replace_store(backup, store, NOW)
 
     assert _spent(store) == 3240
 

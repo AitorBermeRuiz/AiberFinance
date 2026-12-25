@@ -22,9 +22,8 @@ class DecryptedBackup(Store):
         try:
             with closing(self._open_file()) as connection:
                 check(connection)
-                totals_of_every_month(
-                    connection
-                )  # another program's file has no such tables
+                # Another program's file has none of the tables this reads.
+                totals_of_every_month(connection)
                 # The integrity check reads what a cut takes off the last page as zeros.
                 [pages] = connection.execute("PRAGMA page_count").fetchone()
                 [page_size] = connection.execute("PRAGMA page_size").fetchone()
