@@ -204,8 +204,30 @@ async function openApp(request: Request): Promise<Response> {
   const fresh = fetch(request, { cache: "no-cache", signal: AbortSignal.timeout(GIVE_UP_MS) });
   const response = await soon(fresh, PAGE_PATIENCE_MS);
   // Also a redirect, to the login a proxy in front may ask for.
-  if (response && !isUnreachable(response)) return response;
+  if (response && !isUnreachable(response) && (await canOpen(response))) return response;
   return (await caches.match("/", { cacheName: SHELL })) ?? fresh;
+}
+
+/** Whether the files that a page loads arrive too: with a new version's page and not its script,
+ * the app would open blank. They stay in the browser's cache for the page. */
+async function canOpen(page: Response): Promise<boolean> {
+  try {
+    const html = await page.clone().text();
+    const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(
+      ([, file = ""]) => file,
+    );
+    const signal = AbortSignal.timeout(PATIENCE_MS);
+    const arrived = files
+      .filter((file) => !SHELL_FILES.includes(file))
+      .map(async (file) => {
+        const response = await fetch(file, { signal });
+        await response.arrayBuffer();
+        return response.ok;
+      });
+    return (await Promise.all(arrived)).every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 /** A file of this version, whose name changes with its contents. */
