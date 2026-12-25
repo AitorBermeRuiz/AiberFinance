@@ -128,6 +128,21 @@ def test_any_other_answer_is_a_failed_deploy(server: Server, answer: str) -> Non
     assert server.ship() == 1
 
 
+def test_the_service_is_asked_again_while_the_web_does_not_reach_it(
+    server: Server,
+) -> None:
+    asked = server.programs / "asked"
+    server.program(
+        "docker",
+        f'case "$*" in *" exec "*)\n'
+        f'  [ -e "{asked}" ] || {{ touch "{asked}"; exit 1; }}\n'
+        '  echo "{\\"commit\\":\\"$AIBERFINANCE_COMMIT\\"}";;\n'
+        "esac",
+    )
+
+    assert server.ship() == 0
+
+
 def test_a_server_that_cannot_start_it_keeps_the_reason_to_itself(
     server: Server, capfd: pytest.CaptureFixture[str]
 ) -> None:

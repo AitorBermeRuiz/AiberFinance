@@ -22,7 +22,13 @@ project=${DEPLOY_PROJECT:-aiberfinance}
 compose=(docker compose -p "$project" --env-file .env -f deploy/compose.yaml)
 # A build that fails leaves the running containers as they are.
 "${compose[@]}" up --build --detach --wait
-# Through the web, the way the app asks.
-"${compose[@]}" exec -T web wget -q -O - http://127.0.0.1:8080/api/deploy >&3
+# Through the web, the way the app asks. nginx remembers the address of the service container
+# that was replaced for a few seconds, so the first tries may fail.
+answer=
+for _ in {1..10}; do
+  answer=$("${compose[@]}" exec -T web wget -q -O - http://127.0.0.1:8080/api/deploy) && break
+  sleep 2
+done
+echo "$answer" >&3
 # The images this deploy replaced; without this, each one stays on the disk.
 docker image prune --force --filter "label=com.docker.compose.project=$project" || true
