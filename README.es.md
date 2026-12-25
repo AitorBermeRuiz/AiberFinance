@@ -31,7 +31,9 @@ Pagas con la tarjeta y el gasto te espera en la Bandeja con una categoría propu
 
 Apuntar cada gasto a mano acaba cansando, y las apps que lo hacen por ti piden entrar en tu banco. AiberFinance lee los avisos que el banco ya te manda, así que no das a nadie acceso a tus cuentas. A final de mes compara lo registrado con el extracto del banco y te dice si cuadra.
 
-<!-- video: its github.com/user-attachments address goes here, alone on its line -->
+https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
+
+<p align="center"><em>AiberFinance en dos minutos y medio. Todos los nombres e importes que salen son inventados.</em></p>
 
 ## Qué hace
 

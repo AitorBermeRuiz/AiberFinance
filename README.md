@@ -31,7 +31,9 @@ Pay with your card, and the expense is waiting in your inbox with a category pro
 
 Writing down every expense by hand gets old, and the apps that do it for you ask for the keys to your bank. AiberFinance reads the notices your bank already sends you, so nobody gets access to your accounts. At the end of the month it checks its records against the bank's statement and tells you whether they square.
 
-<!-- video: its github.com/user-attachments address goes here, alone on its line -->
+https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
+
+<p align="center"><em>AiberFinance in two and a half minutes. The video is in Spanish; every name and amount in it is made up.</em></p>
 
 ## Features
 
