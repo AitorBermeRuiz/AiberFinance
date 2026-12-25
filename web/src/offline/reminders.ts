@@ -22,9 +22,11 @@ async function remind(worker: ServiceWorkerGlobalScope, count: number) {
           ? "Te espera 1 cosa en la Bandeja."
           : `Te esperan ${count} cosas en la Bandeja.`,
       icon: "/icon-192.png",
-      // The new one takes the place of the last one, whose number is no longer true.
+      // The new one takes the place of the last one, whose number is no longer true, and is
+      // announced as if it were the first.
       tag: "inbox",
-    }),
+      renotify: true,
+    } as NotificationOptions),
     // Some browsers have no badge; the reminder shows all the same.
     worker.navigator.setAppBadge?.(count).catch(() => {}),
   ]);

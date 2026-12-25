@@ -3,6 +3,8 @@ import type { components } from "../../api/schema.ts";
 // What this device's browser knows of the reminders. Whether they are on takes both: the browser
 // holds the subscription and the service, the list of devices.
 
+const INSTALL_PATIENCE_MS = 30_000;
+
 type Reminders = components["schemas"]["Reminders"];
 
 /** Whether this device gets the reminders, and as which of the service's devices; or why it
@@ -33,8 +35,7 @@ export async function readThisDevice({ public_key, devices }: Reminders): Promis
 export async function subscribe(publicKey: string): Promise<PushSubscription | null> {
   // First, and with nothing awaited before it: the iPhone takes the question only from a tap.
   if ((await Notification.requestPermission()) !== "granted") return null;
-  const worker = await installedWorker();
-  if (!worker) return null;
+  const worker = await activeWorker();
   const old = await worker.pushManager.getSubscription();
   // The browser refuses a second subscription with another key.
   if (old && !isFor(old, publicKey)) await old.unsubscribe();
@@ -65,6 +66,15 @@ async function installedWorker(): Promise<ServiceWorkerRegistration | undefined>
     return undefined;
   }
   return navigator.serviceWorker.getRegistration();
+}
+
+/** The worker once it runs: just after the first opening it is still keeping the app's files, and
+ * the browser subscribes only with one that runs. Rejects when it takes too long. */
+function activeWorker(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => setTimeout(reject, INSTALL_PATIENCE_MS)),
+  ]);
 }
 
 function isFor(subscription: PushSubscription, publicKey: string): boolean {

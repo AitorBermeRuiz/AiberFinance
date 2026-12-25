@@ -123,4 +123,11 @@ test("the badge follows the inbox while the app is open, and when it comes back"
   await capturePurchase(request, "LLEGA EN SEGUNDO PLANO", "4,35");
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await badge(count + 1);
+
+  // A reminder left another number on the icon, and the inbox is again as it was.
+  await page.evaluate(() => {
+    document.documentElement.dataset.badge = "99";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await badge(count + 1);
 });

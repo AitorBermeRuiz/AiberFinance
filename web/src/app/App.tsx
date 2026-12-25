@@ -162,14 +162,15 @@ export function App() {
     keepAgain();
   });
   // Null while it is not known.
-  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null;
+  const known = inbox.state === "read" && inboxProblem === "" ? inbox.data : null;
+  const pending = known?.count ?? null;
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
     void refreshInbox();
   };
   useReminderTaps(() => open("inbox"));
-  useBadge(pending);
+  useBadge(known);
   // The number may be another by now. Offline, the return reads it.
   useComeBack(() => {
     if (!isOffline()) void refreshInbox({ fresh: true });

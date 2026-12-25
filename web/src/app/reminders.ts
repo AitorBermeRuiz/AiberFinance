@@ -22,26 +22,37 @@ export function useReminderTaps(openInbox: () => void) {
   }, []);
 }
 
-/** Keeps the number on the app's icon the same as the Bandeja's; null while it is not known. */
-export function useBadge(count: number | null) {
+/** Keeps the number on the app's icon the same as the Bandeja's, given as it was last read; null
+ * while it is not known. Set again on every read, whatever its number: a reminder may have left
+ * another one on the icon since. */
+export function useBadge(inbox: { count: number } | null) {
   // The last kept number may be older than the last reminder's.
   const offline = useOffline();
   useEffect(() => {
-    if (count === null || offline) return;
+    if (inbox === null || offline) return;
     // Some browsers have no badge, and some refuse one to an app that is not installed.
-    navigator.setAppBadge?.(count).catch(() => {});
-  }, [count, offline]);
+    navigator.setAppBadge?.(inbox.count).catch(() => {});
+  }, [inbox, offline]);
 }
+
+// How long a phone that wakes up is given to find its network: asked at once, the service would
+// often seem out of reach, and the whole app would say so for a moment.
+const WAKE_UP_MS = 1_000;
 
 /** Calls back each time the app comes back to the front, which on a phone is how it opens. */
 export function useComeBack(callback: () => void) {
   const latest = useRef(callback);
   latest.current = callback;
   useEffect(() => {
+    let awake: ReturnType<typeof setTimeout> | undefined;
     const follow = () => {
-      if (!document.hidden) latest.current();
+      clearTimeout(awake);
+      if (!document.hidden) awake = setTimeout(() => latest.current(), WAKE_UP_MS);
     };
     document.addEventListener("visibilitychange", follow);
-    return () => document.removeEventListener("visibilitychange", follow);
+    return () => {
+      clearTimeout(awake);
+      document.removeEventListener("visibilitychange", follow);
+    };
   }, []);
 }
