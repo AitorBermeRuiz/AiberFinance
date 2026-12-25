@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="AiberFinance: tus gastos se apuntan solos">
+<title>AiberFinance: tus gastos se apuntan solos</title>
+<style>
+/* Each expense takes 4 of the 12 seconds: its notice slides into the snout, its category comes out.
+   Without animation (reduced motion, static renderers) the first one stays on show. */
+.chip{opacity:0;transform-box:fill-box;transform-origin:center}
+.e0{opacity:1}
+.in{animation:in 12s ease-in-out infinite}
+.out{animation:out 12s ease-in-out infinite}
+.e1{animation-delay:4s}
+.e2{animation-delay:8s}
+.snout{transform-box:fill-box;transform-origin:center;animation:gulp 4s ease-in-out infinite}
+@keyframes in{0%{opacity:0;transform:translateX(-70px)}4%,12%{opacity:1;transform:none}16%{opacity:1;transform:translateX(280px) scale(.35)}16.1%,100%{opacity:0;transform:translateX(280px) scale(.35)}}
+@keyframes out{0%,16.9%{opacity:0;transform:translateX(-280px) scale(.35)}17%{opacity:1;transform:translateX(-280px) scale(.35)}21%,31%{opacity:1;transform:none}33.3%,100%{opacity:0;transform:translateX(50px)}}
+@keyframes gulp{0%,43%{transform:none}48%{transform:scale(1.14,.86)}54%{transform:scale(.94,1.08)}60%,100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.in,.out,.snout{animation:none}}
+</style>
+<defs>
+<radialGradient id="tl" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="700"><stop offset="0" stop-color="#d0ed91" stop-opacity=".22"/><stop offset="1" stop-color="#d0ed91" stop-opacity="0"/></radialGradient>
+<radialGradient id="br" gradientUnits="userSpaceOnUse" cx="1280" cy="400" r="600"><stop offset="0" stop-color="#81a58f" stop-opacity=".16"/><stop offset="1" stop-color="#81a58f" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#81a58f" stop-opacity=".55"/><stop offset="1" stop-color="#81a58f" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="400" fill="#141715"/><rect width="1280" height="400" fill="url(#tl)"/><rect width="1280" height="400" fill="url(#br)"/>
+<circle cx="640" cy="128" r="150" fill="url(#glow)"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle">
+<g class="chip in e0"><rect x="190" y="92" width="300" height="72" rx="20" fill="#202521" stroke="#495747" stroke-width="1.5"/><text x="340" y="121" font-size="22" font-weight="700" fill="#f3f6ef">Pago con tarjeta · 23,40 €</text><text x="340" y="147" font-size="16" fill="#b0bcaf">LIBRERÍA</text></g>
+<g class="chip out e0"><rect x="800" y="98" width="280" height="60" rx="30" fill="#303a2b" stroke="#d0ed91" stroke-width="1.5"/><text x="940" y="136" font-size="23" font-weight="650" fill="#d0ed91">Formación ✓</text></g>
+<g class="chip in e1"><rect x="190" y="92" width="300" height="72" rx="20" fill="#202521" stroke="#495747" stroke-width="1.5"/><text x="340" y="121" font-size="22" font-weight="700" fill="#f3f6ef">Pago con tarjeta · 41,85 €</text><text x="340" y="147" font-size="16" fill="#b0bcaf">SUPERMERCADO</text></g>
+<g class="chip out e1"><rect x="800" y="98" width="280" height="60" rx="30" fill="#303a2b" stroke="#d0ed91" stroke-width="1.5"/><text x="940" y="136" font-size="23" font-weight="650" fill="#d0ed91">Alimentación ✓</text></g>
+<g class="chip in e2"><rect x="190" y="92" width="300" height="72" rx="20" fill="#202521" stroke="#495747" stroke-width="1.5"/><text x="340" y="121" font-size="22" font-weight="700" fill="#f3f6ef">Pago con tarjeta · 12,95 €</text><text x="340" y="147" font-size="16" fill="#b0bcaf">CINE</text></g>
+<g class="chip out e2"><rect x="800" y="98" width="280" height="60" rx="30" fill="#303a2b" stroke="#d0ed91" stroke-width="1.5"/><text x="940" y="136" font-size="23" font-weight="650" fill="#d0ed91">Ocio ✓</text></g>
+</g>
+<g transform="translate(565 53) scale(.293)"><rect width="512" height="512" rx="150" fill="#d0ed91"/><path class="snout" fill="#202a17" fill-rule="evenodd" d="M416 256C416 335 360 378 256 378C152 378 96 335 96 256C96 177 152 134 256 134C360 134 416 177 416 256ZM277 231A24.3 24.3 0 0 1 325 220L339 281A24.3 24.3 0 0 1 292 292ZM235 231A24.3 24.3 0 0 0 187 220L173 281A24.3 24.3 0 0 0 220 292Z"/></g>
+<g font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" text-anchor="middle">
+<text x="640" y="300" font-size="54" font-weight="700" fill="#f3f6ef" textLength="750" lengthAdjust="spacing">A&#160;I&#160;B&#160;E&#160;R&#160;F&#160;I&#160;N&#160;A&#160;N&#160;C&#160;E</text>
+<text x="640" y="352" font-size="24" fill="#b0bcaf">Tus gastos se apuntan solos</text>
+</g>
+</svg>

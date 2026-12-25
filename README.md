@@ -1,32 +1,148 @@
-# AiberFinance
+<a id="top"></a>
 
-Self-hosted personal finance tracker for a single user: bank movements are captured automatically, cash is entered by hand, and every month the records are reconciled against the bank statements.
+<div align="center">
 
-Work in progress. The domain language is in [GLOSSARY.md](GLOSSARY.md) and the design decisions in [docs/adr/](docs/adr/); both are written in Spanish.
+<img width="100%" alt="AiberFinance. A card payment slides into the logo, a pig's snout, and comes out filed under its category. Your expenses log themselves." src="docs/assets/banner-en.svg" />
 
-## The service
+<p><strong>A self-hosted record of your money that fills itself in from your bank's own notices.</strong><br/>
+Pay with your card, and the expense is waiting in your inbox with a category proposed. You just confirm.</p>
 
-`service/` is the Python API (FastAPI) and the only owner of the store, a single SQLite file. It needs [uv](https://docs.astral.sh/uv/), which installs the right Python by itself.
+<p>
+<a href="https://github.com/AitorBermeRuiz/AiberFinance/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AitorBermeRuiz/AiberFinance/ci.yml?branch=main&style=for-the-badge&labelColor=141715&color=d0ed91&label=CI" alt="CI"></a>
+<img src="https://img.shields.io/badge/Python-3.13-81a58f?style=for-the-badge&labelColor=141715" alt="Python 3.13">
+<img src="https://img.shields.io/badge/React-19-81a58f?style=for-the-badge&labelColor=141715" alt="React 19">
+<img src="https://img.shields.io/badge/SQLite-81a58f?style=for-the-badge&labelColor=141715" alt="SQLite">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-all_rights_reserved-b0bcaf?style=for-the-badge&labelColor=141715" alt="License: all rights reserved"></a>
+</p>
 
-Set it up:
+<p>
+<a href="#features"><strong>Features</strong></a> &bull;
+<a href="#how-it-works"><strong>How it works</strong></a> &bull;
+<a href="#run-the-demo"><strong>Run the demo</strong></a> &bull;
+<a href="#privacy"><strong>Privacy</strong></a> &bull;
+<a href="#status"><strong>Status</strong></a>
+</p>
 
-```sh
-cd service
-uv sync
+<p><strong>English</strong> &bull; <a href="README.es.md">Español</a></p>
+
+</div>
+
+---
+
+Writing down every expense by hand gets old, and the apps that do it for you ask for the keys to your bank. AiberFinance reads the notices your bank already sends you, so nobody gets access to your accounts. At the end of the month it checks its records against the bank's statement and tells you whether they square.
+
+<!-- video: its github.com/user-attachments address goes here, alone on its line -->
+
+## Features
+
+- **Expenses that write themselves down.** A card payment's notice becomes a movement with its merchant, amount and date. Cash takes a few taps.
+- **A category, and the reason for it.** Your own rules file an expense at once. Otherwise it proposes what you chose last time at that merchant, or what an optional AI suggests, and you have the last word.
+- **An inbox made for the phone.** Swipe right to confirm, left to change the category.
+- **Shared expenses that add up.** Link the money a friend sends you to the dinner it pays back, or split it between several expenses, and your spending shows only your share.
+- **A budget with caps.** Each category has its monthly cap, and recurring payments still to come are shown apart.
+- **Months that square.** Upload the bank's statement: each line joins its movement, the missing ones are created, and the app lists whatever does not match.
+- **A way back.** Recent changes are listed, each with its own undo.
+
+It also follows a rented flat apart from your personal spending: rent collected, bills paid, result and return.
+
+<table>
+<tr>
+<td width="50%"><img alt="The summary screen: the month's expenses, income and difference" src="docs/assets/summary.png" /></td>
+<td width="50%"><img alt="The inbox: pending expenses, each with a proposed category and its reason" src="docs/assets/inbox.png" /></td>
+</tr>
+<tr>
+<td align="center"><sub><strong>Understand.</strong> The month at a glance (<em>Resumen</em>)</sub></td>
+<td align="center"><sub><strong>Confirm.</strong> Every proposal says why (<em>Bandeja</em>)</sub></td>
+</tr>
+<tr>
+<td width="50%"><img alt="The budget: a bar per category against its monthly cap, red when it goes over" src="docs/assets/budget.png" /></td>
+<td width="50%"><img alt="The reconciliation: the checks of each account for November, with the main account squared" src="docs/assets/reconciliation.png" /></td>
+</tr>
+<tr>
+<td align="center"><sub><strong>Keep to it.</strong> A cap for every category (<em>Presupuesto</em>)</sub></td>
+<td align="center"><sub><strong>Square it.</strong> Records against the statement (<em>Cuadre</em>)</sub></td>
+</tr>
+</table>
+
+<div align="center"><sub>The real app on its demo store: every name and amount is made up. The interface is in Spanish.</sub></div>
+
+## How it works
+
+<img align="right" width="230" alt="The inbox on an iPhone, showing one expense at a time" src="docs/assets/inbox-phone.png" />
+
+1. **Your bank notifies you.** An iOS Shortcut, or a workflow that receives the bank's alert emails, passes the notice on untouched.
+2. **The service reads it** and stores a pending movement with a proposed category.
+3. **You confirm it** in the inbox, or change it. A rule can do it for you from then on.
+4. **At the end of the month** you upload the statement you download from the bank, and the month is checked against it.
+
+| Term | Meaning |
+|---|---|
+| **Movement** | Money in or out: an expense, an income, a transfer or a refund. |
+| **Pending** | Filed by a proposal that you have not confirmed yet. |
+| **Rule** | Your order to file every match on its own. |
+| **Statement line** | A row of the bank's file. It joins the movement it belongs to. |
+| **Squared** | No line missing, and every line and movement matched. |
+
+<br clear="right"/>
+
+```mermaid
+flowchart LR
+  notice["Bank notice"] --> flow["iOS Shortcut or alert email<br/>+ private workflows"]
+  flow --> service["Service<br/>FastAPI"]
+  statement["Bank statement"] --> web["Web app<br/>React"]
+  cash["Cash, by hand"] --> web
+  web <--> service
+  service <--> store[("SQLite")]
+  service -. optional .-> ai["External AI"]
 ```
 
-To see it all running, `make dev` from the repo root installs what is missing, generates the demo store (`demo.db`) and starts the service and the web on it, then open http://localhost:5173; Ctrl+C stops both. The demo store is generated anew on every start, so what you change in it lasts until the next one. It runs with the made-up AI, or with the real one when the `.env` at the repo root configures it (below). The rest of this section is the same thing by hand.
+The service is the only owner of the data, a single SQLite file. The part that receives the notices from the phone lives in a separate private repository; [the contract between both](docs/workflows-contract.md) is public.
 
-Run it locally. The store is created on first start at the path in `AIBERFINANCE_STORE` (default `aiberfinance.db` in the current folder, ignored by git). A new store takes the start-up data in `AIBERFINANCE_STARTUP_DATA`: `service/demo/startup.sql` holds made-up accounts, cards and categories; the owner's real ones are private and never committed. They need one row the schema does not make: the category Piso, permanent (`permanent = 1`), pointing to the flat's asset (`asset_id`), with a planned cap row; the demo's has it. A category pointing to an asset counts as fixed whether or not it has the permanent mark. `demo/generate.py` builds the demo store on top of it: about three years of made-up card purchases that end yesterday, the most recent ones still pending. The same seed (`--seed`, 1 unless given) on the same day gives the same store, and a path that already exists is refused. `AIBERFINANCE_OWNER_NAME` (optional) is the owner's name as the banks write it: a statement line naming them is a transfer, not an expense. The service refuses to start without `AIBERFINANCE_CAPTURE_TOKEN`, the token the capture operation asks for (see `docs/workflows-contract.md`):
+### What it reads
+
+| Source | Support |
+|---|---|
+| Openbank notices | Card payments, transfers, Bizum and advance notices of direct debits |
+| CaixaBank alert emails | Transfers made |
+| Openbank and CaixaBank statements | Built in |
+| Another bank's statement (CSV, Excel or HTML table) | The AI proposes how to read the columns, you approve a preview, and from then on the code reads that format by itself |
+
+## Run the demo
+
+It needs [uv](https://docs.astral.sh/uv/), `make` and the Node version in [`web/.nvmrc`](web/.nvmrc). From the repo root:
 
 ```sh
-cd service
-rm -f demo.db && uv run python demo/generate.py demo.db
-AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
-  uv run uvicorn --factory --app-dir demo serve:app --reload
+make dev
 ```
 
-`demo/serve.py` starts it with a made-up AI that needs no key: it puts any restaurant in Alimentación, so a restaurant remembered as Ocio shows Alimentación as the AI's alternative. `aiberfinance.api:app_from_env` starts it with the real AI that `AIBERFINANCE_AI_PROVIDER` names (`anthropic` today), on the model in `AIBERFINANCE_AI_MODEL` (for example `claude-opus-5-5`; no model is fixed in code), and without an AI when no provider is set (memory or Otros then propose). With a provider set, the service refuses to start without a model or with a provider it does not know; without the provider's key (`AIBERFINANCE_ANTHROPIC_API_KEY` for Anthropic) it logs a warning and runs without the AI. Keep them in `.env` at the repo root, which git ignores, and never commit the key:
+Open <http://localhost:5173>. It starts the service and the web on about three years of made-up movements, generated anew on every start, with a made-up AI that needs no key. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops both.
+
+To see an expense arrive, send it a made-up notice from another terminal and look in the inbox (*Bandeja*):
+
+```sh
+export AIBERFINANCE_CAPTURE_TOKEN=dev-token
+curl -X POST http://127.0.0.1:8000/api/capture/notices \
+  -H "X-Api-Token: $AIBERFINANCE_CAPTURE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"source": "openbank", "raw_text": "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en SUPERMERCADO EJEMPLO ES."}'
+```
+
+The API's operations are listed at <http://127.0.0.1:8000/docs>.
+
+<details>
+<summary><b>Settings</b></summary>
+
+| Variable | What it sets |
+|---|---|
+| `AIBERFINANCE_CAPTURE_TOKEN` | The token a notice must carry. The service does not start without it. |
+| `AIBERFINANCE_STORE` | Path of the SQLite file. `aiberfinance.db` by default. |
+| `AIBERFINANCE_STARTUP_DATA` | SQL file with the accounts, cards and categories a new store starts with. |
+| `AIBERFINANCE_OWNER_NAME` | Your name as the banks write it, to tell your own transfers from expenses. |
+| `AIBERFINANCE_AI_PROVIDER` | The external AI: `anthropic` today. Without it, no AI is used. |
+| `AIBERFINANCE_AI_MODEL` | The model. Required with a provider. |
+| `AIBERFINANCE_ANTHROPIC_API_KEY` | The provider's key. |
+| `AIBERFINANCE_API` | Where the web looks for the service. `http://127.0.0.1:8000` by default. |
+
+To use the real AI, keep its settings in `.env` at the repo root, which git ignores:
 
 ```sh
 # .env
@@ -35,67 +151,37 @@ AIBERFINANCE_AI_MODEL=claude-opus-5-5
 AIBERFINANCE_ANTHROPIC_API_KEY=<your key>
 ```
 
-```sh
-cd service
-AIBERFINANCE_STORE=demo.db AIBERFINANCE_CAPTURE_TOKEN=dev-token \
-  uv run --env-file ../.env uvicorn --factory aiberfinance.api:app_from_env
-```
+</details>
 
-The AI receives the expense's trimmed merchant text, memo and contact, its amount, day and time, and the expense categories with their descriptions; never a card, its last four digits or an account. A capture waits up to 5 s for its answer; a failure, a refusal or no answer in time is logged as a warning and the proposal falls back to memory or Otros. Tests and the end-to-end suite never call the real API. Adding a provider is one module in `service/src/aiberfinance/ai/providers/` with its `answer`, one line in its `PROVIDERS` registry and its SDK in `service/pyproject.toml`.
+## Privacy
 
-Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. To capture a made-up notice, with the token the service started with:
+| Data | Where it goes |
+|---|---|
+| Your movements, accounts and statements' lines | One SQLite file on your own server |
+| Your bank password | Nowhere: the app never asks for it and never connects to the bank |
+| What the AI sees, if you turn it on | An expense's or incoming payment's texts (with the contact's name, if there is one), amount, date and time, your expense categories, and the recent expenses a payment might refund. From an unknown statement, its first rows. Long numbers, such as a card's or an account's, are masked before anything leaves. |
 
-```sh
-export AIBERFINANCE_CAPTURE_TOKEN=dev-token
-curl -X POST http://127.0.0.1:8000/api/capture/notices -H "X-Api-Token: $AIBERFINANCE_CAPTURE_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"source": "openbank", "raw_text": "Openbank info: pago con tu tarjeta **0000 el 03/11 13:45 por 12,40 EUR en SUPERMERCADO EJEMPLO ES."}'
-```
+The app has no login of its own: it is meant to be reached only over a private network.
 
-## The web app
+## Status
 
-`web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs npm and the Node version that `web/.nvmrc` names. Set it up once, and again whenever `web/package-lock.json` changes:
+Built in six milestones. The first five are done: capture, classification, statements, budget and the flat. The sixth, still in progress, brings [deployment, backups, reminders and the installable app](https://github.com/AitorBermeRuiz/AiberFinance/issues). Until then it runs from source.
 
-```sh
-cd web
-npm ci
-npx playwright install chromium
-```
-
-Run it together with the service: start the service as above in one terminal, then in a second one:
-
-```sh
-cd web
-npm run dev
-```
-
-and open http://localhost:5173. The browser sees one origin: Vite forwards `/api` to the service at `http://127.0.0.1:8000` (set `AIBERFINANCE_API` to point elsewhere), so nothing configures CORS.
-
-The web's API types in `web/src/api/schema.ts` are generated from the service's OpenAPI document. After changing the API, regenerate them from the repo root with `make api-types` and commit the result.
-
-The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
-
-## Checks
+## Development
 
 ```sh
 make check
 ```
 
-runs, from the repo root, everything that must pass before a change lands:
+runs every linter, type checker and test, end to end included. [The development guide](docs/development.md) explains each part, the git hooks and how to take these screenshots again. The design decisions are in [`docs/adr/`](docs/adr) and the domain's vocabulary in [`GLOSSARY.md`](GLOSSARY.md), both in Spanish.
 
-- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests;
-- the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
-- the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
-- the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
-- the end-to-end suite (Playwright), which starts the service on a freshly generated demo store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves a screenshot of each screen at each size in `web/screenshots/`. Every test runs on its own copy of the demo store, on the fixed day `NOW` in `web/e2e/test.ts`, so the tests run in parallel and read the same on any day; a spec imports `test` and `expect` from `./test.ts`, never from `@playwright/test`.
+## License
 
-It installs the web's dependencies when `web/package-lock.json` changes.
+All rights reserved. The code is public to be read, not to be used: running, copying or reusing it needs the author's written permission. See [`LICENSE`](LICENSE).
 
-When the linter or formatter check fails, `make fix` repairs what a tool can: it formats both parts and applies the linters' safe fixes.
-
-Run `make hooks` once per clone to switch on the git hooks in `.githooks/`, which guard every commit and push from your machine:
-
-- pre-commit refuses a staged source file over about 5,000 tokens (its size in bytes divided by four; docs, tests, lock files and generated code are exempt) and anything [gitleaks](https://github.com/gitleaks/gitleaks) takes for a secret, so gitleaks must be installed;
-- commit-msg refuses a message that carries AI attribution: a `Co-Authored-By` trailer or a "Generated with" line;
-- pre-push runs `make check` and refuses the push when it fails.
-
-GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Two more jobs run beside it: gitleaks scans the new commits for secrets and zizmor lints the workflows. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine; it runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
+<div align="center">
+<br/>
+<img src="web/public/logo.svg" width="48" alt="AiberFinance logo" />
+<br/>
+<sub>Your expenses log themselves · <a href="#top">back to top ↑</a></sub>
+</div>
