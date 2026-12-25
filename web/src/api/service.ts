@@ -146,6 +146,21 @@ export function useRead<A extends AddressOf<"get">>(
   return [read, useReading(address, failed, setRead)];
 }
 
+/** As `useRead`, for an address that changes on the screen: another one, or the same one picked
+ * again, starts blank. With null it stays reading. */
+export function useReadAnew<A extends AddressOf<"get">>(
+  address: A | null,
+  failed: string,
+): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
+  type Shown = Read<Answer<Operation<"get", A>>>;
+  const [shown, setShown] = useState<{ by: unknown; read: Shown } | null>(null);
+  // By its reader and not its address, which the owner can leave and come back to.
+  const by = useRef<unknown>(undefined);
+  const readAgain = useReading(address, failed, (read) => setShown({ by: by.current, read }));
+  by.current = readAgain;
+  return [shown?.by === readAgain ? shown.read : { state: "reading" }, readAgain];
+}
+
 /** What the service made of a change, or the Spanish sentence that says why not. */
 export type Written<T> = { made: T } | { refused: string };
 
