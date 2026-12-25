@@ -52,7 +52,8 @@ export function RemindersScreen() {
       toRegister(subscribed.subscription),
     );
     if (answer && "made" in answer) {
-      // With its key gone, the push services may refuse the old one without saying it expired.
+      // Should the service still have the old one, as after a change of key: the push services may
+      // refuse it without saying that it expired.
       const { replaced } = subscribed;
       if (replaced) await write("DELETE", `/api/reminders/devices/${replaced}`, NOT_OFF);
       return "Recordatorios activados en este dispositivo.";

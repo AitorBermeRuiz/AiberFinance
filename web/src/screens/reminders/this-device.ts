@@ -41,7 +41,7 @@ async function lookAtBrowser({ public_key, devices }: Reminders): Promise<ThisDe
 }
 
 /** Asks for permission and subscribes. Null when the owner does not give it. `replaced`: which of
- * the service's devices this one was, when it was subscribed with another key. */
+ * the service's devices this one was, if the browser still held an old subscription. */
 export async function subscribe(
   publicKey: string,
 ): Promise<{ subscription: PushSubscription; replaced: string | null } | null> {
@@ -49,9 +49,10 @@ export async function subscribe(
   if ((await Notification.requestPermission()) !== "granted") return null;
   const worker = await activeWorker();
   const old = await worker.pushManager.getSubscription();
-  // The browser refuses a second subscription with another key.
-  const replaced = old && !isFor(old, publicKey) ? await idOf(old) : null;
-  if (replaced !== null) await old?.unsubscribe();
+  // The switch was off, so what the browser still holds is no use: its key was another, or the
+  // service was told that it had expired. Kept, the browser would give the same one again.
+  const replaced = old && (await idOf(old));
+  await old?.unsubscribe();
   const subscription = await worker.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: bytesOf(publicKey),

@@ -99,6 +99,12 @@ test("tapping a reminder opens the inbox, with the app open or closed", async ({
   await tapOne(app, { count: 2 });
   await expect(heading(page)).toBeVisible();
 
+  // Tapped, it goes; until then its closing would take the next one, in its place, away.
+  const left = () =>
+    worker.evaluate(
+      async () => (await (self as unknown as Scope).registration.getNotifications()).length,
+    );
+  await expect.poll(left).toBe(0);
   // Closed: the browser opens the address the worker gives it.
   await app.worker.evaluate(() => {
     const scope = self as unknown as Scope;

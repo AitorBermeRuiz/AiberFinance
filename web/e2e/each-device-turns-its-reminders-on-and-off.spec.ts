@@ -102,6 +102,10 @@ test("a device the service removed shows its reminders off", async ({ page, requ
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await expect(toggle).toBeChecked();
+  // With a new address: the one that expired would never get a reminder.
+  const now = (await (await request.get("/api/reminders")).json()).devices;
+  expect(now).toHaveLength(1);
+  expect(now).not.toContain(id);
 });
 
 test("with a new key in the service, the device registers again and its old self goes", async ({
