@@ -189,7 +189,15 @@ If only an opening figure is wrong, correct it in the app. If the history is wro
       WHERE e.source = 'sheets'"
    ```
 
-4. Check the integrity and the totals as in step 6 of [the real store](#make-the-real-store), then repeat steps 3 to 6 of cutover day, turn the capture on again and delete the copies from your computer.
+4. Check it with the two commands of the first point of step 6 of [the real store](#make-the-real-store). The other points are for a store with nothing but history. This one prints nothing when no total moves a balance:
+
+   ```sh
+   sqlite3 "$private/real.db" "
+     SELECT m.id, m.date, a.name FROM movement m JOIN account a ON a.id = m.account_id
+      WHERE m.source = 'sheets' AND m.date >= a.start_date"
+   ```
+
+   Then note the balances in Ajustes, Cuentas y tarjetas, which must be the same afterwards, repeat steps 3 to 6 of cutover day, turn the capture on again and delete the copies from your computer.
 
 To look at the trial again, do not put its store back on the server. Decrypt its last backup on your computer in the same way, as `trial.db`, and start the app on it as in step 3 of [the real store](#make-the-real-store), with the clone at the commit the server ran then.
 
