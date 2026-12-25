@@ -17,6 +17,7 @@ import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsSc
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 import { OfflineNotice } from "./OfflineNotice.tsx";
+import { UploadNotice } from "./UploadNotice.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -183,6 +184,7 @@ export function App() {
           </Descriptions>
         </main>
         <OfflineNotice />
+        <UploadNotice />
       </div>
     </div>
   );

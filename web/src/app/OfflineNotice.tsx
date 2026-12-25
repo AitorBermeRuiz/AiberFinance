@@ -5,7 +5,7 @@ import { useOffline } from "../api/connection.ts";
 export function OfflineNotice() {
   if (!useOffline()) return null;
   return (
-    <p className="offline-notice" id="offline-notice" role="status">
+    <p className="foot-notice" id="offline-notice" role="status">
       <strong>Sin conexión</strong> <span>Ves lo último que se guardó.</span>{" "}
       <span>Para cambiar algo hace falta conexión.</span>
     </p>

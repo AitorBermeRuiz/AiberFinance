@@ -1,10 +1,11 @@
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, useUploading, whileReadAgain, write } from "../../api/service.ts";
 import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
+import { UNANSWERED } from "./sentences.ts";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 type ImportedFile = components["schemas"]["ImportedFile"];
@@ -20,6 +21,13 @@ export function UploadStatementScreen() {
   const [answered, setAnswered] = useState<AnsweredFile[]>([]);
   const [outcome, setOutcome] = useState("");
   const control = useWriteControl();
+  const uploading = useUploading();
+  // Opened again during an upload: the screen that sent it is gone, so this one reads the list
+  // when it ends.
+  const [openedDuring] = useState(uploading);
+  useEffect(() => {
+    if (openedDuring && !uploading) void readStatements();
+  }, [openedDuring, uploading, readStatements]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -33,9 +41,13 @@ export function UploadStatementScreen() {
       setOutcome("No se han podido leer los ficheros elegidos.");
       return;
     }
-    const answer = await write("POST", "/api/statements", "No se han podido subir los extractos.", {
-      files,
-    });
+    setOutcome("");
+    const answer = await write(
+      "POST",
+      "/api/statements",
+      { refused: "No se han podido subir los extractos.", unanswered: UNANSWERED },
+      { files },
+    );
     if (answer === null) return;
     setAnswered("made" in answer ? answer.made.files : []);
     setOutcome("made" in answer ? "" : answer.refused);
@@ -57,7 +69,13 @@ export function UploadStatementScreen() {
             Ficheros del banco
             <input type="file" multiple {...control} onChange={upload} />
           </label>
-          <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
+          <p role="status">
+            {uploading
+              ? "Subiendo. Si sales de esta pantalla, no verás el resumen."
+              : [outcome, statements.state === "failed" && statements.why]
+                  .filter(Boolean)
+                  .join(" ")}
+          </p>
           {answered.length > 0 && (
             <ul className="rows" aria-label="Subidos ahora">
               {answered.map((file, index) =>

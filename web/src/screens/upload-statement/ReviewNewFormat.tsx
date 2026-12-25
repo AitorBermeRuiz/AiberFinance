@@ -4,6 +4,7 @@ import { useRead, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
+import { UNANSWERED } from "./sentences.ts";
 
 type NeedsReview = components["schemas"]["NeedsReviewFile"];
 type Answered = components["schemas"]["UploadAnswer"]["files"];
@@ -30,6 +31,7 @@ export function ReviewNewFormat({
 
   async function approve(event: FormEvent) {
     event.preventDefault();
+    setOutcome("");
     const chosen = creating
       ? {
           new_account: {
@@ -42,7 +44,7 @@ export function ReviewNewFormat({
     const answer = await write(
       "POST",
       `/api/statements/previews/${file.preview_id}/accept`,
-      "No se ha podido aprobar el formato.",
+      { refused: "No se ha podido aprobar el formato.", unanswered: UNANSWERED },
       chosen,
     );
     if (answer === null) return;

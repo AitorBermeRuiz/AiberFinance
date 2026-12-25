@@ -329,7 +329,7 @@ main {
   max-width: 100%;
 }
 
-/* The screen, and under it the notice that there is no connection. */
+/* The screen, and under it the notice that there is no connection or that an upload goes on. */
 .screen {
   display: flex;
   flex-direction: column;
@@ -342,7 +342,7 @@ main {
 
 /* Always in sight at the foot of the window. It comes after the screen, so it moves nothing in it
    when it appears. */
-.offline-notice {
+.foot-notice {
   position: sticky;
   z-index: 1;
   bottom: 0;
