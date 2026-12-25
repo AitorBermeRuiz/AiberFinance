@@ -1,0 +1,69 @@
+# The app on a server, exactly as it runs locally: `make containers-up`.
+# Whatever depends on the server is in .env at the repo root, never here.
+
+name: aiberfinance
+
+x-container: &container
+  restart: unless-stopped
+  read_only: true
+  tmpfs: /tmp
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  # It publishes no port: only the containers on its network reach it.
+  service:
+    <<: *container
+    build:
+      context: ..
+      dockerfile: deploy/service.Dockerfile
+      args:
+        AIBERFINANCE_COMMIT: ${AIBERFINANCE_COMMIT:-}
+    env_file: ../.env
+    environment: # these win over .env, whose paths are the host's
+      AIBERFINANCE_STORE: /data/aiberfinance.db
+      AIBERFINANCE_STARTUP_DATA: /run/startup.sql
+    volumes:
+      - store:/data
+      # Only a new store reads it. Without one in .env, an empty file.
+      - type: bind
+        source: ${AIBERFINANCE_STARTUP_DATA:-/dev/null}
+        target: /run/startup.sql
+        read_only: true
+        bind: { create_host_path: false }
+    networks:
+      default:
+        aliases: [aiberfinance-service] # the name the web and the workflow engine call
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/deploy', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    <<: *container
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    depends_on:
+      service: { condition: service_healthy }
+    ports:
+      # The host's loopback only: the private network's proxy is the one that publishes it.
+      - "127.0.0.1:${AIBERFINANCE_WEB_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  store:
+
+networks:
+  default:
+    name: ${COMPOSE_PROJECT_NAME} # "aiberfinance", which the workflow engine's own compose joins
