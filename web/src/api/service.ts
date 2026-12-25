@@ -104,6 +104,8 @@ export function useReading<A extends AddressOf<"get">>(
   const current = useRef<ReturnType<typeof reader>>(undefined);
   const latest = useRef(show);
   latest.current = show;
+  // Lets changes go: once the read that holds them answers, or nobody waits for it any more.
+  const release = useRef(() => {});
   const readAgain = useMemo(() => {
     if (address === null) return async () => {};
     const mine: ReturnType<typeof reader> = reader(
@@ -120,10 +122,16 @@ export function useReading<A extends AddressOf<"get">>(
     return () => {
       current.current = undefined;
       setBehind(readAgain, false);
+      release.current();
     };
   }, [readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
-  const readUnasked = () => void holdingChanges(readAgain({ keepShown: true }));
+  const readUnasked = () => {
+    release.current();
+    const mine = holdChanges();
+    release.current = mine;
+    void readAgain({ keepShown: true }).then(mine);
+  };
   useReturn(readUnasked);
   // An upload lasts long enough to be waited for on any screen.
   useChange(
@@ -173,14 +181,18 @@ function setWriting(now: boolean) {
 
 const READING = "No se ha guardado: la pantalla se estaba actualizando. Inténtalo otra vez.";
 
-/** Holds every change until a read that nobody asked for has answered: what is on screen may
- * have changed meanwhile. */
-async function holdingChanges(read: Promise<void>) {
+/** Holds every change until what it returns is called: while a read that nobody asked for has not
+ * answered, what is on screen may have changed meanwhile. */
+function holdChanges(): () => void {
+  let held = true;
   returning += 1;
   tellAll();
-  await read;
-  returning -= 1;
-  tellAll();
+  return () => {
+    if (!held) return;
+    held = false;
+    returning -= 1;
+    tellAll();
+  };
 }
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is

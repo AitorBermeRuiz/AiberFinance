@@ -260,8 +260,9 @@ function answerData(event: FetchEvent) {
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
       if (response && !isUnreachable(response)) return response;
-      // One asked for later was answered: only this address is slow, so its answer is waited for.
-      if (!response && lastReached > turn) return fresh;
+      // One asked for later was answered: only this address fails or is slow, so its own answer is
+      // the one to give.
+      if (lastReached > turn) return fresh;
       outOfReach = true;
       const cacheName = await kept;
       const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));
