@@ -17,7 +17,17 @@ export const isUnreachable = (response: Response) => [502, 503, 504].includes(re
 /** The header of a request that wants the copy at once: the service was just found missing. */
 export const WANTS_COPY_HEADER = "X-Wants-Copy";
 
-/** What an open reminder asks for: the worker's message to an app already open, and the address
- * that opens one that is not. */
-export const OPEN_INBOX = "open-inbox";
+/** Where a tapped reminder leads: the address that opens the app there, and the worker's message
+ * to one already open. */
 export const INBOX_ADDRESS = "/?abrir=bandeja";
+const BUDGET_ADDRESS = "/?abrir=presupuesto&mes=";
+/** The Presupuesto at a month, 'YYYY-MM'. */
+export const budgetAddress = (month: string) => BUDGET_ADDRESS + month;
+
+/** The screen that one of those addresses opens; null for any other. */
+export function screenAt(address: unknown): { screen: "inbox" | "budget"; month: string } | null {
+  if (address === INBOX_ADDRESS) return { screen: "inbox", month: "" };
+  if (typeof address !== "string" || !address.startsWith(BUDGET_ADDRESS)) return null;
+  const month = address.slice(BUDGET_ADDRESS.length);
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? { screen: "budget", month } : null;
+}

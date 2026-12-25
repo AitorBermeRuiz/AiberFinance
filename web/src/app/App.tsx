@@ -17,7 +17,7 @@ import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsSc
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
 import { OfflineNotice } from "./OfflineNotice.tsx";
-import { isOpenedByReminder, useBadge, useComeBack, useReminderTaps } from "./reminders.ts";
+import { openedByReminder, useBadge, useComeBack, useReminderTaps } from "./reminders.ts";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -65,9 +65,15 @@ const screens = {
 type Screen = keyof typeof screens | "newMovement" | "settings";
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>(() => (isOpenedByReminder() ? "inbox" : "summary"));
+  const [screen, setScreen] = useState<Screen>(() => openedByReminder()?.screen ?? "summary");
   // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
   const [reconciliationMonth, setReconciliationMonth] = useState("");
+  // The month the Presupuesto opens on when a reminder leads to it; "" starts at the service's. Each
+  // tap is counted: with the Presupuesto open on another month, it opens again.
+  const [budgetStart, setBudgetStart] = useState(() => ({
+    month: openedByReminder()?.month ?? "",
+    taps: 0,
+  }));
   // Ajustes opens again on the tab it was left on, for as long as the app stays open.
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("categories");
   // The Summary is drawn in place below: a component made here would be a new one on every
@@ -167,10 +173,14 @@ export function App() {
   const open = (next: Screen, month = "") => {
     setScreen(next);
     setReconciliationMonth(month);
+    if (next !== "budget") setBudgetStart(({ taps }) => ({ month: "", taps }));
     // A change on its way ends by reading it: another read here would only make it end later.
     if (!busy) void refreshInbox();
   };
-  useReminderTaps(() => open("inbox"));
+  useReminderTaps(({ screen: reminded, month }) => {
+    open(reminded);
+    if (month !== "") setBudgetStart(({ taps }) => ({ month, taps: taps + 1 }));
+  });
   useBadge(known);
   // The number may be another by now. Offline, the return reads it.
   useComeBack(() => {
@@ -236,7 +246,11 @@ export function App() {
                 readInbox={readChange}
               />
             ) : screen === "budget" ? (
-              <BudgetScreen onOpenYear={() => open("annual")} />
+              <BudgetScreen
+                key={budgetStart.taps}
+                initialMonth={budgetStart.month}
+                onOpenYear={() => open("annual")}
+              />
             ) : screen === "settings" ? (
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (

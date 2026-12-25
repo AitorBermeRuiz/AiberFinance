@@ -10,11 +10,13 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from py_vapid import Vapid02  # type: ignore[import-untyped]
 from pywebpush import WebPushException, webpush  # type: ignore[import-untyped]
 
-from aiberfinance.reminders.port import DeviceExpired, PushDevice, PushFailed
+from aiberfinance.reminders.port import (
+    DeviceExpired,
+    PushDevice,
+    PushFailed,
+    Reminder,
+)
 
-# How long a push service keeps a reminder for a device that is off: until the next one is
-# near, which says the number of its own hour.
-KEPT_FOR_SECONDS = 9 * 60 * 60
 TIMEOUT_SECONDS = 10
 _GONE = (404, 410)
 
@@ -40,7 +42,7 @@ class WebPush:
         )
         return base64.urlsafe_b64encode(point).rstrip(b"=").decode()
 
-    def send(self, device: PushDevice, count: int) -> None:
+    def send(self, device: PushDevice, reminder: Reminder) -> None:
         try:
             with requests.Session() as session:
                 session.max_redirects = 0  # a push service answers by itself
@@ -49,13 +51,12 @@ class WebPush:
                         "endpoint": device.endpoint,
                         "keys": {"p256dh": device.p256dh, "auth": device.auth},
                     },
-                    data=json.dumps({"count": count}),
+                    data=json.dumps(reminder.content(), ensure_ascii=False),
                     vapid_private_key=self._key,
                     vapid_claims={"sub": self._contact},
                     timeout=TIMEOUT_SECONDS,
-                    ttl=KEPT_FOR_SECONDS,
-                    # A newer one takes the place of one still waiting for the device.
-                    headers={"Topic": "inbox"},
+                    ttl=reminder.kept_for_seconds,
+                    headers={"Topic": reminder.topic},
                     requests_session=session,
                 )
         except Exception as error:

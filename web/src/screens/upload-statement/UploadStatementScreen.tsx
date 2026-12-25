@@ -4,6 +4,7 @@ import { useRead, whileReadAgain, write } from "../../api/service.ts";
 import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
+import { FirmSurpluses } from "./FirmSurpluses.tsx";
 import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
@@ -82,6 +83,7 @@ export function UploadStatementScreen() {
                       <span className="wide">{file.warning}</span>
                     )}
                     {file.outcome === "imported" && <BudgetChanges file={file} />}
+                    {file.outcome === "imported" && <FirmSurpluses file={file} />}
                     {file.outcome === "imported" && <RecurringChanges file={file} />}
                   </li>
                 ),

@@ -1,6 +1,5 @@
 import logging
 import time
-from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -9,42 +8,17 @@ from conftest import (
     BIZUM_RECEIVED,
     CAPTURE_TOKEN,
     CARD_PURCHASE,
-    DEMO_STARTUP_DATA,
     Clock,
     FakePush,
     device,
 )
 from fastapi.testclient import TestClient
 
-from aiberfinance.api import create_app
 from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 
 IPHONE = device("iphone")["endpoint"]
 MAC = device("mac")["endpoint"]
-
-
-@pytest.fixture
-def push() -> FakePush:
-    return FakePush()
-
-
-@pytest.fixture
-def service(store_path: Path, push: FakePush, clock: Clock) -> Iterator[TestClient]:
-    """The service with two devices registered, looking at the faked clock all the time."""
-    with TestClient(
-        create_app(
-            store_path,
-            capture_token=CAPTURE_TOKEN,
-            startup_data=DEMO_STARTUP_DATA,
-            now=lambda: clock.now,
-            push=push,
-            look_every=0.005,
-        )
-    ) as api:
-        for name in ("iphone", "mac"):
-            assert api.post("/api/reminders/devices", json=device(name)).is_success
-        yield api
 
 
 def _capture(api: TestClient, raw_text: str) -> None:

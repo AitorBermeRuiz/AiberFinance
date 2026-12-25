@@ -23,7 +23,14 @@ from aiberfinance.ai.port import (
 )
 from aiberfinance.api import create_app
 from aiberfinance.backups.backups import Backups
-from aiberfinance.reminders.port import DeviceExpired, PushDevice, PushFailed
+from aiberfinance.reminders.port import (
+    DeviceExpired,
+    InboxReminder,
+    PushDevice,
+    PushFailed,
+    Reminder,
+    SurplusReminder,
+)
 
 # The generated tests run inside `make check`, so by default they try the same examples on
 # every run: a red push can always be reproduced. HYPOTHESIS_PROFILE=hunt tries many more,
@@ -187,18 +194,23 @@ def ai() -> FakeAI:
 
 
 class FakePush:
-    """The push sender behind its port: records each reminder as (endpoint, count), also
-    those that do not go out, to the endpoints in `expired` and in `failing`."""
+    """The push sender behind its port: records each reminder, the Inbox's as
+    (endpoint, count) in `sent` and the surplus's in `surpluses`, also those that do not go
+    out, to the endpoints in `expired` and in `failing`."""
 
     public_key = "made-up-public-key"
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, int]] = []
+        self.surpluses: list[tuple[str, SurplusReminder]] = []
         self.expired: set[str] = set()
         self.failing: set[str] = set()
 
-    def send(self, device: PushDevice, count: int) -> None:
-        self.sent.append((device.endpoint, count))
+    def send(self, device: PushDevice, reminder: Reminder) -> None:
+        if isinstance(reminder, InboxReminder):
+            self.sent.append((device.endpoint, reminder.count))
+        else:
+            self.surpluses.append((device.endpoint, reminder))
         if device.endpoint in self.expired:
             raise DeviceExpired
         if device.endpoint in self.failing:
@@ -227,6 +239,29 @@ class Clock:
 @pytest.fixture
 def clock() -> Clock:
     return Clock()
+
+
+@pytest.fixture
+def push() -> FakePush:
+    return FakePush()
+
+
+@pytest.fixture
+def service(store_path: Path, push: FakePush, clock: Clock) -> Iterator[TestClient]:
+    """The service with two devices registered, looking at the faked clock all the time."""
+    with TestClient(
+        create_app(
+            store_path,
+            capture_token=CAPTURE_TOKEN,
+            startup_data=DEMO_STARTUP_DATA,
+            now=lambda: clock.now,
+            push=push,
+            look_every=0.005,
+        )
+    ) as api:
+        for name in ("iphone", "mac"):
+            assert api.post("/api/reminders/devices", json=device(name)).is_success
+        yield api
 
 
 def demo_app(

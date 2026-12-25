@@ -1,21 +1,23 @@
 import { useEffect, useRef } from "react";
 import { useOffline } from "../api/connection.ts";
-import { INBOX_ADDRESS, OPEN_INBOX } from "../offline/copy.ts";
+import { screenAt } from "../offline/copy.ts";
 
-/** Whether the app was opened from a reminder, which leads to the Bandeja. */
-export const isOpenedByReminder = () =>
-  window.location.pathname + window.location.search === INBOX_ADDRESS;
+type Reminded = NonNullable<ReturnType<typeof screenAt>>;
 
-/** Goes to the Bandeja when a reminder is tapped with the app open. */
-export function useReminderTaps(openInbox: () => void) {
-  const latest = useRef(openInbox);
-  latest.current = openInbox;
+/** Where the reminder that opened the app leads; null when none did. */
+export const openedByReminder = () => screenAt(window.location.pathname + window.location.search);
+
+/** Goes where a reminder leads when it is tapped with the app open. */
+export function useReminderTaps(goTo: (reminded: Reminded) => void) {
+  const latest = useRef(goTo);
+  latest.current = goTo;
   useEffect(() => {
     // Once followed, a reload opens the app as always.
-    if (isOpenedByReminder()) window.history.replaceState(null, "", "/");
+    if (openedByReminder()) window.history.replaceState(null, "", "/");
     if (!("serviceWorker" in navigator)) return;
     const follow = (event: MessageEvent) => {
-      if (event.data === OPEN_INBOX) latest.current();
+      const reminded = screenAt(event.data);
+      if (reminded) latest.current(reminded);
     };
     navigator.serviceWorker.addEventListener("message", follow);
     return () => navigator.serviceWorker.removeEventListener("message", follow);

@@ -25,6 +25,7 @@ from aiberfinance.store.separating import SeparatingStore
 from aiberfinance.store.snapshots import SnapshotsStore
 from aiberfinance.store.statement_formats import StatementFormatsStore
 from aiberfinance.store.statements import StatementsStore
+from aiberfinance.store.surplus_reminders import SurplusRemindersStore
 from aiberfinance.store.transfers import TransfersStore
 from aiberfinance.store.undoing import UndoStore
 
@@ -54,6 +55,7 @@ class Store(
     SnapshotsStore,
     StatementFormatsStore,
     StatementsStore,
+    SurplusRemindersStore,
     TransfersStore,
     UndoStore,
 ):

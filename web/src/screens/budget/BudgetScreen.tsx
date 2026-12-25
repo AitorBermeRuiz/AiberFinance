@@ -18,9 +18,15 @@ const stateWords: Record<BarState, string> = {
 
 /** The Month view: the owner's monthly check. Each personal expense category against its cap,
  * what is still to review, and, opened, its description and its year to date. */
-export function BudgetScreen({ onOpenYear }: { onOpenYear: () => void }) {
+export function BudgetScreen({
+  initialMonth,
+  onOpenYear,
+}: {
+  initialMonth: string;
+  onOpenYear: () => void;
+}) {
   // Empty: the service says which month is this one, on its own clock.
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(initialMonth);
   const [budget] = useRead(
     chosen === "" ? "/api/budget" : `/api/budget?month=${chosen}`,
     "No se ha podido leer el Presupuesto.",

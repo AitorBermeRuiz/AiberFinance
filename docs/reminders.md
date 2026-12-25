@@ -2,6 +2,8 @@
 
 At 08:00 and 18:00, Madrid time, while the Inbox is not empty, the service sends a reminder to every device that asked for them. It says how many things wait and nothing else, so a locked screen shows no amount and no name. Tapping it opens the Inbox, and the app's icon carries the same number.
 
+On the last day of the month at 18:00, when there is surplus, a second one says the month, the amount and the expected payments already taken off it, and warns that it may change while some bank account or credit card has no statement up to that day. **This one does show an amount and names on a locked screen**: to avoid it, hide the app's notification previews in the device's settings. Tapping it opens the Budget at that month. It is sent once a month, and the service remembers the figure: when a later upload squares the month and the surplus is another, the upload's summary says both.
+
 ## Turn them on
 
 1. Make the key, once, on your own computer. It prints a line for `.env`:
@@ -24,12 +26,12 @@ Keep the key: with a new one, or with the app under another address, every devic
 
 ## How they travel
 
-The service encrypts the number for each device and hands it to the push service of its browser: Apple's, Google's, Mozilla's or Microsoft's. That company sees which device a message is for, when, and your contact address, but not the number. The service needs to reach the internet for this, and registers no address outside those companies.
+The service encrypts what a reminder says for each device and hands it to the push service of its browser: Apple's, Google's, Mozilla's or Microsoft's. That company sees which device a message is for, when, and your contact address, but not what it says. The service needs to reach the internet for this, and registers no address outside those companies.
 
 ## When one does not arrive
 
-- The service was down at the hour, or could not reach the push service: that reminder is lost, and the next one comes at its hour. The log says `A reminder did not go out` and why; `the push service answered 403` points to the key or the contact.
-- The device was off: its push service keeps the reminder for nine hours.
+- The service was down at the hour, or could not reach the push service: that reminder is lost, and the next one comes at its hour. For the surplus that is the next month's; the Budget shows the figure at any time. The log says `A reminder did not go out` and why; `the push service answered 403` points to the key or the contact.
+- The device was off: its push service keeps the reminder for nine hours, and the surplus's for three days.
 - The switch is off again: the browser reported the device expired, as when the app is reinstalled, and the service removed it. Turn it on again.
 
 The number on the icon changes with each reminder and when the app is opened, so on one device it stays the same after the Inbox is emptied on another.

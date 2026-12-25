@@ -10,6 +10,7 @@ from functools import partial
 from typing import Any
 
 from aiberfinance.ai.port import AI, AnsweredBefore
+from aiberfinance.budget.budget import read_budget
 from aiberfinance.capture.same_as import CannotJoin
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
@@ -34,6 +35,7 @@ from aiberfinance.statements.banks import caixabank_lines, openbank_lines
 from aiberfinance.statements.banks.openbank_lines import LineShape
 from aiberfinance.statements.schemas import (
     CategoryChanged,
+    FirmSurplus,
     ImportedFile,
     JoinByHand,
     NeedsReviewFile,
@@ -182,6 +184,21 @@ def _upload(
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     this_month = now.strftime("%Y-%m")
     suggested_before = repeat_suggestions(store, this_month)
+    # A month squares once the uploads reach the 5th of the next one, so this file settles
+    # none before the month of five days before its account or card was covered up to, nor
+    # before that of its first line.
+    covered = [
+        c["uploaded_until"]
+        for c in (store.cards() if card_id else store.bank_accounts())
+        if c["id"] == (card_id or account_id) and c["uploaded_until"]
+    ]
+    since = date.fromisoformat(min([*covered, covers_until])) - timedelta(days=5)
+    reminded = {
+        month: cents
+        for month, cents in store.surplus_reminders().items()
+        if month >= min([since.isoformat()[:7], *months])
+    }
+    firm_before = {month: _firm_surplus(store, month) for month in reminded}
     change_id, counted = _answered_first(upload, answers, ai)
     # A file with no new line changed nothing: what others wrote meanwhile is not its.
     added = counted.read > counted.already_uploaded
@@ -207,7 +224,20 @@ def _upload(
         recurring_missed=missed,
         recurring_changed=changed,
         repeat_suggestions=brought_since(store, this_month, suggested_before),
+        firm_surpluses=[
+            FirmSurplus(month=month, surplus_cents=firm, reminded_cents=cents)
+            for month, cents in reminded.items()
+            if (firm := _firm_surplus(store, month)) is not None
+            and firm not in (firm_before[month], cents)
+        ],
     )
+
+
+def _firm_surplus(store: Store, month: str) -> int | None:
+    """What is left over in a squared month, 0 when nothing is; None while it is not
+    squared, as something may still change it."""
+    personal = read_budget(store, month).personal
+    return (personal.surplus_cents or 0) if personal.squared else None
 
 
 def _next_month(month: str) -> str:
