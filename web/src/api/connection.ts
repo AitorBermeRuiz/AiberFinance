@@ -42,16 +42,24 @@ function back() {
   tellAll();
 }
 
-/** Finds out whether the service is there, and notes it. */
-async function askWhetherItIsThere() {
-  const before = lastReached;
-  // no-store: the worker lets it through to the service, however long it takes.
-  const answer = await ask("/api/accounts", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(LONGEST_TRY_MS),
-  });
-  // Also when it only takes too long, as with a network that drops what is sent.
-  if (answer === null && lastReached === before) lost();
+// The request that finds out whether the service is there.
+let probe: object | null = null;
+let asking: Promise<void> | null = null;
+
+/** Finds out whether the service is there, and notes it. One at a time, for all who ask. */
+function askWhetherItIsThere(): Promise<void> {
+  asking ??= (async () => {
+    const before = lastReached;
+    // no-store: the worker lets it through to the service, however long it takes.
+    const signal = AbortSignal.timeout(LONGEST_TRY_MS);
+    const request = { cache: "no-store" as const, signal };
+    probe = request;
+    const answer = await ask("/api/accounts", request);
+    // Also when it only takes too long, as with a network that drops what is sent.
+    if (answer === null && lastReached === before) lost();
+    asking = null;
+  })();
+  return asking;
 }
 
 async function tryAgain() {
@@ -92,6 +100,7 @@ let lastReached = 0;
 export async function ask(
   address: string,
   request: RequestInit & { headers?: Record<string, string> },
+  isSecondTry = false,
 ): Promise<Response | null> {
   const mine = ++sent;
   const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
@@ -109,18 +118,30 @@ export async function ask(
     back();
     return response;
   }
+  // Unwatched, there is nobody to tell and no copy to ask for.
+  if (!watching) return response;
   const isNewest = mine > lastReached;
+  const isRead = request.method === undefined && request !== probe;
   // Late, and with no copy to show instead: the service may only be slow, so changes stay open.
-  if (isNewest && !isLate) lost();
-  if (isNewest && (isLate || response)) return response;
-  // What asks for no copy is asked again by whoever sent it, and a change is never sent twice.
-  if (request.method !== undefined || request.cache === "no-store") return null;
-  // One sent later was answered: only this address fails, or the connection was lost since. Shown
-  // with no notice, a copy would pass for what there is now.
-  if (!isNewest) await askWhetherItIsThere();
-  if (!offline) return null;
+  if (isNewest && isLate) return null;
+  // The worker has already waited long enough for this copy to show at once.
+  if (isNewest && (!isRead || response?.headers.get(COPY_HEADER) === "late")) {
+    lost();
+    return response;
+  }
+  // A change is never sent twice.
+  if (!isRead) return null;
+  // Only this address may fail, or the connection may be gone. A copy shown with no notice would
+  // pass for what there is now.
+  if (!offline || !isNewest) await askWhetherItIsThere();
+  if (offline && response?.headers.has(COPY_HEADER)) return response;
+  // What wants no copy is asked again by whoever sent it.
+  if (request.cache === "no-store") return null;
+  const signal = AbortSignal.timeout(LONGEST_TRY_MS);
+  // A phone that wakes up often fails its first request and not the next.
+  if (!offline) return isSecondTry ? null : ask(address, { ...request, signal }, true);
   const headers = { ...asked.headers, [WANTS_COPY_HEADER]: "1" };
-  return fetch(address, { headers }).catch(() => null);
+  return fetch(address, { headers, signal }).catch(() => null);
 }
 
 export const isOffline = () => offline;

@@ -644,3 +644,57 @@ test("a form stays when what it sent is refused and the screen cannot be read ag
   await expect(form.getByLabel("Nombre de la cuenta")).toHaveValue("A medias");
   await context.unrouteAll({ behavior: "ignoreErrors" }); // The worker may still be reading.
 });
+
+test("one address that always fails is not taken for a lost connection", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
+  let asked = 0;
+  await context.route("**/api/rules", (route) => {
+    asked += 1;
+    return route.fulfill({ status: 502 });
+  });
+  await context.setOffline(true);
+  await expect(notice(page)).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("Sin actualizar")).toBeVisible();
+
+  // Longer than it waits to ask again.
+  const lost = await page.evaluate(async () => {
+    let times = 0;
+    for (let n = 0; n < 70; n += 1) {
+      if (document.querySelector("#offline-notice")) times += 1;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return times;
+  });
+  expect(lost).toBe(0);
+  expect(asked).toBeLessThan(8);
+});
+
+test("a first read that fails once is asked again", async ({ page, context }) => {
+  await install(page);
+  let asked = 0;
+  await context.route("**/api/rules", (route) => {
+    asked += 1;
+    return asked === 1 ? route.abort() : route.continue();
+  });
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("one address that fails does not keep the other screens out of the offline copy", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/api/budget/year", (route) => route.fulfill({ status: 502 }));
+  await install(page);
+  await context.setOffline(true);
+  await page.reload();
+  await openSettings(page, "Reglas");
+  await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
+});

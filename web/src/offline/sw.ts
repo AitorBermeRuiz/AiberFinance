@@ -107,9 +107,14 @@ function keepAgain(): Promise<void> {
   return round;
 }
 
-/** Keeps what every screen reads as it opens. Throws when it is not the service that answers; an
- * address it refuses is left as it was. One after another, to leave room for the page's own. */
+// How many addresses in a row could not be asked.
+let missed = 0;
+
+/** Keeps what every screen reads as it opens. An address that is refused or fails is left as it
+ * was; two in a row that fail mean that the service is not there, and it throws. One after
+ * another, to leave room for the page's own. */
 async function keepEveryScreen() {
+  missed = 0;
   for (const address of SCREENS_READ) await keepFresh(address);
   // Movimientos opens on this month, which may be the next one by the time it opens offline.
   const budget = await keepFresh<components["schemas"]["Budget"]>("/api/budget");
@@ -136,6 +141,18 @@ function nextMonth(month: string): string {
 }
 
 async function keepFresh<T>(address: string): Promise<T | null> {
+  try {
+    const answer = await keepAnswer<T>(address);
+    missed = 0;
+    return answer;
+  } catch (error) {
+    missed += 1;
+    if (missed > 1) throw error;
+    return null;
+  }
+}
+
+async function keepAnswer<T>(address: string): Promise<T | null> {
   const turn = nextTurn();
   const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) });
   if (isUnreachable(response)) throw new Error("The service is out of reach.");
@@ -262,7 +279,8 @@ function answerData(event: FetchEvent) {
   const { url } = event.request;
   const turn = nextTurn();
   const fresh = fetch(event.request, { signal: AbortSignal.timeout(GIVE_UP_MS) }).then(
-    (response) => {
+    async (response) => {
+      await response.clone().arrayBuffer(); // Cut off half way, or stuck, it is no answer.
       if (!isUnreachable(response)) {
         outOfReach = false;
         lastReached = Math.max(lastReached, turn);
@@ -284,6 +302,10 @@ function answerData(event: FetchEvent) {
     (async () => {
       const wantsCopy = event.request.headers.has(WANTS_COPY_HEADER);
       const patience = wantsCopy ? 0 : outOfReach ? NO_PATIENCE_MS : PATIENCE_MS;
+      let hasFailed = false;
+      fresh.catch(() => {
+        hasFailed = true;
+      });
       const response = await soon(fresh, patience);
       // The page gave it up, as when it closes: that says nothing of the service.
       if (event.request.signal.aborted) return fresh;
@@ -296,7 +318,7 @@ function answerData(event: FetchEvent) {
       const copy = cacheName && (await caches.match(url, { cacheName, ignoreVary: true }));
       if (!copy) return fresh;
       const headers = new Headers(copy.headers);
-      headers.set(COPY_HEADER, "1");
+      headers.set(COPY_HEADER, hasFailed || response ? "failed" : "late");
       return new Response(copy.body, { headers });
     })(),
   );

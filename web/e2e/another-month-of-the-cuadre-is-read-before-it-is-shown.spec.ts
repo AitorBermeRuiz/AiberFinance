@@ -34,3 +34,20 @@ test("another month of the Cuadre starts blank, after a failed one and after cle
   await expect(reading).toHaveCount(1);
   await expect(account).toHaveCount(0);
 });
+
+test("a month left and picked again before the other answers is read before it is shown", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cuadre" }).click();
+  await page.getByLabel("Mes").fill("2026-11");
+  const account = page.getByRole("heading", { name: "Openbank" }).first();
+  await expect(account).toBeVisible();
+  await page.route("**/api/reconciliation?month=*", () => {}); // Never answered.
+
+  await page.getByLabel("Mes").fill("2026-10");
+  await expect(account).toHaveCount(0);
+  await page.getByLabel("Mes").fill("2026-11");
+  await expect(page.locator('section[aria-busy="true"]')).toHaveCount(1);
+  await expect(account).toHaveCount(0);
+});

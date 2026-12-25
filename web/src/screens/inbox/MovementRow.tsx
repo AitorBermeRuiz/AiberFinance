@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, useReading } from "../../api/service.ts";
+import { useReadAnew } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
@@ -10,7 +10,6 @@ import { SplitForm } from "./SplitForm.tsx";
 type Movement = components["schemas"]["Movement"];
 type Category = components["schemas"]["Category"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
-type RuleSuggestion = components["schemas"]["RuleSuggestion"];
 type Part = components["schemas"]["Part"];
 type Frequency = components["schemas"]["Marked"]["frequency"];
 // The forms a row opens under it.
@@ -429,18 +428,13 @@ export function RuleForm({
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const category = picked ?? preselected(proposed, choices);
-  const address =
+  // Another category's rule is not offered while this one's is read.
+  const [suggestion] = useReadAnew(
     category === undefined
       ? null
-      : (`/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}` as const);
-  const [shown, setShown] = useState<{ address: string | null; read: Read<RuleSuggestion> }>({
-    address,
-    read: { state: "reading" },
-  });
-  useReading(address, "No se ha podido leer la regla.", (read) => setShown({ address, read }));
-  // Another category's rule is not offered while this one's is read.
-  const suggestion: Read<RuleSuggestion> =
-    shown.address === address ? shown.read : { state: "reading" };
+      : `/api/movements/${id}/rule-suggestion?category=${encodeURIComponent(category)}`,
+    "No se ha podido leer la regla.",
+  );
   return (
     <form
       className="actions"
