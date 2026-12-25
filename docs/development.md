@@ -74,7 +74,7 @@ The web stays on TypeScript 6 for now: the type generator (openapi-typescript) n
 - `service.Dockerfile` and `web.Dockerfile`: their images, built from the repo root. `.dockerignore` lets in only what they need, so a new file they use must be named there.
 - `compose.demo.yaml`: the changes that run them on a made-up store, in a project of its own.
 
-`make containers-up` takes the settings from `.env` when the containers start; no image holds them. Three of them mean something else there:
+`make containers-up` takes the settings from `.env` when the containers start; no image holds them. Put a value that holds a `$` in single quotes, or Compose cuts it short. Three settings mean something else there:
 
 - `AIBERFINANCE_STORE` is ignored: the store is `/data/aiberfinance.db` in the volume `aiberfinance_store`. Rebuilding, restarting and `make containers-down` leave it alone; `docker volume rm aiberfinance_store`, once they are stopped, deletes it.
 - `AIBERFINANCE_STARTUP_DATA` is the absolute path of the SQL file on the machine, which every user must be able to read. Only the first start uses it; take the line out of `.env` afterwards, because the containers do not start when the file it names is gone.
