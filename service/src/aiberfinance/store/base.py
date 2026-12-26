@@ -1,5 +1,6 @@
 """The store's file: its schema, and the connection every query opens."""
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -19,6 +20,11 @@ SCHEMA_SHA256 = "b2cb51782891f6fa977ea93c645339a4492b140ed41a5c72b61a1e3b3a0b51f
 RENTAS = "Rentas"
 
 
+def store_path_from_env() -> Path:
+    """AIBERFINANCE_STORE, the path of the store's file."""
+    return Path(os.environ.get("AIBERFINANCE_STORE", "aiberfinance.db"))
+
+
 class StoreBase:
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -31,8 +37,9 @@ class StoreBase:
             if version == SCHEMA_VERSION:
                 return
             if version != 0:
+                older = "an older" if version < SCHEMA_VERSION else "a newer"
                 raise RuntimeError(
-                    f"{self._path} has schema version {version}; "
+                    f"{self._path} is from {older} service: it has schema version {version}; "
                     f"this service knows version {SCHEMA_VERSION}"
                 )
             if connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
