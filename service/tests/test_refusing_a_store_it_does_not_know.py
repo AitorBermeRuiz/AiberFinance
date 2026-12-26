@@ -20,7 +20,7 @@ def test_a_store_from_another_schema_version_is_refused_untouched(
         connection.execute("PRAGMA user_version = 1")
     before = store_path.read_bytes()
 
-    with pytest.raises(RuntimeError, match="schema version 1"):
+    with pytest.raises(RuntimeError, match="older service: it has schema version 1"):
         _start(store_path)
 
     assert store_path.read_bytes() == before

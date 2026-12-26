@@ -11,11 +11,10 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from aiberfinance.shared.bounds import MAX_CENTS
+from aiberfinance.shared.clock import MADRID
 
-MADRID = ZoneInfo("Europe/Madrid")
 # Up to 12 digits of euros, past what the store keeps: a longer run is no amount, and
 # Python refuses to turn thousands of digits into a number.
 _AMOUNT = r"(?P<amount>\d{1,3}(?:\.\d{3}){0,3},\d{2}|\d{1,12},\d{2})"

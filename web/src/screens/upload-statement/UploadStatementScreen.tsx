@@ -1,6 +1,7 @@
 import { type ChangeEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, whileReadAgain, write } from "../../api/service.ts";
+import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
@@ -18,7 +19,7 @@ export function UploadStatementScreen() {
   );
   const [answered, setAnswered] = useState<AnsweredFile[]>([]);
   const [outcome, setOutcome] = useState("");
-  const busy = useWriting();
+  const control = useWriteControl();
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -54,7 +55,7 @@ export function UploadStatementScreen() {
         <section className="card">
           <label className="entry">
             Ficheros del banco
-            <input type="file" multiple disabled={busy} onChange={upload} />
+            <input type="file" multiple {...control} onChange={upload} />
           </label>
           <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
           {answered.length > 0 && (

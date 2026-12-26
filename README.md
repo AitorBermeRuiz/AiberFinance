@@ -44,6 +44,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **A budget with caps.** Each category has its monthly cap, and recurring payments still to come are shown apart.
 - **Months that square.** Upload the bank's statement: each line joins its movement, the missing ones are created, and the app lists whatever does not match.
 - **A way back.** Recent changes are listed, each with its own undo.
+- **An app that opens offline.** Install it on the iPhone or the Mac: with no connection it shows the last data it saw, and to change something you need to be back online.
 
 It also follows a rented flat apart from your personal spending: rent collected, bills paid, result and return.
 
@@ -142,6 +143,8 @@ The API's operations are listed at <http://127.0.0.1:8000/docs>.
 | `AIBERFINANCE_AI_PROVIDER` | The external AI: `anthropic` today. Without it, no AI is used. |
 | `AIBERFINANCE_AI_MODEL` | The model. Required with a provider. |
 | `AIBERFINANCE_ANTHROPIC_API_KEY` | The provider's key. |
+| `AIBERFINANCE_BACKUP_PUBLIC_KEY` | The public key that encrypts the nightly [backups](docs/backups.md). Without it, none are taken. |
+| `AIBERFINANCE_BACKUP_FOLDER` | The folder they are left in. `backups` by default. |
 | `AIBERFINANCE_API` | Where the web looks for the service. `http://127.0.0.1:8000` by default. The containers do not use it. |
 | `AIBERFINANCE_WEB_PORT` | The containers' port on the machine. `8080` by default. |
 
@@ -178,7 +181,7 @@ The app is then at <http://127.0.0.1:8080>, and only from that machine: publishi
 
 | Data | Where it goes |
 |---|---|
-| Your movements, accounts and statements' lines | One SQLite file on your own server |
+| Your movements, accounts and statements' lines | One SQLite file on your own server, and on each device you open the app on, an unencrypted copy of what its screens last showed, to open offline |
 | Your bank password | Nowhere: the app never asks for it and never connects to the bank |
 | What the AI sees, if you turn it on | An expense's or incoming payment's texts (with the contact's name, if there is one), amount, date and time, your expense categories, and the recent expenses a payment might refund. From an unknown statement, its first rows. Long numbers, such as a card's or an account's, are masked before anything leaves. |
 

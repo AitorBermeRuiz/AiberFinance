@@ -14,12 +14,12 @@ import random
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.recurring.recurring import add_recurring
 from aiberfinance.recurring.schemas import NewRecurring
 from aiberfinance.rules.proposals import propose_expense
 from aiberfinance.rules.rules import create_rule
 from aiberfinance.rules.schemas import NewRule
+from aiberfinance.shared.clock import MADRID
 from aiberfinance.statements.schemas import StatementFile, StatementUpload
 from aiberfinance.statements.statements import upload_statements
 from aiberfinance.store import Store

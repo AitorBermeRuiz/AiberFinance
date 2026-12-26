@@ -1,7 +1,8 @@
 import "./reconciliation.css";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader, useRead, useWriting, type Written, write } from "../../api/service.ts";
+import { useRead, useReadAnew, type Written, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { BalanceEquationBlock, CardChecks } from "./CardBlocks.tsx";
@@ -19,33 +20,25 @@ type Sent = Promise<Written<Change> | null>;
  * such cards, and the month to look at (the service starts at last month). */
 export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: string }) {
   const [chosen, setChosen] = useState(initialMonth);
-  const [reconciliation, setReconciliation] = useState<Read<Reconciliation>>({ state: "reading" });
-  // Bumped after a change, to read the month again.
-  const [changes, setChanges] = useState(0);
+  // Another month blanks the screen until it is read; a change keeps it shown.
+  const [reconciliation, readAgain] = useReadAnew(
+    chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
+    "No se ha podido leer el Cuadre.",
+  );
+  // For a change to read the month on screen when it is made, not when it was sent.
+  const latestRead = useRef(readAgain);
+  latestRead.current = readAgain;
   // The summary of the last change, or why it could not be done.
   const [outcome, setOutcome] = useState("");
-  const busy = useWriting();
   // Never shown failed: without them the owner can still do everything but move one.
   const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const names = accounts.state === "read" ? accounts.data.accounts.map((a) => a.name) : [];
-  useEffect(() => {
-    // A late answer for a month no longer chosen is dropped.
-    let current = true;
-    reader(
-      chosen === "" ? "/api/reconciliation" : `/api/reconciliation?month=${chosen}`,
-      "No se ha podido leer el Cuadre.",
-      (read) => current && setReconciliation(read),
-    )();
-    return () => {
-      current = false;
-    };
-  }, [chosen, changes]);
 
   async function change(sent: Sent) {
     const answer = await sent;
     if (answer === null) return;
     setOutcome("made" in answer ? answer.made.summary : answer.refused);
-    setChanges((n) => n + 1);
+    void latestRead.current();
   }
 
   return (
@@ -61,11 +54,7 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
           <input
             type="month"
             value={reconciliation.state === "read" ? reconciliation.data.month : chosen}
-            onChange={(event) => {
-              // Another month blanks the screen until it is read; a change keeps it shown.
-              setReconciliation({ state: "reading" });
-              setChosen(event.currentTarget.value);
-            }}
+            onChange={(event) => setChosen(event.currentTarget.value)}
           />
         </label>
       </div>
@@ -79,7 +68,6 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
                 key={account.account}
                 account={account}
                 accounts={names}
-                busy={busy}
                 onChange={change}
               />
             ))}
@@ -101,12 +89,10 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
 function AccountChecks({
   account,
   accounts,
-  busy,
   onChange,
 }: {
   account: Account;
   accounts: string[];
-  busy: boolean;
   onChange: (sent: Sent) => void;
 }) {
   const checks = [
@@ -150,10 +136,8 @@ function AccountChecks({
                 <span className="muted">{formatDay(line.date)}</span>
                 {/* A wording the service does not know: the owner says what the line is. */}
                 {(["settlement", "topup"] as const).map((kind) => (
-                  <button
+                  <WriteButton
                     key={kind}
-                    type="button"
-                    disabled={busy}
                     onClick={() =>
                       onChange(
                         write(
@@ -170,7 +154,7 @@ function AccountChecks({
                     {kind === "settlement"
                       ? "Es una liquidación"
                       : "Es una carga de la tarjeta virtual"}
-                  </button>
+                  </WriteButton>
                 ))}
               </li>
             ))}
@@ -190,7 +174,6 @@ function AccountChecks({
                   <Choices
                     movement={movement}
                     others={accounts.filter((name) => name !== account.account)}
-                    busy={busy}
                     onChange={onChange}
                   />
                 )}
@@ -211,9 +194,7 @@ function AccountChecks({
                   {formatDay(movement.date)}: importe corregido, el aviso decía{" "}
                   {formatCents(movement.notice_amount_cents)}
                 </span>
-                <button
-                  type="button"
-                  disabled={busy}
+                <WriteButton
                   onClick={() =>
                     onChange(
                       write(
@@ -225,7 +206,7 @@ function AccountChecks({
                   }
                 >
                   Separar
-                </button>
+                </WriteButton>
               </li>
             ))}
           </ul>
@@ -241,12 +222,10 @@ function AccountChecks({
 function Choices({
   movement,
   others,
-  busy,
   onChange,
 }: {
   movement: Unmatched;
   others: string[];
-  busy: boolean;
   onChange: (sent: Sent) => void;
 }) {
   const [picked, setLine] = useState(movement.lines_to_join[0]?.id);
@@ -262,13 +241,11 @@ function Choices({
   return (
     <fieldset className="actions wide">
       <legend className="muted">Sin línea cinco días después del extracto</legend>
-      <button
-        type="button"
-        disabled={busy}
+      <WriteButton
         onClick={() => onChange(write("DELETE", `/api/movements/${id}`, "No se ha podido borrar."))}
       >
         No existió
-      </button>
+      </WriteButton>
       {line !== undefined && (
         <form
           onSubmit={(event) => {
@@ -290,9 +267,7 @@ function Choices({
               ))}
             </select>
           </label>
-          <button type="submit" disabled={busy}>
-            Juntar
-          </button>
+          <WriteButton type="submit">Juntar</WriteButton>
         </form>
       )}
       {account !== undefined && (
@@ -314,9 +289,7 @@ function Choices({
               ))}
             </select>
           </label>
-          <button type="submit" disabled={busy}>
-            Mover
-          </button>
+          <WriteButton type="submit">Mover</WriteButton>
         </form>
       )}
     </fieldset>

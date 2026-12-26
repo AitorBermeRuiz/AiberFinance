@@ -63,7 +63,11 @@ def _year(
             name="Piso: préstamo amortizado",
             kind="loan_repaid",
             cents=repaid,
-            missing=None if repaid is not None else "unwritten",
+            missing=None
+            if repaid is not None
+            else "before_flat"
+            if before_flat
+            else "unwritten",
             start_date=None,
         ),
     ]

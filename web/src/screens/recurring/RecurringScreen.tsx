@@ -1,7 +1,8 @@
 import "./recurring.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Payment = components["schemas"]["RecurringPayment"];
@@ -25,7 +26,6 @@ export function RecurringScreen() {
   const [outcome, setOutcome] = useState("");
   // The change the last answer made, while it can be undone (an undo cannot).
   const [undo, setUndo] = useState<number | undefined>();
-  const busy = useWriting();
   const [adding, setAdding] = useState(false);
 
   // undoable: whether the change made can itself be undone (an undo cannot). Whether the
@@ -86,15 +86,13 @@ export function RecurringScreen() {
                     : outcome}
             </p>
             {undo !== undefined && (
-              <button
-                type="button"
+              <WriteButton
                 className="link"
                 aria-label="Deshacer el último cambio"
-                disabled={busy}
                 onClick={() => undoLast(undo)}
               >
                 Deshacer
-              </button>
+              </WriteButton>
             )}
             <button
               type="button"
@@ -198,14 +196,13 @@ function PaymentRow({
               ? `No llegó en ${monthOnly.format(new Date(2026, monthIndex, 1))}`
               : ""}
       </span>
-      <button
-        type="button"
+      <WriteButton
         className={missed ? "primary" : undefined}
         aria-label={`Ya no lo pago ${payment.display_name}`}
         onClick={onStop}
       >
         Ya no lo pago
-      </button>
+      </WriteButton>
     </li>
   );
 }
@@ -233,7 +230,6 @@ function PaymentForm({
     account: accounts[0] ?? "",
   });
   const set = (changed: Partial<typeof fields>) => setFields((now) => ({ ...now, ...changed }));
-  const busy = useWriting();
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -353,9 +349,9 @@ function PaymentForm({
           ))}
         </select>
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Añadir pago
-      </button>
+      </WriteButton>
     </form>
   );
 }

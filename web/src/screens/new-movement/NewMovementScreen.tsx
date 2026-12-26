@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, write } from "../../api/service.ts";
+import { useRead, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 
@@ -78,7 +79,6 @@ function EntryForm({
   };
   const [fields, setFields] = useState(blank);
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
-  const busy = useWriting();
 
   async function enter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -187,9 +187,9 @@ function EntryForm({
       {fields.category === RENTAS && (
         <AssetField assets={assets} value={fields.asset} onChange={(asset) => set({ asset })} />
       )}
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         Apuntar
-      </button>
+      </WriteButton>
     </form>
   );
 }
