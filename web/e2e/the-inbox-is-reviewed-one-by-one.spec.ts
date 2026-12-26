@@ -124,3 +124,38 @@ test("a swipe released beyond the card's edge still confirms", async ({ page, re
     CONFIRMED_IN_TIME,
   );
 });
+
+test("a swipe confirms nothing when the card changes under the finger", async ({ page }) => {
+  const card = await openOneByOne(page);
+  const first = card.getByRole("listitem").first();
+  await expect(card.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  const seen = await first.innerText();
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") sent.push(request.url());
+  });
+
+  // Read again without its first movement, as when another device confirmed it.
+  await page.route("**/api/inbox", async (route) => {
+    const response = await route.fetch();
+    const inbox = await response.json();
+    const [, ...movements] = inbox.movements;
+    await route.fulfill({ response, json: { ...inbox, movements } });
+  });
+  const box = await card.boundingBox();
+  if (!box) throw new Error("no card to swipe");
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + 20);
+  await page.mouse.down();
+  // By keyboard, so the finger stays down.
+  const nav = page.getByRole("navigation", { name: "Pantallas" });
+  await nav.getByRole("button", { name: "Bandeja" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => first.innerText()).not.toBe(seen);
+  await expect(card.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  await page.mouse.move(x + 160, box.y + 20, { steps: 6 });
+  await page.mouse.up();
+
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(sent).toEqual([]);
+});

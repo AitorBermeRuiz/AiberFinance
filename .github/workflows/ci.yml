@@ -42,8 +42,11 @@ jobs:
       # Also when the check fails: then Playwright's failure output is what you need.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
+        # With the account's artifact storage full nothing can be kept: the checks still count.
+        continue-on-error: true
         with:
           name: e2e-screenshots
+          retention-days: 7
           path: |
             web/screenshots/
             web/test-results/
@@ -81,6 +84,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Commenting on the pull request would need write access; the red job says enough.
           GITLEAKS_ENABLE_COMMENTS: "false"
+          # The log says what was found; the upload would fail the job when the storage is full.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
   workflows:
     runs-on: ubuntu-latest

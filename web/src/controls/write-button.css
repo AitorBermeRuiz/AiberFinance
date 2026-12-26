@@ -1,9 +1,24 @@
-/* With no connection, what would change something is dimmed where it stands. */
-[data-offline] {
+/* With no connection, what would change something is dimmed where it stands; so is one that
+ * would change nothing, or whose data could not be read again. A change on its way dims nothing:
+ * it lasts too little. Reading again ("late") dims only once it takes long, so it does not blink. */
+[data-offline],
+[data-dimmed] {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-button[data-offline]:hover {
+[data-dimmed="late"] {
+  opacity: 1;
+  animation: dim-late 0s 1s forwards;
+}
+
+@keyframes dim-late {
+  to {
+    opacity: 0.45;
+  }
+}
+
+button[data-offline]:hover,
+button[data-dimmed]:hover {
   filter: none;
 }
