@@ -61,6 +61,14 @@ class Backups:
             _log.warning("The old backups could not be deleted: %s", error)
         return backup
 
+    def take_nightly(self, now: datetime) -> Path:
+        try:
+            return self.take(now)
+        finally:
+            # Again each night, taken or not: a clock that was ahead at the first start and
+            # was put right since left a date that says nothing.
+            self._store.remember_backups_on(now)
+
     def with_digest(self, sha256: str, now: datetime) -> tuple[Path, datetime] | None:
         """The backup in the folder whose file has this digest, and when its name says it
         was taken, in now's zone."""
@@ -123,4 +131,4 @@ def nightly_backup(
     if backups is None:
         _log.warning("Backups are off: AIBERFINANCE_BACKUP_PUBLIC_KEY is not set")
         return []
-    return [DailyJob("nightly backup", NIGHTLY_AT, lambda: backups.take(now()))]
+    return [DailyJob("nightly backup", NIGHTLY_AT, lambda: backups.take_nightly(now()))]
