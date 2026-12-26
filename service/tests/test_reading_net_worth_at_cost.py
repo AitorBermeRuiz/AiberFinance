@@ -172,6 +172,38 @@ def test_the_capital_counts_from_the_year_of_the_flats_first_movement_and_closed
     assert by_year[2027]["uses_todays_capital"] is False  # it is today's own
 
 
+def test_the_loan_is_missing_for_want_of_a_flat_before_it_and_unwritten_after(
+    api: TestClient, capture: Capture
+) -> None:
+    cash(api, "2025-06-01", -100)  # a year before the flat has any movement
+    flat_expense(api, capture, "04/11")
+
+    by_year = {y["year"]: parts(y)["Piso: préstamo amortizado"] for y in net_worth(api)}
+
+    assert by_year[2025]["cents"] is None
+    assert by_year[2025]["missing"] == "before_flat"
+    assert by_year[2026]["cents"] is None
+    assert by_year[2026]["missing"] == "unwritten"
+
+
+def test_a_loan_balance_written_before_the_flats_first_movement_still_counts(
+    api: TestClient, capture: Capture
+) -> None:
+    flat = flat_id(api)
+    api.put(
+        f"/api/assets/{flat}/loan-balances/2025-05-02",
+        json={"amount_cents": 12_840_000},
+    )
+    cash(api, "2025-06-01", -100)  # a year before the flat has any movement
+    flat_expense(api, capture, "04/11")
+
+    before = next(y for y in net_worth(api) if y["year"] == 2025)
+
+    assert parts(before)["Piso: lo puesto"]["missing"] == "before_flat"
+    assert parts(before)["Piso: préstamo amortizado"]["cents"] == 0  # known: one entry
+    assert parts(before)["Piso: préstamo amortizado"]["missing"] is None
+
+
 def test_a_balance_is_read_up_to_the_years_last_day_and_today_ignores_what_is_dated_ahead(
     api: TestClient, clock: Clock
 ) -> None:

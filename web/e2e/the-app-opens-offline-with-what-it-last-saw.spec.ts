@@ -7,6 +7,24 @@ test.use({ serviceWorkers: "allow" });
 
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: "Sin conexión" });
 
+/** Cuts the connection and waits until the app shows it. Playwright cuts the page first and its
+ * worker a moment later: an answer in between makes the app see the connection come back. To call
+ * before any `context.route`: with one, Playwright does not cut the worker. */
+async function loseConnection(page: Page) {
+  await page.context().setOffline(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.fetch("/api/accounts", { cache: "no-store" }).then(
+          () => "reached",
+          () => "cut",
+        ),
+      ),
+    )
+    .toBe("cut");
+  await expect(notice(page)).toBeVisible();
+}
+
 /** Opens the app once with a connection and waits until its service worker is installed. */
 async function install(page: Page) {
   await page.goto("/");
@@ -106,9 +124,7 @@ test("offline, what writes is dimmed in its place, says why and sends nothing", 
     if (sent.method() !== "GET") changes.push(sent.url());
   });
 
-  await context.setOffline(true);
-
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await expect(confirm).toBeDisabled();
   await expect(confirm).toHaveCSS("opacity", "0.45");
   await expect(confirm).toHaveAccessibleDescription(/Para cambiar algo hace falta conexión/);
@@ -144,8 +160,7 @@ test("back online the notice goes away and the screen shows what arrived meanwhi
 }) => {
   await install(page);
   await openInbox(page);
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   const merchant = "LLEGA MIENTRAS";
   await capturePurchase(request, merchant, "7,45");
   await expect(page.getByText(merchant)).toHaveCount(0);
@@ -246,8 +261,7 @@ test("what was typed stays when the screen cannot be read again as the connectio
   await install(page);
   await page.getByRole("button", { name: "Apuntar un movimiento" }).click();
   await page.getByLabel("Concepto").fill("A medias");
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await context.route("**/api/assets", (route) => route.fulfill({ status: 500 }));
   const refused = page.waitForResponse(
     (response) => response.url().endsWith("/api/assets") && response.status() === 500,
@@ -306,8 +320,7 @@ test("the Cuadre stays when it cannot be read again as the connection returns", 
   await page.getByRole("button", { name: "Cuadre" }).click();
   const account = page.getByRole("heading", { name: "Openbank" }).first();
   await expect(account).toBeVisible();
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await context.route("**/api/reconciliation", (route) => route.fulfill({ status: 500 }));
   const refused = page.waitForResponse(
     (response) => response.url().endsWith("/api/reconciliation") && response.status() === 500,
@@ -328,8 +341,7 @@ test("a notice of old data leaves with the screen that showed it", async ({ page
   await install(page);
   await openSettings(page, "Reglas");
   await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeVisible();
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await context.route("**/api/rules", (route) => route.fulfill({ status: 500 }));
   await context.setOffline(false);
   const behind = page.getByRole("status").filter({ hasText: "Sin actualizar" });
@@ -411,8 +423,7 @@ test("back online nothing can be changed until the screen is read again", async 
   await openSettings(page, "Reglas");
   const remove = page.getByRole("button", { name: "Borrar" }).first();
   await expect(remove).toBeEnabled();
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   let release = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -440,8 +451,7 @@ for (const status of [404, 422]) {
     await page.getByRole("button", { name: "Ver detalle" }).first().click();
     const detail = page.getByRole("region", { name: "Detalle" });
     await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();
-    await context.setOffline(true);
-    await expect(notice(page)).toBeVisible();
+    await loseConnection(page);
     await context.route(/\/api\/movements\/\d+$/, (route) =>
       route.fulfill({ status, json: { detail: "No existe." } }),
     );
@@ -461,8 +471,7 @@ test("a form opened on old data sends only what was changed in it", async ({
   await install(page);
   await openSettings(page, "Cuentas y tarjetas");
   await expect(page.getByRole("button", { name: /^Editar/ }).first()).toBeEnabled();
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await page
     .getByRole("button", { name: /^Editar/ })
     .first()
@@ -486,6 +495,41 @@ test("a form opened on old data sends only what was changed in it", async ({
   expect(saved).toMatchObject({ name: "Cuenta Ejemplo", opening_balance_cents: 12345 });
 });
 
+test("an answer asked for before the connection was lost does not bring it back", async ({
+  page,
+  context,
+}) => {
+  await install(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = context.waitForEvent("request", (request) => request.url().endsWith("/api/assets"));
+  await context.route("**/api/assets", async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "Piso" }).click();
+  await asked;
+  // Playwright's own cut would drop the answer that is on its way.
+  await context.route("**/api/**", (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(notice(page)).toBeVisible();
+  const gone = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        new MutationObserver(() => {
+          if (!document.querySelector("#offline-notice")) resolve(true);
+        }).observe(document.body, { childList: true, subtree: true });
+        setTimeout(() => resolve(false), 3_000);
+      }),
+  );
+
+  answer();
+  expect(await gone).toBe(false);
+});
+
 test("a change sent while the screen is read again says that it was not saved", async ({
   page,
   context,
@@ -495,8 +539,7 @@ test("a change sent while the screen is read again says that it was not saved", 
   await page.getByLabel("Importe").fill("6,20");
   await page.getByLabel("Concepto").fill("Al volver");
   await page.getByLabel("Categoría").selectOption("Otros");
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await context.route("**/api/assets", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.continue();
@@ -521,8 +564,7 @@ test("a screen that was left does not hold the changes of the next one", async (
   await openSettings(page, "Reglas");
   const remove = page.getByRole("button", { name: "Borrar" }).first();
   await expect(remove).toBeEnabled();
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   await context.route("**/api/rules", () => {}); // Never answered.
 
   await context.setOffline(false);
@@ -626,8 +668,7 @@ test("a form stays when what it sent is refused and the screen cannot be read ag
     .click();
   const form = page.getByRole("form", { name: "Editar cuenta" });
   await form.getByLabel("Nombre de la cuenta").fill("A medias");
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
+  await loseConnection(page);
   let answers = 0;
   await context.route("**/api/accounts", async (route) => {
     answers += 1;
@@ -652,13 +693,12 @@ test("one address that always fails is not taken for a lost connection", async (
   await install(page);
   await openSettings(page, "Reglas");
   await expect(page.getByRole("button", { name: "Borrar" }).first()).toBeEnabled();
+  await loseConnection(page);
   let asked = 0;
   await context.route("**/api/rules", (route) => {
     asked += 1;
     return route.fulfill({ status: 502 });
   });
-  await context.setOffline(true);
-  await expect(notice(page)).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText("Sin actualizar")).toBeVisible();
 
