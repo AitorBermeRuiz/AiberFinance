@@ -72,6 +72,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
         total += spent.get(day.isoformat(), 0)
         days.append(DaySpent(date=day.isoformat(), spent_cents=total))
         day += timedelta(days=1)
+    sheets = store.sheets_by_month()
     year = []
     for m in (f"{month[:4]}-{n:02}" for n in range(1, 13)):
         if m > this_month:
@@ -83,6 +84,7 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
                 expenses_cents=expenses,
                 income_cents=income,
                 partial=m == this_month,
+                sheets=sheets.get(m, False),
             )
         )
     categories = [

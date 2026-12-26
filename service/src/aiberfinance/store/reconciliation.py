@@ -137,9 +137,9 @@ class ReconciliationStore(StoreBase):
             return [dict(row) for row in rows]
 
     def card_flows(self, card_id: int) -> dict[str, int]:
-        """What the card's purchases since its start date add up to (spent, a refund
-        lowers it) and what its settlements and top-ups add up to (settled, loaded),
-        all as positive amounts of money leaving the account."""
+        """What the card's purchases (spent, a refund lowers it), settlements (settled)
+        and top-ups (loaded) since its start date add up to, all as positive amounts
+        of money leaving the account. Its opening figure holds what came before."""
         with self._connect() as connection:
             spent, settled, loaded = connection.execute(
                 """
@@ -147,19 +147,24 @@ class ReconciliationStore(StoreBase):
                   -coalesce((SELECT sum(m.amount_cents) FROM movement m
                               JOIN card c ON c.id = m.card_id
                              WHERE m.card_id = :card AND m.date >= c.start_date), 0),
-                  -coalesce((SELECT sum(amount_cents) FROM statement_line
-                              WHERE for_card_id = :card AND kind = 'settlement'), 0),
-                  -coalesce((SELECT sum(amount_cents) FROM statement_line
-                              WHERE for_card_id = :card AND kind = 'topup'), 0)
+                  -coalesce((SELECT sum(l.amount_cents) FROM statement_line l
+                              JOIN card c ON c.id = l.for_card_id
+                             WHERE l.for_card_id = :card AND l.kind = 'settlement'
+                               AND l.booking_date >= c.start_date), 0),
+                  -coalesce((SELECT sum(l.amount_cents) FROM statement_line l
+                              JOIN card c ON c.id = l.for_card_id
+                             WHERE l.for_card_id = :card AND l.kind = 'topup'
+                               AND l.booking_date >= c.start_date), 0)
                 """,
                 {"card": card_id},
             ).fetchone()
             return {"spent": spent, "settled": settled, "loaded": loaded}
 
     def card_statement_sums(self, card_id: int, month: str) -> tuple[int, int] | None:
-        """The lines' sum and the total of the card's newest file that has a line
-        operated in the month; None when no file does. A file uploaded again holds no
-        line of its own, so only files with lines count."""
+        """What the lines of the card's newest file with a line operated in the month
+        add up to, and what they should: its total less the lines an earlier file
+        brought. None when no file has one: a file uploaded again holds no line of
+        its own."""
         with self._connect() as connection:
             return connection.execute(  # type: ignore[no-any-return]
                 """

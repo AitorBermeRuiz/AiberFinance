@@ -10,8 +10,9 @@ from aiberfinance.store.movements import OWED, REFUNDED
 from aiberfinance.store.recurring import IS_RECURRING
 
 # The owner's name for movement m, from the most specific rule that matches it: an
-# expense rule by its merchant, an income rule by its contact. A fragment of SQL.
-DISPLAY_NAME = """(SELECT r.display_name FROM rule r
+# expense rule by its merchant, an income rule by its contact. A Sheets total has no text
+# of its own, so it is named as what it is. A fragment of SQL.
+DISPLAY_NAME = """iif(m.source = 'sheets', 'Total de Sheets', (SELECT r.display_name FROM rule r
                     WHERE (m.amount_cents < 0 AND r.kind = 'expense'
                            AND instr(casefold(m.merchant), casefold(r.match_text)) > 0
                            AND (r.amount_cents IS NULL
@@ -22,7 +23,7 @@ DISPLAY_NAME = """(SELECT r.display_name FROM rule r
                                 OR r.amount_cents = m.amount_cents))
                     ORDER BY r.amount_cents IS NOT NULL DESC,
                              length(r.match_text) DESC, r.id
-                    LIMIT 1)"""
+                    LIMIT 1))"""
 
 
 class MovementReadingStore(StoreBase):

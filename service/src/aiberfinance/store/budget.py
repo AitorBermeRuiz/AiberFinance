@@ -20,6 +20,10 @@ _TOTALS = f"""
  WHERE c.counts_in_totals = 1
 """
 
+# Whether the month :month ('YYYY-MM') holds a Sheets total.
+_IS_SHEETS_MONTH = """EXISTS (SELECT 1 FROM movement WHERE source = 'sheets'
+                                          AND substr(date, 1, 7) = :month)"""
+
 
 class BudgetStore(StoreBase):
     def categories(self) -> list[dict[str, Any]]:
@@ -38,16 +42,19 @@ class BudgetStore(StoreBase):
 
     def caps(self, month: str) -> dict[str, int]:
         """The cap of each expense category that has one in this month ('YYYY-MM'): its
-        row with the latest from_month not after it, while it is not retired."""
+        row with the latest from_month not after it, while it is not retired. In a month
+        with a Sheets total only an asset's category has one: the flat's movements can be
+        real beside it."""
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT c.name, (SELECT p.amount_cents FROM cap p
                                  WHERE p.category_id = c.id AND p.from_month <= :month
                                  ORDER BY p.from_month DESC LIMIT 1)
                   FROM category c
                  WHERE c.kind = 'expense'
                    AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
+                   AND (c.asset_id IS NOT NULL OR NOT {_IS_SHEETS_MONTH})
                 """,
                 {"month": month},
             )
@@ -62,12 +69,9 @@ class BudgetStore(StoreBase):
                 (category, from_month, amount_cents),
             )
 
-    def spent_by_category(
-        self, month: str, since: str | None = None
-    ) -> list[dict[str, Any]]:
+    def spent_by_category(self, month: str) -> list[dict[str, Any]]:
         """Every personal expense category with what its expenses dated in this month
-        ('YYYY-MM'), or from the month 'since' to it, cost once their refunds are taken
-        off, whenever those arrive;
+        ('YYYY-MM') cost once their refunds are taken off, whenever those arrive;
         pending or confirmed, both. Otros last. Like month_totals, a category pointing
         to an asset or counting in nothing is left out, so they add up to its expenses."""
         with self._connect() as connection:
@@ -79,7 +83,7 @@ class BudgetStore(StoreBase):
                        (SELECT ifnull(sum(s.amount_cents - {REFUNDED}), 0)
                           FROM split s JOIN movement m ON m.id = s.movement_id
                          WHERE s.category_id = c.id AND s.kind = 'expense'
-                           AND substr(m.date, 1, 7) BETWEEN :since AND :month
+                           AND substr(m.date, 1, 7) = :month
                        ) AS spent_cents
                   FROM category c
                  WHERE c.kind = 'expense'
@@ -87,7 +91,7 @@ class BudgetStore(StoreBase):
                    AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
                  ORDER BY c.permanent, c.name
                 """,
-                {"month": month, "since": since or month},
+                {"month": month},
             )
             return [dict(row) for row in rows]
 
@@ -155,6 +159,25 @@ class BudgetStore(StoreBase):
                     "FROM movement ORDER BY year"
                 )
             ]
+
+    def sheets_by_month(self) -> dict[str, bool]:
+        """Every month ('YYYY-MM') with a movement, and whether it holds a Sheets total."""
+        with self._connect() as connection:
+            return {
+                month: bool(sheets)
+                for month, sheets in connection.execute(
+                    "SELECT substr(date, 1, 7) AS month, max(source = 'sheets') "
+                    "FROM movement GROUP BY month"
+                )
+            }
+
+    def is_sheets_month(self, month: str) -> bool:
+        """Whether the month ('YYYY-MM') holds a Sheets total."""
+        with self._connect() as connection:
+            [found] = connection.execute(
+                f"SELECT {_IS_SHEETS_MONTH}", {"month": month}
+            ).fetchone()
+            return bool(found)
 
     def to_review(self, month: str) -> dict[str, tuple[int, int]]:
         """Per category, what is left of its pending expenses dated in this month

@@ -219,6 +219,11 @@
   background: var(--accent);
 }
 
+/* A month of the old spreadsheet, beside the system's. */
+.barchart .sheets rect {
+  opacity: 0.4;
+}
+
 .chart-key {
   display: flex;
   flex-wrap: wrap;

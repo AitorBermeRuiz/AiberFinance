@@ -191,9 +191,12 @@ def test_a_change_made_while_the_backup_is_taken_does_not_spoil_it(
     def keep_changing() -> None:
         with closing(sqlite3.connect(store_path, timeout=30)) as store:
             while not done.is_set():
+                started = time.monotonic()
                 with store:
                     store.execute("UPDATE split SET amount_cents = amount_cents + 1")
-                time.sleep(0.0005)
+                # As long as the write took: on a slow disk a fixed rest leaves the store
+                # locked nearly all the time, and the backup never gets its turn.
+                time.sleep(time.monotonic() - started)
 
     with service:
         _capture(service, CARD_PURCHASE)

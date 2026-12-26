@@ -45,14 +45,18 @@ def expected_by_category(store: Store, month: str) -> dict[str, int]:
 def read_budget(store: Store, month: str) -> Budget:
     """Pending expenses count under their proposed category: the split holds it."""
     year = month[:4]
+    sheets_by_month = store.sheets_by_month()
+    sheets = sheets_by_month.get(month, False)
     caps = store.caps(month)
     review = store.to_review(month)
     descriptions = {c["name"]: c["description"] for c in store.categories()}
-    year_spent = {
-        c["category"]: c["spent_cents"]
-        for c in store.spent_by_category(month, since=f"{year}-01")
-    }
-    year_caps = [store.caps(f"{year}-{n:02}") for n in range(1, int(month[5:]) + 1)]
+    year_to_date = [
+        m
+        for m in (f"{year}-{n:02}" for n in range(1, int(month[5:]) + 1))
+        if sheets_by_month.get(m, False) == sheets
+    ]
+    year_spent = store.spent_by_category_and_month(f"{year}-01", month)
+    year_caps = [store.caps(m) for m in year_to_date]
     expected = expected_by_category(store, month)
     categories = [
         CategoryBudget(
@@ -67,7 +71,9 @@ def read_budget(store: Store, month: str) -> Budget:
             <= cap
             < c["spent_cents"] + expected.get(c["category"], 0),
             pending_count=review.get(c["category"], (0, 0))[1],
-            year_to_date_spent_cents=year_spent[c["category"]],
+            year_to_date_spent_cents=sum(
+                year_spent.get((c["category"], m), 0) for m in year_to_date
+            ),
             year_to_date_cap_cents=sum(m.get(c["category"], 0) for m in year_caps),
         )
         for c in store.spent_by_category(month)
@@ -79,6 +85,7 @@ def read_budget(store: Store, month: str) -> Budget:
     surplus = budgeted - spent - total_expected
     return Budget(
         month=month,
+        sheets=sheets,
         categories=categories,
         personal=PersonalBlock(
             spent_cents=spent,

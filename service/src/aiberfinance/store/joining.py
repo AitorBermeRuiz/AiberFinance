@@ -7,12 +7,13 @@ from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
+from aiberfinance.store.line_joining import _refresh
 from aiberfinance.store.removals import (
     Redirect,
     pairs_a_real_movement,
     remove_movement,
 )
-from aiberfinance.store.statements import _first_of_each, _refresh
+from aiberfinance.store.statements import _first_of_each
 
 type NotJoined = Literal[
     "no_movement", "no_line", "has_line", "line_taken", "paired", "mismatch", "amount"

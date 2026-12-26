@@ -75,7 +75,8 @@ class Movement(BaseModel):
     owed_cents: int | None
     reconciled: bool  # a statement line has joined it
     recurring: bool  # an expense a recurring payment's rule classifies (the ↻ mark)
-    display_name: str | None  # the owner's name for the merchant, from its rule
+    # The owner's name for the merchant, from its rule; «Total de Sheets» on one.
+    display_name: str | None
 
     @classmethod
     def from_store(cls, row: dict[str, Any]) -> "Movement":

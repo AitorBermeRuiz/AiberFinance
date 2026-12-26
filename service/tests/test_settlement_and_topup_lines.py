@@ -100,6 +100,33 @@ def test_settlements_and_top_ups_change_no_month_total(api: TestClient) -> None:
     assert api.get("/api/budget", params={"month": "2026-11"}).json() == before
 
 
+def test_only_those_booked_from_the_cards_start_date_count_in_its_figures(
+    api: TestClient,
+) -> None:
+    """The demo's cards start on 01/11/2026, and their opening figures (120,00 unsettled,
+    30,00 left) already hold what came before."""
+
+    def line(day: str, text: str, amount: str, balance: str) -> tuple[str, ...]:
+        return (day, day, f"{text} 000011112222", amount, balance)
+
+    settlement, topup = SETTLEMENT[2][:-13], TOPUP[2][:-13]
+    imported(
+        api,
+        line("01/11/2026", topup, "-5,00", "1.565,00"),
+        line("01/11/2026", settlement, "-20,00", "1.570,00"),
+        line("31/10/2026", topup, "-25,00", "1.590,00"),
+        line("31/10/2026", settlement, "-90,00", "1.615,00"),
+    )
+
+    answer = api.get("/api/reconciliation", params={"month": "2026-11"}).json()
+
+    (card,) = answer["cards"]
+    assert card["unsettled_cents"] == 12000 - 2000
+    (equation,) = answer["balance_equations"]
+    assert (equation["loaded_cents"], equation["left_cents"]) == (500, 3000 + 500)
+    assert equation["holds"] is True
+
+
 def test_the_balance_chain_still_runs_through_them(api: TestClient) -> None:
     imported(api, SETTLEMENT, TOPUP, UNKNOWN)
 
