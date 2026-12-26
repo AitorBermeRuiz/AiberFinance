@@ -26,7 +26,7 @@ from generate import MERCHANTS, generate, statement
 from serve import DemoAI
 
 from aiberfinance.api import create_app
-from aiberfinance.capture.notice_reader import MADRID
+from aiberfinance.shared.clock import MADRID
 
 # The budgets, from the spec. They are raised only with the owner's approval.
 SCREEN_READ_MS = 300
