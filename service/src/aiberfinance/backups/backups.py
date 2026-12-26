@@ -1,6 +1,7 @@
 """The backups (glossary: copia): the store's file, verified and encrypted with a public
 key whose private half never touches the server, in a folder that keeps the last ones."""
 
+import hashlib
 import logging
 import os
 import time
@@ -17,6 +18,7 @@ from aiberfinance.store import Store
 KEPT = 7
 NIGHTLY_AT = hour(3)
 _SUFFIX = ".db.age"
+_NAME = f"aiberfinance-%Y%m%dT%H%M%SZ{_SUFFIX}"
 _log = logging.getLogger(__name__)
 
 
@@ -59,6 +61,32 @@ class Backups:
             _log.warning("The old backups could not be deleted: %s", error)
         return backup
 
+    def take_nightly(self, now: datetime) -> Path:
+        try:
+            return self.take(now)
+        finally:
+            # Again each night, taken or not: a clock that was ahead at the first start and
+            # was put right since left a date that says nothing.
+            self._store.remember_backups_on(now)
+
+    def with_digest(self, sha256: str, now: datetime) -> tuple[Path, datetime] | None:
+        """The backup in the folder whose file has this digest, and when its name says it
+        was taken, in now's zone."""
+        for backup in self._folder.glob(f"aiberfinance-*{_SUFFIX}"):
+            try:
+                taken = datetime.strptime(backup.name, _NAME).replace(tzinfo=UTC)
+                with backup.open("rb") as file:
+                    digest = hashlib.file_digest(file, "sha256").hexdigest()
+            except (ValueError, FileNotFoundError):
+                continue  # not a backup, or one just deleted to make room
+            except OSError as error:
+                # It must not stop the good ones from being confirmed.
+                _log.warning("%s could not be read: %s", backup.name, error)
+                continue
+            if digest == sha256:
+                return backup, taken.astimezone(now.tzinfo)
+        return None
+
     def _tidy(self, newest: Path, now: datetime) -> None:
         """Out go the oldest backups over the last KEPT, and what a service killed while
         it wrote one left half done: another may be writing its own now."""
@@ -83,7 +111,7 @@ class Backups:
 
 def _name(taken: datetime) -> str:
     """In UTC, so that the names sort by age also when the clocks go back."""
-    return f"aiberfinance-{taken.astimezone(UTC):%Y%m%dT%H%M%SZ}{_SUFFIX}"
+    return taken.astimezone(UTC).strftime(_NAME)
 
 
 def backups_from_env(store: Store) -> Backups | None:
@@ -103,4 +131,4 @@ def nightly_backup(
     if backups is None:
         _log.warning("Backups are off: AIBERFINANCE_BACKUP_PUBLIC_KEY is not set")
         return []
-    return [DailyJob("nightly backup", NIGHTLY_AT, lambda: backups.take(now()))]
+    return [DailyJob("nightly backup", NIGHTLY_AT, lambda: backups.take_nightly(now()))]

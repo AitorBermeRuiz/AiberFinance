@@ -4,6 +4,7 @@ import type { components } from "../../api/schema.ts";
 import { type Read, useRead, type Written, whileReadAgain, write } from "../../api/service.ts";
 import { Held, WriteButton } from "../../controls/WriteButton.tsx";
 import { AdvanceNoticeCard } from "./AdvanceNoticeCard.tsx";
+import { BackupNotDoneCard, BackupTestDueCard } from "./BackupCards.tsx";
 import { ByExpenseView } from "./ByExpenseView.tsx";
 import { MonthTotals } from "./MonthTotals.tsx";
 import { type Form, MovementRow } from "./MovementRow.tsx";
@@ -103,6 +104,8 @@ export function InboxScreen({
         merchant,
       }),
     );
+  const backupTested = () =>
+    change(true, write("POST", "/api/backups/tested", "No se ha podido guardar la prueba."));
   const choose = (id: number, category: string, note: string, asset: string | null) =>
     change(
       true,
@@ -222,8 +225,19 @@ export function InboxScreen({
             {inbox.state === "read" &&
               (inbox.data.same_as.length > 0 ||
                 inbox.data.advance_notices.length > 0 ||
-                inbox.data.repeat_suggestions.length > 0) && (
+                inbox.data.repeat_suggestions.length > 0 ||
+                inbox.data.backup_not_done ||
+                inbox.data.backup_test_due) && (
                 <ul className="rows" aria-label="Preguntas">
+                  {inbox.data.backup_not_done && (
+                    <BackupNotDoneCard reminder={inbox.data.backup_not_done} />
+                  )}
+                  {inbox.data.backup_test_due && (
+                    <BackupTestDueCard
+                      reminder={inbox.data.backup_test_due}
+                      onTested={backupTested}
+                    />
+                  )}
                   {inbox.data.advance_notices.map((question) => (
                     <AdvanceNoticeCard
                       key={`notice-${question.id}`}

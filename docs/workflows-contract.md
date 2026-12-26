@@ -2,7 +2,11 @@
 
 What joins this repo to the private workflows repo (ADR 0010). The workflow engine is the only public door: it receives the iOS Shortcut calls and forwards them to the service. A change to this contract lands here first, then in the workflows repo; nothing checks it across the two.
 
-Server details (host names, webhook paths, network layout) are not written here: they live in `.env` and the private notes.
+Server details (host names, webhook paths, folders) are not written here: they live in `.env` and the private notes.
+
+## Reach the service
+
+The service publishes no port. The workflow engine's container joins the Docker network `aiberfinance`, which this repo's compose creates and the engine's own compose declares as `external`, and calls the service there by name: `http://aiberfinance-service:8000`, followed by each operation's path.
 
 ## Capture a notice
 
@@ -85,3 +89,52 @@ Example, made-up:
 ### Answers
 
 `200` with `{"status": "created", "movement_id": <id>}`, as for a notice. Errors as for a notice.
+
+## Confirm a backup
+
+`POST /api/backups/confirm`
+
+Every night at 03:00, Madrid time, the service leaves an encrypted backup in a folder ([Backups](backups.md)). The workflow engine takes it outside the server and, only once it knows that the copy there is good, confirms it.
+
+### The backup folder
+
+The host folder that `AIBERFINANCE_BACKUP_FOLDER` names in this repo's `.env`, mounted **read-only** in the workflow engine's container: only the service writes to it and deletes from it. It keeps the last 7 backups, each one a file `aiberfinance-<UTC date and time>.db.age`, such as `aiberfinance-20261106T020000Z.db.age`. The names sort by age and a file appears whole or not at all; one with any other name, or that starts with a dot, is not a backup.
+
+### What the workflow does
+
+1. Takes the newest backup in the folder, some minutes after 03:00.
+2. Uploads it as it is, encrypted.
+3. Downloads it back and compares its SHA-256 with that of the file in the folder.
+4. Confirms it with that digest, only when they are equal.
+
+How many are kept outside the server is up to the workflow.
+
+### Header
+
+None: this operation is not part of the capture door and takes no token. Only what is inside the container network, or the owner's private one, reaches it, so no public webhook may forward to it.
+
+### Body (JSON)
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `sha256` | string, 64 lowercase hexadecimal characters | yes | The SHA-256 of the encrypted file. |
+
+Example, made-up:
+
+```json
+{ "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+```
+
+### Answers
+
+`200` with the file it confirmed:
+
+```json
+{ "backup": "aiberfinance-20261106T020000Z.db.age" }
+```
+
+Confirming one again changes nothing, so a call that got no answer can be repeated.
+
+Errors are `{"detail": "<one sentence in Spanish>"}`: `409`, and nothing is confirmed, when no backup in the folder has that digest, when its name is dated over a day ahead (a wrong clock took it) or when the service has its backups off; `422` for the body.
+
+When the newest confirmed backup was taken two days ago or more, the Inbox shows «Copia sin hacer» until a newer one is confirmed.

@@ -22,6 +22,7 @@ from aiberfinance.ai.port import (
     TemplateQuestion,
 )
 from aiberfinance.api import create_app
+from aiberfinance.backups.backups import Backups
 
 # The generated tests run inside `make check`, so by default they try the same examples on
 # every run: a red push can always be reproduced. HYPOTHESIS_PROFILE=hunt tries many more,
@@ -204,6 +205,7 @@ def demo_app(
     ai: AI | None = None,
     clock: Clock | None = None,
     owner_name: str = "",
+    backups: Backups | None = None,
 ) -> FastAPI:
     """The service every test drives: the demo's start-up data and a clock that moves
     only when the test moves it."""
@@ -215,6 +217,7 @@ def demo_app(
         now=lambda: moved.now,
         ai=ai,
         owner_name=owner_name,
+        backups=backups,
     )
 
 

@@ -9,6 +9,7 @@ from aiberfinance.accounts.accounts import (
 from aiberfinance.assets.asset_figures import InvalidFigure
 from aiberfinance.assets.asset_month import NoSuchAsset
 from aiberfinance.assets.assets import CannotAddAsset
+from aiberfinance.backups.reminders import NoSuchBackup, NoTestDue
 from aiberfinance.budget.categories import (
     CannotChangeCategory,
     CategoryRetired,
@@ -36,6 +37,8 @@ REFUSALS: dict[type[Exception], int] = {
     NoSuchAdvanceNotice: 404,
     NoAdvanceNoticeQuestion: 409,
     NoRepeatSuggestion: 409,
+    NoSuchBackup: 409,
+    NoTestDue: 409,
     NoSuchChange: 404,
     NoSuchCategory: 404,
     NoSuchRule: 404,

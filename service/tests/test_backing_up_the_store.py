@@ -229,6 +229,22 @@ def test_a_clock_put_right_neither_stops_the_backups_nor_repeats_one(
         assert len(_finished(folder)) == 2
 
 
+def test_a_first_start_with_the_clock_ahead_does_not_silence_the_inbox(
+    service: TestClient, folder: Path, clock: Clock
+) -> None:
+    clock.now = datetime(2030, 1, 1, 13, 0, tzinfo=MADRID)
+    with service:
+        clock.now = datetime(2026, 11, 6, 2, 0, tzinfo=MADRID)
+        time.sleep(0.1)  # some twenty looks at the clock
+        clock.now = datetime(2026, 11, 6, 3, 0, tzinfo=MADRID)
+        _wait_until(lambda: _finished(folder))  # nobody confirms it
+        # Before the next night, so that only this one can have put the date right.
+        clock.now = datetime(2026, 11, 8, 2, 59, tzinfo=MADRID)
+        _wait_until(lambda: len(_finished(folder)) == 2)
+        clock.now = datetime(2026, 11, 8, 3, 0, tzinfo=MADRID)
+        assert service.get("/api/inbox").json()["backup_not_done"] == {"last": None}
+
+
 def test_backups_dated_by_a_clock_that_was_ahead_make_room_for_the_new_ones(
     service: TestClient, store_path: Path, folder: Path, clock: Clock
 ) -> None:
