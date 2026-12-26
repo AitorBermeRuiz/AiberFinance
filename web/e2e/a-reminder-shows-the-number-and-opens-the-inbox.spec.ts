@@ -67,6 +67,19 @@ async function tapOne({ worker, push }: Awaited<ReturnType<typeof install>>, dat
   await expect.poll(reminders).toBe(0);
 }
 
+/** As with the app closed: gives the address that the browser would open. */
+async function closed({ worker }: Awaited<ReturnType<typeof install>>) {
+  await worker.evaluate(() => {
+    const scope = self as unknown as Scope;
+    scope.clients.matchAll = async () => [];
+    scope.clients.openWindow = async (address) => {
+      scope.opened = address;
+      return null;
+    };
+  });
+  return () => worker.evaluate(() => (self as unknown as Scope).opened);
+}
+
 test("a reminder says only how many things wait, and the badge the same", async ({ page }) => {
   const { worker, push } = await install(page);
   await worker.evaluate(() => {
@@ -102,16 +115,8 @@ test("tapping a reminder opens the inbox, with the app open or closed", async ({
   await expect(heading(page)).toBeVisible();
 
   // Closed: the browser opens the address the worker gives it.
-  await app.worker.evaluate(() => {
-    const scope = self as unknown as Scope;
-    scope.clients.matchAll = async () => [];
-    scope.clients.openWindow = async (address) => {
-      scope.opened = address;
-      return null;
-    };
-  });
+  const address = await closed(app);
   await tapOne(app, { count: 2 });
-  const address = () => app.worker.evaluate(() => (self as unknown as Scope).opened);
   await expect.poll(address).toBeTruthy();
   await page.goto(await address());
   await expect(heading(page)).toBeVisible();
@@ -185,7 +190,11 @@ test("tapping the surplus reminder opens the budget at its month, with the app o
   await page.getByRole("button", { name: "Presupuesto", exact: true }).click();
   await expect(page.getByLabel("Mes")).not.toHaveValue("2026-03");
 
-  await page.goto("/?abrir=presupuesto&mes=2026-03");
+  // Closed: the browser opens the address the worker gives it.
+  const address = await closed(app);
+  await tapOne(app, { surplus });
+  await expect.poll(address).toBe("/?abrir=presupuesto&mes=2026-03");
+  await page.goto(await address());
   await atMarch();
 });
 
