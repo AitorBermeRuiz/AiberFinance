@@ -1,9 +1,10 @@
 """An advance notice that matches no recurring payment asks in the Inbox whether it
 repeats; the owner adds the payment or ignores the notice, and either can be undone."""
 
+from datetime import timedelta
 from typing import Any
 
-from conftest import CAPTURE_TOKEN
+from conftest import CAPTURE_TOKEN, NOW, Clock
 from fastapi.testclient import TestClient
 
 # The tests' day is 5 November 2026.
@@ -222,3 +223,46 @@ def test_the_card_settlements_advance_notice_adds_no_card(api: TestClient) -> No
 
     assert inbox(api)["advance_notices"] == []
     assert inbox(api)["count"] == 0
+
+
+def test_the_card_leaves_the_inbox_five_days_after_the_announced_day(
+    api: TestClient, clock: Clock
+) -> None:
+    announce(api)
+
+    clock.now = NOW + timedelta(days=15)  # the 20th: announced for the 16th
+    (card,) = inbox(api)["advance_notices"]
+    assert inbox(api)["count"] == 1
+
+    clock.now = NOW + timedelta(days=16)
+    assert inbox(api)["advance_notices"] == []
+    assert inbox(api)["count"] == 0
+    # A card left open on a screen no longer answers.
+    assert api.post(f"/api/advance-notices/{card['id']}/ignore").status_code == 409
+
+
+def test_a_notice_that_no_longer_asks_still_announces_a_payment_added_later(
+    api: TestClient, clock: Clock
+) -> None:
+    announce(api)
+    clock.now = NOW + timedelta(days=16)
+    assert inbox(api)["advance_notices"] == []
+
+    api.post(
+        "/api/recurring",
+        json={
+            "match_text": "RENTING EJEMPLO",
+            "amount_cents": 31826,
+            "frequency": "monthly",
+            "day": 14,
+            "category": "Otros",
+            "account": "Openbank",
+        },
+    )
+
+    (payment,) = recurring(api)
+    assert (payment["announced"], payment["day"], payment["amount_cents"]) == (
+        True,
+        16,
+        32209,
+    )
