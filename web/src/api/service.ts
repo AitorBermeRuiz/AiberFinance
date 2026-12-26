@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ask, isOffline, NOT_SAVED, setBehind, useChange, useReturn } from "./connection.ts";
 import type { components, paths } from "./schema.ts";
 
@@ -357,7 +357,8 @@ const STEPS_MS = 400;
 export function useUploadSteps(): components["schemas"]["FileSteps"][] {
   const uploading = useUploading();
   const [files, setFiles] = useState<components["schemas"]["FileSteps"][]>([]);
-  useEffect(() => {
+  // Before the screen is painted, so the steps of the upload before are never shown as this one's.
+  useLayoutEffect(() => {
     if (!uploading) return;
     setFiles([]);
     let next: ReturnType<typeof setTimeout>;
