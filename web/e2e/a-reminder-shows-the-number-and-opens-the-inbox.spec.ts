@@ -60,6 +60,38 @@ async function install(page: Page) {
   return { worker, push };
 }
 
+/** Has a reminder arrive and taps it. */
+async function tapOne({ worker, push }: Awaited<ReturnType<typeof install>>, data: unknown) {
+  const reminders = () =>
+    worker.evaluate(async () => {
+      const scope = self as unknown as Scope;
+      return (await scope.registration.getNotifications()).length;
+    });
+  await push(data);
+  await expect.poll(reminders).toBe(1);
+  await worker.evaluate(async () => {
+    const scope = self as unknown as Scope;
+    const [notification] = await scope.registration.getNotifications();
+    if (!notification) throw new Error("There is no reminder.");
+    scope.dispatchEvent(new scope.NotificationEvent("notificationclick", { notification }));
+  });
+  // Until it goes, its closing would take the next one, in its place, away.
+  await expect.poll(reminders).toBe(0);
+}
+
+/** As with the app closed: gives the address that the browser would open. */
+async function closed({ worker }: Awaited<ReturnType<typeof install>>) {
+  await worker.evaluate(() => {
+    const scope = self as unknown as Scope;
+    scope.clients.matchAll = async () => [];
+    scope.clients.openWindow = async (address) => {
+      scope.opened = address;
+      return null;
+    };
+  });
+  return () => worker.evaluate(() => (self as unknown as Scope).opened);
+}
+
 test("a reminder says only how many things wait, and the badge the same", async ({ page }) => {
   const { worker, push } = await install(page);
   await worker.evaluate(() => {
@@ -89,44 +121,93 @@ test("a reminder says only how many things wait, and the badge the same", async 
 });
 
 test("tapping a reminder opens the inbox, with the app open or closed", async ({ page }) => {
-  const { worker, push } = await install(page);
-  await push({ count: 2 });
-  const tap = () =>
-    worker.evaluate(async () => {
-      const scope = self as unknown as Scope;
-      const [notification] = await scope.registration.getNotifications();
-      if (!notification) return false;
-      scope.dispatchEvent(new scope.NotificationEvent("notificationclick", { notification }));
-      return true;
-    });
+  const app = await install(page);
   await expect(heading(page)).toHaveCount(0);
-  await expect.poll(tap).toBe(true);
+  await tapOne(app, { count: 2 });
   await expect(heading(page)).toBeVisible();
 
-  // Tapped, it goes; until then its closing would take the next one, in its place, away.
-  const left = () =>
-    worker.evaluate(
-      async () => (await (self as unknown as Scope).registration.getNotifications()).length,
-    );
-  await expect.poll(left).toBe(0);
   // Closed: the browser opens the address the worker gives it.
-  await push({ count: 2 });
-  await worker.evaluate(() => {
-    const scope = self as unknown as Scope;
-    scope.clients.matchAll = async () => [];
-    scope.clients.openWindow = async (address) => {
-      scope.opened = address;
-      return null;
-    };
-  });
-  await expect.poll(tap).toBe(true);
-  const address = () => worker.evaluate(() => (self as unknown as Scope).opened);
+  const address = await closed(app);
+  await tapOne(app, { count: 2 });
   await expect.poll(address).toBeTruthy();
   await page.goto(await address());
   await expect(heading(page)).toBeVisible();
   // Followed once: a reload opens the app as always.
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+});
+
+const surplus = {
+  month: "2026-03",
+  surplus_cents: 121430,
+  expected_cents: 5247,
+  expected: ["Gimnasio", "Luz"],
+  expected_more: 0,
+  statements_missing: true,
+};
+
+test("the surplus reminder says the month, the amount and what it counted", async ({ page }) => {
+  const { push } = await install(page);
+  const shown = () =>
+    page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return (
+        (await registration.getNotifications())
+          // The amounts carry a space that does not break.
+          .map(({ body }) => body.replaceAll("\u00a0", " "))
+          .sort()
+      );
+    });
+
+  await push({ surplus });
+  const whole =
+    "Excedente de marzo: 1.214,30 €. Ya descuenta 52,47 € por llegar: Gimnasio y Luz. " +
+    "Puede cambiar: falta lo que solo trae el extracto.";
+  await expect.poll(shown).toEqual([whole]);
+  // The Bandeja's comes at the same hour, and neither takes the other's place.
+  await push({ count: 1 });
+  await expect.poll(shown).toEqual([whole, "Te espera 1 cosa en la Bandeja."]);
+  await push({
+    surplus: { ...surplus, expected_more: 3, statements_missing: false },
+  });
+  await expect
+    .poll(shown)
+    .toContain(
+      "Excedente de marzo: 1.214,30 €. Ya descuenta 52,47 € por llegar: Gimnasio, Luz y 3 más.",
+    );
+  await push({
+    surplus: { ...surplus, expected: [], expected_cents: 0, statements_missing: false },
+  });
+  await expect.poll(shown).toContain("Excedente de marzo: 1.214,30 €.");
+});
+
+test("tapping the surplus reminder opens the budget at its month, with the app open or closed", async ({
+  page,
+}) => {
+  const app = await install(page);
+  const atMarch = async () => {
+    await expect(page.getByRole("heading", { level: 1, name: "Presupuesto" })).toBeVisible();
+    await expect(page.getByLabel("Mes")).toHaveValue("2026-03");
+  };
+  await tapOne(app, { surplus });
+  await atMarch();
+
+  // Also with the Presupuesto already open on another month.
+  await page.getByLabel("Mes").fill("2026-02");
+  await tapOne(app, { surplus });
+  await atMarch();
+
+  // From the navigation it opens on this month, as always.
+  await page.getByRole("button", { name: "Movimientos" }).click();
+  await page.getByRole("button", { name: "Presupuesto", exact: true }).click();
+  await expect(page.getByLabel("Mes")).not.toHaveValue("2026-03");
+
+  // Closed: the browser opens the address the worker gives it.
+  const address = await closed(app);
+  await tapOne(app, { surplus });
+  await expect.poll(address).toBe("/?abrir=presupuesto&mes=2026-03");
+  await page.goto(await address());
+  await atMarch();
 });
 
 test("the badge follows the inbox while the app is open, and when it comes back", async ({

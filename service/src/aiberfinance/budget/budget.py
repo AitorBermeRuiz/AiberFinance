@@ -8,6 +8,7 @@ from aiberfinance.budget.schemas import (
     PersonalBlock,
 )
 from aiberfinance.recurring.recurring import read_recurring
+from aiberfinance.recurring.schemas import RecurringPayment
 from aiberfinance.statements.reconciliation import is_squared, read_reconciliation
 from aiberfinance.store import Store
 
@@ -32,13 +33,23 @@ def read_categories(store: Store, month: str) -> Categories:
     )
 
 
+def expected_payments(store: Store, month: str) -> list[RecurringPayment]:
+    """The payments the surplus takes off as still to go out this month: neither the flat's
+    nor those of a category that counts in no total."""
+    counted = {c["name"] for c in store.categories() if c["counts_in_totals"]}
+    recurring = read_recurring(store, month)
+    return [
+        p
+        for p in recurring.payments + recurring.yearly
+        if p.status == "expected" and not p.flat and p.category in counted
+    ]
+
+
 def expected_by_category(store: Store, month: str) -> dict[str, int]:
     """What is still to go out this month per personal category: the flat's apart."""
-    recurring = read_recurring(store, month)
     expected: dict[str, int] = {}
-    for p in recurring.payments + recurring.yearly:
-        if p.status == "expected" and not p.flat:
-            expected[p.category] = expected.get(p.category, 0) + p.amount_cents
+    for p in expected_payments(store, month):
+        expected[p.category] = expected.get(p.category, 0) + p.amount_cents
     return expected
 
 

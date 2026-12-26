@@ -93,7 +93,8 @@ export function RemindersScreen() {
           <h1>Recordatorios</h1>
           <p className="lede">
             A las 8:00 y a las 18:00, si hay algo en la Bandeja, te llega un recordatorio con
-            cuántas cosas te esperan. Solo dice el número: ni importes ni nombres.
+            cuántas cosas te esperan. Solo dice el número: ni importes ni nombres. El último día del
+            mes a las 18:00, si sobra dinero, llega otro con el excedente y los pagos que descuenta.
           </p>
         </div>
       </div>

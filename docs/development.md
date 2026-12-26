@@ -45,7 +45,7 @@ Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows
 
 Every night at 03:00, Madrid time, it leaves an encrypted backup of the store in a folder, once it has a public key: [Backups](backups.md) says how to turn that on, take one by hand, test one and restore one.
 
-At 08:00 and 18:00 it sends the reminders over Web Push, once it has a key: [Reminders](reminders.md) says how to turn them on. The service worker that shows them is only in the built app, so under `npm run dev` the switch is dimmed. The end-to-end tests of the switch replace the browser's subscription, and the ones of the reminder itself hand it to the worker: no test reaches a real push service.
+At 08:00 and 18:00, and on the last day of the month for the surplus, it sends the reminders over Web Push, once it has a key: [Reminders](reminders.md) says how to turn them on. The service worker that shows them is only in the built app, so under `npm run dev` the switch is dimmed. The end-to-end tests of the switch replace the browser's subscription, and the ones of the reminder itself hand it to the worker: no test reaches a real push service.
 
 ## The web app
 

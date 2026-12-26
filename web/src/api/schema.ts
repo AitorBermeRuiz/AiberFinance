@@ -1813,6 +1813,19 @@ export interface components {
             movements_created: number | null;
         };
         /**
+         * FirmSurplus
+         * @description What is left over in a month its statements have settled, when it is not what the
+         *     reminder said.
+         */
+        FirmSurplus: {
+            /** Month */
+            month: string;
+            /** Surplus Cents */
+            surplus_cents: number;
+            /** Reminded Cents */
+            reminded_cents: number;
+        };
+        /**
          * HandEntry
          * @description What the owner types with "+". A chosen category confirms it; without one it
          *     waits in the inbox with a proposal.
@@ -1867,6 +1880,8 @@ export interface components {
             recurring_changed: components["schemas"]["RecurringChange"][];
             /** Repeat Suggestions */
             repeat_suggestions: components["schemas"]["RepeatSuggestion"][];
+            /** Firm Surpluses */
+            firm_surpluses: components["schemas"]["FirmSurplus"][];
             steps: components["schemas"]["FileSteps"];
         };
         /** Inbox */

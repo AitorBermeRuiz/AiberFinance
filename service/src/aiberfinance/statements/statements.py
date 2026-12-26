@@ -32,9 +32,13 @@ from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trim
 from aiberfinance.statements.banks import caixabank_lines, openbank_lines
 from aiberfinance.statements.banks.openbank_lines import LineShape
+from aiberfinance.statements.category_changes import (
+    categories_changed_since,
+    spent_by_month,
+)
+from aiberfinance.statements.firm_surplus import FirmSurpluses
 from aiberfinance.statements.schemas import (
     AIQuestions,
-    CategoryChanged,
     FileSteps,
     ImportedFile,
     JoinByHand,
@@ -187,7 +191,7 @@ def _upload(
             for shift in (-3, 0, 3)
         }
     )
-    spent_before = _spent(store, months)
+    spent_before = spent_by_month(store, months)
     # Recurring payments read over the months this upload can change: from the one a
     # first line fulfils (up to a week before it, as a late charge fulfils the month
     # before), and from the month of the day five days before the coverage so far (a payment due
@@ -211,6 +215,12 @@ def _upload(
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     this_month = now.strftime("%Y-%m")
     suggested_before = repeat_suggestions(store, this_month)
+    covered = next(
+        c["uploaded_until"]
+        for c in (store.cards() if card_id else store.bank_accounts())
+        if c["id"] == (card_id or account_id)
+    )
+    firm = FirmSurpluses(store, covered, covers_until, lines, months, missing_before)
 
     def run(dry_run: bool = False) -> tuple[int, LinesCounted]:
         if not dry_run:
@@ -241,7 +251,9 @@ def _upload(
         lines_joined=counted.joined,
         movements_created=counted.created,
         lines_corrected=counted.corrected,
-        categories_changed=_changed(store, months, spent_before) if added else [],
+        categories_changed=categories_changed_since(store, months, spent_before)
+        if added
+        else [],
         warning=" ".join(
             f"Falta un tramo del extracto entre el {_written(after)} y el "
             f"{_written(before)}: sube el fichero que lo cubre."
@@ -251,6 +263,7 @@ def _upload(
         recurring_missed=missed,
         recurring_changed=changed,
         repeat_suggestions=brought_since(store, this_month, suggested_before),
+        firm_surpluses=firm.settled(),
         steps=steps,
     )
 
@@ -449,39 +462,6 @@ def _propose(
         contact=made["contact"],
         ai=ai,
     )
-
-
-def _spent(store: Store, months: list[str]) -> dict[tuple[str, str], int]:
-    """What each expense category spent in each of the months."""
-    return {
-        (month, spent["category"]): spent["spent_cents"]
-        for month in months
-        for spent in store.spent_by_category(month)
-    }
-
-
-def _changed(
-    store: Store, months: list[str], before: dict[tuple[str, str], int]
-) -> list[CategoryChanged]:
-    """What changed since before, and the caps it went past."""
-    changed = []
-    for (month, category), after in sorted(_spent(store, months).items()):
-        was = before.get((month, category), 0)
-        if after == was:
-            continue
-        cap = store.caps(month).get(category)
-        changed.append(
-            CategoryChanged(
-                month=month,
-                category=category,
-                before_cents=was,
-                after_cents=after,
-                over_cap_cents=after - cap
-                if cap is not None and was <= cap < after
-                else None,
-            )
-        )
-    return changed
 
 
 def _stretches(store: Store, account_id: int) -> Counter[tuple[str, str]]:

@@ -63,6 +63,7 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "recurring_missed": [],
         "recurring_changed": [],
         "repeat_suggestions": [],
+        "firm_surpluses": [],
         "steps": imported["steps"],
     }
     assert len(imported["movements_created"]) == 3

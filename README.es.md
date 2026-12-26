@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **Meses que cuadran.** Sube el extracto del banco: cada línea se junta con su movimiento, se crean los que faltaban y la app enseña lo que no coincide.
 - **Marcha atrás.** Los cambios recientes salen en una lista, cada uno con su botón para deshacerlo.
 - **Una app que se abre sin conexión.** Instálala en el iPhone o en el Mac: sin conexión enseña los últimos datos que vio, y para cambiar algo hay que volver a tenerla.
-- **Dos recordatorios al día, como mucho.** A las 8:00 y a las 18:00, si algo espera en la bandeja, cada dispositivo que los quiera dice cuántas cosas son, y nada más.
+- **Pocos recordatorios.** A las 8:00 y a las 18:00, si algo espera en la bandeja, cada dispositivo que los quiera dice cuántas cosas son, y nada más. El último día del mes, si sobra dinero, uno más dice cuánto.
 
 También lleva un piso alquilado aparte de tus gastos personales: alquiler cobrado, facturas pagadas, resultado y rentabilidad.
 
@@ -187,7 +187,7 @@ La app queda en <http://127.0.0.1:8080>, y solo desde esa máquina: publicarla d
 | Tus movimientos, cuentas y líneas de extracto | A un solo fichero SQLite en tu propio servidor y, en cada dispositivo donde abras la app, a una copia sin cifrar de lo último que enseñaron sus pantallas, para abrirla sin conexión |
 | La contraseña de tu banco | A ningún sitio: la app nunca la pide ni se conecta al banco |
 | Lo que ve la IA, si la activas | Los textos de un gasto o de una entrada de dinero (con el nombre del contacto, si lo hay), su importe, fecha y hora, tus categorías de gasto y los gastos recientes que esa entrada podría devolver. De un extracto desconocido, sus primeras filas. Los números largos, como los de tarjeta o cuenta, se tapan antes de que salga nada. |
-| Un recordatorio, si los activas | Pasa por el servicio de notificaciones del navegador del dispositivo (de Apple, Google, Mozilla o Microsoft), con tu correo de contacto. El número de cosas que esperan viaja cifrado, y no va nada más. |
+| Un recordatorio, si los activas | Pasa por el servicio de notificaciones del navegador del dispositivo (de Apple, Google, Mozilla o Microsoft), con tu correo de contacto. Lo que dice viaja cifrado: el número de cosas que esperan o, a fin de mes, el sobrante y los pagos que descuenta. |
 
 La app no tiene inicio de sesión propio: está pensada para entrar solo desde una red privada.
 

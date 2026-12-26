@@ -17,7 +17,13 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import app_from_env
-from aiberfinance.reminders.port import DeviceExpired, PushDevice, PushFailed
+from aiberfinance.reminders.port import (
+    DeviceExpired,
+    InboxReminder,
+    PushDevice,
+    PushFailed,
+    SurplusReminder,
+)
 from aiberfinance.reminders.web_push import WebPush
 
 BROWSER_KEY = ec.generate_private_key(ec.SECP256R1())
@@ -90,7 +96,7 @@ def test_the_browser_reads_the_number_and_nothing_else(
 ) -> None:
     sender = WebPush(_new_key(), "ana@example.com")
 
-    sender.send(browser, 3)
+    sender.send(browser, InboxReminder(3))
 
     [(headers, body)] = push_service.received
     read = http_ece.decrypt(
@@ -103,13 +109,45 @@ def test_the_browser_reads_the_number_and_nothing_else(
     assert headers["authorization"].endswith(f"k={sender.public_key}")
 
 
+def test_the_surplus_reminder_fits_in_a_push_whatever_the_payments_are_called(
+    push_service: PushService, browser: PushDevice
+) -> None:
+    WebPush(_new_key(), "ana@example.com").send(
+        browser,
+        SurplusReminder(
+            month="2026-11",
+            surplus_cents=21430,
+            expected_cents=5247,
+            expected=("🏋" * 200,) * 12,
+            statements_missing=True,
+        ),
+    )
+
+    [(headers, body)] = push_service.received
+    assert len(body) <= 4096  # what every push service takes
+    assert headers["topic"] == "surplus"
+    read = http_ece.decrypt(
+        body, private_key=BROWSER_KEY, auth_secret=AUTH, version="aes128gcm"
+    )
+    assert json.loads(read) == {
+        "surplus": {
+            "month": "2026-11",
+            "surplus_cents": 21430,
+            "expected_cents": 5247,
+            "expected": ["🏋" * 40] * 10,
+            "expected_more": 2,
+            "statements_missing": True,
+        }
+    }
+
+
 @pytest.mark.parametrize("status", [404, 410])
 def test_a_device_the_push_service_no_longer_knows_has_expired(
     push_service: PushService, browser: PushDevice, status: int
 ) -> None:
     push_service.status = status
     with pytest.raises(DeviceExpired):
-        WebPush(_new_key(), "ana@example.com").send(browser, 1)
+        WebPush(_new_key(), "ana@example.com").send(browser, InboxReminder(1))
 
 
 @pytest.mark.parametrize("status", [307, 403, 500])
@@ -118,7 +156,7 @@ def test_any_other_refusal_is_a_failure_that_does_not_name_the_device(
 ) -> None:
     push_service.status = status
     with pytest.raises(PushFailed) as failed:
-        WebPush(_new_key(), "ana@example.com").send(browser, 1)
+        WebPush(_new_key(), "ana@example.com").send(browser, InboxReminder(1))
     assert "a-device" not in str(failed.value)
     assert len(push_service.received) == 1  # and no redirect is followed
 

@@ -24,7 +24,7 @@ from serve import DemoAI
 from starlette.types import Receive, Scope, Send
 
 from aiberfinance.api import create_app
-from aiberfinance.reminders.port import PushDevice
+from aiberfinance.reminders.port import PushDevice, Reminder
 from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 
@@ -37,7 +37,7 @@ class DemoPush:
 
     public_key = "B" + "A" * 86
 
-    def send(self, device: PushDevice, count: int) -> None:
+    def send(self, device: PushDevice, reminder: Reminder) -> None:
         pass
 
 

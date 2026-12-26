@@ -68,6 +68,16 @@ def statements_until(store: Store) -> str | None:
     return min(days, default=None)
 
 
+def statements_missing(store: Store, day: date) -> bool:
+    """Whether some bank account or credit card has no upload that covers up to the day:
+    what only its statement brings may not be in yet."""
+    credit_cards = [c for c in store.cards() if c["kind"] == "credit"]
+    return any(
+        (x["uploaded_until"] or "") < day.isoformat()
+        for x in [*store.bank_accounts(), *credit_cards]
+    )
+
+
 def _unsettled(store: Store, card: dict[str, Any]) -> int:
     flows = store.card_flows(card["id"])
     return int(card["opening_cents"]) + flows["spent"] - flows["settled"]

@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **Months that square.** Upload the bank's statement: each line joins its movement, the missing ones are created, and the app lists whatever does not match.
 - **A way back.** Recent changes are listed, each with its own undo.
 - **An app that opens offline.** Install it on the iPhone or the Mac: with no connection it shows the last data it saw, and to change something you need to be back online.
-- **Two reminders a day, at most.** At 8:00 and 18:00, if something waits in the inbox, each device that wants them says how many things, and nothing else.
+- **Few reminders.** At 8:00 and 18:00, if something waits in the inbox, each device that wants them says how many things, and nothing else. On the last day of the month, if money is left over, one more says how much.
 
 It also follows a rented flat apart from your personal spending: rent collected, bills paid, result and return.
 
@@ -187,7 +187,7 @@ The app is then at <http://127.0.0.1:8080>, and only from that machine: publishi
 | Your movements, accounts and statements' lines | One SQLite file on your own server, and on each device you open the app on, an unencrypted copy of what its screens last showed, to open offline |
 | Your bank password | Nowhere: the app never asks for it and never connects to the bank |
 | What the AI sees, if you turn it on | An expense's or incoming payment's texts (with the contact's name, if there is one), amount, date and time, your expense categories, and the recent expenses a payment might refund. From an unknown statement, its first rows. Long numbers, such as a card's or an account's, are masked before anything leaves. |
-| A reminder, if you turn them on | Through the push service of the device's browser (Apple's, Google's, Mozilla's or Microsoft's), with your contact address. The number of things waiting travels encrypted, and nothing else does. |
+| A reminder, if you turn them on | Through the push service of the device's browser (Apple's, Google's, Mozilla's or Microsoft's), with your contact address. What it says travels encrypted: the number of things waiting or, at the end of the month, the surplus and the payments it counted. |
 
 The app has no login of its own: it is meant to be reached only over a private network.
 

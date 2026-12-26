@@ -237,6 +237,15 @@ class CategoryChanged(BaseModel):
     over_cap_cents: int | None  # by how much the upload pushed it past its cap
 
 
+class FirmSurplus(BaseModel):
+    """What is left over in a month its statements have settled, when it is not what the
+    reminder said."""
+
+    month: str  # 'YYYY-MM'
+    surplus_cents: int  # 0 when nothing is left over
+    reminded_cents: int
+
+
 class ImportedFile(Change):
     file_name: str
     outcome: Literal["imported"]
@@ -251,6 +260,7 @@ class ImportedFile(Change):
     recurring_missed: list[RecurringChange]  # payments this upload declared «No llegó»
     recurring_changed: list[RecurringChange]  # whose charge arrived with another amount
     repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?» it brought
+    firm_surpluses: list[FirmSurplus]  # this upload settled, oldest month first
     steps: FileSteps
 
 

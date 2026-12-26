@@ -5,6 +5,7 @@ import { useRead, useUploading, useUploadSteps, whileReadAgain, write } from "..
 import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
+import { FirmSurpluses } from "./FirmSurpluses.tsx";
 import { type Approval, ReviewNewFormat, suggestedApproval } from "./ReviewNewFormat.tsx";
 import { UNANSWERED } from "./sentences.ts";
 import { UploadPanel } from "./UploadPanel.tsx";
@@ -144,6 +145,7 @@ export function UploadStatementScreen({
                         </span>
                         {file.outcome === "imported" && file.warning && <span>{file.warning}</span>}
                         {file.outcome === "imported" && <BudgetChanges file={file} />}
+                        {file.outcome === "imported" && <FirmSurpluses file={file} />}
                         {file.outcome === "imported" && <RecurringChanges file={file} />}
                       </div>
                     ),
