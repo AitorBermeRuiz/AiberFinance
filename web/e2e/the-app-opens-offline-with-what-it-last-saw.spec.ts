@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { NO_COPY_HEADER } from "../src/offline/copy.ts";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
@@ -14,11 +15,13 @@ async function loseConnection(page: Page) {
   await page.context().setOffline(true);
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        window.fetch("/api/accounts", { cache: "no-store" }).then(
-          () => "reached",
-          () => "cut",
-        ),
+      page.evaluate(
+        (header) =>
+          window.fetch("/api/accounts", { headers: { [header]: "1" } }).then(
+            () => "reached",
+            () => "cut",
+          ),
+        NO_COPY_HEADER,
       ),
     )
     .toBe("cut");
@@ -296,8 +299,10 @@ test("a connection that comes back slow is still a connection", async ({ page, c
   await context.setOffline(true);
   // A read that fails, so the worker also knows that the service is out of reach.
   await page.getByRole("button", { name: "Piso" }).click();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(notice(page)).toBeVisible();
-  await context.route("**/api/{accounts,inbox}", async (route) => {
+  // Every address: a quick answer to another would say that it is back in the slow one's place.
+  await context.route("**/api/**", async (route) => {
     const response = await route.fetch();
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.fulfill({ response });
