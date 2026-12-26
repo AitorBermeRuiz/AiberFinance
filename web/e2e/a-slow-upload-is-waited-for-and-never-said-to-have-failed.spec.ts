@@ -47,7 +47,7 @@ test("an upload that outlasts the usual wait says it is under way, and then its 
   await page.clock.fastForward(5 * minute);
 
   await expect(page.getByRole("main").getByRole("status")).toHaveText(
-    "Subiendo. Cuando termine, aquí verás el resumen.",
+    "Subiendo. Cuando termine, verás el resumen.",
   );
   await expect(page.getByLabel("Ficheros del banco")).toBeDisabled();
   upload.release();

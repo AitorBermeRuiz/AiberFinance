@@ -104,6 +104,7 @@ def test_an_unknown_file_answers_with_its_preview_and_a_suggested_account_and_st
             },
         ],
         "suggested_account": NEW_ACCOUNT,
+        "steps": file["steps"],
     }
     assert counts(store_path) == before
 

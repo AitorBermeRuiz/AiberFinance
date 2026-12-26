@@ -21,6 +21,7 @@ from aiberfinance.statements.schemas import (
     Statements,
     StatementUpload,
     UploadAnswer,
+    UploadUnderWay,
 )
 from aiberfinance.statements.statement_formats import StatementPreviews
 from aiberfinance.statements.statement_lines import mark_line
@@ -42,6 +43,9 @@ def add_statement_routes(
     owner_name: str,
 ) -> None:
     previews = StatementPreviews()
+    # shortcut: one for the whole service, so two devices uploading at once see the steps
+    # of the last to start; give each upload an id if that ever happens.
+    under_way = UploadUnderWay(files=[])
 
     @app.post("/api/movements/{movement_id}/join")
     def join(movement_id: Id, choice: JoinByHand) -> Change:
@@ -56,13 +60,23 @@ def add_statement_routes(
     @app.post("/api/statements")
     def upload(files: StatementUpload) -> UploadAnswer:
         """Each file's content in base64; each is answered on its own, in order."""
-        return upload_statements(store, files, now(), ai, previews, owner_name)
+        return upload_statements(
+            store, files, now(), ai, previews, owner_name, under_way
+        )
+
+    @app.get("/api/statements/under-way")
+    async def get_upload_under_way() -> UploadUnderWay:
+        """How far the upload or the approval under way has got, file by file. async: it
+        only reads memory, and waits for no thread behind the upload itself."""
+        return under_way
 
     @app.post("/api/statements/previews/{preview_id}/accept")
     def accept_preview(preview_id: Id, chosen: ChosenAccount) -> UploadAnswer:
         """Save the template the AI proposed for a file, and upload it to the account
         chosen: the one suggested, created now, or an existing one."""
-        return accept_format(store, previews, preview_id, chosen, now(), ai, owner_name)
+        return accept_format(
+            store, previews, preview_id, chosen, now(), ai, owner_name, under_way
+        )
 
     @app.put("/api/statement-lines/{line_id}/kind")
     def mark_statement_line(line_id: Id, marked: LineKind) -> Change:

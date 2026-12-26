@@ -124,23 +124,43 @@ class AnsweredBefore:
     ) -> TemplateProposal | None:
         return None  # asked with no lock held, never under one
 
-    def ask(self, ai: AI, *, refunds: bool = True) -> None:
+    def ask(
+        self,
+        ai: AI,
+        *,
+        refunds: bool = True,
+        told: Callable[[], None] = lambda: None,
+    ) -> None:
         """Ask the real AI each question noted since; without refunds, forget the
-        refund questions instead: they name expenses the AI has not classified yet."""
-        for question, answer in list(self._answers.items()):
-            if answer is not _NOT_ASKED:
-                continue
+        refund questions instead: they name expenses the AI has not classified yet.
+        told is called before the first question and after each one, to read count."""
+        noted = [q for q, answer in self._answers.items() if answer is _NOT_ASKED]
+        if not refunds:
+            for question in noted:
+                if isinstance(question, RefundQuestion):
+                    del self._answers[question]
+            noted = [q for q in noted if isinstance(q, ExpenseQuestion)]
+        told()
+        for question in noted:
             if isinstance(question, ExpenseQuestion):
                 use, call = "classify an expense", ai.classify_expense
-            elif refunds:
-                use, call = "propose a refund", ai.propose_refund  # type: ignore[assignment]
             else:
-                del self._answers[question]
-                continue
+                use, call = "propose a refund", ai.propose_refund  # type: ignore[assignment]
             try:
                 self._answers[question] = _ask(use, call, question)  # type: ignore[arg-type]
             except AIUnavailable as failed:
                 self._answers[question] = failed
+            told()
+
+    def count(
+        self, kind: type[ExpenseQuestion] | type[RefundQuestion]
+    ) -> tuple[int, int, int]:
+        """The questions of that kind noted, those asked, and of these the ones the AI
+        failed to answer."""
+        answers = [a for q, a in self._answers.items() if isinstance(q, kind)]
+        asked = [a for a in answers if a is not _NOT_ASKED]
+        failed = [a for a in asked if isinstance(a, AIUnavailable)]
+        return len(answers), len(asked), len(failed)
 
     def _answer(self, question: ExpenseQuestion | RefundQuestion) -> object:
         answer = self._answers.setdefault(question, _NOT_ASKED)

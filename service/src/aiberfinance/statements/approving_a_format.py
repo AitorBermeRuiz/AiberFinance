@@ -13,6 +13,7 @@ from aiberfinance.statements.schemas import (
     StatementFile,
     StatementUpload,
     UploadAnswer,
+    UploadUnderWay,
 )
 from aiberfinance.statements.statement_formats import StatementPreviews
 from aiberfinance.statements.statements import upload_statements
@@ -38,8 +39,10 @@ def accept_format(
     now: datetime,
     ai: AI | None,
     owner_name: str = "",
+    under_way: UploadUnderWay | None = None,
 ) -> UploadAnswer:
-    """Save the template for the account, creating it when asked, and upload the file."""
+    """Save the template for the account, creating it when asked, and upload the file,
+    whose steps go on from those of its preview."""
     waiting = previews.get(preview_id)
     if waiting is None:
         raise NoSuchPreview(NO_PREVIEW)
@@ -86,5 +89,12 @@ def accept_format(
         name=waiting.file_name, content=base64.b64encode(waiting.content)
     )
     return upload_statements(
-        store, StatementUpload(files=[file]), now, ai, previews, owner_name
+        store,
+        StatementUpload(files=[file]),
+        now,
+        ai,
+        previews,
+        owner_name,
+        under_way,
+        [waiting.steps.model_copy(update={"outcome": None})],
     )
