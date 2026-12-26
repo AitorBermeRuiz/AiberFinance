@@ -8,6 +8,7 @@ same data, with the made-up AI: nothing leaves the machine. The web must be buil
 """
 
 import gzip
+import logging
 import os
 import re
 import shutil
@@ -183,6 +184,8 @@ def run(measurements: Sequence[Measurement], demo: Path) -> int:
 
 
 def main() -> int:
+    # Each sample starts the service, which would say every time that its backups are off.
+    logging.getLogger("aiberfinance").setLevel(logging.ERROR)
     with tempfile.TemporaryDirectory() as folder:
         demo = Path(folder) / "demo.db"
         generate(demo, seed=1, today=NOW.date())
