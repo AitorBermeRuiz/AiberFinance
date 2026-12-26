@@ -31,11 +31,14 @@ class Expected(BaseModel):
 class AssetMonth(BaseModel):
     asset: str
     month: str  # 'YYYY-MM'
+    sheets: bool  # its movements are totals of the old spreadsheet
     collected_cents: int
     collected: list[Collected]
     paid_cents: int  # net of refunds, whenever they arrive
     paid: list[Paid]
-    planned_cents: int | None  # the cap of its categories; None when none has one
+    planned_cents: (
+        int | None
+    )  # the cap of its categories; None without one or in a Sheets month
     expected_cents: int  # still to go out: listed under paid, never added to it
     expected: list[Expected]
     result_cents: int  # collected minus paid, below zero too
@@ -66,7 +69,7 @@ class AssetReturn(BaseModel):
     percent: float | None  # None while a month is missing or there is no capital
     not_squared: list[
         str
-    ]  # of the twelve, those not squared; empty while any is missing
+    ]  # of the twelve, those not squared, bar Sheets months; empty while any is missing
 
 
 class YearMonth(BaseModel):
@@ -75,6 +78,9 @@ class YearMonth(BaseModel):
     paid_cents: int
     result_cents: int
     in_progress: bool  # carries `*`, left out of the average
+    # Carries `†`: totals of the old spreadsheet, left out of the total and the average
+    # unless the year has nothing else.
+    sheets: bool
 
 
 class AssetYear(BaseModel):
@@ -82,7 +88,8 @@ class AssetYear(BaseModel):
     year: int
     years: list[int]  # up to this one, which is always there, and those with movements
     months: list[YearMonth]  # up to the month in progress: none ahead
-    total_cents: int  # of every row shown, the month in progress included
+    only_sheets: bool  # nothing but Sheets months: the total and the average are theirs
+    total_cents: int  # of every row not left out, the month in progress included
     average_cents: int | None  # of the months over; None while there is none
 
 

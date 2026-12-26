@@ -23,14 +23,21 @@ def read_reconciliation(store: Store, month: str) -> Reconciliation:
     # Days as 'YYYY-MM-DD' text, not dates: the API accepts any four-digit year.
     year, number = int(month[:4]), int(month[5:])
     first = f"{month}-01"
+    # A month of the old spreadsheet is never squared: there is nothing to check.
+    sheets = store.is_sheets_month(month)
     next_month = f"{year + (number == 12):04d}-{number % 12 + 1:02d}"
     return Reconciliation(
         month=month,
-        accounts=[
+        sheets=sheets,
+        accounts=[]
+        if sheets
+        else [
             _reconcile(store, account, first, next_month)
             for account in store.bank_accounts()
         ],
-        cards=[
+        cards=[]
+        if sheets
+        else [
             _reconcile_card(store, card, first, next_month)
             for card in store.cards()
             if card["kind"] == "credit"

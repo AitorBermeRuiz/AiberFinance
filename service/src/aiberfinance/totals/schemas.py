@@ -49,6 +49,7 @@ class MonthSummary(BaseModel):
     expenses_cents: int
     income_cents: int
     partial: bool  # the month in progress
+    sheets: bool  # from the old spreadsheet: never compared with the others
 
 
 class Difference(BaseModel):

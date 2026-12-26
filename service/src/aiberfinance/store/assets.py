@@ -207,6 +207,25 @@ class AssetsStore(StoreBase):
             )
             return [year for (year,) in rows]
 
+    def asset_sheets_by_month(self, asset_id: int) -> dict[str, bool]:
+        """Every month ('YYYY-MM') with a movement of the asset, income or expense, and
+        whether one of them is a Sheets total."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT substr(m.date, 1, 7) AS month, max(m.source = 'sheets')
+                  FROM split s
+                  JOIN movement m ON m.id = s.movement_id
+                  JOIN category c ON c.id = s.category_id
+                 WHERE c.counts_in_totals = 1 AND (
+                       (s.kind = 'income' AND s.asset_id = :asset)
+                    OR (s.kind = 'expense' AND c.asset_id = :asset))
+                 GROUP BY month
+                """,
+                {"asset": asset_id},
+            )
+            return {month: bool(sheets) for month, sheets in rows}
+
     def asset_account_ids(self, asset_id: int) -> set[int]:
         """The accounts that hold any movement of the asset, income or expense."""
         with self._connect() as connection:

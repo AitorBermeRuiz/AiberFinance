@@ -59,6 +59,8 @@ def read_asset_return(store: Store, asset_id: int, today: date) -> AssetReturn:
         result_cents=result,
         percent=round(result * 100 / capital, 2) if capital else None,
         not_squared=[
-            m for m in months if not is_squared(read_reconciliation(store, m))
+            r.month
+            for r in (read_reconciliation(store, m) for m in months)
+            if not r.sheets and not is_squared(r)
         ],
     )

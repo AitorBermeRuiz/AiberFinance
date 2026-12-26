@@ -3,12 +3,14 @@ counts once it has ended and begins on or after the day the data starts (the lat
 date among the bank accounts that hold the flat's movements)."""
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import test_measuring_the_flat_apart_from_the_month as flat_apart
 from conftest import Clock
 from fastapi.testclient import TestClient
 from test_managing_expense_rules import add_rule
+from test_marking_the_months_loaded_from_the_spreadsheet import load_total
 from test_proposing_an_incoming_payment import Capture
 from test_proposing_an_incoming_payment_by_a_rule import RENT, TENANT, bizum
 
@@ -174,3 +176,14 @@ def test_the_months_not_squared_are_those_the_reconciliation_does_not_square(
 
 def test_an_asset_that_does_not_exist_has_no_return(api: TestClient) -> None:
     assert api.get("/api/assets/9999/return").status_code == 404
+
+
+def test_a_month_of_the_old_spreadsheet_is_not_listed_as_not_squared(
+    api: TestClient, store_path: Path, capture: Capture, clock: Clock
+) -> None:
+    collect(api, capture, clock, months_from(2026, 12, 12))
+    load_total(store_path, "2027-03", "Ocio", -30000)
+
+    answer = read_on(api, clock, 2027, 12)
+
+    assert answer["not_squared"] == [m for m in answer["months"] if m != "2027-03"]

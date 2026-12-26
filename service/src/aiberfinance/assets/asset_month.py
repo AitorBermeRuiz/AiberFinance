@@ -61,6 +61,7 @@ def read_asset_month(
     collected_cents = sum(c.cents for c in collected)
     paid_cents = sum(p.cents for p in paid)
     categories = store.asset_category_names(asset_id)
+    sheets = store.asset_sheets_by_month(asset_id).get(month, False)
     caps = [
         cap for category, cap in store.caps(month).items() if category in categories
     ]
@@ -76,11 +77,12 @@ def read_asset_month(
     return AssetMonth(
         asset=name,
         month=month,
+        sheets=sheets,
         collected_cents=collected_cents,
         collected=collected,
         paid_cents=paid_cents,
         paid=paid,
-        planned_cents=sum(caps) if caps else None,
+        planned_cents=sum(caps) if caps and not sheets else None,
         expected_cents=expected_cents,
         expected=expected,
         result_cents=result,

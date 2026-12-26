@@ -7,3 +7,5 @@ The month the service is in: «Gastos del mes», «Ingresos del mes» and «Dife
 | Flow | Works when | Spec |
 | --- | --- | --- |
 | Open the app | Resumen is first in «Pantallas» and shown; this month's row in the year's table has the month's expenses | `the-summary-shows-the-month-in-detail` |
+
+A month of the old spreadsheet carries `†` in the year's chart, faded, with its own note.
