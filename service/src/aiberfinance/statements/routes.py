@@ -65,8 +65,9 @@ def add_statement_routes(
         )
 
     @app.get("/api/statements/under-way")
-    def get_upload_under_way() -> UploadUnderWay:
-        """How far the upload or the approval under way has got, file by file."""
+    async def get_upload_under_way() -> UploadUnderWay:
+        """How far the upload or the approval under way has got, file by file. async: it
+        only reads memory, and waits for no thread behind the upload itself."""
         return under_way
 
     @app.post("/api/statements/previews/{preview_id}/accept")

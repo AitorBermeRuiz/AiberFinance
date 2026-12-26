@@ -17,6 +17,8 @@ export type Approval = {
   startDate: string;
   existing: string;
   refused: string;
+  /** Whether it is on its way: its file's steps are then the ones of the upload. */
+  sent: boolean;
 };
 export const suggestedApproval = ({ suggested_account }: NeedsReview): Approval => ({
   creating: true,
@@ -24,6 +26,7 @@ export const suggestedApproval = ({ suggested_account }: NeedsReview): Approval 
   startDate: suggested_account.start_date,
   existing: "",
   refused: "",
+  sent: false,
 });
 
 /** A file of a format no template reads: what the AI's template reads of it, and the account it
@@ -49,7 +52,7 @@ export function ReviewNewFormat({
 
   async function approve(event: FormEvent) {
     event.preventDefault();
-    change({ refused: "" }); // and keeps what is sent, also for a form nobody touched
+    change({ refused: "", sent: true }); // and keeps what is sent, also for a form nobody touched
     const chosen = creating
       ? {
           new_account: {
@@ -65,19 +68,17 @@ export function ReviewNewFormat({
       { refused: "No se ha podido aprobar el formato.", unanswered: UNANSWERED },
       chosen,
     );
-    if (answer === null) return;
-    if ("made" in answer) onApproved(answer.made.files);
-    else change({ refused: answer.refused });
+    if (answer !== null && "made" in answer) onApproved(answer.made.files);
+    else change({ refused: answer?.refused ?? "", sent: false });
   }
 
   return (
-    <li>
-      <span className="merchant wide">{file.file_name}</span>
-      <span className="muted wide">
+    <div className="file-result">
+      <span className="muted">
         No se conocía este formato. La IA propone leerlo así: {file.lines_read}{" "}
         {file.lines_read === 1 ? "línea" : "líneas"}. Revisa las primeras y elige la cuenta.
       </span>
-      <ul className="rows wide" aria-label={`Vista previa de ${file.file_name}`}>
+      <ul className="rows" aria-label={`Vista previa de ${file.file_name}`}>
         {file.lines.map((line, index) => (
           // Identical lines may share day, text and amount: the preview keeps their order.
           <li key={index}>
@@ -87,7 +88,7 @@ export function ReviewNewFormat({
           </li>
         ))}
       </ul>
-      <form className="entry wide" onSubmit={approve}>
+      <form className="entry" onSubmit={approve}>
         <label>
           <span>
             <input type="radio" checked={creating} onChange={() => change({ creating: true })} />{" "}
@@ -152,6 +153,6 @@ export function ReviewNewFormat({
         </WriteButton>
         <p role="status">{uploading ? "" : refused}</p>
       </form>
-    </li>
+    </div>
   );
 }

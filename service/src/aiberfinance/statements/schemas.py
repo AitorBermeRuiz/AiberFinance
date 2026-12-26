@@ -13,9 +13,9 @@ from aiberfinance.shared.bounds import Cents, Id
 class AIQuestions(BaseModel):
     """How far the AI is through the questions of one kind an upload has for it."""
 
-    total: int = 0
-    asked: int = 0
-    failed: int = 0  # of the asked, those it did not answer: the fallbacks decide
+    total: int
+    asked: int
+    failed: int  # of the asked, those it did not answer: the fallbacks decide
 
 
 class FileSteps(BaseModel):
@@ -23,18 +23,37 @@ class FileSteps(BaseModel):
     is None. It stays at the step where it was refused or waits for approval."""
 
     file_name: str
-    step: Literal["waiting", "template", "reading", "classifying", "saving"] = "waiting"
-    outcome: Literal["imported", "needs_review", "refused"] | None = None
-    detail: str | None = None  # why it was refused
-    template: str | None = None  # the name of the saved one that reads it
-    asked_columns: bool = False  # no saved one did: the AI was asked for its columns
-    columns: dict[str, str] | None = None  # the file's header of each datum, as it said
-    lines_read: int | None = None
-    lines_new: int | None = None
-    expenses: AIQuestions = Field(default_factory=AIQuestions)  # their category
-    payments: AIQuestions = Field(default_factory=AIQuestions)  # what they pay back
-    lines_joined: int | None = None
-    movements_created: int | None = None
+    step: Literal["waiting", "template", "reading", "classifying", "saving"]
+    outcome: Literal["imported", "needs_review", "refused"] | None
+    detail: str | None  # why it was refused
+    template: str | None  # the name of the saved one that reads it
+    asked_columns: bool  # no saved one did: the AI was asked for its columns
+    columns: dict[str, str] | None  # the file's header of each datum, as it said
+    lines_read: int | None
+    lines_new: int | None
+    expenses: AIQuestions  # their category
+    payments: AIQuestions  # what they pay back
+    lines_joined: int | None
+    movements_created: int | None
+
+    @classmethod
+    def none_yet(cls, file_name: str) -> "FileSteps":
+        none = AIQuestions(total=0, asked=0, failed=0)
+        return cls(
+            file_name=file_name,
+            step="waiting",
+            outcome=None,
+            detail=None,
+            template=None,
+            asked_columns=False,
+            columns=None,
+            lines_read=None,
+            lines_new=None,
+            expenses=none,
+            payments=none,
+            lines_joined=None,
+            movements_created=None,
+        )
 
 
 class UploadUnderWay(BaseModel):

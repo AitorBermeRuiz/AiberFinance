@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ask, isOffline, NOT_SAVED, setBehind, useChange, useReturn } from "./connection.ts";
-import type { paths } from "./schema.ts";
+import type { components, paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
 // to change. Addresses, bodies and answers are typed from the service's own description.
@@ -206,6 +206,9 @@ export type UploadFallback = { refused: string; unanswered: string };
 let writing = false;
 // Whether that change is an upload, which may take minutes.
 let uploading = false;
+// When the last upload started and ended, for its seconds.
+let uploadStarted = 0;
+let uploadEnded = 0;
 // How many uploads have ended, well or not.
 let uploadsEnded = 0;
 // How many reads that nobody asked for (the connection returned, an upload ended) have not answered.
@@ -267,6 +270,7 @@ export async function write<
     }),
   };
   uploading = isUpload;
+  if (isUpload) uploadStarted = Date.now();
   setWriting(true);
   try {
     const response = await ask(address, request);
@@ -281,7 +285,10 @@ export async function write<
     return { refused: isRefused ? fallback.refused : fallback.unanswered };
   } finally {
     uploading = false;
-    if (isUpload) uploadsEnded += 1;
+    if (isUpload) {
+      uploadEnded = Date.now();
+      uploadsEnded += 1;
+    }
     setWriting(false);
   }
 }
@@ -334,4 +341,44 @@ export function useSending(): boolean {
  * disabled. */
 export function useUploading(): boolean {
   return useSyncExternalStore(watch, () => uploading);
+}
+
+/** The seconds the upload on its way has taken so far, or the last one took. */
+export function uploadSeconds(): number {
+  return Math.round(((uploading ? Date.now() : uploadEnded) - uploadStarted) / 1000);
+}
+
+// How often the steps of an upload are asked for: often enough to look alive.
+const STEPS_MS = 400;
+
+/** The steps of the upload on its way, asked for again and again while there is one; none until
+ * the service has it. When they cannot be read the last ones stay: they only inform, and the
+ * upload's own answer says how it ends. */
+export function useUploadSteps(): components["schemas"]["FileSteps"][] {
+  const uploading = useUploading();
+  const [files, setFiles] = useState<components["schemas"]["FileSteps"][]>([]);
+  useEffect(() => {
+    if (!uploading) return;
+    setFiles([]);
+    let next: ReturnType<typeof setTimeout>;
+    let ended = false;
+    const read = reader(
+      "/api/statements/under-way",
+      "",
+      // Empty once it ends, a moment before its answer arrives.
+      (now) => now.state === "read" && now.data.files.length > 0 && setFiles(now.data.files),
+      () => !ended,
+    );
+    const follow = async () => {
+      // Offline, what brings the connection back is asked elsewhere.
+      if (!isOffline()) await read({ fresh: true });
+      if (!ended) next = setTimeout(follow, STEPS_MS);
+    };
+    void follow();
+    return () => {
+      ended = true;
+      clearTimeout(next);
+    };
+  }, [uploading]);
+  return files;
 }

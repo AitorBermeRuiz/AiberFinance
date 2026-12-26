@@ -540,7 +540,8 @@ export interface paths {
         };
         /**
          * Get Upload Under Way
-         * @description How far the upload or the approval under way has got, file by file.
+         * @description How far the upload or the approval under way has got, file by file. async: it
+         *     only reads memory, and waits for no thread behind the upload itself.
          */
         get: operations["get_upload_under_way_api_statements_under_way_get"];
         put?: never;
@@ -1025,20 +1026,11 @@ export interface components {
          * @description How far the AI is through the questions of one kind an upload has for it.
          */
         AIQuestions: {
-            /**
-             * Total
-             * @default 0
-             */
+            /** Total */
             total: number;
-            /**
-             * Asked
-             * @default 0
-             */
+            /** Asked */
             asked: number;
-            /**
-             * Failed
-             * @default 0
-             */
+            /** Failed */
             failed: number;
         };
         /** Account */
@@ -1722,35 +1714,31 @@ export interface components {
             file_name: string;
             /**
              * Step
-             * @default waiting
              * @enum {string}
              */
             step: "waiting" | "template" | "reading" | "classifying" | "saving";
             /** Outcome */
-            outcome?: ("imported" | "needs_review" | "refused") | null;
+            outcome: ("imported" | "needs_review" | "refused") | null;
             /** Detail */
-            detail?: string | null;
+            detail: string | null;
             /** Template */
-            template?: string | null;
-            /**
-             * Asked Columns
-             * @default false
-             */
+            template: string | null;
+            /** Asked Columns */
             asked_columns: boolean;
             /** Columns */
-            columns?: {
+            columns: {
                 [key: string]: string;
             } | null;
             /** Lines Read */
-            lines_read?: number | null;
+            lines_read: number | null;
             /** Lines New */
-            lines_new?: number | null;
-            expenses?: components["schemas"]["AIQuestions"];
-            payments?: components["schemas"]["AIQuestions"];
+            lines_new: number | null;
+            expenses: components["schemas"]["AIQuestions"];
+            payments: components["schemas"]["AIQuestions"];
             /** Lines Joined */
-            lines_joined?: number | null;
+            lines_joined: number | null;
             /** Movements Created */
-            movements_created?: number | null;
+            movements_created: number | null;
         };
         /**
          * HandEntry

@@ -1,0 +1,80 @@
+import { describe, expect, test } from "vitest";
+import type { components } from "../../api/schema.ts";
+import { stepColumns } from "./stepColumns.ts";
+
+type FileSteps = components["schemas"]["FileSteps"];
+
+const NONE = { total: 0, asked: 0, failed: 0 };
+const steps = (known: Partial<FileSteps>): FileSteps => ({
+  file_name: "extracto.xls",
+  step: "waiting",
+  outcome: null,
+  detail: null,
+  template: null,
+  asked_columns: false,
+  columns: null,
+  lines_read: null,
+  lines_new: null,
+  expenses: NONE,
+  payments: NONE,
+  lines_joined: null,
+  movements_created: null,
+  ...known,
+});
+const states = (known: Partial<FileSteps>) => stepColumns(steps(known)).map((c) => c.state);
+const texts = (known: Partial<FileSteps>) =>
+  stepColumns(steps(known)).map((c) => c.lines.map((line) => line.text));
+
+describe("the steps of a file", () => {
+  test("none has started while the file waits", () => {
+    expect(states({})).toEqual(["pending", "pending", "pending", "pending"]);
+  });
+
+  test("a known template never says that the AI is asked for the columns", () => {
+    const known = { step: "classifying", template: "Openbank, cuenta", lines_read: 3 } as const;
+    expect(states(known)).toEqual(["done", "done", "running", "pending"]);
+    expect(texts(known)[0]).toEqual(["Openbank, cuenta"]);
+  });
+
+  test("the questions to the AI are counted, and those it does not answer told", () => {
+    const expenses = { total: 4, asked: 2, failed: 1 };
+    const known = { step: "classifying", lines_read: 6, lines_new: 5, expenses } as const;
+    expect(texts(known)[2]).toEqual([
+      "5 líneas nuevas y 1 ya subida",
+      "Categorías con la IA: 2 de 4",
+      "1 sin respuesta: se deciden sin la IA",
+    ]);
+  });
+
+  test("a new format shows its columns and waits for the owner", () => {
+    const columns = { booking_date: "Fecha op.", text: "Concepto", amount: "Importe EUR" };
+    const known = {
+      step: "reading",
+      outcome: "needs_review",
+      asked_columns: true,
+      columns,
+      lines_read: 1,
+    } as const;
+    expect(states(known)).toEqual(["done", "yours", "pending", "pending"]);
+    expect(stepColumns(steps(known))[0]?.lines.at(-1)?.columns).toEqual([
+      { datum: "Fecha", header: "Fecha op." },
+      { datum: "Texto", header: "Concepto" },
+      { datum: "Importe", header: "Importe EUR" },
+    ]);
+    expect(texts(known)[1]).toEqual(["1 línea leída", "Falta tu visto bueno"]);
+  });
+
+  test("a refused file stops at its step", () => {
+    const known = { step: "template", outcome: "refused", asked_columns: true } as const;
+    expect(states(known)).toEqual(["refused", "pending", "pending", "pending"]);
+    expect(texts(known)[0]?.at(-1)).toBe("No ha sabido decir qué es cada columna");
+  });
+
+  test("a file with nothing new says so", () => {
+    const known = { step: "saving", outcome: "imported", lines_read: 2, lines_new: 0 } as const;
+    expect(texts(known).slice(2)).toEqual([
+      ["0 líneas nuevas y 2 ya subidas", "Sin preguntas para la IA"],
+      ["Nada nuevo que guardar"],
+    ]);
+  });
+});

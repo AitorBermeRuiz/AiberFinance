@@ -79,7 +79,7 @@ def upload_statements(
     steps as they happen, and nothing once all are answered. steps: those the files
     have taken already, when they do not start from nothing."""
     steps = steps or [
-        FileSteps(file_name=trim(file.name) or "extracto") for file in upload.files
+        FileSteps.none_yet(trim(file.name) or "extracto") for file in upload.files
     ]
     if under_way is not None:
         under_way.files = steps
