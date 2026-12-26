@@ -155,3 +155,27 @@ def test_the_first_file_of_an_account_settles_months_long_before_its_lines(
             }
         ],
     ]
+
+
+def test_the_file_that_fills_a_gap_settles_the_month_the_gap_began_in(
+    service: TestClient, push: FakePush, clock: Clock
+) -> None:
+    at(clock, 2026, 11, 30, 18)
+    reminded_of(push, 2)
+    at(clock, 2027, 1, 10, 10)
+    cuenta, tarjeta, _ = files("10/01/2027")
+    november = (date(2026, 11, 9), "TIENDA EJEMPLO", "", -20.0, 780.0)
+    december = (date(2026, 12, 10), "TIENDA EJEMPLO", "", -30.0, 750.0)
+    january = (date(2027, 1, 7), "TIENDA EJEMPLO", "", -10.0, 740.0)
+    with_a_gap = caixabank_account_file(january, november)
+    upload(service, cuenta, tarjeta, ("caixabank.xls", with_a_gap))
+
+    answered = upload(service, ("falta.xls", caixabank_account_file(december))).json()
+
+    assert answered["files"][0]["firm_surpluses"] == [
+        {
+            "month": "2026-11",
+            "surplus_cents": BUDGET - 1240 - 735 - 2000,
+            "reminded_cents": BUDGET,
+        }
+    ]

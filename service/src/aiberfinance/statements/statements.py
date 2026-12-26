@@ -186,7 +186,8 @@ def _upload(
     suggested_before = repeat_suggestions(store, this_month)
     # A month squares once the uploads reach the 5th of the next one, so this file settles
     # none before the month of five days before its account or card was covered up to, nor
-    # before that of its first line. The first file of an account may settle any.
+    # before that of its first line or of a gap its lines may fill. The first file of an
+    # account may settle any.
     covered = next(
         c["uploaded_until"]
         for c in (store.cards() if card_id else store.bank_accounts())
@@ -195,7 +196,12 @@ def _upload(
     since = ""
     if covered:
         reached = date.fromisoformat(min(covered, covers_until)) - timedelta(days=5)
-        since = min([reached.isoformat()[:7], *months])
+        filled = [
+            after[:7]
+            for after, before in missing_before
+            if any(after <= line["day"] <= before for line in lines)
+        ]
+        since = min([reached.isoformat()[:7], *months, *filled])
     reminded = {
         month: cents
         for month, cents in store.surplus_reminders().items()
