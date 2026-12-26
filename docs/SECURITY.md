@@ -2,7 +2,7 @@
 
 What this system protects, from whom, and what is deliberately out of scope. It is written for coding agents and the owner, so that a change is as careful as the real risks require and no more. Product principles are in [PRODUCT.md](PRODUCT.md), interface principles in [DESIGN.md](DESIGN.md).
 
-The access model below is the decided deployment; the server side of it is still being built in milestone 6 (#157, #160, #167, #168), so each control names its status.
+The access model below is the decided deployment; its code is built (#157, #160), and the server and the workflows are still to be set up (#167, #168), so each control names its status.
 
 The system has one trusted user, the owner, who builds and runs it alone (ADR 0001). The risks that matter are real bank data reaching a public place, and the service being reachable from the internet. Most of the work is keeping data in the right place. Access control is a small part of it.
 
@@ -16,6 +16,8 @@ The system has one trusted user, the owner, who builds and runs it alone (ADR 00
 | The capture token (`AIBERFINANCE_CAPTURE_TOKEN`) | `.env` on both sides, never committed | It is the only key to the two capture operations, the only ones reachable from outside. |
 | The AI provider key (`AIBERFINANCE_<PROVIDER>_API_KEY`) | `.env` | Money, and the expenses sent with it (ADR 0011). |
 | The review's subscription token (`CLAUDE_CODE_OAUTH_TOKEN`) | A GitHub Actions secret | Whoever holds it spends the owner's Claude subscription. |
+| The reminders' private key (`AIBERFINANCE_PUSH_PRIVATE_KEY`) | `.env` | Whoever holds it can sign a reminder as this service. A new one makes every device turn its switch on again ([reminders.md](reminders.md)). |
+| The deploy's access to the server (`TS_*` and `DEPLOY_*`) | Secrets of GitHub's `production` environment, which takes only `main` | They name the server and the way in, and the deploy user can run Docker, which is as powerful as root there ([deploy.md](deploy.md)). |
 | Server details: domain, webhook path, network layout | `.env` and the private notes | Knowing them is the first step of every outside attack. |
 | The owner's start-up data and name (`AIBERFINANCE_OWNER_NAME`) | Private start-up file, `.env` | They are real data. `service/demo/` holds the made-up equivalent. |
 
@@ -30,7 +32,7 @@ The system has one trusted user, the owner, who builds and runs it alone (ADR 00
   - propose a statement template: the first rows of an unknown file, every cell masked.
 
   In merchant, memo, contact and template cells, runs of four or more digits become `####` before they leave, except a lone year-like group (see the masking row). Category names and descriptions go as written. The provider never receives an account number or a card number. The provider's address is explicit in code (overridden only by `AIBERFINANCE_ANTHROPIC_BASE_URL`, for tests), so a shell's `ANTHROPIC_BASE_URL` cannot redirect the key and the expenses (`ai/providers/anthropic.py`).
-- **GitHub** is public: code, history, issues, PRs, comments, CI logs and artifacts. Whatever reaches it stays there for good, even after a fix (ADR 0010).
+- **GitHub** is treated as public. The repo is private now, but code, history, issues, PRs, comments, CI logs and artifacts leave the owner's machines, and what reaches them can stay there even after a fix. The rule of made-up data only (ADR 0010) stays.
 - **Coding agents**, Claude Code among them, work on the owner's Mac with read access to `.scratch/` and `design/`. They are trusted to read private data and are the most likely way for it to leak by accident: a real value copied into a fixture, a commit message or an issue.
 
 ## Threats and their controls
@@ -44,14 +46,14 @@ The system has one trusted user, the owner, who builds and runs it alone (ADR 00
 | An agent deletes the private folders or uncommitted work | `git clean`, `--hard`, `git checkout --` and `git stash drop` are denied | `.claude/settings.json` | Other agents, and `rm`. |
 | An agent reads the server's secrets | Reading `.env` is denied | `.claude/settings.json` | The deny is configured only for Claude Code; `README.md` shows the file's shape. |
 | A stranger posts made-up movements | Every path under `/api/capture/` requires the token, compared in constant time, before the body is read; an empty token never matches | `api.py` (middleware and dependency), `capture/routes.py` | A leaked token: rotate it in both `.env` files. |
-| The store's data is published by a network mistake | The service has no public name; only the workflow engine is public; the web app is reachable only over the private network | ADR 0001, ADR 0010; the service's port not published to the internet is planned in #157 | A rule set wrong on the server itself. |
+| The store's data is published by a network mistake | The service has no public name; only the workflow engine is public; the web app is reachable only over the private network | ADR 0001, ADR 0010; `deploy/compose.yaml` publishes only the web's port, on the server's loopback (#157) | A rule set wrong on the server itself. |
 | A card or account number sits in the store or its backups | `trim()` cuts account, card, tax-id and mandate numbers out of every bank text before it is stored. An unknown statement file waits for approval in memory only, never in the store | `shared/trimming.py` (ADR 0009, also applied to hand-typed memos), `statements/statement_formats.py` | Numbers under ten digits, and card numbers written with hyphens (`0000-1111-2222-3333` stays). |
 | The AI sees a card or account number | `_masked()` on the merchant, memo and contact of every question and on every template cell | `ai/port.py` | A lone four-digit group that reads as a year (1900 to 2099) passes, so a card's last four written alone can too. This is an accepted shortcut, commented in the code. |
 | A prompt or an answer ends up in the log | Failures log the use and the error kind, never the question or the answer | `ai/port.py` `_failed` | |
 | A second real payment is swallowed as a duplicate | A notice and a hand entry that could be the same are asked about («¿Es el que apuntaste?»), never joined silently. Only a re-fire within one minute counts as a duplicate | `capture/same_as.py` (the question), `capture/capture.py` (`RecentNotices`, the re-fire), story 18, the contract's `duplicate` | Two identical real purchases within one minute: an accepted risk (spec `## Further Notes`). |
-| A wrong tap or a wrong automatic guess loses data | Every private operation that changes data returns `change_id` and can be undone; undo answers `409` rather than overwrite newer work. Exceptions: capture answers `movement_id`, a hand entry answers the movement (taken back with «No existió»), and adding an asset answers the asset | `changes/`, `store/undoing.py`, stories 64-65, `make hunt` | |
+| A wrong tap or a wrong automatic guess loses data | Every private operation that changes data returns `change_id` and can be undone; undo answers `409` rather than overwrite newer work. Exceptions: capture answers `movement_id`, a hand entry answers the movement (taken back with «No existió»), adding an asset answers the asset, turning a device's reminders on or off answers the reminders, and the workflow engine's backup confirmation answers the backup | `changes/`, `store/undoing.py`, stories 64-65, `make hunt` | |
 | A forwarded alert email books a movement twice | The workflow forwards only the emails CaixaBank itself sends, checked by sender | Workflows repo, planned in #67 | Until #67 is done, nothing checks it. |
-| Someone who breaks into the server reads the backups | Each backup is encrypted to a public key whose private half never touches the server | Planned in #159 | |
+| Someone who breaks into the server reads the backups | Each backup is encrypted to a public key whose private half never touches the server | `backups/` (#159), [backups.md](backups.md) | It is off until the owner sets the public key. The store itself is not encrypted on the server. |
 | Server details reach the repo or GitHub | The written rule only: no automated check looks for a host name or webhook path | `CLAUDE.md`, `docs/workflows-contract.md` | Everything: review each diff and issue body for it. |
 | The CI pipeline is abused | Actions are pinned by SHA, permissions are minimal, credentials are not persisted, there is no `pull_request_target`, and zizmor lints the workflows. The review job can comment but not push, and skips pull requests from forks | `.github/workflows/ci.yml`, `.github/workflows/claude-review.yml` | |
 
@@ -74,7 +76,7 @@ Agents spend no effort on these and propose nothing for them:
 ## Open and known
 
 - **Concurrency is real even with one user.** A capture can arrive during a long write, so a write holding the store's lock never waits for the AI (ADR 0013).
-- **Planned controls** are not in place yet: encrypted backups (#159, #161), containers with the service's port unpublished (#157), deploy from main (#160), the sender filter (#67).
+- **Not in place yet**: the sender filter (#67). Encrypted backups (#159, #161), the containers (#157) and deploy from main (#160) are built, and protect nothing until the server is set up (#167, #168).
 
 ## When you touch security-relevant code
 

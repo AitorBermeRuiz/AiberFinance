@@ -106,7 +106,7 @@ The owner chose it on 2026-12-17, replacing the burgundy design (#104 to #108).
 - **While a screen reads again, the last data and every control stay where they are.** For example, the year picker keeps the years it last read (`AnnualScreen.tsx`) **(inferred as a general rule)**.
 - **A failed read puts the screen's failure sentence where the data would be**, and the rest of the screen keeps working (`reader` in `web/src/api/service.ts`) **(inferred)**.
 
-## Decided, not built yet
+## Offline and reminders
 
 - **Installable and offline (#158).** The service worker caches the shell and the last data at install time. Offline, the app opens with what it last saw and says it is offline. Writing needs a connection, and there is no queue (story 158, spec `### Web app`).
 - **Reminders (#163, #165).**
