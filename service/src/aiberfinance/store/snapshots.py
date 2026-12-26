@@ -33,21 +33,37 @@ class SnapshotsStore(StoreBase):
             live.execute("BEGIN")
             live.execute("SELECT count(*) FROM sqlite_master").fetchone()
             live.backup(copy)
-            [version] = copy.execute("PRAGMA user_version").fetchone()
-            if version != SCHEMA_VERSION:
-                raise SnapshotFailed(
-                    f"it has schema version {version}; "
-                    f"this service knows version {SCHEMA_VERSION}"
-                )
+            _check_version(copy)
             return totals_of_every_month(live)
 
 
 def _verify(content: bytes, totals: list[tuple[str, int, int]]) -> None:
     """Reads the bytes that will be kept, not the copy they came from."""
-    with closing(sqlite3.connect(":memory:")) as kept:
-        kept.deserialize(content)
-        [found] = kept.execute("PRAGMA integrity_check(1)").fetchone()
-        if found != "ok":
-            raise SnapshotFailed(f"SQLite's integrity check says: {found}")
+    with closing(in_memory(content)) as kept:
+        check(kept)
         if totals_of_every_month(kept) != totals:
             raise SnapshotFailed("its month totals are not the store's")
+
+
+def in_memory(content: bytes) -> sqlite3.Connection:
+    """The store file these bytes are, opened without writing it to the disk."""
+    connection = sqlite3.connect(":memory:")
+    connection.deserialize(content)
+    return connection
+
+
+def check(copy: sqlite3.Connection) -> None:
+    """Refuses a copy this service could not run on: another schema version, or damaged."""
+    _check_version(copy)
+    [found] = copy.execute("PRAGMA integrity_check(1)").fetchone()
+    if found != "ok":
+        raise SnapshotFailed(f"SQLite's integrity check says: {found}")
+
+
+def _check_version(copy: sqlite3.Connection) -> None:
+    [version] = copy.execute("PRAGMA user_version").fetchone()
+    if version != SCHEMA_VERSION:
+        raise SnapshotFailed(
+            f"it has schema version {version}; "
+            f"this service knows version {SCHEMA_VERSION}"
+        )

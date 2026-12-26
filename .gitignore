@@ -31,6 +31,7 @@ web/verify/scratch/
 # Local data
 .verify/
 *.db
+*.db-journal
 *.sqlite
 *.sqlite3
 *.age
