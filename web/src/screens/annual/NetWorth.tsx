@@ -19,6 +19,10 @@ const said = (part: Part) =>
         ? "antes del piso"
         : "Sin apuntar";
 
+/** The year's total, or that nothing in it is known: never 0. */
+const saidTotal = (year: NetWorthYear) =>
+  year.parts.some((p) => p.cents !== null) ? formatCents(year.total_cents) : "Sin datos";
+
 /** What identifies a part from year to year: its visible name may change. */
 const keyOf = (part: Part) => `${part.kind}:${part.name}`;
 
@@ -52,7 +56,7 @@ export function NetWorth({ year }: { year: number }) {
         A {formatDay(shown.as_of)}
         {shown.in_progress && "*"}: suma lo que se sabe y dice qué falta.
       </p>
-      <p className="net-worth-total">{formatCents(shown.total_cents)}</p>
+      <p className="net-worth-total">{saidTotal(shown)}</p>
       <StackedBar year={shown} />
       <ul
         className="net-worth-parts"
@@ -92,7 +96,7 @@ export function NetWorth({ year }: { year: number }) {
               const found = y.parts.find((q) => keyOf(q) === keyOf(p));
               return found ? said(found) : "—";
             }),
-            `${formatCents(y.total_cents)}${y.uses_todays_capital ? " (con lo puesto de hoy)" : ""}`,
+            `${saidTotal(y)}${y.uses_todays_capital ? " (con lo puesto de hoy)" : ""}`,
           ])}
         />
       </div>

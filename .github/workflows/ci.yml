@@ -42,8 +42,11 @@ jobs:
       # Also when the check fails: then Playwright's failure output is what you need.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
+        # With the account's artifact storage full nothing can be kept: the checks still count.
+        continue-on-error: true
         with:
           name: e2e-screenshots
+          retention-days: 7
           path: |
             web/screenshots/
             web/test-results/
@@ -81,6 +84,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Commenting on the pull request would need write access; the red job says enough.
           GITLEAKS_ENABLE_COMMENTS: "false"
+          # The log says what was found; the upload would fail the job when the storage is full.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
   workflows:
     runs-on: ubuntu-latest
@@ -94,3 +99,61 @@ jobs:
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false # a finding fails this job instead of going to the Security tab
+
+  # What the server lacks of main, once every job above is green. It is off until the
+  # repository variable DEPLOY_ENABLED is true: docs/deploy.md says what comes first.
+  changes:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
+    needs: [check, containers, secrets, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read # the last deploy is what it compares with
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the last deployed commit may be many behind
+      - id: decide
+        run: python3 scripts/needs_deploy.py production
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Sends the commit to the server over the private network and fails unless the service then
+  # answers that it runs it. The server is named only in the environment's secrets.
+  deploy:
+    if: ${{ needs.changes.outputs.deploy == 'true' }}
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production # takes only main
+    permissions:
+      contents: read
+      id-token: write # signs in to Tailscale as this job, so no key is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Re-running this job alone skips `changes`, and would take the server back in time.
+      - name: Stop if main has a newer commit
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "::error::main has a newer commit, whose own run deploys it."
+            exit 1
+          fi
+      # A node with the tag tag:ci, gone when the job ends.
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          use-cache: "false"
+          log-mode: quiet # or a run with debug logging would print the network's status
+      - run: python3 scripts/ship_commit.py "$GITHUB_SHA"
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}

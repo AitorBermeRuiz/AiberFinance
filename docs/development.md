@@ -98,7 +98,7 @@ Its service worker, `web/src/offline/sw.ts`, keeps the app and what each screen 
 
 Containers of another compose, such as the workflow engine's, reach the service by joining the network `aiberfinance` and calling `http://aiberfinance-service:8000`.
 
-`make containers-check` builds the images and tests all this on a made-up store: the ports, the token, the commit, the store after a rebuild, and what enters the images. It needs Docker, so it is not part of `make check`; CI runs it in the `containers` job.
+`make containers-check` builds the images and tests all this on a made-up store: the ports, the token, the commit, the store after a rebuild, and what enters the images. It also makes a deploy to a folder of this machine, as CI makes it to the server. It needs Docker, so it is not part of `make check`; CI runs it in the `containers` job.
 
 ## Checks
 
@@ -108,7 +108,7 @@ make check
 
 runs, from the repo root, everything that must pass before a change lands:
 
-- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests; the linter, formatter and type checker also read the containers' test in `deploy/`;
+- the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests; the linter, formatter and type checker also read the containers' tests in `deploy/`;
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
 - the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
@@ -124,7 +124,7 @@ Run `make hooks` once per clone to switch on the git hooks in `.githooks/`, whic
 - commit-msg refuses a message that carries AI attribution: a `Co-Authored-By` trailer or a "Generated with" line;
 - pre-push runs `make check` and refuses the push when it fails.
 
-GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Three more jobs run beside it: `containers` runs `make containers-check`, gitleaks scans the new commits for secrets and zizmor lints the workflows. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
+GitHub runs the same command on every pull request and every push to main, in the `check` job of `.github/workflows/ci.yml`, and keeps that run's screenshots as its `e2e-screenshots` artifact. Main only takes pull requests whose `check` is green. Three more jobs run beside it: `containers` runs `make containers-check`, gitleaks scans the new commits for secrets and zizmor lints the workflows. On main, once all four are green and deploys are switched on, a commit that changes what the server runs is deployed: [Deploying](deploy.md) says how, and how to roll back. When a pull request opens or leaves draft, `.github/workflows/claude-review.yml` has Claude comment on its bugs and on what breaks `REVIEW.md`, the design rules `/code-review` also follows on your machine. It skips a pull request that only changes documentation, and one of up to 100 lines of code that a cheap model finds harmless; run the job again to have it reviewed anyway. It runs on the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token` makes one) and blocks nothing.
 
 ## The README's images
 
