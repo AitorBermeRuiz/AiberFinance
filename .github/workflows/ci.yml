@@ -48,6 +48,7 @@ jobs:
             web/screenshots/
             web/test-results/
           if-no-files-found: warn
+          retention-days: 3 # over 80 MB a run, and the account's storage is limited
 
   # The app as a server runs it: the images build, and what they promise holds.
   containers:
@@ -81,6 +82,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Commenting on the pull request would need write access; the red job says enough.
           GITLEAKS_ENABLE_COMMENTS: "false"
+          # The log already has the findings, and a failed upload would turn a clean scan red.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
   workflows:
     runs-on: ubuntu-latest
