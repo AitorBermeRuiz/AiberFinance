@@ -26,8 +26,11 @@ services:
     environment: # these win over .env, whose paths are the host's
       AIBERFINANCE_STORE: /data/aiberfinance.db
       AIBERFINANCE_STARTUP_DATA: /run/startup.sql
+      AIBERFINANCE_BACKUP_FOLDER: /backups
     volumes:
       - store:/data
+      # The host folder .env names (docs/backups.md), or a volume without one.
+      - ${AIBERFINANCE_BACKUP_FOLDER:-backups}:/backups
       # Only a new store reads it. Without one in .env, an empty file.
       - type: bind
         source: ${AIBERFINANCE_STARTUP_DATA:-/dev/null}
@@ -63,6 +66,7 @@ services:
 
 volumes:
   store:
+  backups:
 
 networks:
   default:

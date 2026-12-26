@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { type Read, reader, useWriting } from "../../api/service.ts";
+import { type Read, useReading } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 
 type Movement = components["schemas"]["Movement"];
@@ -19,7 +20,6 @@ export function SplitForm({
   who: string;
   onSplit: (parts: Part[]) => void;
 }) {
-  const busy = useWriting();
   const refunds = movement.splits.filter((split) => split.refund_of !== null);
   const [ticked, setTicked] = useState(() => refunds.map((split) => split.refund_of as number));
   // Cents typed for an expense, by its id. It opens with the refund parts' own amounts, so the
@@ -39,18 +39,11 @@ export function SplitForm({
     query,
     read: { state: "reading" },
   });
-  useEffect(() => {
-    // An answer for a query no longer asked is never shown.
-    let current = true;
-    reader(
-      `/api/movements/${movement.id}/refund-candidates?${query}`,
-      "No se ha podido repartir la entrada.",
-      (read) => current && setShown({ query, read }),
-    )();
-    return () => {
-      current = false;
-    };
-  }, [movement.id, query]);
+  useReading(
+    `/api/movements/${movement.id}/refund-candidates?${query}`,
+    "No se ha podido repartir la entrada.",
+    (read) => setShown({ query, read }),
+  );
 
   const owned = () => {
     setProposed(false);
@@ -117,13 +110,13 @@ export function SplitForm({
           </p>
         </>
       )}
-      <button
+      <WriteButton
         type="submit"
         className="primary"
-        disabled={busy || shown.query !== query || split === null}
+        disabled={shown.query !== query || split === null}
       >
         Guardar y confirmar
-      </button>
+      </WriteButton>
     </form>
   );
 }

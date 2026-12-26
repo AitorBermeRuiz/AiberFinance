@@ -329,6 +329,34 @@ main {
   max-width: 100%;
 }
 
+/* The screen, and under it the notice that there is no connection. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.screen main {
+  flex: 1;
+}
+
+/* Always in sight at the foot of the window. It comes after the screen, so it moves nothing in it
+   when it appears. */
+.offline-notice {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 10px;
+  padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
+  font-size: 13px;
+  text-align: center;
+  background: var(--soft);
+  border-top: 1px solid var(--line);
+}
+
 /* The side navigation beside the screen; on phones, a bar above it (end of file). */
 .app {
   display: grid;

@@ -13,8 +13,10 @@ COPY service/src src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.13-slim
-# A new volume mounted on /data takes this owner, so the service can write its store there.
-RUN useradd --uid 10001 --no-create-home aiberfinance && install -d -o aiberfinance -m 700 /data
+# A new volume mounted on one of these takes its owner, so the service can write there. The
+# workflow engine, another user, reads the backups: they are encrypted.
+RUN useradd --uid 10001 --no-create-home aiberfinance && \
+  install -d -o aiberfinance -m 700 /data && install -d -o aiberfinance -m 755 /backups
 COPY --from=build /service/.venv /service/.venv
 ENV PATH="/service/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER aiberfinance

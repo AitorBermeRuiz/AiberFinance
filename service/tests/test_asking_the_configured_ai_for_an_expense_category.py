@@ -333,7 +333,11 @@ def test_without_the_providers_key_the_service_runs_without_the_ai(
 
         assert proposed(api, movement_id) == ("pending", "Otros", FIRST_TIME)
     assert anthropic.requests == []
-    [warning] = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    [warning] = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and r.name.startswith("aiberfinance.ai")
+    ]
     assert "AIBERFINANCE_ANTHROPIC_API_KEY" in warning
 
 

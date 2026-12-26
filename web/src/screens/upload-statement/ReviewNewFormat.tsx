@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, write } from "../../api/service.ts";
+import { useRead, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 
@@ -24,7 +25,6 @@ export function ReviewNewFormat({
   const [startDate, setStartDate] = useState(suggested.start_date);
   const [existing, setExisting] = useState("");
   const [outcome, setOutcome] = useState("");
-  const busy = useWriting();
   const banks =
     accounts.state === "read" ? accounts.data.accounts.filter((a) => a.kind === "bank") : [];
 
@@ -108,13 +108,13 @@ export function ReviewNewFormat({
             </select>
           </label>
         )}
-        <button
+        <WriteButton
           type="submit"
           className="primary"
-          disabled={busy || (creating ? name === "" : existing === "")}
+          disabled={creating ? name === "" : existing === ""}
         >
           Aprobar y subir
-        </button>
+        </WriteButton>
         <p role="status">{outcome}</p>
       </form>
     </li>

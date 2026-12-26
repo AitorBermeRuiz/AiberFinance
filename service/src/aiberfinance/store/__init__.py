@@ -20,6 +20,7 @@ from aiberfinance.store.rules import RulesStore
 from aiberfinance.store.same_as import SameAsStore
 from aiberfinance.store.searches import SearchesStore
 from aiberfinance.store.separating import SeparatingStore
+from aiberfinance.store.snapshots import SnapshotsStore
 from aiberfinance.store.statement_formats import StatementFormatsStore
 from aiberfinance.store.statements import StatementsStore
 from aiberfinance.store.transfers import TransfersStore
@@ -46,6 +47,7 @@ class Store(
     SameAsStore,
     SearchesStore,
     SeparatingStore,
+    SnapshotsStore,
     StatementFormatsStore,
     StatementsStore,
     TransfersStore,

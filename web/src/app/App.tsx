@@ -1,8 +1,10 @@
 import "./tokens.css";
 import "./shell.css";
 import { useEffect, useMemo, useState } from "react";
+import { useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
-import { type Read, reader, useWriting } from "../api/service.ts";
+import { type Read, reader, useSending } from "../api/service.ts";
+import { keepAgain } from "../offline/register.ts";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
 import { Descriptions } from "../screens/categories/CategoryName.tsx";
@@ -14,6 +16,7 @@ import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationSc
 import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
 import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
+import { OfflineNotice } from "./OfflineNotice.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -94,13 +97,19 @@ export function App() {
       ),
     [categories],
   );
-  const busy = useWriting();
+  const busy = useSending();
   useEffect(() => {
     if (!busy) {
       void readInbox();
       void readCategories();
+      keepAgain();
     }
   }, [busy, readInbox, readCategories]);
+  useReturn(() => {
+    void readInbox({ keepShown: true });
+    void readCategories({ keepShown: true });
+    keepAgain();
+  });
   const pending = inbox.state === "read" ? inbox.data.count : 0;
   const open = (next: Screen, month = "") => {
     setScreen(next);
@@ -154,24 +163,27 @@ export function App() {
           </button>
         </nav>
       </header>
-      <main>
-        <Descriptions value={descriptions}>
-          {screen === "budget" ? (
-            <BudgetScreen onOpenYear={() => open("annual")} />
-          ) : screen === "settings" ? (
-            <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
-          ) : Shown === null ? (
-            <SummaryScreen
-              onOpenReconciliation={(month) => open("reconciliation", month)}
-              onOpenInbox={() => open("inbox")}
-            />
-          ) : screen === "reconciliation" ? (
-            <ReconciliationScreen initialMonth={reconciliationMonth} />
-          ) : (
-            <Shown />
-          )}
-        </Descriptions>
-      </main>
+      <div className="screen">
+        <main>
+          <Descriptions value={descriptions}>
+            {screen === "budget" ? (
+              <BudgetScreen onOpenYear={() => open("annual")} />
+            ) : screen === "settings" ? (
+              <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
+            ) : Shown === null ? (
+              <SummaryScreen
+                onOpenReconciliation={(month) => open("reconciliation", month)}
+                onOpenInbox={() => open("inbox")}
+              />
+            ) : screen === "reconciliation" ? (
+              <ReconciliationScreen initialMonth={reconciliationMonth} />
+            ) : (
+              <Shown />
+            )}
+          </Descriptions>
+        </main>
+        <OfflineNotice />
+      </div>
     </div>
   );
 }

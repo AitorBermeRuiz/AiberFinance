@@ -2,7 +2,8 @@ import "../inbox/inbox.css";
 import "./movements.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, type Written, whileReadAgain, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { spanishMonth } from "../../format/month.ts";
 import { MovementDetail } from "./MovementDetail.tsx";
@@ -51,7 +52,6 @@ export function MovementsScreen() {
   const [outcome, setOutcome] = useState<{ text: string; undo?: number }>({ text: "" });
   // Counts the changes made: the open detail reads itself again on each.
   const [revision, setRevision] = useState(0);
-  const busy = useWriting();
 
   /** Whether the service made the change; the list is read again either way, as only the
    * service knows what is there now. */
@@ -157,15 +157,13 @@ export function MovementsScreen() {
           <div className="outcome">
             <p role="status">{outcome.text}</p>
             {outcome.undo !== undefined && (
-              <button
-                type="button"
+              <WriteButton
                 className="link"
                 aria-label="Deshacer el último cambio"
-                disabled={busy}
                 onClick={() => outcome.undo !== undefined && undo(outcome.undo)}
               >
                 Deshacer
-              </button>
+              </WriteButton>
             )}
           </div>
           {movements.state === "read" && (

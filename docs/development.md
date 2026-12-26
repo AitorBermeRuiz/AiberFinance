@@ -43,6 +43,8 @@ The AI receives the expense's trimmed merchant text, memo and contact, its amoun
 
 Then `curl http://127.0.0.1:8000/api/inbox` answers the inbox, and `/docs` shows every operation. The [README](../README.md#run-the-demo) captures a made-up notice.
 
+Every night at 03:00, Madrid time, it leaves an encrypted backup of the store in a folder, once it has a public key: [Backups](backups.md) says how to turn that on, take one by hand, test one and restore one.
+
 ## The web app
 
 `web/` is the interface (React, Vite, TypeScript), with one folder per screen in `web/src/screens/`. It needs npm and the Node version that `web/.nvmrc` names. Set it up once, and again whenever `web/package-lock.json` changes:
@@ -65,6 +67,16 @@ and open http://localhost:5173. The browser sees one origin: Vite forwards `/api
 The web's API types in `web/src/api/schema.ts` are generated from the service's OpenAPI document. After changing the API, regenerate them from the repo root with `make api-types` and commit the result.
 
 The web stays on TypeScript 6 for now: the type generator (openapi-typescript) needs the compiler's JavaScript API, which TypeScript 7 no longer ships. The `overrides` entry in `web/package.json` lets it run on 6 although it declares 5; move to 7, and drop the entry, once the generator supports it.
+
+### Installed and offline
+
+The built app can be installed: in Safari, Share › Add to Home Screen on the iPhone and File › Add to Dock on the Mac. Browsers only allow it over HTTPS or on `localhost`.
+
+Its service worker, `web/src/offline/sw.ts`, keeps the app and what each screen reads as it opens, unencrypted on the device. The network goes first and the copy is shown only when the service does not answer. Removing the installed app, or the site's data in the browser, removes the copy.
+
+- A new address that a screen reads as it opens goes in the list at the top of `sw.ts`, or that screen opens empty offline.
+- A button that sends a change is a `WriteButton` (`web/src/controls/WriteButton.tsx`), which dims with no connection.
+- `npm run dev` installs no service worker. To see the app open offline, run the end-to-end tests of `web/e2e/the-app-opens-offline-with-what-it-last-saw.spec.ts`, which use the built one.
 
 ## The containers
 
