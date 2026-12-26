@@ -140,7 +140,8 @@ def test_system_months_are_not_compared_with_the_spreadsheets_of_the_year_before
 def test_two_spreadsheet_years_are_compared_with_each_other(
     api: TestClient, store_path: Path
 ) -> None:
-    load_total(store_path, "2023-05", "Ocio", -20000)
+    load_total(store_path, "2023-03", "Ocio", -5000)  # 2024 has nothing in March
+    load_total(store_path, "2023-05", "Ocio", -15000)
     load_total(store_path, "2024-05", "Ocio", -30000)
 
     assert year_view(api, 2024)["previous_year"]["expenses_cents"] == 20000
@@ -165,7 +166,7 @@ def test_the_closed_years_and_their_average_leave_the_spreadsheets_months_out(
     ]
     assert ocio["spent_cents"] == 2000
     assert view["closed_sheets_years"] == [2023]
-    assert view["average_closed_expenses_cents"] == 1500
+    assert view["average_closed_expenses_cents"] == 1000  # 2024 is not whole
     assert view["years"] == [2023, 2024, 2025, 2026]
 
 
@@ -225,7 +226,7 @@ def test_the_flats_year_leaves_them_out_of_its_total_and_average(
     path = f"/api/assets/{flat}/year"
 
     only_sheets = read(api, path)
-    assert (only_sheets["total_cents"], only_sheets["average_cents"]) == (44000, 44000)
+    assert (only_sheets["total_cents"], only_sheets["average_cents"]) == (44000, 4400)
 
     spend(api, capture, clock, NOW.replace(month=9, day=3), "18,00", "Piso")
     mixed = read(api, path)
@@ -261,6 +262,8 @@ def test_a_flat_month_with_only_real_movements_counts_beside_the_spreadsheets_to
 
     assert not any(m["sheets"] for m in year["months"])
     assert year["total_cents"] == -1800
+    september = read(api, f"/api/assets/{flat}/month", month="2026-09")
+    assert september["planned_cents"] == 30000
 
 
 def test_the_movements_name_each_total_and_find_it_by_that_name(

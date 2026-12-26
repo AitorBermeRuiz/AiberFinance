@@ -125,6 +125,7 @@ def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
                 ],
             )
         )
+    whole = [c.expenses_cents for c in closed if not c.leaves_out_sheets]
     most_spent = max(
         (m for m in months if m.month in counted),
         key=lambda m: m.expenses_cents,
@@ -157,9 +158,5 @@ def read_budget_year(store: Store, year: int, today: date) -> BudgetYear:
         categories=categories,
         closed_years=closed,
         closed_sheets_years=[y for y, (_, only) in counted_by_year.items() if only],
-        average_closed_expenses_cents=round(
-            sum(c.expenses_cents for c in closed) / len(closed)
-        )
-        if closed
-        else None,
+        average_closed_expenses_cents=round(sum(whole) / len(whole)) if whole else None,
     )

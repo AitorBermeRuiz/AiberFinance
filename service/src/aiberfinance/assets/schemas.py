@@ -69,7 +69,7 @@ class AssetReturn(BaseModel):
     percent: float | None  # None while a month is missing or there is no capital
     not_squared: list[
         str
-    ]  # of the twelve, those not squared; empty while any is missing
+    ]  # of the twelve, those not squared, bar Sheets months; empty while any is missing
 
 
 class YearMonth(BaseModel):

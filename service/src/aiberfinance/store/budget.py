@@ -20,6 +20,10 @@ _TOTALS = f"""
  WHERE c.counts_in_totals = 1
 """
 
+# Whether the month :month ('YYYY-MM') holds a Sheets total.
+_IS_SHEETS_MONTH = """EXISTS (SELECT 1 FROM movement WHERE source = 'sheets'
+                                          AND substr(date, 1, 7) = :month)"""
+
 
 class BudgetStore(StoreBase):
     def categories(self) -> list[dict[str, Any]]:
@@ -38,20 +42,19 @@ class BudgetStore(StoreBase):
 
     def caps(self, month: str) -> dict[str, int]:
         """The cap of each expense category that has one in this month ('YYYY-MM'): its
-        row with the latest from_month not after it, while it is not retired. A month
-        with a Sheets total has none."""
+        row with the latest from_month not after it, while it is not retired. In a month
+        with a Sheets total only an asset's category has one: the flat's movements can be
+        real beside it."""
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT c.name, (SELECT p.amount_cents FROM cap p
                                  WHERE p.category_id = c.id AND p.from_month <= :month
                                  ORDER BY p.from_month DESC LIMIT 1)
                   FROM category c
                  WHERE c.kind = 'expense'
                    AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
-                   AND NOT EXISTS (SELECT 1 FROM movement
-                                    WHERE source = 'sheets'
-                                      AND substr(date, 1, 7) = :month)
+                   AND (c.asset_id IS NOT NULL OR NOT {_IS_SHEETS_MONTH})
                 """,
                 {"month": month},
             )
@@ -172,9 +175,7 @@ class BudgetStore(StoreBase):
         """Whether the month ('YYYY-MM') holds a Sheets total."""
         with self._connect() as connection:
             [found] = connection.execute(
-                "SELECT EXISTS (SELECT 1 FROM movement "
-                "WHERE source = 'sheets' AND substr(date, 1, 7) = ?)",
-                (month,),
+                f"SELECT {_IS_SHEETS_MONTH}", {"month": month}
             ).fetchone()
             return bool(found)
 

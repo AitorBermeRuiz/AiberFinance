@@ -17,7 +17,8 @@ export function FiveYears({ year }: { year: BudgetYear }) {
   const sheetsNotes = [
     year.closed_sheets_years.length > 0 &&
       `Sin comparar, por tener solo totales de Sheets: ${years.format(year.closed_sheets_years.map(String))}.`,
-    partly.length > 0 && `Sin sus meses de totales de Sheets: ${years.format(partly.map(String))}.`,
+    partly.length > 0 &&
+      `Sin sus meses de totales de Sheets y fuera de la media: ${years.format(partly.map(String))}.`,
   ].filter(Boolean);
   if (closed.length === 0)
     return (
@@ -34,10 +35,14 @@ export function FiveYears({ year }: { year: BudgetYear }) {
       <HeadlineFigures
         label="Cifras de los años cerrados"
         figures={[
-          {
-            name: "Gasto medio al año",
-            value: formatCents(year.average_closed_expenses_cents ?? 0),
-          },
+          ...(year.average_closed_expenses_cents === null
+            ? []
+            : [
+                {
+                  name: "Gasto medio al año",
+                  value: formatCents(year.average_closed_expenses_cents),
+                },
+              ]),
           ...closed.map((y) => ({
             name: `Diferencia registrada de ${y.year}`,
             value: signed(y.difference_cents),

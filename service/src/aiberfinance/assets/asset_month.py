@@ -82,7 +82,7 @@ def read_asset_month(
         collected=collected,
         paid_cents=paid_cents,
         paid=paid,
-        planned_cents=sum(caps) if caps else None,
+        planned_cents=sum(caps) if caps and not sheets else None,
         expected_cents=expected_cents,
         expected=expected,
         result_cents=result,

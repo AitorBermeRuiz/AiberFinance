@@ -68,7 +68,12 @@ test("neither the year before nor the five closed years compare them with the sy
   await expect(
     page.getByText(/^Solo años cerrados.* por tener solo totales de Sheets: 2022\./),
   ).toBeVisible();
-  await expect(page.getByText(/Sin sus meses de totales de Sheets: 2023\./)).toBeVisible();
+  await expect(
+    page.getByText(/Sin sus meses de totales de Sheets y fuera de la media: 2023\./),
+  ).toBeVisible();
+  await expect(page.getByLabel("Cifras de los años cerrados")).toContainText(
+    "Gasto medio al año16.628,34 €", // 2024 and 2025
+  );
   const table = page.getByRole("table", { name: /Gasto de cada categoría en cada año cerrado/ });
   await expect(table.getByRole("columnheader")).toHaveText(["Categoría", "2023", "2024", "2025"]);
   await page.screenshot({ path: screenshot(testInfo, "sheets-five-years"), fullPage: true });

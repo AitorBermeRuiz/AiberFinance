@@ -133,7 +133,7 @@ class BudgetYear(BaseModel):
     # The last five with movements of the system, oldest first.
     closed_years: list[ClosedYear]
     closed_sheets_years: list[int]  # nothing but Sheets months: not compared
-    average_closed_expenses_cents: int | None
+    average_closed_expenses_cents: int | None  # of those that leave no month out
 
 
 Text = Annotated[
