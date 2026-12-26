@@ -82,7 +82,10 @@ function hope() {
 export function watchConnection() {
   watching = true;
   if (!navigator.onLine) lost();
-  window.addEventListener("offline", lost);
+  window.addEventListener("offline", () => {
+    lostAfter = sent;
+    lost();
+  });
   window.addEventListener("online", hope);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) hope();
@@ -95,6 +98,8 @@ const APP = new URL(import.meta.url).pathname;
 // Requests in the order they were sent, and the last of them known to have reached the service.
 let sent = 0;
 let lastReached = 0;
+// The last one sent before the browser lost its network: its answer does not say that it is back.
+let lostAfter = 0;
 
 /** Asks the service and notes whether it was reached. Null when no answer came. */
 export async function ask(
@@ -115,7 +120,7 @@ export async function ask(
   }
   if (response && !response.headers.has(COPY_HEADER) && !isUnreachable(response)) {
     lastReached = Math.max(lastReached, mine);
-    back();
+    if (mine > lostAfter) back();
     return response;
   }
   // Unwatched, there is nobody to tell and no copy to ask for.
