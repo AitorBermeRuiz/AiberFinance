@@ -1127,6 +1127,8 @@ export interface components {
             asset: string;
             /** Month */
             month: string;
+            /** Sheets */
+            sheets: boolean;
             /** Collected Cents */
             collected_cents: number;
             /** Collected */
@@ -1180,6 +1182,8 @@ export interface components {
             years: number[];
             /** Months */
             months: components["schemas"]["YearMonth"][];
+            /** Only Sheets */
+            only_sheets: boolean;
             /** Total Cents */
             total_cents: number;
             /** Average Cents */
@@ -1217,6 +1221,8 @@ export interface components {
         Budget: {
             /** Month */
             month: string;
+            /** Sheets */
+            sheets: boolean;
             /** Categories */
             categories: components["schemas"]["CategoryBudget"][];
             personal: components["schemas"]["PersonalBlock"];
@@ -1231,6 +1237,8 @@ export interface components {
             has_data: boolean;
             /** Months */
             months: components["schemas"]["BudgetYearMonth"][];
+            /** Only Sheets */
+            only_sheets: boolean;
             figures: components["schemas"]["Figures"] | null;
             most_spent_month: components["schemas"]["MostSpentMonth"] | null;
             previous_year: components["schemas"]["PeriodFigures"] | null;
@@ -1238,6 +1246,8 @@ export interface components {
             categories: components["schemas"]["CategoryYear"][];
             /** Closed Years */
             closed_years: components["schemas"]["ClosedYear"][];
+            /** Closed Sheets Years */
+            closed_sheets_years: number[];
             /** Average Closed Expenses Cents */
             average_closed_expenses_cents: number | null;
         };
@@ -1251,6 +1261,8 @@ export interface components {
             income_cents: number;
             /** In Progress */
             in_progress: boolean;
+            /** Sheets */
+            sheets: boolean;
             /** Cumulative Difference Cents */
             cumulative_difference_cents: number | null;
         };
@@ -1510,6 +1522,8 @@ export interface components {
             difference_percent: number | null;
             /** Year */
             year: number;
+            /** Leaves Out Sheets */
+            leaves_out_sheets: boolean;
             /** Categories */
             categories: components["schemas"]["CategorySpent"][];
         };
@@ -1777,6 +1791,8 @@ export interface components {
             income_cents: number;
             /** Partial */
             partial: boolean;
+            /** Sheets */
+            sheets: boolean;
         };
         /**
          * MonthTotals
@@ -2198,6 +2214,8 @@ export interface components {
         Reconciliation: {
             /** Month */
             month: string;
+            /** Sheets */
+            sheets: boolean;
             /** Accounts */
             accounts: components["schemas"]["AccountReconciliation"][];
             /** Cards */
@@ -2620,6 +2638,8 @@ export interface components {
             result_cents: number;
             /** In Progress */
             in_progress: boolean;
+            /** Sheets */
+            sheets: boolean;
         };
     };
     responses: never;

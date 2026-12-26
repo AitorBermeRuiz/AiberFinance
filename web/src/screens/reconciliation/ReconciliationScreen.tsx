@@ -63,6 +63,11 @@ export function ReconciliationScreen({ initialMonth = "" }: { initialMonth?: str
         // The bank accounts on the left; the credit cards and the balances they explain on the right.
         <div className="splitview">
           <div>
+            {reconciliation.data.sheets && (
+              <p className="card">
+                Totales de Sheets: este mes sale de la hoja antigua y no se cuadra con el banco.
+              </p>
+            )}
             {reconciliation.data.accounts.map((account) => (
               <AccountChecks
                 key={account.account}

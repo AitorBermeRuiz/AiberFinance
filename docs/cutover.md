@@ -146,7 +146,7 @@ The start date is the first of the month of the cutover. Choose a day soon after
         WHERE m.date >= a.start_date"
      ```
 
-   - Started again as in step 3, the app shows each month's total in Resumen anual.
+   - Started again as in step 3, the app shows each month's total in Resumen anual. The spreadsheet's months carry a † and stay out of the figures of a year that also has others.
 
 7. **Put the final opening figures in**, in Ajustes, Cuentas y tarjetas, just before the cutover. If the check of the dates printed nothing, «Sin liquidar» and what is left on the virtual card are in Cuadre the opening figures you wrote, because the history is all from before the start date. «La cuenta no sale» is normal until the statement of cutover day if you added late lines to the opening balance.
 8. **Leave it stopped** and do not open it again until it is on the server.

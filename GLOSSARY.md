@@ -124,7 +124,7 @@ _English_: `start date`
 _Avoid_: fecha de alta, fecha de inicio
 
 **Total de Sheets**:
-Gasto o ingreso histórico que resume lo que el dueño apuntó en la hoja de cálculo antigua para una categoría en un mes. No es un movimiento del banco: el de un gasto ya resta los ingresos y reembolsos de su categoría, no trae CaixaBank, no lleva tope y no se compara con los meses del sistema.
+Gasto o ingreso histórico que resume lo que el dueño apuntó en la hoja de cálculo antigua para una categoría en un mes. No es un movimiento del banco: el de un gasto ya resta los ingresos y reembolsos de su categoría, no trae CaixaBank, no lleva tope, no se cuadra, no entra en ninguna media y no se compara con los meses del sistema.
 _English_: `Sheets total`
 _Avoid_: mes migrado, movimiento antiguo
 

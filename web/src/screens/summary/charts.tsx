@@ -25,9 +25,10 @@ export function gridStep(largest: number): number {
   return ([1, 2, 2.5, 5, 10].find((f) => f * power >= wanted) ?? 10) * power;
 }
 
-/** Name of a month of the year ("Dic"), with * while it is in progress. */
-export const monthLabel = (month: { month: string; partial: boolean }) =>
-  `${MONTHS[Number(month.month.slice(5, 7)) - 1]}${month.partial ? "*" : ""}`;
+/** Name of a month of the year ("Dic"), with * while it is in progress and † when it holds the
+ * old spreadsheet's totals. */
+export const monthLabel = (month: { month: string; partial: boolean; sheets: boolean }) =>
+  `${MONTHS[Number(month.month.slice(5, 7)) - 1]}${month.partial ? "*" : ""}${month.sheets ? "†" : ""}`;
 
 /** A chart's figures as a table, closed until asked for. */
 export function Figures({
@@ -172,7 +173,13 @@ export function DailyLine({ summary, partial }: { summary: Summary; partial: boo
 }
 
 /** One pair of bars: what came in and what went out, under a label. */
-export type Pair = { label: string; income_cents: number; expenses_cents: number };
+export type Pair = {
+  label: string;
+  income_cents: number;
+  expenses_cents: number;
+  /** The old spreadsheet's totals: drawn faded and named in the key. */
+  sheets?: boolean;
+};
 
 /** Income and expenses of each month or year, side by side, with their figures as a table. */
 export function PairBars({
@@ -218,6 +225,7 @@ export function PairBars({
           <i className="expense-key" />
           Gastos del {period}
         </span>
+        {pairs.some((m) => m.sheets) && <span>† Totales de Sheets</span>}
       </p>
       <div className="chart-scroll" data-months={minSlots === 12 || undefined}>
         <svg
@@ -230,7 +238,7 @@ export function PairBars({
           {pairs.map((m, i) => {
             const x = left + i * slot + 17;
             return (
-              <g key={m.label}>
+              <g key={m.label} className={m.sheets ? "sheets" : undefined}>
                 <rect className="income" x={x} {...bar(m.income_cents)} width={13} rx={3} />
                 <rect className="expense" x={x + 17} {...bar(m.expenses_cents)} width={13} rx={3} />
                 <text x={x + 15} y={235} textAnchor="middle">
@@ -269,9 +277,14 @@ export function YearBars({ summary }: { summary: Summary }) {
       period="mes"
       minSlots={12}
       note={
-        summary.year.some((m) => m.partial)
-          ? "* Mes en curso: no se compara como un mes cerrado."
-          : undefined
+        [
+          summary.year.some((m) => m.partial) &&
+            "* Mes en curso: no se compara como un mes cerrado.",
+          summary.year.some((m) => m.sheets) &&
+            "† Totales de Sheets: no se comparan con los demás meses.",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined
       }
     />
   );
