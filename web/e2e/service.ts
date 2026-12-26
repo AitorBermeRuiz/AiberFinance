@@ -50,14 +50,15 @@ export async function captureNotice(
 }
 
 /** Holds what the page asks at `url` until the test calls release(), so the test decides what
- * happens while the service has not answered; nothing waits on a timer. asked: how many
- * requests the page has sent there. */
-export async function hold(page: Page, url: string) {
+ * happens while the service has not answered; nothing waits on a timer. Given a method, the
+ * other ones pass. asked: how many requests the page has sent there. */
+export async function hold(page: Page, url: string, method?: string) {
   const held = { asked: 0, release: () => {} };
   const released = new Promise<void>((resolve) => {
     held.release = resolve;
   });
   await page.route(url, async (route) => {
+    if (method && route.request().method() !== method) return route.continue();
     held.asked += 1;
     await released;
     await route.continue();

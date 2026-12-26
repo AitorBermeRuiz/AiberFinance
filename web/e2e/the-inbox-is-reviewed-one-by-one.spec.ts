@@ -125,6 +125,29 @@ test("a swipe released beyond the card's edge still confirms", async ({ page, re
   );
 });
 
+test("an undone confirm brings its card back, and starting again starts on the oldest", async ({
+  page,
+}) => {
+  const card = await openOneByOne(page);
+  const shown = card.locator(".merchant").first();
+  const left = card.getByText(/Quedan \d+/);
+  const count = Number((await left.innerText()).match(/\d+/)?.[0]);
+  const oldest = await card.getByRole("listitem").first().innerText();
+  const merchant = await shown.innerText();
+
+  await card.getByRole("button", { name: "Confirmar" }).click();
+  await expect(left).toContainText(`Quedan ${count - 1}.`, CONFIRMED_IN_TIME);
+  await page.getByRole("button", { name: "Deshacer" }).first().click();
+  await expect(left).toContainText(`Quedan ${count}.`, CONFIRMED_IN_TIME);
+  await expect(shown).toHaveText(merchant);
+
+  for (let skipped = 0; skipped < count; skipped++) {
+    await card.getByRole("button", { name: "Saltar" }).click();
+  }
+  await card.getByRole("button", { name: "Volver a empezar" }).click();
+  await expect(card.getByRole("listitem").first()).toHaveText(oldest, { useInnerText: true });
+});
+
 test("a swipe confirms nothing when the card changes under the finger", async ({ page }) => {
   const card = await openOneByOne(page);
   const first = card.getByRole("listitem").first();

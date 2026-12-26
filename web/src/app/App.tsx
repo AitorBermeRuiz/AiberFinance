@@ -3,7 +3,7 @@ import "./shell.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isOffline, useReturn } from "../api/connection.ts";
 import type { components } from "../api/schema.ts";
-import { BEHIND_MS, type Read, reader, useSending } from "../api/service.ts";
+import { BEHIND_MS, type Read, reader, useSending, useUploading } from "../api/service.ts";
 import { keepAgain } from "../offline/register.ts";
 import { AnnualScreen } from "../screens/annual/AnnualScreen.tsx";
 import { BudgetScreen } from "../screens/budget/BudgetScreen.tsx";
@@ -15,8 +15,11 @@ import { PisoScreen } from "../screens/piso/PisoScreen.tsx";
 import { ReconciliationScreen } from "../screens/reconciliation/ReconciliationScreen.tsx";
 import { SettingsScreen, type SettingsTab } from "../screens/settings/SettingsScreen.tsx";
 import { SummaryScreen } from "../screens/summary/SummaryScreen.tsx";
-import { UploadStatementScreen } from "../screens/upload-statement/UploadStatementScreen.tsx";
-import { OfflineNotice } from "./OfflineNotice.tsx";
+import {
+  NO_UPLOAD,
+  UploadStatementScreen,
+} from "../screens/upload-statement/UploadStatementScreen.tsx";
+import { FootNotice } from "./FootNotice.tsx";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -58,7 +61,7 @@ const screens = {
   uploadStatement: {
     text: "Subir extracto",
     icon: "M12 16V4 M8 8l4-4 4 4 M4 14v6h16v-6",
-    show: UploadStatementScreen,
+    // Its `show` is drawn below, which hands it the last upload.
   },
 } as const;
 type Screen = keyof typeof screens | "newMovement" | "settings";
@@ -69,12 +72,21 @@ export function App() {
   const [reconciliationMonth, setReconciliationMonth] = useState("");
   // Ajustes opens again on the tab it was left on, for as long as the app stays open.
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("categories");
+  // What became of the last upload, which may end while the owner is on another screen.
+  const [lastUpload, setLastUpload] = useState(NO_UPLOAD);
+  const uploading = useUploading();
+  // How many times a screen has been asked for, also the one already open.
+  const [opened, setOpened] = useState(0);
   // The Summary is drawn in place below: a component made here would be a new one on every
   // render, and the inbox count's read would remount it.
   const Shown =
     screen === "newMovement"
       ? NewMovementScreen
-      : screen === "summary" || screen === "inbox" || screen === "budget" || screen === "settings"
+      : screen === "summary" ||
+          screen === "inbox" ||
+          screen === "budget" ||
+          screen === "uploadStatement" ||
+          screen === "settings"
         ? null
         : screens[screen].show;
   // The inbox, read once for every place that shows its number: beside «Bandeja», the Bandeja
@@ -163,10 +175,14 @@ export function App() {
   // Null while it is not known.
   const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null;
   const open = (next: Screen, month = "") => {
+    // Seen and left behind. One still under way is kept for when the owner comes back.
+    if (screen === "uploadStatement" && next !== screen && !uploading) setLastUpload(NO_UPLOAD);
+    setOpened((times) => times + 1);
     setScreen(next);
     setReconciliationMonth(month);
-    // A change on its way ends by reading it: another read here would only make it end later.
-    if (!busy) void refreshInbox();
+    // A change on its way ends by reading it: another read here would only make it end later. An
+    // upload may take minutes, too long to show what there was before it.
+    if (!busy || uploading) void refreshInbox();
   };
   return (
     <div className="app">
@@ -229,6 +245,8 @@ export function App() {
               />
             ) : screen === "budget" ? (
               <BudgetScreen onOpenYear={() => open("annual")} />
+            ) : screen === "uploadStatement" ? (
+              <UploadStatementScreen last={lastUpload} setLast={setLastUpload} opened={opened} />
             ) : screen === "settings" ? (
               <SettingsScreen tab={settingsTab} onTab={setSettingsTab} />
             ) : Shown === null ? (
@@ -244,7 +262,7 @@ export function App() {
             )}
           </Descriptions>
         </main>
-        <OfflineNotice />
+        <FootNotice uploadToSee={screen !== "uploadStatement" && lastUpload !== NO_UPLOAD} />
       </div>
     </div>
   );

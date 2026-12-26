@@ -361,11 +361,17 @@ function CategoryForm({
   assets: Asset[];
   onChoose: (category: string, note: string, asset: string | null) => void;
 }) {
-  // null until the owner picks one.
+  // null until the owner picks one, or types something for the one shown: an upload that ends may
+  // change the proposal, and with it the category, under what is typed.
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [asset, setAsset] = useState(proposedAsset);
   const category = picked ?? preselected(proposed, choices);
+  const keepCategory = () => setPicked(category ?? null);
+  const typeAsset = (typed: string) => {
+    setAsset(typed);
+    keepCategory();
+  };
   return (
     <form
       className="actions"
@@ -389,7 +395,7 @@ function CategoryForm({
           ))}
         </select>
       </label>
-      {category === RENTAS && <AssetField assets={assets} value={asset} onChange={setAsset} />}
+      {category === RENTAS && <AssetField assets={assets} value={asset} onChange={typeAsset} />}
       <label>
         Nota
         <input
@@ -397,7 +403,10 @@ function CategoryForm({
           maxLength={500}
           placeholder="Opcional"
           value={note}
-          onChange={(event) => setNote(event.currentTarget.value)}
+          onChange={(event) => {
+            setNote(event.currentTarget.value);
+            keepCategory();
+          }}
         />
       </label>
       <WriteButton type="submit" className="primary">
