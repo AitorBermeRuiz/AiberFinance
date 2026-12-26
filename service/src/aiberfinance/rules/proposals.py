@@ -197,12 +197,10 @@ def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | 
     else:
         return None
     wanted = key(text)
-    # shortcut: reads every confirmed expense on each capture, a few thousand rows a
+    # shortcut: a merchant never seen reads every confirmed expense, a few thousand rows a
     # year; look by the key in SQL if the capture budget is ever at risk.
-    for remembered, category in store.confirmed_expense_texts(column):
-        if key(remembered) == wanted:
-            return Proposal(category, "memory")
-    return None
+    category = store.latest_expense_category(column, lambda seen: key(seen) == wanted)
+    return Proposal(category, "memory") if category else None
 
 
 def merchant_name(merchant: str) -> str:

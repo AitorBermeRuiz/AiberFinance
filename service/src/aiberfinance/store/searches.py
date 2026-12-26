@@ -3,6 +3,7 @@ can pay back or be split among."""
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import date
 from typing import Any, Literal
 
@@ -109,22 +110,25 @@ class SearchesStore(StoreBase):
             )
             return [dict(row) for row in rows]
 
-    def confirmed_expense_texts(
-        self, column: Literal["merchant", "memo"]
-    ) -> list[tuple[str, str]]:
-        """(text, category) of every confirmed expense with a text in that column, the
-        latest first."""
+    def latest_expense_category(
+        self, column: Literal["merchant", "memo"], matches: Callable[[str], bool]
+    ) -> str | None:
+        """The category of the latest confirmed expense whose text in that column
+        matches; None when none does."""
         if column not in ("merchant", "memo"):  # spliced into SQL
             raise ValueError(f"no movement text {column!r}")
         with self._connect() as connection:
-            return connection.execute(
+            # CROSS JOIN keeps SQLite on the date index: the rows come already in order,
+            # one at a time, and the search stops at the first that matches.
+            rows = connection.execute(
                 f"""
                 SELECT m.{column}, k.name
                   FROM movement m
-                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                 CROSS JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
                  WHERE m.status = 'confirmed' AND m.{column} IS NOT NULL
                  -- Within a day, the last entered: not every movement has a time.
                  ORDER BY m.date DESC, m.id DESC
                 """
-            ).fetchall()
+            )
+            return next((category for text, category in rows if matches(text)), None)

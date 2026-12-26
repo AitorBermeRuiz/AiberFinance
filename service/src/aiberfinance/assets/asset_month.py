@@ -31,11 +31,20 @@ def rent_not_collected(store: Store, asset_id: int, month: str, today: date) -> 
     )
 
 
+def collected_and_paid_cents(
+    store: Store, asset_id: int, month: str
+) -> tuple[int, int]:
+    """The month's two sums without what is expected, which is the costly part of the
+    whole month."""
+    return (
+        sum(c["cents"] for c in store.asset_income(asset_id, month)),
+        sum(p["cents"] for p in store.asset_expenses(asset_id, month)),
+    )
+
+
 def asset_result_cents(store: Store, asset_id: int, month: str) -> int:
-    """Collected minus paid: the month's result without what is expected, which is the
-    costly part of the whole month."""
-    collected: int = sum(c["cents"] for c in store.asset_income(asset_id, month))
-    paid: int = sum(p["cents"] for p in store.asset_expenses(asset_id, month))
+    """Collected minus paid."""
+    collected, paid = collected_and_paid_cents(store, asset_id, month)
     return collected - paid
 
 
