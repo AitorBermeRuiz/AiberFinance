@@ -1,6 +1,7 @@
 """An upload may take minutes: the service says, while it goes on, which step each file is
 at and what the steps before it found, and the answer keeps them."""
 
+from dataclasses import replace
 from typing import Any
 
 from conftest import FakeAI, card_purchase_line, openbank_account_file, upload
@@ -130,6 +131,18 @@ def test_a_format_the_ai_cannot_describe_is_refused_at_its_template(
     steps = file["steps"]
     assert (steps["step"], steps["outcome"]) == ("template", "refused")
     assert (steps["asked_columns"], steps["columns"]) == (True, None)
+
+
+def test_columns_the_file_does_not_have_are_not_told_as_found(
+    api: TestClient, ai: FakeAI
+) -> None:
+    ai.template = replace(PROPOSAL, columns=PROPOSAL.columns | {"amount": "Total"})
+
+    (file,) = upload(api, (FILE_NAME, NOVEMBER)).json()["files"]
+
+    steps = file["steps"]
+    assert (steps["step"], steps["outcome"]) == ("template", "refused")
+    assert steps["columns"] is None
 
 
 def test_a_line_that_cannot_be_read_is_refused_at_the_reading(api: TestClient) -> None:

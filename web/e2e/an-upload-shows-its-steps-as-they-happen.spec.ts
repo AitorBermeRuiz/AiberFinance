@@ -116,6 +116,7 @@ test("a new format waits at its reading for the owner, and its steps go on once 
   // The button is at the foot of the form: the steps come back into sight.
   const underWay = page.getByRole("heading", { name: "Subiendo 1 extracto" });
   await expect(underWay).toBeInViewport();
+  await expect(page.getByText("Falta tu visto bueno")).toHaveCount(0);
   approval.release();
 
   await expect(page.getByRole("heading", { name: "1 extracto subido" })).toBeVisible();
@@ -139,6 +140,42 @@ test("a file that is no statement stops at its template, and the other goes on",
   await expect(template.getByRole("img", { name: "no se ha podido" })).toBeVisible();
   await expect(step(page, "bueno.xls", "Guardado")).toContainText("1 movimiento nuevo");
   await page.screenshot({ path: screenshot(testInfo, "upload-steps-refused"), fullPage: true });
+});
+
+test("while an upload goes on, a file refused says why and one to approve waits for the others", async ({
+  page,
+}) => {
+  const refused = {
+    ...waiting,
+    file_name: "malo.xls",
+    step: "reading",
+    outcome: "refused",
+    detail: "No se ha podido leer la línea 2 del fichero.",
+    template: "Openbank, cuenta",
+  };
+  const review = {
+    ...waiting,
+    file_name: "nuevo.csv",
+    step: "reading",
+    outcome: "needs_review",
+    asked_columns: true,
+    columns: { booking_date: "Fecha", text: "Concepto", amount: "Importe" },
+    lines_read: 3,
+  };
+  await page.route("**/api/statements/under-way", (route) =>
+    route.fulfill({ json: { files: [refused, review, waiting] } }),
+  );
+  await openUpload(page);
+  const upload = await hold(page, "**/api/statements", "POST");
+  await page
+    .getByLabel("Ficheros del banco")
+    .setInputFiles(statement("segundo.xls", "TIENDA TERCERA", "-8,23"));
+
+  await expect(page.getByRole("heading", { name: "Subiendo el 3 de 3" })).toBeVisible();
+  await expect(page.getByText("No se ha podido leer la línea 2 del fichero.")).toBeVisible();
+  await expect(page.getByText("Por revisar al terminar")).toBeVisible();
+  upload.release();
+  await expect(page.getByRole("heading", { name: "1 extracto subido" })).toBeVisible();
 });
 
 test("an upload whose steps cannot be read still ends in its summary", async ({ page }) => {

@@ -37,7 +37,7 @@ export function UploadPanel({
             <li key={key} className="file">
               <p className="panel-header">
                 <span className="file-name">{steps.file_name}</span>
-                <span className={noteOf(steps).tone}>{noteOf(steps).text}</span>
+                <Note steps={steps} isUnderWay={isUnderWay} />
               </p>
               {steps.step !== "waiting" && <Steps columns={stepColumns(steps)} />}
               {result}
@@ -117,11 +117,14 @@ function Line({ line: { text, tone, progress, columns } }: { line: StepLine }) {
   );
 }
 
-function noteOf({ step, outcome }: FileSteps): { text: string; tone: string } {
-  if (outcome === "imported") return { text: "Subido", tone: "good" };
-  if (outcome === "needs_review") return { text: "Te toca a ti", tone: "good" };
-  if (outcome === "refused") return { text: "No subido", tone: "bad" };
-  return { text: step === "waiting" ? "En espera" : "En marcha", tone: "muted" };
+function Note({ steps: { step, outcome }, isUnderWay }: { steps: FileSteps; isUnderWay: boolean }) {
+  if (outcome === "imported") return <span className="good">Subido</span>;
+  if (outcome === "refused") return <span className="bad">No subido</span>;
+  if (outcome === "needs_review") {
+    // Its form comes once the other files end too.
+    return <span className="good">{isUnderWay ? "Por revisar al terminar" : "Te toca a ti"}</span>;
+  }
+  return <span className="muted">{step === "waiting" ? "En espera" : "En marcha"}</span>;
 }
 
 const extracts = (n: number) => (n === 1 ? "1 extracto" : `${n} extractos`);

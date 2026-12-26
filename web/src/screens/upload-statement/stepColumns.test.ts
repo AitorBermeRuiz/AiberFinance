@@ -67,7 +67,11 @@ describe("the steps of a file", () => {
   test("a refused file stops at its step", () => {
     const known = { step: "template", outcome: "refused", asked_columns: true } as const;
     expect(states(known)).toEqual(["refused", "pending", "pending", "pending"]);
-    expect(texts(known)[0]?.at(-1)).toBe("No ha sabido decir qué es cada columna");
+    expect(texts(known)[0]?.at(-1)).toBe("No ha dado con las columnas");
+  });
+
+  test("a step that ended is never still at work", () => {
+    expect(texts({ step: "saving", lines_read: 2 })[2]).toEqual([]);
   });
 
   test("a file with nothing new says so", () => {

@@ -74,7 +74,7 @@ const LINES: Record<
         ),
       });
     } else if (state === "refused") {
-      lines.push({ text: "No ha sabido decir qué es cada columna", tone: "bad" });
+      lines.push({ text: "No ha dado con las columnas", tone: "bad" });
     }
     if (steps.template) lines.push({ text: `Guardada como «${steps.template}»` });
     return lines;
@@ -88,7 +88,10 @@ const LINES: Record<
     return lines;
   },
   classifying({ lines_read, lines_new, expenses, payments }, state) {
-    if (lines_new === null) return [{ text: "Buscando qué hay de nuevo", tone: "now" }];
+    if (lines_new === null) {
+      // Without an AI it is known only once saved, a step later.
+      return state === "running" ? [{ text: "Buscando qué hay de nuevo", tone: "now" }] : [];
+    }
     const already = (lines_read ?? lines_new) - lines_new;
     const lines: StepLine[] = [
       {

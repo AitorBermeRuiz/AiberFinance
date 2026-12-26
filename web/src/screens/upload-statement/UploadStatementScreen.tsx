@@ -98,11 +98,20 @@ export function UploadStatementScreen({
           isUnderWay={last.sent || last.files.some(isSent)}
           files={
             last.sent
-              ? steps.map((one, key) => ({ steps: one, key }))
+              ? steps.map((one, key) => ({
+                  key,
+                  steps: one,
+                  result: one.detail && (
+                    <div className="file-result">
+                      <span className="muted">{one.detail}</span>
+                    </div>
+                  ),
+                }))
               : last.files.map((file, key) => ({
                   // Two files may share a name; the answer keeps the order they were sent in.
                   key,
-                  steps: (isSent(file) && steps[0]) || file.steps,
+                  // Approved, it is no longer the owner's turn, also before its steps are read.
+                  steps: isSent(file) ? (steps[0] ?? { ...file.steps, outcome: null }) : file.steps,
                   result:
                     file.outcome === "needs_review" ? (
                       <ReviewNewFormat

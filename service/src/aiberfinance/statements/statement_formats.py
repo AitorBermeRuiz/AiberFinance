@@ -86,14 +86,14 @@ def propose_format(
     if proposal is None:
         return None
     template = _template(opened, proposal)
-    steps.columns = template["columns"]
-    steps.step = "reading"
     try:
         read = read_statement(content, template | {"bank": ""})
     except UnreadableLine:
         return None
     if read is None or not read.lines:
         return None
+    steps.columns = template["columns"]
+    steps.step = "reading"
     steps.lines_read = len(read.lines)
     steps.outcome = "needs_review"
     waiting = Waiting(steps.file_name, content, template, steps)
