@@ -75,6 +75,7 @@ export function FlatYear({
                   <th scope="row" className="month-name">
                     {monthName(row.month)}
                     {row.in_progress && "*"}
+                    {row.sheets && "†"}
                   </th>
                   <td>{formatCents(row.collected_cents)}</td>
                   <td>{formatCents(row.paid_cents)}</td>
@@ -85,6 +86,14 @@ export function FlatYear({
           </table>
           {read.data.months.some((row) => row.in_progress) && (
             <p className="muted">* Mes en curso: no entra en la media.</p>
+          )}
+          {read.data.months.some((row) => row.sheets) && (
+            <p className="muted">
+              † Totales de Sheets
+              {read.data.only_sheets
+                ? ": el año entero sale de la hoja antigua."
+                : ": no entran en el total ni en la media."}
+            </p>
           )}
           <dl className="year-totals">
             <div>

@@ -7,19 +7,30 @@ import { differenceShare, signed } from "./OneYear.tsx";
 
 type BudgetYear = components["schemas"]["BudgetYear"];
 
-/** The last five closed years side by side: the year in progress is not compared. */
+const years = new Intl.ListFormat("es-ES");
+
+/** The last five closed years side by side: neither the year in progress nor the old
+ * spreadsheet's totals are compared. */
 export function FiveYears({ year }: { year: BudgetYear }) {
   const closed = year.closed_years;
+  const partly = closed.filter((y) => y.leaves_out_sheets).map((y) => y.year);
+  const sheetsNotes = [
+    year.closed_sheets_years.length > 0 &&
+      `Sin comparar, por tener solo totales de Sheets: ${years.format(year.closed_sheets_years.map(String))}.`,
+    partly.length > 0 && `Sin sus meses de totales de Sheets: ${years.format(partly.map(String))}.`,
+  ].filter(Boolean);
   if (closed.length === 0)
     return (
       <p className="card muted" role="status">
-        Aún no hay años cerrados que comparar.
+        {["Aún no hay años cerrados que comparar.", ...sheetsNotes].join(" ")}
       </p>
     );
   const retired = new Set(year.categories.filter((c) => c.retired).map((c) => c.category));
   return (
     <>
-      <p className="context muted">Solo años cerrados: el año en curso no se compara.</p>
+      <p className="context muted">
+        {["Solo años cerrados: el año en curso no se compara.", ...sheetsNotes].join(" ")}
+      </p>
       <HeadlineFigures
         label="Cifras de los años cerrados"
         figures={[

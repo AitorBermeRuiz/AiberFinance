@@ -29,12 +29,17 @@ export function OneYear({ year }: { year: BudgetYear }) {
       </p>
     );
   const inProgress = year.months.some((m) => m.in_progress);
+  const sheets = year.months.some((m) => m.sheets);
   const { figures, previous_year: previous, most_spent_month: most } = year;
   return (
     <>
       <p className="context muted">
         Con lo pendiente como propuesto
         {inProgress && " · * mes en curso: no entra en las cifras ni en la comparación"}
+        {sheets &&
+          (year.only_sheets
+            ? " · † Totales de Sheets: el año entero sale de la hoja antigua"
+            : " · † Totales de Sheets: no entran en las cifras ni en la comparación")}
       </p>
       {figures ? (
         <HeadlineFigures
@@ -61,13 +66,16 @@ export function OneYear({ year }: { year: BudgetYear }) {
             <p className="muted" role="status">
               {previous
                 ? `Los mismos meses de ${previous.year}: gastos ${formatCents(previous.expenses_cents)}, diferencia ${differenceText(previous)}.`
-                : "Sin datos del año anterior para comparar."}
+                : year.years.includes(year.year - 1)
+                  ? `Sin comparar con ${year.year - 1}: los totales de Sheets no se comparan con los meses del sistema.`
+                  : "Sin datos del año anterior para comparar."}
             </p>
           }
         />
       ) : (
         <p className="card muted" role="status">
-          Aún no hay meses cerrados en {year.year}.
+          Aún no hay meses cerrados en {year.year}
+          {sheets && ", aparte de los totales de Sheets"}.
         </p>
       )}
       <div className="annual-grid">
@@ -79,7 +87,7 @@ export function OneYear({ year }: { year: BudgetYear }) {
           <PairBars
             pairs={year.months.map((m) => ({
               ...m,
-              label: monthLabel({ month: m.month, partial: m.in_progress }),
+              label: monthLabel({ ...m, partial: m.in_progress }),
             }))}
             ariaLabel={`Ingresos y gastos de cada mes de ${year.year}`}
             caption={String(year.year)}
@@ -88,15 +96,20 @@ export function OneYear({ year }: { year: BudgetYear }) {
             minSlots={12}
           />
           <div className="chart-foot">
-            <span>La diferencia se va sumando mes a mes, sin el mes en curso.</span>
+            <span>
+              La diferencia se va sumando mes a mes, sin el mes en curso
+              {sheets && !year.only_sheets && " ni los totales de Sheets"}.
+            </span>
             <Figures
               summary="Ver la diferencia acumulada"
               caption="Diferencia acumulada de los meses cerrados"
               head={["Mes", "Acumulada"]}
               rows={year.months.map((m) => [
-                monthLabel({ month: m.month, partial: m.in_progress }),
+                monthLabel({ ...m, partial: m.in_progress }),
                 m.cumulative_difference_cents === null
-                  ? "en curso"
+                  ? m.in_progress
+                    ? "en curso"
+                    : "total de Sheets"
                   : signed(m.cumulative_difference_cents),
               ])}
             />
