@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, write } from "../../api/service.ts";
+import { useRead, type Written, write } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { RepeatForm, RuleForm } from "../inbox/MovementRow.tsx";
 
@@ -28,7 +29,6 @@ export function MovementDetail({
   /** The movement no longer exists. */
   onGone: () => void;
 }) {
-  const busy = useWriting();
   const [read, readAgain] = useRead(`/api/movements/${id}`, "No se ha podido leer el movimiento.");
   useEffect(() => {
     if (revision > 0) void readAgain();
@@ -148,15 +148,13 @@ export function MovementDetail({
                 Añadir regla
               </button>
             )}
-            <button
-              type="button"
-              disabled={busy}
+            <WriteButton
               onClick={() =>
                 void act(write("DELETE", `/api/movements/${id}`, "No se ha podido borrar."), true)
               }
             >
               No existió
-            </button>
+            </WriteButton>
           </div>
           {form === "repeat" && (
             <RepeatForm

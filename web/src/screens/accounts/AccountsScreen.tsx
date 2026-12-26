@@ -1,7 +1,15 @@
 import "./accounts.css";
 import { useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import {
+  changedFrom,
+  useRead,
+  useWriting,
+  type Written,
+  whileReadAgain,
+  write,
+} from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { AccountForm } from "./AccountForm.tsx";
 import { CardForm } from "./CardForm.tsx";
@@ -49,7 +57,7 @@ export function AccountsScreen() {
             "PATCH",
             `/api/accounts/${editingAccount.id}`,
             "No se ha podido cambiar la cuenta.",
-            fields,
+            changedFrom(editingAccount, fields),
           ),
       { clear },
     );
@@ -91,15 +99,13 @@ export function AccountsScreen() {
           <div className="outcome-bar">
             <p role="status">{accounts.state === "failed" ? accounts.why : outcome.text}</p>
             {outcome.undo !== undefined && (
-              <button
-                type="button"
+              <WriteButton
                 className="link"
                 aria-label="Deshacer el último cambio"
-                disabled={busy}
                 onClick={() => undo(outcome.undo as number)}
               >
                 Deshacer
-              </button>
+              </WriteButton>
             )}
           </div>
           {list.map((account) => (

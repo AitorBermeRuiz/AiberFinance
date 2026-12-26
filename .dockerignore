@@ -5,6 +5,7 @@
 !service/pyproject.toml
 !service/uv.lock
 !service/src
+!web/build
 !web/index.html
 !web/package.json
 !web/package-lock.json

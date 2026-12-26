@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useWriting } from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { typedCents } from "../../format/cents.ts";
 import { signedCents } from "./euros.ts";
 
@@ -45,7 +45,6 @@ export function AccountForm({
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
-  const busy = useWriting();
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,9 +123,9 @@ export function AccountForm({
           onChange={(event) => set({ opening: event.currentTarget.value })}
         />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         {account === null ? "Añadir cuenta" : "Guardar cuenta"}
-      </button>
+      </WriteButton>
       {account !== null && (
         <button type="button" onClick={onCancel}>
           Cancelar

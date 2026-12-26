@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ask, isOffline, NOT_SAVED, setBehind, useReturn } from "./connection.ts";
 import type { paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
@@ -34,6 +35,8 @@ type Body<O> = O extends { requestBody: infer Content } ? [body: Json<Content>] 
 // How long an answer is waited for. An answer that never came would otherwise leave a read
 // reading and every change held, with nothing said.
 const PATIENCE_MS = 15_000;
+// How long until what could not be read again is tried once more.
+const BEHIND_MS = 5_000;
 
 /** What a screen has of something it reads. The data exists only once it has arrived, and a
  * failed read carries the Spanish sentence to show. */
@@ -45,42 +48,117 @@ export type Read<T> =
 /** Reads an address every time the returned function is called and shows the answer of the
  * newest call only: an older answer arriving late would bring back the past. `failed` is the
  * sentence to show when the service cannot be reached, refuses, does not answer JSON, or
- * takes too long. */
+ * takes too long. Asked to keep what is shown, a failure after a read leaves it, notes that it
+ * is behind and tries again for as long as `isShown`, unless the service refuses it for good, as
+ * what no longer exists. */
 export function reader<A extends AddressOf<"get">>(
   address: A,
   failed: string,
   show: (read: Read<Answer<Operation<"get", A>>>) => void,
-): () => Promise<void> {
+  isShown: () => boolean = () => true,
+): (options?: { keepShown: boolean }) => Promise<void> {
   let newest = 0;
-  return async () => {
+  let hasData = false;
+  // Whether the newest read keeps what is shown. One sent before it answers keeps it too.
+  let isKeeping = false;
+  const read = async ({ keepShown } = { keepShown: false }): Promise<void> => {
     const mine = ++newest;
-    const response = await fetch(address, { signal: AbortSignal.timeout(PATIENCE_MS) }).catch(
-      () => null,
-    );
-    const data = response?.ok ? await response.json().catch(() => null) : null;
-    if (mine !== newest) return;
+    const keeps = hasData && (keepShown || isKeeping || isOffline());
+    isKeeping = keeps;
+    const response = await ask(address, {
+      signal: AbortSignal.timeout(PATIENCE_MS),
+      // Only the service will do, however long it takes: the worker's copy is no newer.
+      ...(keeps && { cache: "no-store" }),
+    });
+    const answer = await response?.json().catch(() => null);
+    const data = response?.ok ? (answer ?? null) : null;
+    if (mine !== newest || !isShown()) return;
+    isKeeping = false;
+    // The service refuses in JSON; a page put in front, such as a login, does not.
+    const status = response?.status ?? 0;
+    const isRefused = status >= 400 && status < 500 && answer != null;
+    const isBehind = data === null && keeps && !isRefused;
+    setBehind(read, isBehind);
+    if (isBehind) {
+      setTimeout(() => {
+        // Offline, it is read again when the connection returns.
+        if (mine === newest && isShown() && !isOffline()) void read({ keepShown: true });
+      }, BEHIND_MS);
+      return;
+    }
+    hasData = data !== null;
     show(data === null ? { state: "failed", why: failed } : { state: "read", data });
   };
+  return read;
 }
 
-/** What an address answers, read when the screen appears, and the function that reads it
- * again. While it is read again the screen keeps what it had. */
+/** Reads an address when it is first given and each time the connection comes back, and gives
+ * the function that reads it again. `show` gets only answers of the address given last. With
+ * null there is nothing to read yet. */
+export function useReading<A extends AddressOf<"get">>(
+  address: A | null,
+  failed: string,
+  show: (read: Read<Answer<Operation<"get", A>>>) => void,
+): () => Promise<void> {
+  // A late answer of an address the screen has moved off is dropped, as a late call's is, also
+  // when it has come back to that address since: it has another reader.
+  const current = useRef<ReturnType<typeof reader>>(undefined);
+  const latest = useRef(show);
+  latest.current = show;
+  // Lets changes go: once the read that holds them answers, or nobody waits for it any more.
+  const release = useRef(() => {});
+  const readAgain = useMemo(() => {
+    if (address === null) return async () => {};
+    const mine: ReturnType<typeof reader> = reader(
+      address,
+      failed,
+      (read) => latest.current(read),
+      () => current.current === mine,
+    );
+    return mine;
+  }, [address, failed]);
+  useEffect(() => {
+    current.current = readAgain;
+    void readAgain();
+    return () => {
+      current.current = undefined;
+      setBehind(readAgain, false);
+      release.current();
+    };
+  }, [readAgain]);
+  // Nobody asked for this one: its failure must not take away a form with what was typed in it.
+  useReturn(() => {
+    release.current();
+    const mine = holdChanges();
+    release.current = mine;
+    void readAgain({ keepShown: true }).then(mine);
+  });
+  return readAgain;
+}
+
+/** What an address answers, read as `useReading` does, and the function that reads it again.
+ * While it is read again the screen keeps what it had. */
 export function useRead<A extends AddressOf<"get">>(
   address: A,
   failed: string,
 ): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
   const [read, setRead] = useState<Read<Answer<Operation<"get", A>>>>({ state: "reading" });
-  // A late answer of an address the screen has moved off is dropped, as a late call's is.
-  const current = useRef(address);
-  current.current = address;
-  const readAgain = useMemo(
-    () => reader(address, failed, (answer) => current.current === address && setRead(answer)),
-    [address, failed],
-  );
-  useEffect(() => {
-    readAgain();
-  }, [readAgain]);
-  return [read, readAgain];
+  return [read, useReading(address, failed, setRead)];
+}
+
+/** As `useRead`, for an address that changes on the screen: another one, or the same one picked
+ * again, starts blank. With null it stays reading. */
+export function useReadAnew<A extends AddressOf<"get">>(
+  address: A | null,
+  failed: string,
+): [read: Read<Answer<Operation<"get", A>>>, readAgain: () => Promise<void>] {
+  type Shown = Read<Answer<Operation<"get", A>>>;
+  const [shown, setShown] = useState<{ by: unknown; read: Shown } | null>(null);
+  // By its reader and not its address, which the owner can leave and come back to.
+  const by = useRef<unknown>(undefined);
+  const readAgain = useReading(address, failed, (read) => setShown({ by: by.current, read }));
+  by.current = readAgain;
+  return [shown?.by === readAgain ? shown.read : { state: "reading" }, readAgain];
 }
 
 /** What the service made of a change, or the Spanish sentence that says why not. */
@@ -88,15 +166,42 @@ export type Written<T> = { made: T } | { refused: string };
 
 // One change at a time across the whole web, whatever a button forgets to disable.
 let writing = false;
+// How many reads the return of the connection asked for and have not answered.
+let returning = 0;
 const watchers = new Set<() => void>();
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => watchers.delete(tell);
+};
+const tellAll = () => {
+  for (const tell of watchers) tell();
+};
 function setWriting(now: boolean) {
   writing = now;
-  for (const tell of watchers) tell();
+  tellAll();
+}
+
+const READING = "No se ha guardado: la pantalla se estaba actualizando. Inténtalo otra vez.";
+
+/** Holds every change until what it returns is called: while a read the return of the connection
+ * asked for has not answered, what is on screen may have changed meanwhile. */
+function holdChanges(): () => void {
+  let held = true;
+  returning += 1;
+  tellAll();
+  return () => {
+    if (!held) return;
+    held = false;
+    returning -= 1;
+    tellAll();
+  };
 }
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
  * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
- * does not answer JSON, takes too long, or refuses without a sentence of its own. */
+ * does not answer JSON, takes too long, or refuses without a sentence of its own. With no
+ * connection, or until the screen is read again as it returns, it is refused here, whatever a
+ * control forgets to disable: nothing waits to be sent. */
 export async function write<
   M extends "POST" | "PUT" | "PATCH" | "DELETE",
   A extends AddressOf<Lowercase<M>>,
@@ -107,6 +212,8 @@ export async function write<
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
   if (writing) return null;
+  if (isOffline()) return { refused: NOT_SAVED };
+  if (returning > 0) return { refused: READING };
   const request = {
     method,
     signal: AbortSignal.timeout(PATIENCE_MS),
@@ -117,9 +224,10 @@ export async function write<
   };
   setWriting(true);
   try {
-    const response = await fetch(address, request).catch(() => null);
+    const response = await ask(address, request);
     const answer = await response?.json().catch(() => null);
     if (response?.ok && answer != null) return { made: answer };
+    if (answer == null && body[0]) noteUnanswered(body[0]);
     // The service refuses in a sentence; its framework's own validation, in a technical list.
     return { refused: typeof answer?.detail === "string" ? answer.detail : fallback };
   } finally {
@@ -138,13 +246,35 @@ export async function whileReadAgain(...reads: Promise<void>[]): Promise<void> {
   }
 }
 
-/** Whether a change is on its way, for a screen to say so by disabling its buttons. */
-export function useWriting(): boolean {
-  return useSyncExternalStore(
-    (tell) => {
-      watchers.add(tell);
-      return () => watchers.delete(tell);
-    },
-    () => writing,
+// What each form's patch starts from, and the fields sent from there that no answer came for.
+const patchedFrom = new WeakMap<object, object>();
+const unanswered = new WeakMap<object, Set<string>>();
+
+/** The fields of a form to send: those that differ from what it opened with, so the others keep
+ * what was changed on another device since, and those that may have been saved before although
+ * no answer came. */
+export function changedFrom<T extends object>(before: { [K in keyof T]?: unknown }, now: T) {
+  const fields = Object.entries(now).filter(
+    ([key, value]) => value !== before[key as keyof T] || unanswered.get(before)?.has(key),
   );
+  const patch = Object.fromEntries(fields) as Partial<T>;
+  patchedFrom.set(patch, before);
+  return patch;
+}
+
+function noteUnanswered(patch: object) {
+  const before = patchedFrom.get(patch);
+  if (before === undefined) return;
+  const fields = unanswered.get(before) ?? new Set();
+  unanswered.set(before, new Set([...fields, ...Object.keys(patch)]));
+}
+
+/** Whether changes are held, for a screen to say so by disabling its buttons. */
+export function useWriting(): boolean {
+  return useSyncExternalStore(watch, () => writing || returning > 0);
+}
+
+/** Whether a change is on its way, for what is read again after each one. */
+export function useSending(): boolean {
+  return useSyncExternalStore(watch, () => writing);
 }

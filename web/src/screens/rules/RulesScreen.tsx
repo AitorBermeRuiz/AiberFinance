@@ -1,7 +1,15 @@
 import "./rules.css";
 import { type FormEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, useWriting, type Written, whileReadAgain, write } from "../../api/service.ts";
+import {
+  changedFrom,
+  useRead,
+  useWriting,
+  type Written,
+  whileReadAgain,
+  write,
+} from "../../api/service.ts";
+import { WriteButton } from "../../controls/WriteButton.tsx";
 import { parseCents, typedCents } from "../../format/cents.ts";
 
 type Rule = components["schemas"]["Rule"];
@@ -54,7 +62,12 @@ export function RulesScreen() {
     const made = await change(
       editing === null
         ? write("POST", "/api/rules", "No se ha podido crear la regla.", rule)
-        : write("PATCH", `/api/rules/${editing.id}`, "No se ha podido cambiar la regla.", fields),
+        : write(
+            "PATCH",
+            `/api/rules/${editing.id}`,
+            "No se ha podido cambiar la regla.",
+            changedFrom(editing, fields),
+          ),
       clear,
     );
     if (made) setEditing(null);
@@ -108,14 +121,9 @@ export function RulesScreen() {
                     >
                       Editar
                     </button>
-                    <button
-                      type="button"
-                      className="link muted"
-                      disabled={busy}
-                      onClick={() => remove(rule)}
-                    >
+                    <WriteButton className="link muted" onClick={() => remove(rule)}>
                       Borrar
-                    </button>
+                    </WriteButton>
                   </div>
                 </li>
               ))}
@@ -180,7 +188,6 @@ function RuleForm({
         },
   );
   const set = (changed: Partial<typeof blank>) => setFields((now) => ({ ...now, ...changed }));
-  const busy = useWriting();
   const { kind } = fields;
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -307,9 +314,9 @@ function RuleForm({
           onChange={(event) => set({ display_name: event.currentTarget.value })}
         />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <WriteButton type="submit" className="primary">
         {rule === null ? "Crear regla" : "Guardar cambios"}
-      </button>
+      </WriteButton>
       {rule !== null && (
         <button type="button" onClick={onCancel}>
           Cancelar
