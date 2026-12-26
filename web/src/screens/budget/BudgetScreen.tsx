@@ -64,7 +64,7 @@ export function BudgetScreen({
           {budget.state === "read" && (
             <ul className="rows budget">
               {budget.data.categories.map((row) => (
-                <CategoryRow key={row.category} row={row} />
+                <CategoryRow key={row.category} row={row} sheets={budget.data.sheets} />
               ))}
             </ul>
           )}
@@ -80,35 +80,20 @@ function PersonalBlock({ budget }: { budget: Budget }) {
     <section className="card personal" aria-label="Personal">
       <div className="panel-header">
         <h2>Personal</h2>
-        <p role="status">{personal.squared ? "Cuadrado" : "Sin cuadrar: faltan extractos"}</p>
+        <p role="status">
+          {budget.sheets
+            ? "Totales de Sheets: sin tope ni cuadre"
+            : personal.squared
+              ? "Cuadrado"
+              : "Sin cuadrar: faltan extractos"}
+        </p>
       </div>
       <dl className="figures">
         <div>
           <dt>Gastado</dt>
           <dd>{formatCents(personal.spent_cents)}</dd>
         </div>
-        <div>
-          <dt>Presupuesto</dt>
-          <dd>{formatCents(personal.budget_cents)}</dd>
-        </div>
-        <div>
-          <dt>Esperado</dt>
-          <dd>{formatCents(personal.expected_cents)}</dd>
-        </div>
-        <div>
-          <dt>Total con lo esperado</dt>
-          <dd>{formatCents(personal.total_with_expected_cents)}</dd>
-        </div>
-        <div>
-          <dt>Neto por revisar</dt>
-          <dd>{formatCents(personal.net_to_review_cents)}</dd>
-        </div>
-        {personal.surplus_cents !== null && (
-          <div>
-            <dt>Excedente</dt>
-            <dd>{formatCents(personal.surplus_cents)}</dd>
-          </div>
-        )}
+        {!budget.sheets && <AgainstBudget personal={personal} />}
       </dl>
       {personal.expected_overage_cents !== null && (
         <p role="status">
@@ -119,7 +104,36 @@ function PersonalBlock({ budget }: { budget: Budget }) {
   );
 }
 
-function CategoryRow({ row }: { row: Category }) {
+function AgainstBudget({ personal }: { personal: Budget["personal"] }) {
+  return (
+    <>
+      <div>
+        <dt>Presupuesto</dt>
+        <dd>{formatCents(personal.budget_cents)}</dd>
+      </div>
+      <div>
+        <dt>Esperado</dt>
+        <dd>{formatCents(personal.expected_cents)}</dd>
+      </div>
+      <div>
+        <dt>Total con lo esperado</dt>
+        <dd>{formatCents(personal.total_with_expected_cents)}</dd>
+      </div>
+      <div>
+        <dt>Neto por revisar</dt>
+        <dd>{formatCents(personal.net_to_review_cents)}</dd>
+      </div>
+      {personal.surplus_cents !== null && (
+        <div>
+          <dt>Excedente</dt>
+          <dd>{formatCents(personal.surplus_cents)}</dd>
+        </div>
+      )}
+    </>
+  );
+}
+
+function CategoryRow({ row, sheets }: { row: Category; sheets: boolean }) {
   const cap = row.cap_cents;
   const state = cap === null ? null : barState(row.spent_cents, cap);
   // The bar's end is the cap: the dotted stretch starts where spent ends and the track clips it.
@@ -179,8 +193,8 @@ function CategoryRow({ row }: { row: Category }) {
         )}
         <p>{row.description}</p>
         <p className="muted">
-          En el año: {formatCents(row.year_to_date_spent_cents)} de{" "}
-          {formatCents(row.year_to_date_cap_cents)}
+          En el año: {formatCents(row.year_to_date_spent_cents)}
+          {!sheets && ` de ${formatCents(row.year_to_date_cap_cents)}`}
         </p>
       </details>
     </li>

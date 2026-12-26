@@ -81,6 +81,7 @@ def test_each_row_equals_that_months_month_view(
         "paid_cents": month["paid_cents"],
         "result_cents": month["result_cents"],
         "in_progress": True,
+        "sheets": False,
     }
 
 

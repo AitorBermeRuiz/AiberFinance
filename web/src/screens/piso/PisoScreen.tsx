@@ -138,6 +138,7 @@ function Month({ month }: { month: AssetMonth }) {
   return (
     <>
       <h2 className="month-title">{spanishMonth(month.month)}</h2>
+      {month.sheets && <p className="muted">Totales de Sheets: salen de la hoja antigua.</p>}
       {month.rent_not_collected && <RentNotCollected month={month.month} />}
       <div className="flat-grid">
         <section className="card" aria-labelledby="collected-title">

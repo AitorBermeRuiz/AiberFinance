@@ -147,6 +147,7 @@ class BalanceEquation(BaseModel):
 
 class Reconciliation(BaseModel):
     month: str  # 'YYYY-MM'
+    sheets: bool  # from the old spreadsheet: nothing to square, so no account nor card
     accounts: list[AccountReconciliation]  # bank accounts
     cards: list[CardReconciliation]  # credit cards
     balance_equations: list[BalanceEquation]  # accounts that have such cards

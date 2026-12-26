@@ -3,7 +3,8 @@
 The made-up start-up data plus about three years of made-up card purchases, the most
 recent ones still pending, and one Openbank statement that covers the debit card's
 purchases of the complete months since the account started: last month is squared, this
-one is not and neither is CaixaBank's.
+one is not and neither is CaixaBank's. The year and a half before the purchases holds Sheets
+totals, as the old spreadsheet's months are loaded.
 
     uv run python demo/generate.py [--seed N] PATH
 """
@@ -81,6 +82,21 @@ MERCHANTS = (
 )
 
 
+SHEETS_MONTHS = (
+    18  # so there is a year with nothing else and one shared with the purchases
+)
+# What each Sheets month holds: a category and its cheapest and dearest total in cents. The
+# flat is not in them.
+SHEETS_EXPENSES = (
+    ("Alimentación", 28000, 46000),
+    ("Transporte", 6000, 15000),
+    ("Ocio", 9000, 26000),
+    ("Hogar", 2000, 14000),
+    ("Suscripciones", 1299, 3500),
+)
+SHEETS_SALARY = (142000, 151000)
+
+
 def generate(path: Path, seed: int, today: date) -> None:
     """The same seed and day give the same store. Purchases end the day before today:
     today is not over yet."""
@@ -149,10 +165,15 @@ def generate(path: Path, seed: int, today: date) -> None:
         store, today, moments[first_pending].date(), debit_card, openbank, start
     )
     _flat_history(store, today, moments[first_pending].date())
+    # Numbers of its own, so the purchases stay as they are.
+    _sheets_totals(store, random.Random(seed), before=moments[0].date())
     on_statement.sort(key=lambda purchase: purchase[0])
     if on_statement:
-        _upload_statement(
-            store, on_statement, downloaded=month_start.replace(day=6), today=today
+        # Downloaded on the 6th: it reaches the 5th of the month.
+        upload_statements(
+            store,
+            statement(on_statement, downloaded=month_start.replace(day=6)),
+            datetime.combine(today, time(12), tzinfo=MADRID),
         )
 
 
@@ -286,17 +307,40 @@ def _flat_history(store: Store, today: date, until: date) -> None:
             )
 
 
+def _sheets_totals(store: Store, rng: random.Random, before: date) -> None:
+    """One movement per category and month, dated on the 1st, in the months that end before
+    the one of the first purchase."""
+    _, account = _card(store, "openbank", "0000")
+    for months_ago in range(SHEETS_MONTHS, 0, -1):
+        index = before.year * 12 + before.month - 1 - months_ago
+        month = date(index // 12, index % 12 + 1, 1)
+        totals = [(c, -rng.randint(low, high)) for c, low, high in SHEETS_EXPENSES]
+        for category, cents in [*totals, ("Nómina", rng.randint(*SHEETS_SALARY))]:
+            store.add_movement(
+                account_id=account,
+                card_id=None,
+                day=month,
+                time=None,
+                amount_cents=cents,
+                source="sheets",
+                category=category,
+                basis=None,
+                status="confirmed",
+                created_at=datetime.combine(before, time(12)),
+            )
+
+
 def _raise_a_cap(store: Store, today: date) -> None:
     """Ocio's cap changes a year ago, so past months visibly keep their own."""
     month = (today.replace(day=1) - timedelta(days=365)).strftime("%Y-%m")
     store.set_cap("Ocio", month, 24175)
 
 
-def _upload_statement(
-    store: Store, purchases: list[tuple[date, str, int]], downloaded: date, today: date
-) -> None:
-    """Uploads the debit card's purchases as one Openbank file downloaded on 'downloaded'
-    (the 6th: it reaches the 5th of the month), each booked the day it was paid."""
+def statement(
+    purchases: list[tuple[date, str, int]], downloaded: date
+) -> StatementUpload:
+    """The upload of one Openbank file with the debit card's purchases (day, merchant, cost
+    in cents; oldest first), each booked the day it was paid."""
     balance = 1_000_000
     rows = []
     for day, merchant, cost in purchases:  # oldest first, then written newest first
@@ -316,7 +360,7 @@ def _upload_statement(
         f"</head><body><table><tr><td/><td>Fecha de descarga: <b>{downloaded:%d/%m/%Y} 9:30h</b></td></tr>"
         f"<tr>{header}</tr>{table}</table></body></html>"
     )
-    upload = StatementUpload(
+    return StatementUpload(
         files=[
             StatementFile(
                 name="Movimientos_Cuentas_OpenBank.xls",
@@ -324,7 +368,6 @@ def _upload_statement(
             )
         ]
     )
-    upload_statements(store, upload, datetime.combine(today, time(12), tzinfo=MADRID))
 
 
 def _cells(*values: str) -> str:

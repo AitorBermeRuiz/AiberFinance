@@ -31,11 +31,20 @@ def rent_not_collected(store: Store, asset_id: int, month: str, today: date) -> 
     )
 
 
+def collected_and_paid_cents(
+    store: Store, asset_id: int, month: str
+) -> tuple[int, int]:
+    """The month's two sums without what is expected, which is the costly part of the
+    whole month."""
+    return (
+        sum(c["cents"] for c in store.asset_income(asset_id, month)),
+        sum(p["cents"] for p in store.asset_expenses(asset_id, month)),
+    )
+
+
 def asset_result_cents(store: Store, asset_id: int, month: str) -> int:
-    """Collected minus paid: the month's result without what is expected, which is the
-    costly part of the whole month."""
-    collected: int = sum(c["cents"] for c in store.asset_income(asset_id, month))
-    paid: int = sum(p["cents"] for p in store.asset_expenses(asset_id, month))
+    """Collected minus paid."""
+    collected, paid = collected_and_paid_cents(store, asset_id, month)
     return collected - paid
 
 
@@ -52,6 +61,7 @@ def read_asset_month(
     collected_cents = sum(c.cents for c in collected)
     paid_cents = sum(p.cents for p in paid)
     categories = store.asset_category_names(asset_id)
+    sheets = store.asset_sheets_by_month(asset_id).get(month, False)
     caps = [
         cap for category, cap in store.caps(month).items() if category in categories
     ]
@@ -67,11 +77,12 @@ def read_asset_month(
     return AssetMonth(
         asset=name,
         month=month,
+        sheets=sheets,
         collected_cents=collected_cents,
         collected=collected,
         paid_cents=paid_cents,
         paid=paid,
-        planned_cents=sum(caps) if caps else None,
+        planned_cents=sum(caps) if caps and not sheets else None,
         expected_cents=expected_cents,
         expected=expected,
         result_cents=result,

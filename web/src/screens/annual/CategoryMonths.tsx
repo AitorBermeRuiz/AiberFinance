@@ -22,7 +22,7 @@ export function CategoryMonths({ year }: { year: BudgetYear }) {
               <th scope="col">Categoría</th>
               {year.months.map((m) => (
                 <th key={m.month} scope="col">
-                  {monthLabel({ month: m.month, partial: m.in_progress })}
+                  {monthLabel({ ...m, partial: m.in_progress })}
                 </th>
               ))}
             </tr>
@@ -54,6 +54,9 @@ export function CategoryMonths({ year }: { year: BudgetYear }) {
           </tfoot>
         </table>
       </div>
+      {year.months.some((m) => m.sheets) && (
+        <p className="muted">† Totales de Sheets: no llevan tope.</p>
+      )}
       {changed.length > 0 && (
         <details className="cap-changes">
           <summary>Ver cambios</summary>

@@ -66,13 +66,14 @@ def test_each_month_of_the_year_has_that_months_totals(
     totals = month(api)
 
     assert [y["month"] for y in year] == [f"2026-{m:02}" for m in range(1, 12)]
-    assert year[-1] == totals | {"partial": True}
+    assert year[-1] == totals | {"partial": True, "sheets": False}
     assert totals["income_cents"] == 2500 - 21000
     assert year[9] == {
         "month": "2026-10",
         "expenses_cents": 4385,
         "income_cents": 0,
         "partial": False,
+        "sheets": False,
     }
     assert [y["partial"] for y in year[:-1]] == [False] * 10
     assert summary(api, "2027-01")["year"] == []
