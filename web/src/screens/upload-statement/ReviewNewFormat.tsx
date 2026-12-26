@@ -137,7 +137,8 @@ export function ReviewNewFormat({
         <WriteButton
           type="submit"
           className="primary"
-          disabled={creating ? name === "" : existing === ""}
+          // The choice outlives the screen, and the accounts are read again: only one in sight goes.
+          disabled={creating ? name === "" : !banks.some((account) => account.name === existing)}
         >
           Aprobar y subir
         </WriteButton>

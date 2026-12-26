@@ -293,9 +293,15 @@ test("an approval that ends unknown while on another screen says so on the way b
   cut();
   await expect(page.getByText("Subiendo extractos")).toHaveCount(0);
 
+  const accounts = await hold(page, "**/api/accounts");
   await open(page, "Subir extracto");
   const said = uploadedNow(page).getByText("No se sabe si la subida ha terminado");
   await expect(said).toBeVisible();
+  // Until the accounts are read, the one chosen is not on screen: nothing goes to it.
+  const approve = page.getByRole("button", { name: "Aprobar y subir" });
+  await expect(approve).toBeDisabled();
+  accounts.release();
+  await expect(approve).toBeEnabled();
   // A retry goes to the account chosen last, not to the one suggested.
   await expect(page.getByRole("combobox")).toHaveValue("CaixaBank");
 
