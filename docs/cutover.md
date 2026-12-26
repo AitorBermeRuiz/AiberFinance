@@ -11,7 +11,7 @@ What must be there before the trial:
 - [ ] the settings of the nightly backup and the reminders in that `.env` ([Backups](backups.md), [Reminders](reminders.md));
 - [ ] the workflows of [the contract](workflows-contract.md) built, with the capture ones still off.
 
-Your data (start-up files, statements, stores, backups) stays in a private folder outside this clone, as the repo is public. The commands on your computer call it `$private`; set it in each terminal you open, from the root of the clone. `umask` makes what you create there readable by you alone:
+Your data (start-up files, statements, stores, backups) stays in a private folder outside this clone, so that none of it is ever committed. The commands on your computer call it `$private`; set it in each terminal you open, from the root of the clone. `umask` makes what you create there readable by you alone:
 
 ```sh
 private=~/aiberfinance-private
@@ -44,9 +44,8 @@ INSERT INTO rule (kind, match_text, category_id, created_at) VALUES
 1. **Choose the last whole month**, once the 5th of the next one has passed: a month only squares when its statements reach that day.
 2. **Create the trial's store**: write its start-up data, whose start date is the first of that month, and make the [first start](deploy.md#the-first-start) with it. The file you copy to the server needs `chmod 644`, because `umask` made it readable by you alone. If the app already started without it, its store has no accounts and will not read the file: make the trial's store on your computer and put it in place, as the real one [below](#make-the-real-store), without the history.
 3. **Download the statements** of every bank account and of the credit card, **from the start date, not before, up to today**, and upload them the same day in Subir extracto.
-   - A line from before the start date would bring a movement to a month that is not in the trial, and an old card settlement or top-up would throw off the card's figure whatever its date.
+   - A line from before the start date would bring a movement to a month that is not in the trial.
    - CaixaBank's file does not say when it was downloaded, so the app takes it to reach the day you upload it. One that stops earlier would look complete without being so.
-   - Upload the credit card's file once, whole. A second one that repeats some of its lines leaves the card «Sin cuadrar», because the app only adds up the new ones.
 4. **Enter what no statement holds.** Cash goes in by hand. The purchases with the virtual card only arrive as notices, and the statement shows nothing but its top-ups: if you still have those notices, send each one's text to the capture operation with its `received_at`; if not, its remainder will read too high, and that is an explained difference.
 5. **Empty the Inbox** (Bandeja). Look first for a card settlement or a virtual card top-up that came in as an expense, because the app did not know the bank's words for it: it would count twice, and no check would say so. Delete that expense, and in Cuadre press «Es una liquidación» or «Es una carga de la tarjeta virtual» on its line.
 6. **Open Cuadre on that month.** Every account and the credit card say «Cuadrado» or «Cuadrada», or you know why not. Three more things say whether the opening figures are right:
@@ -116,7 +115,7 @@ The start date is the first of the month of the cutover. Choose a day soon after
         WHERE m.date >= a.start_date"
      ```
 
-   - Started again as in step 3, the app shows each month's total in Resumen anual, with no month counted from both the spreadsheet and the statements. In Cuadre, «Sin liquidar» and what is left on the virtual card are still the opening figures: an old settlement or top-up loaded with the history changes them. «La cuenta no sale» is normal there until the first statement is uploaded.
+   - Started again as in step 3, the app shows each month's total in Resumen anual, with no month counted from both the spreadsheet and the statements. In Cuadre, «Sin liquidar» and what is left on the virtual card are still the opening figures, because the history is all from before the start date. «La cuenta no sale» is normal there until the first statement is uploaded.
 
 7. **Leave it stopped** and do not open it again until it is on the server.
 
@@ -155,7 +154,7 @@ Merge nothing into main that day: a deploy would start the service halfway throu
 6. **Take a backup now**, with the command of step 2, and run the backup workflow so that it leaves the server and is confirmed. Until then the newest backup is the trial's.
 7. **Stop the old pieces and turn on the new capture**, in that order, with the inventory in the private notes. Stop them, do not delete them. An account's or the credit card's notice lost between the two comes back with the statement. Cash and the virtual card do not: enter the cash by hand, and send that card's notice again as in the trial.
 8. **Pay something, or send a notice**, and see it arrive in the Inbox. Do the same with cash from the iPhone.
-9. **Upload the bank accounts' statements from the start date to today**, leave the credit card's for the end of the window, and enter the cash and the virtual card's purchases made from then until the new capture was on. Look in Movimientos first: nothing warns you of one entered twice. In the month before the start date, the only new movements are the late lines you already knew. For any other, correct the opening balance in Ajustes, Cuentas y tarjetas, and that month's total, if it counts it, as [below](#going-back).
+9. **Upload the statements from the start date to today**, the accounts' and the credit card's, and enter the cash and the virtual card's purchases made from then until the new capture was on. Look in Movimientos first: nothing warns you of one entered twice. In the month before the start date, the only new movements are the late lines you already knew. For any other, correct the opening balance in Ajustes, Cuentas y tarjetas, and that month's total, if it counts it, as [below](#going-back).
 10. **On each device, remove the app and install it again**, so that no screen of the trial is left to open offline. Then turn its reminders on in Ajustes, Recordatorios.
 11. **Delete from your computer** `real.db`, `before-history.db` and any decrypted copy. Keep `startup.sql` and `history.sql` with the private notes.
 
@@ -203,7 +202,7 @@ To look at the trial again, do not put its store back on the server. Decrypt its
 
 ## The end of the window
 
-Once the 5th of the next month has passed, upload the statements up to that day: the bank accounts' from the last upload, and the credit card's whole, from the start date.
+Once the 5th of the next month has passed, upload the statements from the last upload up to that day. Lines that repeat do no harm.
 
 - [ ] Cuadre says «Cuadrado» for every account and «Cuadrada» for the credit card in the first month.
 - [ ] The balances agree with the bank: Cuadre says «La cuenta sale» for the account with cards, and in Resumen «En el banco» and «Saldo del sistema» are equal for one without. «Cuadrado» alone does not check this. A payment captured and not booked yet explains a difference of its amount: do not correct an opening figure for it.
