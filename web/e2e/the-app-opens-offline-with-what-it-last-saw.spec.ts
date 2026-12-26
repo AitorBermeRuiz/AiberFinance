@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { NO_COPY_HEADER } from "../src/offline/copy.ts";
+import { COPY_HEADER, NO_COPY_HEADER } from "../src/offline/copy.ts";
 import { screenshot } from "./screenshot.ts";
 import { capturePurchase, openInbox, openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
@@ -295,6 +295,7 @@ test("another version of the app is not given this one's copy", async ({ page, c
 });
 
 test("a connection that comes back slow is still a connection", async ({ page, context }) => {
+  test.slow(); // Its answers take 3 s each.
   await install(page);
   await context.setOffline(true);
   // A read that fails, so the worker also knows that the service is out of reach.
@@ -308,8 +309,14 @@ test("a connection that comes back slow is still a connection", async ({ page, c
     await route.fulfill({ response });
   });
 
+  // What asks whether the service is back waits for the service, and never takes the kept copy.
+  const copies: string[] = [];
+  page.on("response", (response) => {
+    if (response.headers()[COPY_HEADER.toLowerCase()]) copies.push(response.url());
+  });
   await context.setOffline(false);
-  await expect(notice(page)).toHaveCount(0, { timeout: 12_000 });
+  await expect(notice(page)).toHaveCount(0, { timeout: 20_000 });
+  expect(copies).toEqual([]);
   // The slow reads that follow do not bring it back.
   await page.getByRole("button", { name: /^Bandeja/ }).click();
   await page.waitForResponse("**/api/inbox");
