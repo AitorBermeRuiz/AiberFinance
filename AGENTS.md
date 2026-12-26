@@ -1,12 +1,12 @@
 # AiberFinance
 
-Self-hosted personal finance system for a single owner, built in this public repo: bank movements come in automatically, cash is entered by hand, and each month the records reconcile with the bank statements. `service/` is the Python API, `web/` the React app that shows it and `deploy/` the containers that run both on a server; `README.md` says how to run them and `docs/development.md` covers each part in detail.
+Self-hosted personal finance system for a single owner, built in this repo: bank movements come in automatically, cash is entered by hand, and each month the records reconcile with the bank statements. `service/` is the Python API, `web/` the React app that shows it and `deploy/` the containers that run both on a server; `README.md` says how to run them and `docs/development.md` covers each part in detail.
 
 ## Private data
 
-`.scratch/` and `design/` are git-ignored and hold real bank data, planning notes and design boards; `.gitignore` keeps them out of this public repo, and the pre-commit hook refuses a file staged past it. They stay on this machine: never add them to git or copy their contents anywhere. `.claude/settings.json` denies the git commands that discard what no commit holds (`git clean`, `--hard`, `git checkout --`, `git stash drop`): `git clean -x` would delete these folders for good, and the others lose uncommitted work.
+`.scratch/` and `design/` are git-ignored and hold real bank data, planning notes and design boards; `.gitignore` keeps them out of this repo, and the pre-commit hook refuses a file staged past it. They stay on this machine: never add them to git or copy their contents anywhere. `.claude/settings.json` denies the git commands that discard what no commit holds (`git clean`, `--hard`, `git checkout --`, `git stash drop`): `git clean -x` would delete these folders for good, and the others lose uncommitted work.
 
-Everything committed or published to GitHub (code, tests, docs, issues, PRs) uses made-up data in the real shape: invented people ("Ana López G."), card `**0000`, generic merchants ("Supermercado Ejemplo"), invented amounts. The pre-commit hook, and a Claude Code hook on every `gh` command, refuse a value that appears in a private sample. Nothing about the server goes in either (domain, webhook path, network layout): point to `.env` or the private notes instead. `.env` holds the server's secrets, so reading it is denied too; `README.md` shows its shape.
+The repo is private on GitHub, and still everything committed or published there (code, tests, docs, issues, PRs) uses made-up data in the real shape: invented people ("Ana López G."), card `**0000`, generic merchants ("Supermercado Ejemplo"), invented amounts. The pre-commit hook, and a Claude Code hook on every `gh` command, refuse a value that appears in a private sample. Nothing about the server goes in either (domain, webhook path, network layout): point to `.env` or the private notes instead. `.env` holds the server's secrets, so reading it is denied too; `README.md` shows its shape.
 
 ## Building
 
@@ -35,7 +35,7 @@ Code, commits, PRs, the spec and tickets are in English; the interface's texts a
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, which are public. Read one with `gh issue view <n> --json title,body,comments`; `--comments` alone prints the comments without the body. See `docs/agents/issue-tracker.md` to create, link or close one.
+Issues live in this repo's GitHub Issues. Read one with `gh issue view <n> --json title,body,comments`; `--comments` alone prints the comments without the body. See `docs/agents/issue-tracker.md` to create, link or close one.
 
 ### Triage labels
 
