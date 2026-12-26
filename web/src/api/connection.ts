@@ -1,5 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { APP_HEADER, COPY_HEADER, isUnreachable, WANTS_COPY_HEADER } from "../offline/copy.ts";
+import {
+  APP_HEADER,
+  COPY_HEADER,
+  isUnreachable,
+  NO_COPY_HEADER,
+  WANTS_COPY_HEADER,
+} from "../offline/copy.ts";
 
 // Whether the service can be reached. The answers say it, not only the browser: the phone can be
 // on a network while the private one the service lives in is down.
@@ -50,7 +56,7 @@ let asking: Promise<void> | null = null;
 function askWhetherItIsThere(): Promise<void> {
   asking ??= (async () => {
     const before = lastReached;
-    // no-store: the worker lets it through to the service, however long it takes.
+    // no-store: only the service may answer, however long it takes, as ask() tells the worker.
     const signal = AbortSignal.timeout(LONGEST_TRY_MS);
     const request = { cache: "no-store" as const, signal };
     probe = request;
@@ -108,7 +114,14 @@ export async function ask(
   isSecondTry = false,
 ): Promise<Response | null> {
   const mine = ++sent;
-  const asked = { ...request, headers: { ...request.headers, [APP_HEADER]: APP } };
+  const asked = {
+    ...request,
+    headers: {
+      ...request.headers,
+      [APP_HEADER]: APP,
+      ...(request.cache === "no-store" && { [NO_COPY_HEADER]: "1" }),
+    },
+  };
   let response: Response | null = null;
   let isLate = false;
   try {

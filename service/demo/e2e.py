@@ -24,10 +24,21 @@ from serve import DemoAI
 from starlette.types import Receive, Scope, Send
 
 from aiberfinance.api import create_app
+from aiberfinance.reminders.port import PushDevice
 from aiberfinance.shared.clock import MADRID
 from aiberfinance.store import Store
 
 PREFIX = "/e2e/runs/"
+
+
+class DemoPush:
+    """Turns the reminders on without a key nor a push service: its public key only has the
+    shape of one, and nothing is sent."""
+
+    public_key = "B" + "A" * 86
+
+    def send(self, device: PushDevice, count: int) -> None:
+        pass
 
 
 class Runs:
@@ -66,6 +77,7 @@ class Runs:
                 capture_token=self._token,
                 now=lambda: self._start + timedelta(seconds=time.monotonic() - opened),
                 ai=DemoAI(),
+                push=DemoPush(),
             )
             # The copy stays until the service stops: a request the closed page left in
             # flight still finds its store.

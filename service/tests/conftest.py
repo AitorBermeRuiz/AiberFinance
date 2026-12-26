@@ -23,6 +23,7 @@ from aiberfinance.ai.port import (
 )
 from aiberfinance.api import create_app
 from aiberfinance.backups.backups import Backups
+from aiberfinance.reminders.port import DeviceExpired, PushDevice, PushFailed
 
 # The generated tests run inside `make check`, so by default they try the same examples on
 # every run: a red push can always be reproduced. HYPOTHESIS_PROFILE=hunt tries many more,
@@ -183,6 +184,34 @@ class FakeAI:
 @pytest.fixture
 def ai() -> FakeAI:
     return FakeAI()
+
+
+class FakePush:
+    """The push sender behind its port: records each reminder as (endpoint, count), also
+    those that do not go out, to the endpoints in `expired` and in `failing`."""
+
+    public_key = "made-up-public-key"
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, int]] = []
+        self.expired: set[str] = set()
+        self.failing: set[str] = set()
+
+    def send(self, device: PushDevice, count: int) -> None:
+        self.sent.append((device.endpoint, count))
+        if device.endpoint in self.expired:
+            raise DeviceExpired
+        if device.endpoint in self.failing:
+            raise PushFailed("the fake push service does not answer")
+
+
+# A device in the shape a browser gives it, with made-up keys.
+def device(name: str = "iphone") -> dict[str, str]:
+    return {
+        "endpoint": f"https://web.push.apple.com/{name}",
+        "p256dh": "B" + "A" * 86,
+        "auth": "A" * 22,
+    }
 
 
 class Clock:

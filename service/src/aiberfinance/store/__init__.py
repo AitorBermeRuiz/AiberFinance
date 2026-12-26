@@ -14,6 +14,7 @@ from aiberfinance.store.movement_reading import MovementReadingStore
 from aiberfinance.store.movements import MovementsStore
 from aiberfinance.store.own_transfers import OwnTransfersStore
 from aiberfinance.store.pay_back import PayBackStore
+from aiberfinance.store.push_devices import PushDevicesStore
 from aiberfinance.store.reconciliation import ReconciliationStore
 from aiberfinance.store.recurring import RecurringStore
 from aiberfinance.store.removals import RemovalsStore
@@ -42,6 +43,7 @@ class Store(
     MovementsStore,
     OwnTransfersStore,
     PayBackStore,
+    PushDevicesStore,
     ReconciliationStore,
     RecurringStore,
     RemovalsStore,

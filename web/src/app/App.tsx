@@ -20,6 +20,7 @@ import {
   UploadStatementScreen,
 } from "../screens/upload-statement/UploadStatementScreen.tsx";
 import { FootNotice } from "./FootNotice.tsx";
+import { isOpenedByReminder, useBadge, useComeBack, useReminderTaps } from "./reminders.ts";
 
 // Each screen in the navigation: its name and its icon's path.
 const screens = {
@@ -67,7 +68,7 @@ const screens = {
 type Screen = keyof typeof screens | "newMovement" | "settings";
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>("summary");
+  const [screen, setScreen] = useState<Screen>(() => (isOpenedByReminder() ? "inbox" : "summary"));
   // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
   const [reconciliationMonth, setReconciliationMonth] = useState("");
   // Ajustes opens again on the tab it was left on, for as long as the app stays open.
@@ -173,7 +174,8 @@ export function App() {
     keepAgain();
   });
   // Null while it is not known.
-  const pending = inbox.state === "read" && inboxProblem === "" ? inbox.data.count : null;
+  const known = inbox.state === "read" && inboxProblem === "" ? inbox.data : null;
+  const pending = known?.count ?? null;
   const open = (next: Screen, month = "") => {
     // Seen and left behind. One still under way is kept for when the owner comes back.
     if (screen === "uploadStatement" && next !== screen && !uploading) setLastUpload(NO_UPLOAD);
@@ -184,6 +186,12 @@ export function App() {
     // upload may take minutes, too long to show what there was before it.
     if (!busy || uploading) void refreshInbox();
   };
+  useReminderTaps(() => open("inbox"));
+  useBadge(known);
+  // The number may be another by now. Offline, the return reads it.
+  useComeBack(() => {
+    if (!isOffline()) void refreshInbox({ fresh: true });
+  });
   return (
     <div className="app">
       <header className="sidebar">

@@ -20,8 +20,9 @@ const screens = [
   "Recurrentes",
   "Reglas",
   "Cuentas y tarjetas",
+  "Recordatorios",
 ];
-const settingsTabs = ["Recurrentes", "Reglas", "Cuentas y tarjetas"];
+const settingsTabs = ["Recurrentes", "Reglas", "Cuentas y tarjetas", "Recordatorios"];
 
 test("every screen shows without a browser error or a failed request", async ({
   page,

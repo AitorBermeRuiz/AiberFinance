@@ -4,10 +4,14 @@
   margin: 0 0 28px;
 }
 
-/* On phones the four tabs sit two by two rather than hide one past the edge. */
+/* On phones the tabs sit two by two rather than hide one past the edge; an odd last one takes its row. */
 @media (max-width: 780px) {
   .settings-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .settings-tabs button:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
   }
 }

@@ -123,6 +123,7 @@ MEASUREMENTS = (
     screen_read("Reading net worth", "/api/net-worth"),
     screen_read("Reading the recurring payments", "/api/recurring"),
     screen_read("Reading the reconciliation", "/api/reconciliation"),
+    screen_read("Reading the reminders", "/api/reminders"),
     screen_read("Listing every movement", "/api/movements"),
     Measurement(
         "Capturing a notice",

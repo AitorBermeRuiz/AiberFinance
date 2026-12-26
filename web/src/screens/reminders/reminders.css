@@ -1,0 +1,40 @@
+.reminders .card {
+  max-width: 560px;
+}
+
+.reminders-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.reminders [role="switch"] {
+  position: relative;
+  flex: none;
+  width: 72px;
+  border-radius: 22px;
+}
+
+.reminders [role="switch"]::before {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 28px;
+  height: 28px;
+  content: "";
+  background: var(--muted);
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+.reminders [role="switch"][aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.reminders [role="switch"][aria-checked="true"]::before {
+  background: var(--on);
+  transform: translateX(26px);
+}
