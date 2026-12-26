@@ -41,7 +41,7 @@ export function ReviewNewFormat({
   onApproved: (files: Answered) => void;
 }) {
   const suggested = file.suggested_account;
-  const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
+  const [accounts, readAccounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
   const { creating, name, startDate, existing, refused } = approval;
   const uploading = useUploading();
   const banks =
@@ -133,6 +133,14 @@ export function ReviewNewFormat({
               ))}
             </select>
           </label>
+        )}
+        {!creating && accounts.state === "failed" && (
+          <p className="muted">
+            {accounts.why}{" "}
+            <button type="button" className="link" onClick={() => void readAccounts()}>
+              Reintentar
+            </button>
+          </p>
         )}
         <WriteButton
           type="submit"

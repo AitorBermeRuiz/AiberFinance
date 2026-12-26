@@ -312,6 +312,34 @@ test("an approval that ends unknown while on another screen says so on the way b
   await expect(said).toBeVisible();
 });
 
+test("a format cannot go to an account that could not be read, and the screen says why and tries again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.route("**/api/accounts", (route) => route.fulfill({ status: 500, body: "" }));
+  await open(page, "Subir extracto");
+  await page.getByLabel("Ficheros del banco").setInputFiles({
+    name: "otro.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Banco Mudo;Extracto\nFecha M;Concepto M;Importe M;Saldo M\n" +
+        `${statementDay};COMPRA TIENDA MUDA;-8,53;903,70`,
+    ),
+  });
+
+  await page.getByRole("radio", { name: "Usar una cuenta que ya existe" }).check();
+
+  const why = page.getByText("No se han podido leer las cuentas.");
+  await expect(why).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aprobar y subir" })).toBeDisabled();
+
+  await page.unroute("**/api/accounts");
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await page.getByRole("combobox").selectOption("CaixaBank");
+  await expect(why).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Aprobar y subir" })).toBeEnabled();
+});
+
 test("an upload given up is not said to have failed, but how to check it", async ({ page }) => {
   await waitOnTheTestsClock(page);
   await page.goto("/");
