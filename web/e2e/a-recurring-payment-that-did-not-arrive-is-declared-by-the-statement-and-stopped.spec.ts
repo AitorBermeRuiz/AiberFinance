@@ -32,8 +32,10 @@ test("a payment missing from a statement reads «No llegó» and is stopped with
     buffer: openbankAccountFile(),
   });
   // The file has no lines: what it declares missed is said on the Recurring screen.
-  await expect(page.getByRole("list", { name: "Subidos ahora" })).toHaveText(
-    "faltan.xlsSubido faltan.xls a Openbank: 0 líneas leídas, 0 juntadas y 0 movimientos nuevos.Nada cambia en el presupuesto.",
+  await expect(
+    page.getByRole("list", { name: "Subidos ahora" }).locator(".file-result"),
+  ).toHaveText(
+    "Subido faltan.xls a Openbank: 0 líneas leídas, 0 juntadas y 0 movimientos nuevos.Nada cambia en el presupuesto.",
   );
   await openSettings(page, "Recurrentes");
   const row = page

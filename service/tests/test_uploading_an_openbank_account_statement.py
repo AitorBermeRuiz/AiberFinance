@@ -64,6 +64,7 @@ def test_an_openbank_account_file_is_imported_with_a_summary_of_its_lines(
         "recurring_changed": [],
         "repeat_suggestions": [],
         "firm_surpluses": [],
+        "steps": imported["steps"],
     }
     assert len(imported["movements_created"]) == 3
     assert api.get("/api/changes").json()["changes"][0]["summary"] == SUMMARY
@@ -183,6 +184,7 @@ def test_a_line_that_cannot_be_read_refuses_its_whole_file(api: TestClient) -> N
         "file_name": FILE_NAME,
         "outcome": "refused",
         "detail": "No se ha podido leer la línea 2 del fichero.",
+        "steps": refused["steps"],
     }
     assert api.get("/api/statements").json()["statements"] == []
 

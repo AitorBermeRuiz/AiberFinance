@@ -9,8 +9,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Any
 
-from aiberfinance.ai.port import AI, AnsweredBefore
-from aiberfinance.budget.budget import read_budget
+from aiberfinance.ai.port import AI, AnsweredBefore, ExpenseQuestion, RefundQuestion
 from aiberfinance.capture.same_as import CannotJoin
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import (
@@ -33,9 +32,14 @@ from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trim
 from aiberfinance.statements.banks import caixabank_lines, openbank_lines
 from aiberfinance.statements.banks.openbank_lines import LineShape
+from aiberfinance.statements.category_changes import (
+    categories_changed_since,
+    spent_by_month,
+)
+from aiberfinance.statements.firm_surplus import FirmSurpluses
 from aiberfinance.statements.schemas import (
-    CategoryChanged,
-    FirmSurplus,
+    AIQuestions,
+    FileSteps,
     ImportedFile,
     JoinByHand,
     NeedsReviewFile,
@@ -46,6 +50,7 @@ from aiberfinance.statements.schemas import (
     StatementUpload,
     UploadAnswer,
     UploadedStatement,
+    UploadUnderWay,
 )
 from aiberfinance.statements.statement_formats import StatementPreviews, propose_format
 from aiberfinance.statements.statement_lines import NoSuchLine
@@ -69,15 +74,29 @@ def upload_statements(
     ai: AI | None = None,
     previews: StatementPreviews | None = None,
     owner_name: str = "",
+    under_way: UploadUnderWay | None = None,
+    steps: list[FileSteps] | None = None,
 ) -> UploadAnswer:
     """Each file on its own: one that cannot be taken leaves the others taken. A file of
     no known format is put to the AI, and answers a preview to approve. owner_name: a
-    line that names the owner is a transfer, not an expense."""
-    return UploadAnswer(
-        files=[
-            _upload(store, file, now, ai, previews, owner_name) for file in upload.files
-        ]
-    )
+    line that names the owner is a transfer, not an expense. under_way tells each file's
+    steps as they happen, and nothing once all are answered. steps: those the files
+    have taken already, when they do not start from nothing."""
+    steps = steps or [
+        FileSteps.none_yet(trim(file.name) or "extracto") for file in upload.files
+    ]
+    if under_way is not None:
+        under_way.files = steps
+    try:
+        return UploadAnswer(
+            files=[
+                _upload(store, file, now, ai, previews, owner_name, its_steps)
+                for file, its_steps in zip(upload.files, steps, strict=True)
+            ]
+        )
+    finally:
+        if under_way is not None and under_way.files is steps:
+            under_way.files = []
 
 
 # The banks whose line shapes are read: each module's read_line and names_it.
@@ -96,28 +115,39 @@ def _upload(
     now: datetime,
     ai: AI | None,
     previews: StatementPreviews | None,
-    owner_name: str = "",
+    owner_name: str,
+    steps: FileSteps,
 ) -> ImportedFile | RefusedFile | NeedsReviewFile:
-    file_name = trim(file.name) or "extracto"
+    file_name = steps.file_name
 
     def refused(detail: str) -> RefusedFile:
-        return RefusedFile(file_name=file_name, outcome="refused", detail=detail)
+        steps.outcome = "refused"
+        steps.detail = detail
+        return RefusedFile(
+            file_name=file_name, outcome="refused", detail=detail, steps=steps
+        )
 
+    steps.step = "template"
     for template in store.statement_templates():
         try:
             read = read_statement(file.content, template["definition"])
         except UnreadableLine as error:
+            steps.template = template["name"]
+            steps.step = "reading"
             return refused(str(error))
         if read is not None:
             break
     else:
         if previews is not None and (
-            preview := propose_format(file_name, file.content, ai, previews)
+            preview := propose_format(file.content, ai, previews, steps)
         ):
             return preview
         return refused(
             "No se reconoce este fichero como un extracto de un banco conocido."
         )
+    steps.template = template["name"]
+    steps.step = "reading"
+    steps.lines_read = len(read.lines)
     account_id = store.bank_account(template["definition"]["bank"])
     if account_id is None:
         return refused(
@@ -134,6 +164,7 @@ def _upload(
     lines = [_line(store, bank, account_id, line, card_id) for line in read.lines]
     covers_until = read.covers_until or now.date().isoformat()
     answers = AnsweredBefore()
+    steps.step = "classifying"
     upload = partial(
         store.import_statement,
         account_id=account_id,
@@ -160,7 +191,7 @@ def _upload(
             for shift in (-3, 0, 3)
         }
     )
-    spent_before = _spent(store, months)
+    spent_before = spent_by_month(store, months)
     # Recurring payments read over the months this upload can change: from the one a
     # first line fulfils (up to a week before it, as a late charge fulfils the month
     # before), and from the month of the day five days before the coverage so far (a payment due
@@ -184,31 +215,28 @@ def _upload(
     recurring_before = {m: read_recurring(store, m) for m in recurring_months}
     this_month = now.strftime("%Y-%m")
     suggested_before = repeat_suggestions(store, this_month)
-    # A month squares once the uploads reach the 5th of the next one, so this file settles
-    # none before the month of five days before its account or card was covered up to, nor
-    # before that of its first line or of a gap its lines may fill. The first file of an
-    # account may settle any.
     covered = next(
         c["uploaded_until"]
         for c in (store.cards() if card_id else store.bank_accounts())
         if c["id"] == (card_id or account_id)
     )
-    since = ""
-    if covered:
-        reached = date.fromisoformat(min(covered, covers_until)) - timedelta(days=5)
-        filled = [
-            after[:7]
-            for after, before in missing_before
-            if any(after <= line["day"] <= before for line in lines)
-        ]
-        since = min([reached.isoformat()[:7], *months, *filled])
-    reminded = {
-        month: cents
-        for month, cents in store.surplus_reminders().items()
-        if month >= since
-    }
-    firm_before = {month: _firm_surplus(store, month) for month in reminded}
-    change_id, counted = _answered_first(upload, answers, ai)
+    firm = FirmSurpluses(store, covered, covers_until, lines, months, missing_before)
+
+    def run(dry_run: bool = False) -> tuple[int, LinesCounted]:
+        if not dry_run:
+            steps.step = "saving"
+        change_id, counted = upload(dry_run=dry_run)
+        steps.lines_new = counted.read - counted.already_uploaded
+        return change_id, counted
+
+    def told() -> None:
+        steps.expenses = _questions(answers, ExpenseQuestion)
+        steps.payments = _questions(answers, RefundQuestion)
+
+    change_id, counted = _answered_first(run, answers, ai, told)
+    steps.lines_joined = counted.joined
+    steps.movements_created = len(counted.created)
+    steps.outcome = "imported"
     # A file with no new line changed nothing: what others wrote meanwhile is not its.
     added = counted.read > counted.already_uploaded
     opened = _stretches(store, account_id) - missing_before if added else Counter()
@@ -223,7 +251,9 @@ def _upload(
         lines_joined=counted.joined,
         movements_created=counted.created,
         lines_corrected=counted.corrected,
-        categories_changed=_changed(store, months, spent_before) if added else [],
+        categories_changed=categories_changed_since(store, months, spent_before)
+        if added
+        else [],
         warning=" ".join(
             f"Falta un tramo del extracto entre el {_written(after)} y el "
             f"{_written(before)}: sube el fichero que lo cubre."
@@ -233,20 +263,16 @@ def _upload(
         recurring_missed=missed,
         recurring_changed=changed,
         repeat_suggestions=brought_since(store, this_month, suggested_before),
-        firm_surpluses=[
-            FirmSurplus(month=month, surplus_cents=firm, reminded_cents=cents)
-            for month, cents in reminded.items()
-            if (firm := _firm_surplus(store, month)) is not None
-            and firm not in (firm_before[month], cents)
-        ],
+        firm_surpluses=firm.settled(),
+        steps=steps,
     )
 
 
-def _firm_surplus(store: Store, month: str) -> int | None:
-    """What is left over in a squared month, 0 when nothing is; None while it is not
-    squared, as something may still change it."""
-    personal = read_budget(store, month).personal
-    return (personal.surplus_cents or 0) if personal.squared else None
+def _questions(
+    answers: AnsweredBefore, kind: type[ExpenseQuestion] | type[RefundQuestion]
+) -> AIQuestions:
+    total, asked, failed = answers.count(kind)
+    return AIQuestions(total=total, asked=asked, failed=failed)
 
 
 def _next_month(month: str) -> str:
@@ -390,18 +416,21 @@ def _stored(store: Store, line: dict[str, Any]) -> dict[str, Any]:
 
 
 def _answered_first[T](
-    run: Callable[..., T], answers: AnsweredBefore, ai: AI | None
+    run: Callable[..., T],
+    answers: AnsweredBefore,
+    ai: AI | None,
+    told: Callable[[], None] = lambda: None,
 ) -> T:
     """run, a write that holds the store's lock, with the AI's answers to what it asks
     learnt before: awaited under the lock, the AI would have a notice captured meanwhile
     refused. Dry runs learn its questions, the AI is asked with no lock held, and run
     runs on the answers. Expenses first: a payment's question names the expenses it may
-    pay back, with their categories."""
+    pay back, with their categories. told: as in AnsweredBefore.ask."""
     if ai is not None:
         run(dry_run=True)
-        answers.ask(ai, refunds=False)
+        answers.ask(ai, refunds=False, told=told)
         run(dry_run=True)
-        answers.ask(ai)
+        answers.ask(ai, told=told)
     return run()
 
 
@@ -433,39 +462,6 @@ def _propose(
         contact=made["contact"],
         ai=ai,
     )
-
-
-def _spent(store: Store, months: list[str]) -> dict[tuple[str, str], int]:
-    """What each expense category spent in each of the months."""
-    return {
-        (month, spent["category"]): spent["spent_cents"]
-        for month in months
-        for spent in store.spent_by_category(month)
-    }
-
-
-def _changed(
-    store: Store, months: list[str], before: dict[tuple[str, str], int]
-) -> list[CategoryChanged]:
-    """What changed since before, and the caps it went past."""
-    changed = []
-    for (month, category), after in sorted(_spent(store, months).items()):
-        was = before.get((month, category), 0)
-        if after == was:
-            continue
-        cap = store.caps(month).get(category)
-        changed.append(
-            CategoryChanged(
-                month=month,
-                category=category,
-                before_cents=was,
-                after_cents=after,
-                over_cap_cents=after - cap
-                if cap is not None and was <= cap < after
-                else None,
-            )
-        )
-    return changed
 
 
 def _stretches(store: Store, account_id: int) -> Counter[tuple[str, str]]:

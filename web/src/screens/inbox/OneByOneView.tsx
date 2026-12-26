@@ -25,7 +25,12 @@ export function OneByOneView({
   const [changing, setChanging] = useState<number | null>(null);
   const [from, setFrom] = useState<{ x: number; y: number; card: Movement } | null>(null);
   const waiting = movements.filter((movement) => !skipped.includes(movement.id));
-  const card = waiting[0];
+  // The cards that have been on screen go first. So an older movement that arrives meanwhile, from
+  // a statement or a notice, does not take the place of the card on screen, with what is typed in
+  // it; and one that an undo brings back does.
+  const [seen, setSeen] = useState<number[]>([]);
+  const card = waiting.find((movement) => seen.includes(movement.id)) ?? waiting[0];
+  if (card && !seen.includes(card.id)) setSeen([...seen, card.id]);
 
   function release(event: PointerEvent) {
     const start = from;

@@ -12,6 +12,7 @@ export function heldService() {
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     return new Promise<Response>((resolve, reject) => {
       // As fetch does when its signal gives up.
+      if (init?.signal?.aborted) reject(init.signal.reason);
       init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
       // null: the service cannot be reached, which fetch reports by rejecting.
       const answer = (given: Response | null) =>

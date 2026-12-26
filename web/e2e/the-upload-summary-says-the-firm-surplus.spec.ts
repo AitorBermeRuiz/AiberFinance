@@ -9,6 +9,22 @@ test("an upload that settles a month says its surplus beside what the reminder s
     { month: "2026-10", surplus_cents: 0, reminded_cents: 4310 },
     { month: "2026-11", surplus_cents: 119365, reminded_cents: 122100 },
   ];
+  const none = { total: 0, asked: 0, failed: 0 };
+  const steps = {
+    file_name: "noviembre.xls",
+    step: "saving",
+    outcome: "imported",
+    detail: null,
+    template: "Openbank",
+    asked_columns: false,
+    columns: null,
+    lines_read: 1,
+    lines_new: 1,
+    expenses: none,
+    payments: none,
+    lines_joined: 1,
+    movements_created: 0,
+  };
   await page.route("**/api/statements", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const imported = {
@@ -27,6 +43,7 @@ test("an upload that settles a month says its surplus beside what the reminder s
       recurring_changed: [],
       repeat_suggestions: [],
       firm_surpluses,
+      steps,
     };
     await route.fulfill({ json: { files: [imported] } });
   });

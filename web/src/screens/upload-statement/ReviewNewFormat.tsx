@@ -1,35 +1,58 @@
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 import type { components } from "../../api/schema.ts";
-import { useRead, write } from "../../api/service.ts";
+import { useRead, useUploading, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
+import { UNANSWERED } from "./sentences.ts";
 
 type NeedsReview = components["schemas"]["NeedsReviewFile"];
 type Answered = components["schemas"]["UploadAnswer"]["files"];
+
+/** What the owner has chosen for a preview, and why its last approval was refused, or empty. The
+ * app keeps it with the preview, so a retry after coming back goes to the same account. */
+export type Approval = {
+  creating: boolean;
+  name: string;
+  startDate: string;
+  existing: string;
+  refused: string;
+  /** Whether it is on its way: its file's steps are then the ones of the upload. */
+  sent: boolean;
+};
+export const suggestedApproval = ({ suggested_account }: NeedsReview): Approval => ({
+  creating: true,
+  name: suggested_account.name,
+  startDate: suggested_account.start_date,
+  existing: "",
+  refused: "",
+  sent: false,
+});
 
 /** A file of a format no template reads: what the AI's template reads of it, and the account it
  * goes to, the one suggested or one that exists, for the owner to approve. Approving saves the
  * template, so the bank's next file is read without the AI. */
 export function ReviewNewFormat({
   file,
-  onAnswered,
+  approval,
+  change,
+  onApproved,
 }: {
   file: NeedsReview;
-  onAnswered: (files: Answered) => void;
+  approval: Approval;
+  change: (changed: Partial<Approval>) => void;
+  onApproved: (files: Answered) => void;
 }) {
   const suggested = file.suggested_account;
-  const [accounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
-  const [creating, setCreating] = useState(true);
-  const [name, setName] = useState(suggested.name);
-  const [startDate, setStartDate] = useState(suggested.start_date);
-  const [existing, setExisting] = useState("");
-  const [outcome, setOutcome] = useState("");
+  const [accounts, readAccounts] = useRead("/api/accounts", "No se han podido leer las cuentas.");
+  const { creating, name, startDate, existing, refused } = approval;
+  const uploading = useUploading();
   const banks =
     accounts.state === "read" ? accounts.data.accounts.filter((a) => a.kind === "bank") : [];
 
   async function approve(event: FormEvent) {
     event.preventDefault();
+    change({ refused: "", sent: true }); // and keeps what is sent, also for a form nobody touched
     const chosen = creating
       ? {
           new_account: {
@@ -42,22 +65,20 @@ export function ReviewNewFormat({
     const answer = await write(
       "POST",
       `/api/statements/previews/${file.preview_id}/accept`,
-      "No se ha podido aprobar el formato.",
+      { refused: "No se ha podido aprobar el formato.", unanswered: UNANSWERED },
       chosen,
     );
-    if (answer === null) return;
-    if ("made" in answer) onAnswered(answer.made.files);
-    else setOutcome(answer.refused);
+    if (answer !== null && "made" in answer) onApproved(answer.made.files);
+    else change({ refused: answer?.refused ?? "", sent: false });
   }
 
   return (
-    <li>
-      <span className="merchant wide">{file.file_name}</span>
-      <span className="muted wide">
+    <div className="file-result">
+      <span className="muted">
         No se conocía este formato. La IA propone leerlo así: {file.lines_read}{" "}
         {file.lines_read === 1 ? "línea" : "líneas"}. Revisa las primeras y elige la cuenta.
       </span>
-      <ul className="rows wide" aria-label={`Vista previa de ${file.file_name}`}>
+      <ul className="rows" aria-label={`Vista previa de ${file.file_name}`}>
         {file.lines.map((line, index) => (
           // Identical lines may share day, text and amount: the preview keeps their order.
           <li key={index}>
@@ -67,25 +88,28 @@ export function ReviewNewFormat({
           </li>
         ))}
       </ul>
-      <form className="entry wide" onSubmit={approve}>
+      <form className="entry" onSubmit={approve}>
         <label>
           <span>
-            <input type="radio" checked={creating} onChange={() => setCreating(true)} /> Crear la
-            cuenta sugerida
+            <input type="radio" checked={creating} onChange={() => change({ creating: true })} />{" "}
+            Crear la cuenta sugerida
           </span>
         </label>
         {creating && (
           <>
             <label>
               Nombre de la cuenta
-              <input value={name} onChange={(event) => setName(event.currentTarget.value)} />
+              <input
+                value={name}
+                onChange={(event) => change({ name: event.currentTarget.value })}
+              />
             </label>
             <label>
               Día de arranque
               <input
                 type="date"
                 value={startDate}
-                onChange={(event) => setStartDate(event.currentTarget.value)}
+                onChange={(event) => change({ startDate: event.currentTarget.value })}
               />
             </label>
             <p className="muted">Saldo inicial: {formatCents(suggested.opening_balance_cents)}</p>
@@ -93,14 +117,17 @@ export function ReviewNewFormat({
         )}
         <label>
           <span>
-            <input type="radio" checked={!creating} onChange={() => setCreating(false)} /> Usar una
-            cuenta que ya existe
+            <input type="radio" checked={!creating} onChange={() => change({ creating: false })} />{" "}
+            Usar una cuenta que ya existe
           </span>
         </label>
         {!creating && (
           <label>
             Cuenta
-            <select value={existing} onChange={(event) => setExisting(event.currentTarget.value)}>
+            <select
+              value={existing}
+              onChange={(event) => change({ existing: event.currentTarget.value })}
+            >
               <option value="">Elige una</option>
               {banks.map((account) => (
                 <option key={account.name}>{account.name}</option>
@@ -108,15 +135,24 @@ export function ReviewNewFormat({
             </select>
           </label>
         )}
+        {!creating && accounts.state === "failed" && (
+          <p className="muted">
+            {accounts.why}{" "}
+            <button type="button" className="link" onClick={() => void readAccounts()}>
+              Reintentar
+            </button>
+          </p>
+        )}
         <WriteButton
           type="submit"
           className="primary"
-          disabled={creating ? name === "" : existing === ""}
+          // The choice outlives the screen, and the accounts are read again: only one in sight goes.
+          disabled={creating ? name === "" : !banks.some((account) => account.name === existing)}
         >
           Aprobar y subir
         </WriteButton>
-        <p role="status">{outcome}</p>
+        <p role="status">{uploading ? "" : refused}</p>
       </form>
-    </li>
+    </div>
   );
 }

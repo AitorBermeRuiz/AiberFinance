@@ -1,26 +1,54 @@
-import { type ChangeEvent, useState } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction } from "react";
+import { useChange } from "../../api/connection.ts";
 import type { components } from "../../api/schema.ts";
-import { useRead, whileReadAgain, write } from "../../api/service.ts";
+import { useRead, useUploading, useUploadSteps, whileReadAgain, write } from "../../api/service.ts";
 import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { FirmSurpluses } from "./FirmSurpluses.tsx";
-import { ReviewNewFormat } from "./ReviewNewFormat.tsx";
+import { type Approval, ReviewNewFormat, suggestedApproval } from "./ReviewNewFormat.tsx";
+import { UNANSWERED } from "./sentences.ts";
+import { UploadPanel } from "./UploadPanel.tsx";
 
 type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
+type NeedsReview = components["schemas"]["NeedsReviewFile"];
 type ImportedFile = components["schemas"]["ImportedFile"];
 type RecurringChange = components["schemas"]["RecurringChange"];
 
+/** The last upload: whether it is on its way, what became of it (each file's answer, or why there
+ * is none) and how the owner is approving its previews, by their id. */
+type LastUpload = {
+  sent: boolean;
+  files: AnsweredFile[];
+  outcome: string;
+  approvals: Record<number, Approval>;
+};
+export const NO_UPLOAD: LastUpload = { sent: false, files: [], outcome: "", approvals: {} };
+
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
- * order, and reads what became of each; below, the files uploaded so far. */
-export function UploadStatementScreen() {
+ * order, and reads what became of each; below, the files uploaded so far. The app keeps what
+ * became of the last upload, so one that ends while the owner is on another screen is told.
+ * `opened` changes when the screen is asked for again while it is open: the list is read again. */
+export function UploadStatementScreen({
+  last,
+  setLast,
+  opened,
+}: {
+  last: LastUpload;
+  setLast: Dispatch<SetStateAction<LastUpload>>;
+  opened: number;
+}) {
   const [statements, readStatements] = useRead(
     "/api/statements",
     "No se han podido leer los extractos subidos.",
   );
-  const [answered, setAnswered] = useState<AnsweredFile[]>([]);
-  const [outcome, setOutcome] = useState("");
+  useChange(opened, () => void readStatements());
   const control = useWriteControl();
+  const uploading = useUploading();
+  const steps = useUploadSteps();
+  const approvalOf = (file: NeedsReview) =>
+    last.approvals[file.preview_id] ?? suggestedApproval(file);
+  const isSent = (file: AnsweredFile) => file.outcome === "needs_review" && approvalOf(file).sent;
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -31,15 +59,29 @@ export function UploadStatementScreen() {
     ).catch(() => null);
     input.value = ""; // so the same file can be chosen again
     if (files === null) {
-      setOutcome("No se han podido leer los ficheros elegidos.");
+      setLast((before) => ({
+        ...before,
+        outcome: "No se han podido leer los ficheros elegidos.",
+      }));
       return;
     }
-    const answer = await write("POST", "/api/statements", "No se han podido subir los extractos.", {
-      files,
-    });
-    if (answer === null) return;
-    setAnswered("made" in answer ? answer.made.files : []);
-    setOutcome("made" in answer ? "" : answer.refused);
+    const before = last;
+    setLast({ ...NO_UPLOAD, sent: true });
+    const answer = await write(
+      "POST",
+      "/api/statements",
+      { refused: "No se han podido subir los extractos.", unanswered: UNANSWERED },
+      { files },
+    );
+    if (answer === null) {
+      setLast(before);
+      return;
+    }
+    setLast(
+      "made" in answer
+        ? { ...NO_UPLOAD, files: answer.made.files }
+        : { ...NO_UPLOAD, outcome: answer.refused },
+    );
     await whileReadAgain(readStatements());
   }
 
@@ -52,44 +94,78 @@ export function UploadStatementScreen() {
           <p className="lede">Revisa qué cambia al incorporar los ficheros del banco.</p>
         </div>
       </div>
+      {(last.sent || last.files.length > 0) && (
+        <UploadPanel
+          isUnderWay={last.sent || last.files.some(isSent)}
+          files={
+            last.sent
+              ? steps.map((one, key) => ({
+                  key,
+                  steps: one,
+                  result: one.detail && (
+                    <div className="file-result">
+                      <span className="muted">{one.detail}</span>
+                    </div>
+                  ),
+                }))
+              : last.files.map((file, key) => ({
+                  // Two files may share a name; the answer keeps the order they were sent in.
+                  key,
+                  // Approved, it is no longer the owner's turn, also before its steps are read.
+                  steps: isSent(file) ? (steps[0] ?? { ...file.steps, outcome: null }) : file.steps,
+                  result:
+                    file.outcome === "needs_review" ? (
+                      <ReviewNewFormat
+                        file={file}
+                        approval={approvalOf(file)}
+                        change={(changed) =>
+                          setLast((before) => {
+                            const latest =
+                              before.approvals[file.preview_id] ?? suggestedApproval(file);
+                            const approval = { ...latest, ...changed };
+                            return {
+                              ...before,
+                              approvals: { ...before.approvals, [file.preview_id]: approval },
+                            };
+                          })
+                        }
+                        onApproved={async (files) => {
+                          // The approved file's own answer takes the place of its preview.
+                          setLast((before) => ({
+                            ...before,
+                            files: before.files.flatMap((one, i) => (i === key ? files : [one])),
+                          }));
+                          await whileReadAgain(readStatements());
+                        }}
+                      />
+                    ) : (
+                      <div className="file-result">
+                        <span className="muted">
+                          {file.outcome === "imported" ? file.summary : file.detail}
+                        </span>
+                        {file.outcome === "imported" && file.warning && <span>{file.warning}</span>}
+                        {file.outcome === "imported" && <BudgetChanges file={file} />}
+                        {file.outcome === "imported" && <FirmSurpluses file={file} />}
+                        {file.outcome === "imported" && <RecurringChanges file={file} />}
+                      </div>
+                    ),
+                }))
+          }
+        />
+      )}
       <div className="splitview">
         <section className="card">
           <label className="entry">
             Ficheros del banco
             <input type="file" multiple {...control} onChange={upload} />
           </label>
-          <p role="status">{statements.state === "failed" ? statements.why : outcome}</p>
-          {answered.length > 0 && (
-            <ul className="rows" aria-label="Subidos ahora">
-              {answered.map((file, index) =>
-                file.outcome === "needs_review" ? (
-                  <ReviewNewFormat
-                    // Two files may share a name; the answer keeps the order they were sent in.
-                    key={index}
-                    file={file}
-                    onAnswered={async (files) => {
-                      // The approved file's own answer takes the place of its preview.
-                      setAnswered(answered.flatMap((one, i) => (i === index ? files : [one])));
-                      await whileReadAgain(readStatements());
-                    }}
-                  />
-                ) : (
-                  <li key={index}>
-                    <span className="merchant wide">{file.file_name}</span>
-                    <span className="muted wide">
-                      {file.outcome === "imported" ? file.summary : file.detail}
-                    </span>
-                    {file.outcome === "imported" && file.warning && (
-                      <span className="wide">{file.warning}</span>
-                    )}
-                    {file.outcome === "imported" && <BudgetChanges file={file} />}
-                    {file.outcome === "imported" && <FirmSurpluses file={file} />}
-                    {file.outcome === "imported" && <RecurringChanges file={file} />}
-                  </li>
-                ),
-              )}
-            </ul>
-          )}
+          <p role="status">
+            {uploading
+              ? "Subiendo. Cuando termine, verás el resumen."
+              : [last.outcome, statements.state === "failed" && statements.why]
+                  .filter(Boolean)
+                  .join(" ")}
+          </p>
         </section>
         {statements.state === "read" && statements.data.statements.length > 0 && (
           <section className="card">

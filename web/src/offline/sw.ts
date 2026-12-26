@@ -1,5 +1,12 @@
 import type { components, paths } from "../api/schema.ts";
-import { APP_HEADER, COPY_HEADER, isUnreachable, KEEP_AGAIN, WANTS_COPY_HEADER } from "./copy.ts";
+import {
+  APP_HEADER,
+  COPY_HEADER,
+  isUnreachable,
+  KEEP_AGAIN,
+  NO_COPY_HEADER,
+  WANTS_COPY_HEADER,
+} from "./copy.ts";
 import { followReminders } from "./reminders.ts";
 
 // The service worker: it opens the app with no connection, on the last data the service gave.
@@ -297,7 +304,7 @@ function answerData(event: FetchEvent) {
       .catch(() => {}),
   );
   // The page asks whether the service is back: only the service can say.
-  if (event.request.cache === "no-store") return event.respondWith(fresh);
+  if (event.request.headers.has(NO_COPY_HEADER)) return event.respondWith(fresh);
   event.respondWith(
     (async () => {
       const wantsCopy = event.request.headers.has(WANTS_COPY_HEADER);

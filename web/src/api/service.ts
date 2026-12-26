@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ask, isOffline, NOT_SAVED, setBehind, useReturn } from "./connection.ts";
-import type { paths } from "./schema.ts";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ask, isOffline, NOT_SAVED, setBehind, useChange, useReturn } from "./connection.ts";
+import type { components, paths } from "./schema.ts";
 
 // Everything the web asks the service goes through this module: `useRead` to read and `write`
 // to change. Addresses, bodies and answers are typed from the service's own description.
@@ -35,6 +35,9 @@ type Body<O> = O extends { requestBody: infer Content } ? [body: Json<Content>] 
 // How long an answer is waited for. An answer that never came would otherwise leave a read
 // reading and every change held, with nothing said.
 const PATIENCE_MS = 15_000;
+// The same for an upload of statements, which the service answers only once the AI has said what
+// each new line is, up to 5 s a line. deploy/nginx.conf waits longer: raise both together.
+const UPLOAD_PATIENCE_MS = 10 * 60_000;
 // How long until what could not be read again is tried once more.
 export const BEHIND_MS = 5_000;
 
@@ -117,9 +120,9 @@ export function reader<A extends AddressOf<"get">>(
   return read;
 }
 
-/** Reads an address when it is first given and each time the connection comes back, and gives
- * the function that reads it again. `show` gets only answers of the address given last. With
- * null there is nothing to read yet. */
+/** Reads an address when it is first given and each time the connection comes back or an upload
+ * of statements ends, and gives the function that reads it again. `show` gets only answers of
+ * the address given last. With null there is nothing to read yet. */
 export function useReading<A extends AddressOf<"get">>(
   address: A | null,
   failed: string,
@@ -152,12 +155,18 @@ export function useReading<A extends AddressOf<"get">>(
     };
   }, [readAgain]);
   // Nobody asked for this one: its failure must not take away a form with what was typed in it.
-  useReturn(() => {
+  const readUnasked = () => {
     release.current();
     const mine = holdChanges();
     release.current = mine;
     void readAgain({ keepShown: true }).then(mine);
-  });
+  };
+  useReturn(readUnasked);
+  // An upload lasts long enough to be waited for on any screen.
+  useChange(
+    useSyncExternalStore(watch, () => uploadsEnded),
+    readUnasked,
+  );
   return readAgain;
 }
 
@@ -189,9 +198,20 @@ export function useReadAnew<A extends AddressOf<"get">>(
 /** What the service made of a change, or the Spanish sentence that says why not. */
 export type Written<T> = { made: T } | { refused: string };
 
+/** An upload's sentences: for when the service refuses it without one of its own, and for when
+ * it is not known how it ended, as the service may still have saved it. */
+export type UploadFallback = { refused: string; unanswered: string };
+
 // One change at a time across the whole web, whatever a button forgets to disable.
 let writing = false;
-// How many reads the return of the connection asked for and have not answered.
+// Whether that change is an upload, which may take minutes.
+let uploading = false;
+// When the last upload started and ended, for its seconds.
+let uploadStarted = 0;
+let uploadEnded = 0;
+// How many uploads have ended, well or not.
+let uploadsEnded = 0;
+// How many reads that nobody asked for (the connection returned, an upload ended) have not answered.
 let returning = 0;
 const watchers = new Set<() => void>();
 const watch = (tell: () => void) => {
@@ -208,8 +228,8 @@ function setWriting(now: boolean) {
 
 const READING = "No se ha guardado: la pantalla se estaba actualizando. Inténtalo otra vez.";
 
-/** Holds every change until what it returns is called: while a read the return of the connection
- * asked for has not answered, what is on screen may have changed meanwhile. */
+/** Holds every change until what it returns is called: while a read that nobody asked for has not
+ * answered, what is on screen may have changed meanwhile. */
 function holdChanges(): () => void {
   let held = true;
   returning += 1;
@@ -224,29 +244,33 @@ function holdChanges(): () => void {
 
 /** Sends a change. Null when nothing was sent because another change is on its way: there is
  * then nothing to show. `fallback` is the sentence for when the service cannot be reached,
- * does not answer JSON, takes too long, or refuses without a sentence of its own. With no
- * connection, or until the screen is read again as it returns, it is refused here, whatever a
- * control forgets to disable: nothing waits to be sent. */
+ * does not answer JSON, takes too long, or refuses without a sentence of its own; an upload
+ * gives two, and is waited for much longer. With no connection, or until the screen is read again
+ * as it returns or as an upload ends, it is refused here, whatever a control forgets to disable:
+ * nothing waits to be sent. */
 export async function write<
   M extends "POST" | "PUT" | "PATCH" | "DELETE",
   A extends AddressOf<Lowercase<M>>,
 >(
   method: M,
   address: A,
-  fallback: string,
+  fallback: string | UploadFallback,
   ...body: Body<Operation<Lowercase<M>, A>>
 ): Promise<Written<Answer<Operation<Lowercase<M>, A>>> | null> {
   if (writing) return null;
   if (isOffline()) return { refused: NOT_SAVED };
   if (returning > 0) return { refused: READING };
+  const isUpload = typeof fallback !== "string";
   const request = {
     method,
-    signal: AbortSignal.timeout(PATIENCE_MS),
+    signal: AbortSignal.timeout(isUpload ? UPLOAD_PATIENCE_MS : PATIENCE_MS),
     ...(body.length > 0 && {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body[0]),
     }),
   };
+  uploading = isUpload;
+  if (isUpload) uploadStarted = Date.now();
   setWriting(true);
   try {
     const response = await ask(address, request);
@@ -254,8 +278,17 @@ export async function write<
     if (response?.ok && answer != null) return { made: answer };
     if (answer == null && body[0]) noteUnanswered(body[0]);
     // The service refuses in a sentence; its framework's own validation, in a technical list.
-    return { refused: typeof answer?.detail === "string" ? answer.detail : fallback };
+    if (typeof answer?.detail === "string") return { refused: answer.detail };
+    if (!isUpload) return { refused: fallback };
+    // Only a 4xx says that nothing was saved: a proxy's 5xx may come while the service goes on.
+    const isRefused = response !== null && response.status >= 400 && response.status < 500;
+    return { refused: isRefused ? fallback.refused : fallback.unanswered };
   } finally {
+    uploading = false;
+    if (isUpload) {
+      uploadEnded = Date.now();
+      uploadsEnded += 1;
+    }
     setWriting(false);
   }
 }
@@ -302,4 +335,51 @@ export function useWriting(): boolean {
 /** Whether a change is on its way, for what is read again after each one. */
 export function useSending(): boolean {
   return useSyncExternalStore(watch, () => writing);
+}
+
+/** Whether the change on its way is an upload, for the screens to say why their buttons stay
+ * disabled. */
+export function useUploading(): boolean {
+  return useSyncExternalStore(watch, () => uploading);
+}
+
+/** The seconds the upload on its way has taken so far, or the last one took. */
+export function uploadSeconds(): number {
+  return Math.round(((uploading ? Date.now() : uploadEnded) - uploadStarted) / 1000);
+}
+
+// How often the steps of an upload are asked for: often enough to look alive.
+const STEPS_MS = 400;
+
+/** The steps of the upload on its way, asked for again and again while there is one; none until
+ * the service has it. When they cannot be read the last ones stay: they only inform, and the
+ * upload's own answer says how it ends. */
+export function useUploadSteps(): components["schemas"]["FileSteps"][] {
+  const uploading = useUploading();
+  const [files, setFiles] = useState<components["schemas"]["FileSteps"][]>([]);
+  // Before the screen is painted, so the steps of the upload before are never shown as this one's.
+  useLayoutEffect(() => {
+    if (!uploading) return;
+    setFiles([]);
+    let next: ReturnType<typeof setTimeout>;
+    let ended = false;
+    const read = reader(
+      "/api/statements/under-way",
+      "",
+      // Empty once it ends, a moment before its answer arrives.
+      (now) => now.state === "read" && now.data.files.length > 0 && setFiles(now.data.files),
+      () => !ended,
+    );
+    const follow = async () => {
+      // Offline, what brings the connection back is asked elsewhere.
+      if (!isOffline()) await read({ fresh: true });
+      if (!ended) next = setTimeout(follow, STEPS_MS);
+    };
+    void follow();
+    return () => {
+      ended = true;
+      clearTimeout(next);
+    };
+  }, [uploading]);
+  return files;
 }
