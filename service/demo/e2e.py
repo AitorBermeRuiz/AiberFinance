@@ -23,7 +23,7 @@ from serve import DemoAI
 from starlette.types import Receive, Scope, Send
 
 from aiberfinance.api import create_app
-from aiberfinance.capture.notice_reader import MADRID
+from aiberfinance.shared.clock import MADRID
 
 PREFIX = "/e2e/runs/"
 

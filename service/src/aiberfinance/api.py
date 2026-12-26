@@ -19,8 +19,8 @@ from aiberfinance.accounts.routes import add_account_routes
 from aiberfinance.ai.port import AI
 from aiberfinance.ai.providers import ai_from_env
 from aiberfinance.assets.routes import add_asset_routes
+from aiberfinance.backups.backups import Backups, backups_from_env, nightly_backup
 from aiberfinance.budget.routes import add_budget_routes
-from aiberfinance.capture.notice_reader import MADRID
 from aiberfinance.capture.routes import CAPTURE_DOOR, add_capture_routes
 from aiberfinance.changes.routes import add_change_routes
 from aiberfinance.deploy.routes import add_deploy_routes
@@ -29,8 +29,11 @@ from aiberfinance.movements.routes import add_movement_routes
 from aiberfinance.recurring.routes import add_recurring_routes
 from aiberfinance.refusals import REFUSALS
 from aiberfinance.rules.routes import add_rule_routes
+from aiberfinance.shared.clock import MADRID
+from aiberfinance.shared.scheduler import LOOK_EVERY_SECONDS, scheduled
 from aiberfinance.statements.routes import add_statement_routes
 from aiberfinance.store import Store
+from aiberfinance.store.base import store_path_from_env
 from aiberfinance.totals.routes import add_totals_routes
 
 NO_TOKEN = "Falta el token de captura o no es el correcto."
@@ -49,16 +52,21 @@ def create_app(
     ai: AI | None = None,
     owner_name: str = "",
     commit: str | None = None,
+    backups: Backups | None = None,
+    look_every: float = LOOK_EVERY_SECONDS,
 ) -> FastAPI:
     """startup_data fills a new store; now is the clock, replaced by tests; ai is the
     external AI, none to propose without it; owner_name is the owner's, to tell the
-    statement lines that name them; commit is the one the service was built from."""
+    statement lines that name them; commit is the one the service was built from;
+    backups takes one every night, none without it; look_every is how many seconds the
+    scheduler waits between looks at the clock."""
     store = Store(store_path)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         store.open(startup_data)
-        yield
+        async with scheduled(nightly_backup(backups, now), now, look_every):
+            yield
 
     # Every refusal has one shape; FastAPI would document another for a 422.
     app = FastAPI(
@@ -129,7 +137,8 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
     AIBERFINANCE_CAPTURE_TOKEN the capture token (required) and
     AIBERFINANCE_STARTUP_DATA the start-up data for a new store and AIBERFINANCE_OWNER_NAME
     the owner's name as their bank writes it (both optional). AIBERFINANCE_COMMIT is set
-    by the image, from the commit it was built from. ai is the
+    by the image, from the commit it was built from. backups_from_env names the settings
+    of the backups. ai is the
     external AI, for a factory that has one; else the configured one (ai_from_env)."""
     token = os.environ.get("AIBERFINANCE_CAPTURE_TOKEN", "")
     if not token:
@@ -137,11 +146,13 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
     startup = os.environ.get("AIBERFINANCE_STARTUP_DATA")
     if ai is None:
         ai = ai_from_env()
+    store_path = store_path_from_env()
     return create_app(
-        Path(os.environ.get("AIBERFINANCE_STORE", "aiberfinance.db")),
+        store_path,
         capture_token=token,
         startup_data=Path(startup) if startup else None,
         ai=ai,
         owner_name=os.environ.get("AIBERFINANCE_OWNER_NAME", ""),
         commit=os.environ.get("AIBERFINANCE_COMMIT") or None,
+        backups=backups_from_env(Store(store_path)),
     )

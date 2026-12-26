@@ -6,6 +6,20 @@ from typing import Any
 from aiberfinance.store.base import RENTAS, StoreBase
 from aiberfinance.store.movements import REFUNDED
 
+# The expenses and the income of month_totals, for a query that picks the months.
+# The join leaves refund splits out: REFUNDED takes them off their expense.
+_TOTALS = f"""
+       ifnull(sum(CASE WHEN s.kind = 'expense' AND c.asset_id IS NULL
+                       THEN s.amount_cents - {REFUNDED} END), 0),
+       ifnull(sum(CASE WHEN s.kind = 'income' THEN s.amount_cents
+                       WHEN c.asset_id IS NOT NULL
+                       THEN {REFUNDED} - s.amount_cents END), 0)
+  FROM split s
+  JOIN movement m ON m.id = s.movement_id
+  JOIN category c ON c.id = s.category_id
+ WHERE c.counts_in_totals = 1
+"""
+
 
 class BudgetStore(StoreBase):
     def categories(self) -> list[dict[str, Any]]:
@@ -268,19 +282,18 @@ class BudgetStore(StoreBase):
         expenses cost once their refunds are taken off, below zero too. A category
         counting in nothing is left out, and a transfer has no splits."""
         with self._connect() as connection:
-            # The join leaves refund splits out: REFUNDED takes them off their expense.
             [expenses, income] = connection.execute(
-                f"""
-                SELECT ifnull(sum(CASE WHEN s.kind = 'expense' AND c.asset_id IS NULL
-                                       THEN s.amount_cents - {REFUNDED} END), 0),
-                       ifnull(sum(CASE WHEN s.kind = 'income' THEN s.amount_cents
-                                       WHEN c.asset_id IS NOT NULL
-                                       THEN {REFUNDED} - s.amount_cents END), 0)
-                  FROM split s
-                  JOIN movement m ON m.id = s.movement_id
-                  JOIN category c ON c.id = s.category_id
-                 WHERE substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
-                """,
+                f"SELECT {_TOTALS} AND substr(m.date, 1, 7) = :month",
                 {"month": month},
             ).fetchone()
             return expenses, income
+
+
+def totals_of_every_month(
+    connection: sqlite3.Connection,
+) -> list[tuple[str, int, int]]:
+    """Each month with a movement that counts, as (month, expenses, income), both as
+    month_totals gives them. On a connection, so that a copy is read like the store."""
+    return connection.execute(
+        f"SELECT substr(m.date, 1, 7) AS month, {_TOTALS} GROUP BY month ORDER BY month"
+    ).fetchall()
