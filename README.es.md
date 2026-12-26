@@ -143,6 +143,8 @@ Las operaciones de la API están en <http://127.0.0.1:8000/docs>.
 | `AIBERFINANCE_AI_PROVIDER` | La IA externa: hoy, `anthropic`. Sin él, no se usa ninguna. |
 | `AIBERFINANCE_AI_MODEL` | El modelo. Obligatorio si hay proveedor. |
 | `AIBERFINANCE_ANTHROPIC_API_KEY` | La clave del proveedor. |
+| `AIBERFINANCE_BACKUP_PUBLIC_KEY` | La clave pública que cifra las [copias](docs/backups.md) de cada noche. Sin ella no se hace ninguna. |
+| `AIBERFINANCE_BACKUP_FOLDER` | La carpeta donde se dejan. `backups` por defecto. |
 | `AIBERFINANCE_API` | Dónde busca la web el servicio. Por defecto, `http://127.0.0.1:8000`. Los contenedores no lo usan. |
 | `AIBERFINANCE_WEB_PORT` | El puerto de los contenedores en la máquina. Por defecto, `8080`. |
 
