@@ -1,5 +1,5 @@
 import { screenshot } from "./screenshot.ts";
-import { expect, NOW, test } from "./test.ts";
+import { expect, test } from "./test.ts";
 
 // The demo store's net worth on NOW: its accounts' balances, nothing written for the flat, and
 // the worth of the flat and of the investments missing.
@@ -41,14 +41,18 @@ test("net worth at cost lists each part, says what is missing and offers its fig
   await section.getByText("Ver cifras").click();
   const table = section.getByRole("table", { name: "Patrimonio a coste al cierre de cada año" });
   await expect(table.getByRole("columnheader", { name: "Total" })).toBeVisible();
-  await expect(
-    table.getByRole("row", { name: new RegExp(`^${NOW.getFullYear()}\\*`) }),
-  ).toBeVisible();
-  await expect(table.getByRole("row").first()).toHaveText(
+  // The accounts start in 2026 and the flat's first movement is in 2024: nothing is known of the
+  // closed years, and their total says so, never 0,00 €.
+  const beforeStart = "antes del arranque (01/11/2026)".repeat(4);
+  await expect(table.getByRole("row")).toHaveText([
     "AñoOpenbankCaixaBankEfectivoInversionesPiso: lo puestoPiso: préstamo amortizadoTotal",
-  );
-  await expect(table.getByRole("row", { name: /^2026\*/ })).toHaveText(
+    `2023${beforeStart}antes del pisoantes del pisoSin datos`,
+    `2024${beforeStart}Sin apuntarSin apuntarSin datos`,
+    `2025${beforeStart}Sin apuntarSin apuntarSin datos`,
     "2026*-724,81 €1.984,80 €50,00 €10.000,00 €Sin apuntarSin apuntar11.309,99 €",
-  );
+  ]);
   await page.screenshot({ path: screenshot(testInfo, "annual-net-worth"), fullPage: true });
+
+  await page.getByRole("combobox", { name: "Año" }).selectOption("2023");
+  await expect(section.locator(".net-worth-total")).toHaveText("Sin datos");
 });

@@ -28,7 +28,9 @@ class NetWorthYear(BaseModel):
     # A closed year whose total carries the flat's capital as written today: the capital
     # has no date of its own.
     uses_todays_capital: bool
-    total_cents: int  # what is known: the parts that are not missing
+    # What is known: the parts that are not missing. 0 when every part is missing, which the
+    # screen says as «Sin datos».
+    total_cents: int
     # Worth the screen says it lacks, pointing to #103.
     missing_values: list[Literal["flat_value", "investments_value"]]
 
