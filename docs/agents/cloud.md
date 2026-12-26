@@ -21,6 +21,7 @@ The owner does this once at [claude.ai/code](https://claude.ai/code), in the env
   ```bash
   #!/bin/bash
   (cd /home/user/AiberFinance && bash scripts/cloud_setup.sh)
+  exit 0  # without the clone the line above fails, and that would stop the session from starting
   ```
 
   It runs the clone's own copy: the repo is private, so downloading the script with `curl` gets a 404.
