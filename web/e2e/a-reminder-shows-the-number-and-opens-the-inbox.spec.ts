@@ -17,6 +17,7 @@ type Scope = {
   };
   dispatchEvent: (event: Event) => boolean;
   NotificationEvent: new (type: string, init: { notification: Notification }) => Event;
+  shown: number;
   badges: number[];
   opened: string;
 };
@@ -36,12 +37,26 @@ async function install(page: Page) {
   await expect.poll(() => page.context().serviceWorkers().length).toBe(1);
   const [worker] = page.context().serviceWorkers();
   if (!worker) throw new Error("There is no service worker.");
-  const push = async (data: unknown) =>
-    browser.send("ServiceWorker.deliverPushMessage", {
+  await worker.evaluate(() => {
+    const scope = self as unknown as Scope;
+    const show = scope.registration.showNotification.bind(scope.registration);
+    scope.shown = 0;
+    scope.registration.showNotification = async (...reminder) => {
+      await show(...reminder);
+      scope.shown += 1;
+    };
+  });
+  const shown = () => worker.evaluate(() => (self as unknown as Scope).shown);
+  // Waits until it shows: Chromium loses a notification when they are read while it is on its way.
+  const push = async (data: unknown) => {
+    const before = await shown();
+    await browser.send("ServiceWorker.deliverPushMessage", {
       origin: new URL(page.url()).origin,
       registrationId: await registration,
       data: JSON.stringify(data),
     });
+    await expect.poll(shown).toBe(before + 1);
+  };
   return { worker, push };
 }
 
