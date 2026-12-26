@@ -79,7 +79,7 @@ def test_every_month_of_three_years_spends_in_several_categories(
         assert len(categories) >= 4, month
         # Otros stays empty: the end-to-end test tells its own purchase by it.
         assert "Otros" not in categories, month
-    assert not any(spent(demo, "2023-10").values())
+    assert not any(spent(demo, "2022-04").values())  # before its first Sheets total
     assert not any(spent(demo, "2026-12").values())
 
 
@@ -219,6 +219,17 @@ def test_every_expense_category_has_a_cap_and_ocio_changed_part_way(
         for month in ("2025-01", "2026-10")
     }
     assert ocio == {"2025-01": 18340, "2026-10": 24175}
+
+
+def test_the_months_before_the_purchases_are_sheets_totals(demo: TestClient) -> None:
+    def marked(year: int) -> list[bool]:
+        months = demo.get("/api/budget/year", params={"year": year}).json()["months"]
+        return [m["sheets"] for m in months]
+
+    # The purchases start in November 2023: a year with nothing else, and one they share.
+    assert marked(2022) == [False] * 4 + [True] * 8
+    assert marked(2023) == [True] * 10 + [False] * 2
+    assert not any(marked(2024))
 
 
 def flat_month(demo: TestClient, month: str) -> dict[str, Any]:

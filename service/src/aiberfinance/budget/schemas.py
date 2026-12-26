@@ -19,7 +19,8 @@ class CategoryBudget(CategorySpent):
     pending_count: int
     expected_cents: int  # still to go out: personal recurring payments, never spent
     expected_passes_cap: bool  # spent is within the cap, spent plus expected is not
-    year_to_date_spent_cents: int  # from January to the month
+    # From January to the month, only over those that are Sheets totals or not as it is.
+    year_to_date_spent_cents: int
     year_to_date_cap_cents: int  # the sum of the caps of those months
 
 
@@ -38,6 +39,7 @@ class PersonalBlock(BaseModel):
 
 class Budget(BaseModel):
     month: str  # 'YYYY-MM'
+    sheets: bool  # from the old spreadsheet: no cap, never squared
     categories: list[CategoryBudget]
     personal: PersonalBlock
 
@@ -65,7 +67,10 @@ class BudgetYearMonth(BaseModel):
     expenses_cents: int
     income_cents: int
     in_progress: bool  # carries `*`, left out of every figure and comparison
-    # Income less expenses of the complete months up to this one; None in progress.
+    sheets: (
+        bool  # carries `†`: from the old spreadsheet, never added up with the system's
+    )
+    # Income less expenses of the months counted up to this one; None when it is left out.
     cumulative_difference_cents: int | None
 
 
@@ -105,6 +110,9 @@ class CategoryYear(BaseModel):
 
 
 class ClosedYear(PeriodFigures):
+    leaves_out_sheets: (
+        bool  # some of its months are Sheets totals, in none of its figures
+    )
     categories: list[CategorySpent]  # every category, as the table's rows
 
 
@@ -113,11 +121,18 @@ class BudgetYear(BaseModel):
     years: list[int]  # with movements, and this one always
     has_data: bool  # false: the screen says «sin datos», never zero
     months: list[BudgetYearMonth]  # up to the month in progress: none ahead
-    figures: Figures | None  # of the complete months; None while there is none
+    only_sheets: bool  # nothing but Sheets months: the figures are theirs
+    # Of the complete months, without the Sheets ones unless only_sheets; None while there
+    # is none.
+    figures: Figures | None
     most_spent_month: MostSpentMonth | None
-    previous_year: PeriodFigures | None  # over the same complete months
+    # Over the same months; None too when one of them is a Sheets month and this year's are
+    # the system's, or the other way round.
+    previous_year: PeriodFigures | None
     categories: list[CategoryYear]
-    closed_years: list[ClosedYear]  # the last five with movements, oldest first
+    # The last five with movements of the system, oldest first.
+    closed_years: list[ClosedYear]
+    closed_sheets_years: list[int]  # nothing but Sheets months: not compared
     average_closed_expenses_cents: int | None
 
 

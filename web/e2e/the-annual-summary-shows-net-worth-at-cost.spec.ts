@@ -46,6 +46,7 @@ test("net worth at cost lists each part, says what is missing and offers its fig
   const beforeStart = "antes del arranque (01/11/2026)".repeat(4);
   await expect(table.getByRole("row")).toHaveText([
     "AñoOpenbankCaixaBankEfectivoInversionesPiso: lo puestoPiso: préstamo amortizadoTotal",
+    `2022${beforeStart}antes del pisoantes del pisoSin datos`,
     `2023${beforeStart}antes del pisoantes del pisoSin datos`,
     `2024${beforeStart}Sin apuntarSin apuntarSin datos`,
     `2025${beforeStart}Sin apuntarSin apuntarSin datos`,
