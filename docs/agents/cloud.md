@@ -20,8 +20,10 @@ The owner does this once at [claude.ai/code](https://claude.ai/code), in the env
 
   ```bash
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/AitorBermeRuiz/AiberFinance/main/scripts/cloud_setup.sh | bash
+  (cd /home/user/AiberFinance && bash scripts/cloud_setup.sh)
   ```
+
+  It runs the clone's own copy: the repo is private, so downloading the script with `curl` gets a 404.
 
 No secret goes in the environment: the checks need none, and whoever uses it can read its variables. The result is cached for about two days, so a new version in the repo reaches the sessions after that, or at once when the setup script is edited.
 
