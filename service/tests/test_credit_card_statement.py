@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import pytest
 from conftest import CARD_PURCHASE, openbank_account_file, upload
 from fastapi.testclient import TestClient
 from openbank_card_files import openbank_card_file
@@ -207,6 +208,24 @@ def test_a_file_that_does_not_sum_its_total_is_not_squared(api: TestClient) -> N
     (card,) = reconciliation(api)["cards"]
 
     assert card["lines_sum_the_file_total"] is False
+
+
+@pytest.mark.parametrize(("total", "sums_it"), [("-43,45", True), ("-44,45", False)])
+def test_a_file_that_repeats_uploaded_lines_is_checked_against_its_whole_total(
+    api: TestClient, total: str, sums_it: bool
+) -> None:
+    upload(api, ("tarjeta.xls", CARD_FILE))
+    new = ("20-11-2026", "12:00", "CINE EJEMPLO", "-25,00")
+    longer = openbank_card_file(
+        new, *LINES, total=total, available="336,55", downloaded="06/12/2026 09:30h"
+    )
+    file = upload(api, ("tarjeta-2.xls", longer)).json()["files"][0]
+    assert file["lines_already_uploaded"] == 2
+
+    (card,) = reconciliation(api)["cards"]
+
+    assert card["lines_sum_the_file_total"] is sums_it
+    assert card["squared"] is sums_it
 
 
 def test_no_answer_shows_the_card_number_or_its_digits(

@@ -2,26 +2,26 @@
 
 from datetime import date
 
-from aiberfinance.assets.asset_month import NoSuchAsset, read_asset_month
+from aiberfinance.assets.asset_month import NoSuchAsset, collected_and_paid_cents
 from aiberfinance.assets.schemas import AssetYear, YearMonth
 from aiberfinance.store import Store
 
 
 def read_asset_year(store: Store, asset_id: int, year: int, today: date) -> AssetYear:
-    """Each row is that month's Month view, so the two never disagree."""
+    """Each row adds up the same income and expenses as that month's Month view."""
     this_month = today.strftime("%Y-%m")
     months = []
     for n in range(1, 13):
         month = f"{year}-{n:02}"
         if month > this_month:
             break
-        read = read_asset_month(store, asset_id, month, today)
+        collected, paid = collected_and_paid_cents(store, asset_id, month)
         months.append(
             YearMonth(
                 month=month,
-                collected_cents=read.collected_cents,
-                paid_cents=read.paid_cents,
-                result_cents=read.result_cents,
+                collected_cents=collected,
+                paid_cents=paid,
+                result_cents=collected - paid,
                 in_progress=month == this_month,
             )
         )

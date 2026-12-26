@@ -151,8 +151,11 @@ def generate(path: Path, seed: int, today: date) -> None:
     _flat_history(store, today, moments[first_pending].date())
     on_statement.sort(key=lambda purchase: purchase[0])
     if on_statement:
-        _upload_statement(
-            store, on_statement, downloaded=month_start.replace(day=6), today=today
+        # Downloaded on the 6th: it reaches the 5th of the month.
+        upload_statements(
+            store,
+            statement(on_statement, downloaded=month_start.replace(day=6)),
+            datetime.combine(today, time(12), tzinfo=MADRID),
         )
 
 
@@ -292,11 +295,11 @@ def _raise_a_cap(store: Store, today: date) -> None:
     store.set_cap("Ocio", month, 24175)
 
 
-def _upload_statement(
-    store: Store, purchases: list[tuple[date, str, int]], downloaded: date, today: date
-) -> None:
-    """Uploads the debit card's purchases as one Openbank file downloaded on 'downloaded'
-    (the 6th: it reaches the 5th of the month), each booked the day it was paid."""
+def statement(
+    purchases: list[tuple[date, str, int]], downloaded: date
+) -> StatementUpload:
+    """The upload of one Openbank file with the debit card's purchases (day, merchant, cost
+    in cents; oldest first), each booked the day it was paid."""
     balance = 1_000_000
     rows = []
     for day, merchant, cost in purchases:  # oldest first, then written newest first
@@ -316,7 +319,7 @@ def _upload_statement(
         f"</head><body><table><tr><td/><td>Fecha de descarga: <b>{downloaded:%d/%m/%Y} 9:30h</b></td></tr>"
         f"<tr>{header}</tr>{table}</table></body></html>"
     )
-    upload = StatementUpload(
+    return StatementUpload(
         files=[
             StatementFile(
                 name="Movimientos_Cuentas_OpenBank.xls",
@@ -324,7 +327,6 @@ def _upload_statement(
             )
         ]
     )
-    upload_statements(store, upload, datetime.combine(today, time(12), tzinfo=MADRID))
 
 
 def _cells(*values: str) -> str:
