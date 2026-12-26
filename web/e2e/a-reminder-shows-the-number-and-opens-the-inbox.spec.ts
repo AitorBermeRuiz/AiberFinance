@@ -60,18 +60,15 @@ async function install(page: Page) {
   return { worker, push };
 }
 
-/** Has a reminder arrive and taps it. Now and then Chromium drops one that arrives just after
- * another of its kind was closed, which here is at once and in life is hours: it is sent again. */
+/** Has a reminder arrive and taps it. */
 async function tapOne({ worker, push }: Awaited<ReturnType<typeof install>>, data: unknown) {
   const reminders = () =>
     worker.evaluate(async () => {
       const scope = self as unknown as Scope;
       return (await scope.registration.getNotifications()).length;
     });
-  await expect(async () => {
-    await push(data);
-    await expect.poll(reminders, { timeout: 2_000 }).toBe(1);
-  }).toPass();
+  await push(data);
+  await expect.poll(reminders).toBe(1);
   await worker.evaluate(async () => {
     const scope = self as unknown as Scope;
     const [notification] = await scope.registration.getNotifications();
