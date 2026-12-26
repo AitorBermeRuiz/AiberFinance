@@ -16,9 +16,12 @@ const dayAndMonth = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "l
 
 /** The start screen: this month in detail, and the year it belongs to. */
 export function SummaryScreen({
+  pending,
   onOpenReconciliation,
   onOpenInbox,
 }: {
+  /** The Bandeja's number, or null while it is not known. */
+  pending: number | null;
   onOpenReconciliation: (month: string) => void;
   onOpenInbox: () => void;
 }) {
@@ -64,7 +67,11 @@ export function SummaryScreen({
           {totals && (
             <MonthFigures summary={summary.data} totals={totals} onOpenInbox={onOpenInbox} />
           )}
-          <StatementsBlock summary={summary.data} onOpenReconciliation={onOpenReconciliation} />
+          <StatementsBlock
+            summary={summary.data}
+            pending={pending}
+            onOpenReconciliation={onOpenReconciliation}
+          />
           <div className="summary-grid">
             <section className="card" aria-labelledby="categories-title">
               <ChartHeading

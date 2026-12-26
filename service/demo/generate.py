@@ -51,6 +51,10 @@ RECURRING = (
     ("RECIBO LUZ EJEMPLO", "Luz", "Hogar", 5400, 12, None, "CaixaBank"),
 )
 
+# One more, never charged. Due on the 1st, the demo's statement, which reaches the 6th of this
+# month, is five days past it: it reads «No llegó».
+MISSED = ("ACADEMIA EJEMPLO ES", "Academia", "Formación", 4350, 1, None, "Openbank")
+
 # Category, merchant as a notice writes it, cheapest and dearest purchase in cents,
 # and its weight: how often it is bought. None is in Otros: the end-to-end test tells
 # its own purchase by it.
@@ -187,7 +191,7 @@ def _recurring_history(
             if start <= on.isoformat() < today.replace(day=1).isoformat():
                 charged.append((on, text, cost))
     now = datetime.combine(today, time(12), tzinfo=MADRID)
-    for text, name, category, cost, day, month, account in RECURRING:
+    for text, name, category, cost, day, month, account in (*RECURRING, MISSED):
         add_recurring(
             store,
             NewRecurring(

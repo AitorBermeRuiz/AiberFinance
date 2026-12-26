@@ -131,6 +131,23 @@ def test_the_demo_has_a_squared_month_and_one_that_is_not(tmp_path: Path) -> Non
         assert squared("2026-12") == {"Openbank": False, "CaixaBank": False}
 
 
+def test_the_demo_has_one_payment_the_statement_says_did_not_arrive(
+    tmp_path: Path,
+) -> None:
+    # The end-to-end suite's day: the statement is uploaded once a complete month went by.
+    path = tmp_path / "later.db"
+    assert generate(path, "--today", "2026-12-16").returncode == 0
+    app = create_app(path, capture_token=CAPTURE_TOKEN, now=lambda: NOW)
+
+    with TestClient(app) as client:
+        recurring = client.get("/api/recurring", params={"month": "2026-12"}).json()
+
+    missed = [
+        p["display_name"] for p in recurring["payments"] if p["status"] == "missed"
+    ]
+    assert missed == ["Academia"]
+
+
 def dump(path: Path) -> list[str]:
     with closing(sqlite3.connect(path)) as connection:
         return list(connection.iterdump())
@@ -168,6 +185,7 @@ def test_the_demo_has_recurring_payments_in_each_state(demo: TestClient) -> None
     states = {p["display_name"]: p["status"] for p in recurring["payments"]}
     assert list(states) == [
         "Préstamo",
+        "Academia",
         "Streaming",
         "Seguro del piso",
         "Comunidad",

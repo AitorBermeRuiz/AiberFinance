@@ -32,7 +32,7 @@ from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence
 
 BOUNDARY_DAYS = 7  # a charge this close to a due date in another month fulfils it
-_MISSED_AFTER_DAYS = 5  # a statement this long past the due day without the charge
+MISSED_AFTER_DAYS = 5  # a statement this long past the due day without the charge
 
 
 def matching_payment(issuer: str, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -364,7 +364,7 @@ def _payment(
     if due:
         status = "arrived" if arrived else "expected"
         due_day = _due_date(int(month[:4]), int(month[5:]), day)
-        deadline = due_day + timedelta(days=_MISSED_AFTER_DAYS)
+        deadline = due_day + timedelta(days=MISSED_AFTER_DAYS)
         if (
             not arrived
             and account in covered
