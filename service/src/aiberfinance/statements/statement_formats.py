@@ -14,6 +14,7 @@ from aiberfinance.ai.port import (
 )
 from aiberfinance.shared.trimming import trim
 from aiberfinance.statements.schemas import (
+    FileSteps,
     NeedsReviewFile,
     PreviewLine,
     SuggestedAccount,
@@ -37,6 +38,7 @@ class Waiting:
     file_name: str
     content: bytes
     template: dict[str, Any]  # without its bank: the account chosen says which
+    steps: FileSteps  # so far: once approved, the upload goes on from them
 
 
 class StatementPreviews:
@@ -63,11 +65,12 @@ class StatementPreviews:
 
 
 def propose_format(
-    file_name: str, content: bytes, ai: AI | None, previews: StatementPreviews
+    content: bytes, ai: AI | None, previews: StatementPreviews, steps: FileSteps
 ) -> NeedsReviewFile | None:
     """The preview of a file the AI describes and code reads whole; None when it is no
     table, there is no AI, it does not answer or what it says does not read the file.
-    Nothing is stored, and no store lock is held while the AI is waited for."""
+    Nothing is stored, and no store lock is held while the AI is waited for. steps: the
+    file's, which tell how far this has got."""
     opened = sample(content)
     if opened is None:
         return None
@@ -75,6 +78,7 @@ def propose_format(
         kind=opened.table,  # type: ignore[arg-type]
         rows=tuple(tuple(row) for row in opened.rows),
     )
+    steps.asked_columns = ai is not None
     try:
         proposal = ask_statement_template(ai, question)
     except AIUnavailable:
@@ -82,15 +86,19 @@ def propose_format(
     if proposal is None:
         return None
     template = _template(opened, proposal)
+    steps.columns = template["columns"]
+    steps.step = "reading"
     try:
         read = read_statement(content, template | {"bank": ""})
     except UnreadableLine:
         return None
     if read is None or not read.lines:
         return None
-    waiting = Waiting(file_name, content, template)
+    steps.lines_read = len(read.lines)
+    steps.outcome = "needs_review"
+    waiting = Waiting(steps.file_name, content, template, steps)
     return NeedsReviewFile(
-        file_name=file_name,
+        file_name=steps.file_name,
         outcome="needs_review",
         preview_id=previews.add(waiting),
         lines_read=len(read.lines),
@@ -104,6 +112,7 @@ def propose_format(
             for line in read.lines[:PREVIEW_LINES]
         ],
         suggested_account=_suggested(proposal, read),
+        steps=steps,
     )
 
 

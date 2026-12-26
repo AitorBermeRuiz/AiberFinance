@@ -10,6 +10,37 @@ from aiberfinance.recurring.schemas import RecurringChange, RepeatSuggestion
 from aiberfinance.shared.bounds import Cents, Id
 
 
+class AIQuestions(BaseModel):
+    """How far the AI is through the questions of one kind an upload has for it."""
+
+    total: int = 0
+    asked: int = 0
+    failed: int = 0  # of the asked, those it did not answer: the fallbacks decide
+
+
+class FileSteps(BaseModel):
+    """How far a file's upload has got and what each step found; what is not known yet
+    is None. It stays at the step where it was refused or waits for approval."""
+
+    file_name: str
+    step: Literal["waiting", "template", "reading", "classifying", "saving"] = "waiting"
+    outcome: Literal["imported", "needs_review", "refused"] | None = None
+    detail: str | None = None  # why it was refused
+    template: str | None = None  # the name of the saved one that reads it
+    asked_columns: bool = False  # no saved one did: the AI was asked for its columns
+    columns: dict[str, str] | None = None  # the file's header of each datum, as it said
+    lines_read: int | None = None
+    lines_new: int | None = None
+    expenses: AIQuestions = Field(default_factory=AIQuestions)  # their category
+    payments: AIQuestions = Field(default_factory=AIQuestions)  # what they pay back
+    lines_joined: int | None = None
+    movements_created: int | None = None
+
+
+class UploadUnderWay(BaseModel):
+    files: list[FileSteps]  # in the order they were sent; none when nothing goes on
+
+
 class PreviewLine(BaseModel):
     date: str
     text: str  # trimmed, as it would be stored
@@ -30,6 +61,7 @@ class NeedsReviewFile(BaseModel):
     lines_read: int
     lines: list[PreviewLine]  # the first ones, oldest first
     suggested_account: SuggestedAccount
+    steps: FileSteps
 
 
 class NewAccount(BaseModel):
@@ -200,6 +232,7 @@ class ImportedFile(Change):
     recurring_missed: list[RecurringChange]  # payments this upload declared «No llegó»
     recurring_changed: list[RecurringChange]  # whose charge arrived with another amount
     repeat_suggestions: list[RepeatSuggestion]  # «¿Se repite cada mes?» it brought
+    steps: FileSteps
 
 
 class Separated(Change):
@@ -210,6 +243,7 @@ class RefusedFile(BaseModel):
     file_name: str
     outcome: Literal["refused"]
     detail: str  # why, in one Spanish sentence; nothing of it was kept
+    steps: FileSteps
 
 
 class UploadAnswer(BaseModel):
