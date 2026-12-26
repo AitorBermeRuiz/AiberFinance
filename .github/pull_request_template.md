@@ -13,8 +13,8 @@ Take the pictures from the running app on the demo store (made-up data only), Be
 After on this branch, with the same data and size, cropped to what changed. Look at each one.
 
 They go on the branch `pr-evidence`, which is never merged. From the repo root:
-  git fetch origin pr-evidence && git worktree add <temp folder> pr-evidence
-  copy them into <temp folder>/<this branch's name>/, commit, push, git worktree remove <temp folder>
+  git fetch origin pr-evidence && git worktree add -B pr-evidence <temp folder> origin/pr-evidence
+  copy them into <temp folder>/<this branch's name>/, commit, git push origin pr-evidence, git worktree remove <temp folder>
 Then check that they show in the pull request.
 -->
 
