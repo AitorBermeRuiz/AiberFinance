@@ -1,7 +1,13 @@
 import { openSettings } from "./service.ts";
 import { expect, test } from "./test.ts";
 
-const tabs = ["Categorías", "Recurrentes", "Reglas", "Cuentas y tarjetas"] as const;
+const tabs = [
+  "Categorías",
+  "Recurrentes",
+  "Reglas",
+  "Cuentas y tarjetas",
+  "Recordatorios",
+] as const;
 
 test("Ajustes opens each screen used now and then in a tab, and keeps the last one", async ({
   page,
@@ -31,5 +37,5 @@ test("Ajustes opens each screen used now and then in a tab, and keeps the last o
 
   await nav.getByRole("button", { name: "Movimientos" }).click();
   await nav.getByRole("button", { name: "Ajustes" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Cuentas y tarjetas" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Recordatorios" })).toBeVisible();
 });

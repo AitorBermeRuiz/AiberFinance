@@ -78,7 +78,7 @@ export async function openInbox(page: Page) {
 /** Moves to Ajustes and opens one of its tabs, each a screen used now and then. */
 export async function openSettings(
   page: Page,
-  tab: "Categorías" | "Recurrentes" | "Reglas" | "Cuentas y tarjetas",
+  tab: "Categorías" | "Recurrentes" | "Reglas" | "Cuentas y tarjetas" | "Recordatorios",
 ) {
   await page
     .getByRole("navigation", { name: "Pantallas" })

@@ -25,6 +25,7 @@ from aiberfinance.changes.changes import CannotUndo, NoSuchChange
 from aiberfinance.inbox.inbox import CannotChoose, InvalidChoice, NotPending
 from aiberfinance.movements.movements import CannotDelete, InvalidEntry, NoSuchMovement
 from aiberfinance.recurring.repeat_suggestions import NoRepeatSuggestion
+from aiberfinance.reminders.reminders import RemindersOff
 from aiberfinance.rules.rules import InvalidRule, NoRuleFor, NoSuchRule, RuleCollides
 from aiberfinance.statements.approving_a_format import CannotApprove, NoSuchPreview
 from aiberfinance.statements.statement_lines import CannotMark, NoSuchLine
@@ -39,6 +40,7 @@ REFUSALS: dict[type[Exception], int] = {
     NoRepeatSuggestion: 409,
     NoSuchBackup: 409,
     NoTestDue: 409,
+    RemindersOff: 409,
     NoSuchChange: 404,
     NoSuchCategory: 404,
     NoSuchRule: 404,

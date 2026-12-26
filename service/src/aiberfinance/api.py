@@ -29,6 +29,10 @@ from aiberfinance.inbox.routes import add_inbox_routes
 from aiberfinance.movements.routes import add_movement_routes
 from aiberfinance.recurring.routes import add_recurring_routes
 from aiberfinance.refusals import REFUSALS
+from aiberfinance.reminders.port import PushSender
+from aiberfinance.reminders.reminders import reminder_jobs
+from aiberfinance.reminders.routes import add_reminder_routes
+from aiberfinance.reminders.web_push import web_push_from_env
 from aiberfinance.rules.routes import add_rule_routes
 from aiberfinance.shared.clock import MADRID
 from aiberfinance.shared.scheduler import LOOK_EVERY_SECONDS, scheduled
@@ -54,12 +58,14 @@ def create_app(
     owner_name: str = "",
     commit: str | None = None,
     backups: Backups | None = None,
+    push: PushSender | None = None,
     look_every: float = LOOK_EVERY_SECONDS,
 ) -> FastAPI:
     """startup_data fills a new store; now is the clock, replaced by tests; ai is the
     external AI, none to propose without it; owner_name is the owner's, to tell the
     statement lines that name them; commit is the one the service was built from;
-    backups takes one every night, none without it; look_every is how many seconds the
+    backups takes one every night, none without it; push takes the reminders to the
+    devices, none without it; look_every is how many seconds the
     scheduler waits between looks at the clock."""
     store = Store(store_path)
 
@@ -68,7 +74,8 @@ def create_app(
         store.open(startup_data)
         if backups:
             store.remember_backups_on(now())
-        async with scheduled(nightly_backup(backups, now), now, look_every):
+        jobs = nightly_backup(backups, now) + reminder_jobs(store, push, now)
+        async with scheduled(jobs, now, look_every):
             yield
 
     # Every refusal has one shape; FastAPI would document another for a 422.
@@ -131,6 +138,7 @@ def create_app(
     add_budget_routes(app, store, now)
     add_totals_routes(app, store, now)
     add_backup_routes(app, store, now, backups=backups)
+    add_reminder_routes(app, store, now, push=push)
     add_deploy_routes(app, commit)
 
     return app
@@ -142,7 +150,7 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
     AIBERFINANCE_STARTUP_DATA the start-up data for a new store and AIBERFINANCE_OWNER_NAME
     the owner's name as their bank writes it (both optional). AIBERFINANCE_COMMIT is set
     by the image, from the commit it was built from. backups_from_env names the settings
-    of the backups. ai is the
+    of the backups and web_push_from_env those of the reminders. ai is the
     external AI, for a factory that has one; else the configured one (ai_from_env)."""
     token = os.environ.get("AIBERFINANCE_CAPTURE_TOKEN", "")
     if not token:
@@ -159,4 +167,5 @@ def app_from_env(*, ai: AI | None = None) -> FastAPI:
         owner_name=os.environ.get("AIBERFINANCE_OWNER_NAME", ""),
         commit=os.environ.get("AIBERFINANCE_COMMIT") or None,
         backups=backups_from_env(Store(store_path)),
+        push=web_push_from_env(),
     )

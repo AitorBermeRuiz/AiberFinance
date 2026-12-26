@@ -20,5 +20,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["src"],
-  "exclude": ["src/offline/sw.ts"]
+  "exclude": ["src/offline/sw.ts", "src/offline/reminders.ts"]
 }
