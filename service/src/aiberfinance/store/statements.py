@@ -148,6 +148,12 @@ class StatementsStore(StoreBase):
                     stored = _uploaded_before(connection, row)
                     assert stored is not None  # the line the insert collided with
                     already.append(stored)
+            # The total that a card file's own lines must sum: a repeated line stays in
+            # the earlier file, which cannot be undone while this one holds it too.
+            connection.execute(
+                "UPDATE statement SET total_cents = total_cents - ? WHERE id = ?",
+                (sum(line["amount_cents"] for line in already), statement_id),
+            )
             joined: list[dict[str, Any]] = []
             refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
             # A settlement or top-up joins nothing and brings no movement.
