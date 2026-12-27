@@ -27,7 +27,7 @@ from aiberfinance.recurring.recurring import (
 from aiberfinance.recurring.repeat_suggestions import brought_since, repeat_suggestions
 from aiberfinance.rules.built_in_rules import propose_built_in
 from aiberfinance.rules.incoming_payments import propose_incoming_payment
-from aiberfinance.rules.own_transfers import propose_own_transfer
+from aiberfinance.rules.own_transfers import pair_own_transfers, propose_savings
 from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trim
 from aiberfinance.statements.banks import caixabank_lines, openbank_lines
@@ -174,6 +174,7 @@ def _upload(
         lines=lines,
         summary=lambda counted: _summary(file_name, account, counted),
         changed_at=now,
+        pair=partial(pair_own_transfers, owner_name=owner_name),
         propose=partial(_propose, ai=answers, owner_name=owner_name),
         propose_payment=partial(propose_again, ai=answers),
         names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
@@ -347,6 +348,7 @@ def separate(
             row,
             summary=summary,
             changed_at=now,
+            pair=partial(pair_own_transfers, owner_name=owner_name),
             propose=partial(_propose, ai=answers, owner_name=owner_name),
             propose_payment=partial(propose_again, ai=answers),
         ),
@@ -440,7 +442,7 @@ def _propose(
     """As a notice's movement is proposed: an expense, or an incoming payment, unless it
     names the owner: then a transfer."""
     made = line["movement"]
-    if own := propose_own_transfer(store, line, owner_name):
+    if own := propose_savings(store, line, owner_name):
         return own
     if built_in := propose_built_in(store, line):
         return built_in
