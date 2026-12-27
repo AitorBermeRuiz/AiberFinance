@@ -30,11 +30,11 @@ export function nameOf(movement: Movement): string {
 
 /** Anything that was recorded, found by month, account, category, state and text, newest first;
  * a movement opens its detail with the actions that belong to it. */
-export function MovementsScreen() {
+export function MovementsScreen({ initialCategory = "" }: { initialCategory?: string }) {
   const [filters, setFilters] = useState({
     month: thisMonth(),
     account: "",
-    category: "",
+    category: initialCategory,
     status: "",
     text: "",
   });
@@ -207,7 +207,9 @@ export function MovementsScreen() {
           )}
         </section>
         <aside>
-          {open !== null && (
+          {open === null ? (
+            <p className="card muted detail-hint">Elige un movimiento para ver aquí su detalle.</p>
+          ) : (
             <MovementDetail
               key={open}
               id={open}

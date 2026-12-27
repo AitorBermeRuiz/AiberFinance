@@ -27,7 +27,7 @@ const screens = {
   summary: {
     text: "Resumen",
     icon: "M3 11l9-8 9 8 M5 10v10h14V10 M10 20v-6h4v6",
-    // Its `show` is drawn below, which hands it the way to the Cuadre.
+    // Its `show` is drawn below, which hands it the ways to the other screens.
   },
   annual: {
     text: "Resumen anual",
@@ -42,7 +42,7 @@ const screens = {
   movements: {
     text: "Movimientos",
     icon: "M4 6h16 M4 12h16 M4 18h10",
-    show: MovementsScreen,
+    // Its `show` is drawn below, which hands it the category to open on.
   },
   budget: {
     text: "Presupuesto",
@@ -75,8 +75,9 @@ function center(button: HTMLButtonElement | null) {
 
 export function App() {
   const [screen, setScreen] = useState<Screen>(() => openedByReminder()?.screen ?? "summary");
-  // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
-  const [reconciliationMonth, setReconciliationMonth] = useState("");
+  // What the Summary sent the owner to see: the month it squared, in the Cuadre, or a category, in
+  // Movimientos. "" opens either as its own button does.
+  const [sentTo, setSentTo] = useState("");
   // The month the Presupuesto opens on when a reminder leads to it; "" starts at the service's. Each
   // tap is counted: with the Presupuesto open on another month, it opens again.
   const [budgetStart, setBudgetStart] = useState(() => ({
@@ -97,6 +98,7 @@ export function App() {
       ? NewMovementScreen
       : screen === "summary" ||
           screen === "inbox" ||
+          screen === "movements" ||
           screen === "budget" ||
           screen === "uploadStatement" ||
           screen === "settings"
@@ -188,12 +190,13 @@ export function App() {
   // Null while it is not known.
   const known = inbox.state === "read" && inboxProblem === "" ? inbox.data : null;
   const pending = known?.count ?? null;
-  const open = (next: Screen, month = "") => {
+  const open = (next: Screen, sent = "") => {
     // Seen and left behind. One still under way is kept for when the owner comes back.
     if (screen === "uploadStatement" && next !== screen && !uploading) setLastUpload(NO_UPLOAD);
     setOpened((times) => times + 1);
     setScreen(next);
-    setReconciliationMonth(month);
+    setSentTo(sent);
+    window.scrollTo(0, 0); // It may be opened from far down another one.
     if (next !== "budget") setBudgetStart(({ taps }) => ({ month: "", taps }));
     // A change on its way ends by reading it: another read here would only make it end later. An
     // upload may take minutes, too long to show what there was before it.
@@ -269,6 +272,8 @@ export function App() {
                 refreshing={refreshing}
                 readInbox={readChange}
               />
+            ) : screen === "movements" ? (
+              <MovementsScreen initialCategory={sentTo} />
             ) : screen === "budget" ? (
               <BudgetScreen
                 key={budgetStart.taps}
@@ -282,11 +287,12 @@ export function App() {
             ) : Shown === null ? (
               <SummaryScreen
                 pending={pending}
-                onOpenReconciliation={(month) => open("reconciliation", month)}
                 onOpenInbox={() => open("inbox")}
+                onOpenMovements={(category) => open("movements", category)}
+                onOpenReconciliation={(month) => open("reconciliation", month)}
               />
             ) : screen === "reconciliation" ? (
-              <ReconciliationScreen initialMonth={reconciliationMonth} />
+              <ReconciliationScreen initialMonth={sentTo} />
             ) : (
               <Shown />
             )}

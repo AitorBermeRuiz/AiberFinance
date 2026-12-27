@@ -95,8 +95,10 @@ test("opened once, every screen opens offline with its data and says so", async 
   await shows("Piso año");
   // So is the Cuadre of the month the Summary shows.
   await nav.getByRole("button", { name: "Resumen", exact: true }).click();
-  await page.getByRole("region", { name: "Cuadre con el banco" }).locator("summary").click();
-  await page.getByRole("button", { name: "Ver el detalle en el Cuadre" }).click();
+  await page
+    .getByRole("region", { name: "En el banco" })
+    .getByRole("button", { name: /^(Sin cuadrar|Cuadrado)/ })
+    .click();
   await shows("Cuadre del mes");
 
   // And in the next month, Movimientos opens on it.
@@ -459,7 +461,10 @@ for (const status of [404, 422]) {
     context,
   }) => {
     await install(page);
-    await page.getByRole("button", { name: "Movimientos" }).click();
+    await page
+      .getByRole("navigation", { name: "Pantallas" })
+      .getByRole("button", { name: "Movimientos" })
+      .click();
     await page.getByRole("button", { name: "Ver detalle" }).first().click();
     const detail = page.getByRole("region", { name: "Detalle" });
     await expect(detail.getByRole("button", { name: "Se repite" })).toBeVisible();

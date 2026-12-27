@@ -5,7 +5,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: start;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .filters label {
@@ -19,6 +19,13 @@
 
 .filters label:has([name="text"]) {
   flex-basis: 100%;
+}
+
+/* What the empty column is for. With one column, the detail opens under the list. */
+@media (max-width: 1180px) {
+  .detail-hint {
+    display: none;
+  }
 }
 
 @media (max-width: 780px) {

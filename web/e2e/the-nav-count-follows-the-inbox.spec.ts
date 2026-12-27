@@ -20,7 +20,7 @@ test("the count beside Bandeja is read again on the way back, after a notice arr
   await expect(nav.getByRole("button", { name: "Bandeja" })).toHaveText("Bandeja9");
 });
 
-test("the count beside Bandeja, the one in it and the one on the Resumen are one read, so they never disagree", async ({
+test("the count beside Bandeja and the one in it are one read, so they never disagree, and the Resumen's follows", async ({
   page,
   request,
 }) => {
@@ -48,7 +48,8 @@ test("the count beside Bandeja, the one in it and the one on the Resumen are one
   await expect(beside).toHaveText("Bandeja9");
 
   await nav.getByRole("button", { name: "Resumen", exact: true }).click();
-  await expect(page.getByText("Por revisar, aparte del cuadre: 9")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revisar 9 gastos pendientes" })).toBeVisible();
+  await expect(beside).toHaveText("Bandeja9");
 });
 
 test("a read that fails is said in the Bandeja, and leaves its rows and what was typed", async ({
