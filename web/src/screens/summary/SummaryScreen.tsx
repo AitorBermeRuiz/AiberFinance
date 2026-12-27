@@ -19,7 +19,7 @@ export function SummaryScreen({
   /** The Bandeja's number, or null while it is not known. */
   pending: number | null;
   onOpenInbox: () => void;
-  onOpenMovements: (category: string) => void;
+  onOpenMovements: (month: string, category: string) => void;
   onOpenReconciliation: (month: string) => void;
 }) {
   // No month: the service says which month is this one, on its own clock.
@@ -65,7 +65,7 @@ export function SummaryScreen({
               <SpendingByCategory
                 categories={summary.data.categories}
                 budget={caps}
-                onOpenMovements={onOpenMovements}
+                onOpenMovements={(category) => onOpenMovements(summary.data.month, category)}
               />
               <BankBlock summary={summary.data} onOpenReconciliation={onOpenReconciliation} />
             </div>

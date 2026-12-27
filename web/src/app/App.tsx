@@ -73,11 +73,13 @@ function center(button: HTMLButtonElement | null) {
   if (bar) bar.scrollLeft = button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2;
 }
 
+/** Where the Summary may send the owner: a month, in the Cuadre or in Movimientos, and there a
+ * category too. Empty, a screen opens as its own button does. */
+const NOWHERE = { month: "", category: "" };
+
 export function App() {
   const [screen, setScreen] = useState<Screen>(() => openedByReminder()?.screen ?? "summary");
-  // What the Summary sent the owner to see: the month it squared, in the Cuadre, or a category, in
-  // Movimientos. "" opens either as its own button does.
-  const [sentTo, setSentTo] = useState("");
+  const [sentTo, setSentTo] = useState(NOWHERE);
   // The month the Presupuesto opens on when a reminder leads to it; "" starts at the service's. Each
   // tap is counted: with the Presupuesto open on another month, it opens again.
   const [budgetStart, setBudgetStart] = useState(() => ({
@@ -190,7 +192,7 @@ export function App() {
   // Null while it is not known.
   const known = inbox.state === "read" && inboxProblem === "" ? inbox.data : null;
   const pending = known?.count ?? null;
-  const open = (next: Screen, sent = "") => {
+  const open = (next: Screen, sent = NOWHERE) => {
     // Seen and left behind. One still under way is kept for when the owner comes back.
     if (screen === "uploadStatement" && next !== screen && !uploading) setLastUpload(NO_UPLOAD);
     setOpened((times) => times + 1);
@@ -273,7 +275,7 @@ export function App() {
                 readInbox={readChange}
               />
             ) : screen === "movements" ? (
-              <MovementsScreen initialCategory={sentTo} />
+              <MovementsScreen initialMonth={sentTo.month} initialCategory={sentTo.category} />
             ) : screen === "budget" ? (
               <BudgetScreen
                 key={budgetStart.taps}
@@ -288,11 +290,11 @@ export function App() {
               <SummaryScreen
                 pending={pending}
                 onOpenInbox={() => open("inbox")}
-                onOpenMovements={(category) => open("movements", category)}
-                onOpenReconciliation={(month) => open("reconciliation", month)}
+                onOpenMovements={(month, category) => open("movements", { month, category })}
+                onOpenReconciliation={(month) => open("reconciliation", { ...NOWHERE, month })}
               />
             ) : screen === "reconciliation" ? (
-              <ReconciliationScreen initialMonth={sentTo} />
+              <ReconciliationScreen initialMonth={sentTo.month} />
             ) : (
               <Shown />
             )}

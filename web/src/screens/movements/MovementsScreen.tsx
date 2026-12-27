@@ -30,9 +30,16 @@ export function nameOf(movement: Movement): string {
 
 /** Anything that was recorded, found by month, account, category, state and text, newest first;
  * a movement opens its detail with the actions that belong to it. */
-export function MovementsScreen({ initialCategory = "" }: { initialCategory?: string }) {
+export function MovementsScreen({
+  initialMonth,
+  initialCategory,
+}: {
+  /** The month to open on; "" is this one. */
+  initialMonth: string;
+  initialCategory: string;
+}) {
   const [filters, setFilters] = useState({
-    month: thisMonth(),
+    month: initialMonth || thisMonth(),
     account: "",
     category: initialCategory,
     status: "",
