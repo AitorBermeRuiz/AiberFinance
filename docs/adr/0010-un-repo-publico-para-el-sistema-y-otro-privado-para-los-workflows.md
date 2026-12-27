@@ -6,6 +6,8 @@ status: accepted
 
 Fecha: 2026-12-07
 
+> **Cambio del 2026-12-27:** el dueño decide que este repo sea privado, sin pagar GitHub Pro. Lo demás sigue igual: dos repos, y todo lo que se sube a este lleva datos inventados, como si fuera público. En el plan gratuito, un repo privado no tiene protección de ramas ni secretos de entorno, así que el límite de los despliegues a `main` lo pone Tailscale (`docs/deploy.md`).
+
 El sistema vive en un solo repositorio público: el servicio y el front en carpetas distintas (`service/` y `web/`), sin carpeta compartida y sin herramientas de monorepo. Los workflows de n8n, también los de este sistema, viven en otro repositorio, privado, que es además dueño del contenedor de n8n. Los dos repos se hablan solo por un contrato escrito en `docs/workflows-contract.md`: las dos operaciones de captura, la confirmación de la copia con su carpeta en solo lectura, y la red de Docker que comparten. n8n es la única puerta pública: el servicio no tiene nombre público. Lo decidió el dueño en "Destino de las piezas actuales".
 
 ## Considered Options
