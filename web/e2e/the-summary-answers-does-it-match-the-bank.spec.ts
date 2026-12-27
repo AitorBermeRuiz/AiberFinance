@@ -33,31 +33,28 @@ test("the summary shows the bank's balance first, and opened, what is unsettled 
   await withBank(page, "2026-10-27", false);
   await page.goto("/");
 
-  const balance = page.getByRole("region", { name: "Saldo de Openbank" });
-  await expect(balance).toContainText("En el banco 23,61");
-  await balance.getByText("En el banco").click();
-  await expect(balance.getByRole("list", { name: "Saldo entero de Openbank" })).toContainText(
-    "412,08",
-  );
-  await expect(balance).toContainText("-385,07");
+  const bank = page.getByRole("region", { name: "En el banco" });
+  await expect(bank).toContainText("Openbank23,61");
+  await bank.getByText("Openbank", { exact: true }).click();
+  const whole = bank.getByRole("list", { name: "Saldo entero de Openbank" });
+  await expect(whole).toBeVisible();
+  await expect(whole).toContainText("412,08");
+  await expect(whole).toContainText("-385,07");
   await page.screenshot({ path: screenshot(testInfo, "summary-bank-balance"), fullPage: true });
 });
 
-test("the squared state and how far the statements reach show without opening, and opened lead to the Cuadre", async ({
+test("the squared state, how far the statements reach and what is missing show at rest, and lead to the Cuadre", async ({
   page,
 }, testInfo) => {
   await withBank(page, "2026-10-27", false);
   await page.goto("/");
 
-  const state = page.getByRole("region", { name: "Cuadre con el banco" });
-  await expect(state).toContainText("Sin cuadrar · extractos hasta el 27/10");
-  await state.getByText("Sin cuadrar").click();
-  await expect(state.getByRole("list", { name: "Qué falta por cuenta y tarjeta" })).toContainText(
-    "Openbank",
-  );
+  const state = page.getByRole("button", { name: /^Sin cuadrar/ });
+  await expect(state).toContainText("Extractos hasta el 27 oct");
+  await expect(state).toContainText(/\d+ movimientos sin línea/);
   await page.screenshot({ path: screenshot(testInfo, "summary-squared-state"), fullPage: true });
 
-  await state.getByRole("button", { name: "Ver el detalle en el Cuadre" }).click();
+  await state.click();
   await expect(page.getByRole("heading", { level: 1, name: "Cuadre" })).toBeVisible();
   // The month the Summary squared, not the Cuadre's own start at last month.
   const shown = (await (await page.request.get("/api/summary")).json()).reconciliation.month;
@@ -70,8 +67,7 @@ test("a squared month reads Cuadrado, and what is left to review stays apart fro
   await withBank(page, "2026-11-05", true);
   await page.goto("/");
 
-  const state = page.getByRole("region", { name: "Cuadre con el banco" });
-  await expect(state).toContainText("Cuadrado · extractos hasta el 5/11");
-  await expect(state.getByText(/Por revisar, aparte del cuadre: \d+/)).toBeVisible();
-  await expect(state.locator("summary")).not.toContainText("Por revisar");
+  const state = page.getByRole("button", { name: /^Cuadrado/ });
+  await expect(state).toContainText("Extractos hasta el 5 nov");
+  await expect(state).not.toContainText(/revisar|pendiente/i);
 });

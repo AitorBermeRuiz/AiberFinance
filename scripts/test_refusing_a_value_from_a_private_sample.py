@@ -229,3 +229,13 @@ def test_the_working_tree_mode_checks_unstaged_lines_and_new_files(repo: Path) -
     assert "notes.md:2:" in result.stderr
     assert "new.md:1:" in result.stderr
     assert ".scratch" not in result.stderr  # the ignored samples are not checked
+
+
+@pytest.mark.usefixtures("samples")
+def test_a_link_to_a_folder_is_passed_over(repo: Path) -> None:
+    """A skill's folder is linked from `.claude/skills`: its files are read as such."""
+    stage(repo, "skills/one/SKILL.md", "nothing yet\n")
+    (repo / "linked").symlink_to("skills/one")
+    subprocess.run(["git", "add", "linked"], cwd=repo, check=True)
+
+    assert run_check("--all").returncode == 0

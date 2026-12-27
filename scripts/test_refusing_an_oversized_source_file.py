@@ -124,3 +124,13 @@ def test_the_working_tree_mode_measures_changed_and_new_files_unstaged(
     assert result.returncode == 1
     assert "service/src/aiberfinance/grows.py: 20,004 bytes" in result.stderr
     assert "web/New.tsx: 20,004 bytes" in result.stderr
+
+
+def test_a_link_to_a_folder_is_not_measured_in_the_working_tree(repo: Path) -> None:
+    """A skill's folder is linked from `.claude/skills`, and a folder has no bytes."""
+    stage(repo, "README.md", "small\n")
+    commit(repo)
+    (repo / "skills").mkdir()
+    (repo / "linked").symlink_to("skills")
+
+    assert run_check("--worktree").returncode == 0

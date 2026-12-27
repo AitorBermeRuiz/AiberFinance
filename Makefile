@@ -151,7 +151,7 @@ verify-up: $(WEB_DEPS)
 	  tail -n 40 $(VERIFY_DIR)/*.log >&2; $(MAKE) --no-print-directory verify-down >/dev/null; exit 1; done
 	echo "Web: http://127.0.0.1:$(VERIFY_WEB_PORT)  API: http://127.0.0.1:$(VERIFY_SERVICE_PORT)/docs  Logs: .verify/"
 
-# One look at the running app: every screen at both sizes and the flows an agent wrote in
+# One look at the running app: every screen at three sizes and the flows an agent wrote in
 # web/verify/scratch/, then the warnings and errors the logs gained since the last look, so an
 # error already fixed fails no later look. A new traceback fails it too.
 verify-look: $(WEB_DEPS)

@@ -2,7 +2,7 @@
    fills as they end; one under another where the panel is narrow. */
 .upload-panel {
   container-type: inline-size;
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-24);
 }
 
 .upload-panel .files,
@@ -13,7 +13,7 @@
 }
 
 .upload-panel .file {
-  padding: 20px 0;
+  padding: var(--space-24) 0;
   border-top: 1px solid var(--soft);
 }
 
@@ -23,7 +23,7 @@
 
 .upload-panel .file-name {
   overflow-wrap: anywhere;
-  font-weight: 550;
+  font-weight: var(--medium);
 }
 
 .upload-panel .seconds {
@@ -41,7 +41,7 @@
 .step {
   position: relative;
   min-width: 0;
-  padding: 0 0 18px 38px;
+  padding: 0 0 var(--space-16) var(--space-40);
 }
 
 .step:last-child {
@@ -117,16 +117,16 @@
 }
 
 .step.pending h3 {
-  font-weight: 400;
+  font-weight: var(--regular);
   color: var(--muted);
 }
 
 .step-line {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: var(--space-8);
+  font-size: var(--text-control);
   line-height: 1.45;
   color: var(--muted);
-  animation: step-in 0.3s ease-out;
+  animation: step-in var(--moderate) var(--ease-enter);
 }
 
 .step-line.now {
@@ -135,8 +135,8 @@
 
 .step-line dl {
   display: grid;
-  gap: 4px;
-  margin: 6px 0 0;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
 }
 
 .step-line dt,
@@ -153,26 +153,26 @@
 .step-line .progress {
   display: block;
   height: 6px;
-  margin-top: 7px;
+  margin-top: var(--space-8);
   overflow: hidden;
   background: var(--soft);
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
 }
 
 .step-line .progress span {
   display: block;
   height: 100%;
   background: var(--accent);
-  border-radius: 3px;
-  transition: width 0.35s;
+  border-radius: var(--radius-bar);
+  transition: width var(--slow) var(--ease);
 }
 
 /* What became of the file, below its steps. */
 .file-result {
   display: grid;
-  gap: 4px;
-  margin-top: 18px;
-  padding-top: 16px;
+  gap: var(--space-4);
+  margin-top: var(--space-16);
+  padding-top: var(--space-16);
   border-top: 1px solid var(--soft);
 }
 
@@ -184,7 +184,7 @@
 
   .step,
   .step:last-child {
-    padding: 38px 20px 0 0;
+    padding: var(--space-40) var(--space-24) 0 0;
   }
 
   .step:not(:last-child)::before {

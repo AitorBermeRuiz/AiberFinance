@@ -1,11 +1,15 @@
 # Resumen
 
-Code: `web/src/screens/summary/`; the service's `GET /api/summary` (`totals/summary.py` and `store/budget.py`).
+Code: `web/src/screens/summary/`; the service's `GET /api/summary` (`totals/summary.py` and `store/budget.py`) and `GET /api/budget`, whose caps it needs.
 
-The month the service is in: «Gastos del mes», «Ingresos del mes» and «Diferencia» (never savings), the same figures as the Bandeja's «Este mes»; spending by category (Alimentación, Transporte, Ocio and Salud each in its own colour, the rest added up), «Aún no hay gastos este mes.» when nothing is spent yet, the net spending added up day by day, and each month's income and expenses of the year. Every chart's «Ver cifras» opens its table. A month in progress carries `*` and the note says it is not compared as a closed one.
+The month the service is in, answer first: «Gastos del mes» with what is left of the budget («Te quedan …», «Si llega lo esperado, te pasas …» or «Te has pasado …»), its line day by day under the budget's, and «Revisar N gastos pendientes», dimmed as «Nada por revisar» when nothing waits. Then «Entra y sale» (income, the difference, never savings, and what is still to go out); «Gasto por categoría», the largest first under a bar of their shares, each with its share and its cap, and what passes the cap in red; «En el banco» (each account's balance, and whether the month is squared); and «Ingresos y gastos, mes a mes», where pressing a month shows its figures.
 
 | Flow | Works when | Spec |
 | --- | --- | --- |
-| Open the app | Resumen is first in «Pantallas» and shown; this month's row in the year's table has the month's expenses | `the-summary-shows-the-month-in-detail` |
+| Open the app | Resumen is first in «Pantallas» and shown, with the month's expenses and what is left of the budget | `the-summary-shows-the-month-in-detail` |
+| Slide over the line, or press the arrow keys on it | The large figure is that day's, and today's again when left | `the-summary-shows-the-month-in-detail` |
+| Open a category, «Ver sus movimientos» | Its description shows; Movimientos opens at its top on that category | `the-summary-compares-categories-and-months` |
+| Press «Sin cuadrar» or «Cuadrado» | The Cuadre opens on the month the Resumen squared | `the-summary-answers-does-it-match-the-bank` |
+| Press a month of the year | Its income, expenses and difference show over the chart; the month in progress comes first | `the-summary-compares-categories-and-months` |
 
-A month of the old spreadsheet carries `†` in the year's chart, faded, with its own note.
+A month of the old spreadsheet carries `†` in the year's bars, faded, with its own note.

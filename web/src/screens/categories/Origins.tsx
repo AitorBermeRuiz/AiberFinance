@@ -23,7 +23,7 @@ export function Origins({
         ))}
       </ul>
       <form
-        className="actions"
+        className="entry"
         onSubmit={(event) => {
           event.preventDefault();
           // Emptied as the status shows, so what is typed while the list is read again is kept.

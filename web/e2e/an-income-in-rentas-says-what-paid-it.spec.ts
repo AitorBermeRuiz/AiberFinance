@@ -75,8 +75,8 @@ test("an origin is added and a Rentas income is confirmed with it", async ({
   await expect(again).toHaveCount(0);
 
   await page.getByRole("button", { name: "Resumen", exact: true }).click();
-  const income = page.getByRole("region", { name: "Ingresos por categoría" });
-  await income.getByText("Ver cifras").click();
-  await expect(income).toContainText(origin);
+  const money = page.getByRole("region", { name: "Entra y sale" });
+  await money.getByText("Ingresos", { exact: true }).click();
+  await expect(page.getByRole("list", { name: "Ingresos por categoría" })).toContainText(origin);
   await page.screenshot({ path: screenshot(testInfo, "summary-income-by-origin"), fullPage: true });
 });

@@ -1,4 +1,6 @@
-/* Graphite and lime: graphite surfaces, lime for actions and the main figures, a serif for
+/* The design tokens: the only place a colour, a size or a space is a number. DESIGN.md says what
+   each is for, and a test keeps the two alike and the other stylesheets on these.
+   Graphite and lime: graphite surfaces, lime for actions and the main figures, a serif for
    titles. Dark only. */
 :root {
   color-scheme: dark;
@@ -23,4 +25,91 @@
   --fill: #81a58f;
 
   --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --serif: Georgia, serif;
+  --text-small: 12px;
+  --text-control: 14px;
+  --text-body: 15px;
+  --text-section: 18px;
+  --text-figure: 20px;
+  --text-figure-large: 24px;
+  --text-hero: 32px;
+  --text-answer: 48px;
+  --text-title: clamp(36px, 3.8vw, 56px);
+  --regular: 400;
+  --medium: 500;
+  --strong: 600;
+
+  /* Named by their pixels: Carbon's spacing scale. */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+
+  --page-width: 1640px;
+  --page-margin: 40px;
+  --sidebar: 232px;
+  --gutter: 24px;
+  --panel: 24px;
+
+  --radius-mark: 2px;
+  --radius-bar: 4px;
+  --radius-control: 8px;
+  --radius-group: 12px;
+  --radius-panel: 16px;
+
+  /* Depth on a dark page is a lighter surface with a lit top edge; the shadow only parts it from
+     what is under. Fluent's dark ramp: 4, 16 and 64. */
+  --shadow-raised: inset 0 1px #f3f6ef14, 0 2px 4px #00000047, 0 0 2px #0003;
+  --shadow-float: inset 0 1px #f3f6ef14, 0 8px 16px #00000047, 0 0 2px #0003;
+  --shadow-modal: inset 0 1px #f3f6ef14, 0 32px 64px #00000047, 0 0 2px #0003;
+  --scrim: #0009;
+  /* A bar the content scrolls under: both together. */
+  --bar: color-mix(in srgb, var(--bg) 78%, transparent);
+  --bar-blur: blur(20px) saturate(1.8);
+
+  /* How much of its own text's colour is laid over a surface. */
+  --hover: 8%;
+  --pressed: 12%;
+
+  --fast: 110ms;
+  --moderate: 240ms;
+  --slow: 400ms;
+  --ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+
+  --control: 44px;
+  --field: 48px;
+  --icon: 20px;
+}
+
+/* Asked for less motion: whatever moves on these arrives at once. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 1ms;
+    --moderate: 1ms;
+    --slow: 1ms;
+  }
+}
+
+/* Tablet: the side navigation narrows and two columns become one. */
+@media (max-width: 1180px) {
+  :root {
+    --sidebar: 200px;
+    --page-margin: 24px;
+  }
+}
+
+/* Phone: the side navigation becomes a bar on top. */
+@media (max-width: 780px) {
+  :root {
+    --page-margin: 16px;
+    --gutter: 16px;
+    --panel: 16px;
+  }
 }

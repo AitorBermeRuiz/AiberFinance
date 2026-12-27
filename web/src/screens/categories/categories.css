@@ -11,12 +11,13 @@
   left: 0;
   width: max-content;
   max-width: 240px;
-  padding: 8px 12px;
-  border: 1px solid var(--line, currentcolor);
-  border-radius: 8px;
-  background: var(--card, canvas);
-  font-size: 13px;
-  font-weight: 400;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-control);
+  font-weight: var(--regular);
 }
 
 .categories .caps {
@@ -25,10 +26,11 @@
 
 /* A tick beside its text, at its own size, as a choice in .entry is. */
 .categories .entry input[type="checkbox"] {
-  width: auto;
+  width: var(--icon);
+  height: var(--icon);
   min-height: 0;
   padding: 0;
-  margin: 0 8px 0 0;
+  margin: 0 var(--space-8) 0 0;
   vertical-align: middle;
   accent-color: var(--accent);
 }
