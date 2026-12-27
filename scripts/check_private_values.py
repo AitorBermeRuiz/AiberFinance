@@ -86,6 +86,8 @@ def added_lines(*compared: str) -> Iterator[Line]:
 
 def file_lines(paths: list[str]) -> Iterator[Line]:
     for path in paths:
+        if Path(path).is_dir():  # a link to a folder, whose files are listed apart
+            continue
         text = Path(path).read_text("utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), start=1):
             yield path, number, line
