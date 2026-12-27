@@ -67,6 +67,12 @@ const screens = {
 } as const;
 type Screen = keyof typeof screens | "newMovement" | "settings";
 
+/** Brings the open screen's button to the middle of the phone's bar, which scrolls sideways. */
+function center(button: HTMLButtonElement | null) {
+  const bar = button?.parentElement;
+  if (bar) bar.scrollLeft = button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2;
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>(() => openedByReminder()?.screen ?? "summary");
   // The month the Summary squared, when it sent the owner to the Cuadre; "" starts at the service's.
@@ -216,6 +222,7 @@ export function App() {
           {(Object.keys(screens) as (keyof typeof screens)[]).map((name) => (
             <button
               key={name}
+              ref={screen === name ? center : undefined}
               type="button"
               aria-current={screen === name ? "page" : undefined}
               onClick={() => open(name)}
@@ -239,6 +246,7 @@ export function App() {
             + <span>Apuntar movimiento</span>
           </button>
           <button
+            ref={screen === "settings" ? center : undefined}
             type="button"
             className="settings"
             aria-current={screen === "settings" ? "page" : undefined}

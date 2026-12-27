@@ -1,7 +1,7 @@
 /* The month's four blocks: collected, paid, expected and the result. */
 .month-title {
-  margin: 0 0 12px;
-  font-size: 20px;
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-figure);
 }
 
 .month-title::first-letter {
@@ -11,12 +11,16 @@
 .flat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--gutter);
+}
+
+.flat-grid > .card {
+  margin-top: 0;
 }
 
 .flat-grid .total {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-figure);
   font-variant-numeric: tabular-nums;
 }
 
@@ -26,10 +30,10 @@
 
 /* The rent has not come: said in the accent, not in colour alone. */
 .rent-notice {
-  margin: 0 0 16px;
-  padding: 10px 14px;
+  margin: 0 0 var(--space-16);
+  padding: var(--space-8) var(--space-16);
   border: 1px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius-group);
   color: var(--accent);
 }
 
@@ -42,7 +46,7 @@
 
 .year-table th,
 .year-table td {
-  padding: 8px 0;
+  padding: var(--space-8) 0;
   text-align: right;
   border-bottom: 1px solid var(--soft);
 }
@@ -66,8 +70,8 @@
 
 .year-totals {
   display: flex;
-  gap: 32px;
-  margin: 16px 0 0;
+  gap: var(--space-32);
+  margin: var(--space-16) 0 0;
 }
 
 .year-totals dt {
@@ -76,6 +80,6 @@
 
 .year-totals dd {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-figure);
   font-variant-numeric: tabular-nums;
 }

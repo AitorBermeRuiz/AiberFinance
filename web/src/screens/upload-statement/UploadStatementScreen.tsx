@@ -173,9 +173,9 @@ export function UploadStatementScreen({
             <ul className="rows" aria-label="Extractos subidos">
               {statements.data.statements.map((statement) => (
                 <li key={statement.id}>
-                  <span className="merchant">{statement.file_name}</span>
+                  <span className="merchant wide">{statement.file_name}</span>
+                  <span className="muted">hasta el {formatDay(statement.covers_until)}</span>
                   <span>{statement.account}</span>
-                  <span className="muted wide">hasta el {formatDay(statement.covers_until)}</span>
                 </li>
               ))}
             </ul>

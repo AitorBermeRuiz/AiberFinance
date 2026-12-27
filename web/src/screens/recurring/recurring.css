@@ -1,17 +1,17 @@
 /* Each recurring payment by day, and the month's totals under them. */
 .recurring li {
-  padding: 18px 0;
+  padding: var(--space-16) 0;
 }
 
 .recurring .missed-chip {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .totals {
   display: flex;
-  gap: 24px;
-  margin: 16px 0;
+  gap: var(--space-24);
+  margin: var(--space-16) 0;
   font-variant-numeric: tabular-nums;
 }
 

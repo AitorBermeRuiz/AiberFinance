@@ -1,18 +1,27 @@
+/* With nothing to say, the first account starts level with the forms beside it. */
+.outcome-bar:has(> p:only-child:empty) + .card {
+  margin-top: 0;
+}
+
 /* An account's figures, and the cards that pay from it. */
 .account-block h2 {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
+}
+
+.account-block .rows li {
+  align-items: baseline;
 }
 
 .account-block .balance {
-  font-size: 22px;
+  font-size: var(--text-figure);
 }
 
 .cards-of-account {
-  margin-top: 16px;
+  margin-top: var(--space-16);
 }
 
 .outcome-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
 }

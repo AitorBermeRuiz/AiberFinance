@@ -8,7 +8,7 @@ export function Heading({ controls }: { controls?: React.ReactNode }) {
         <h1>Piso</h1>
         <p className="lede">Lo que entra y lo que sale del banco por el piso alquilado.</p>
       </div>
-      {controls}
+      {controls && <div className="page-controls">{controls}</div>}
     </div>
   );
 }
