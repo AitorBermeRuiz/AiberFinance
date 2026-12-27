@@ -203,3 +203,38 @@ test("from its detail, a refund is moved while pending and again once confirmed,
   await page.getByRole("button", { name: "Deshacer el último cambio" }).click();
   await expect.poll(() => paysBack(request, payment)).toEqual([museum]);
 });
+
+test("a note written on a refund stays when it is moved or split from its detail", async ({
+  page,
+  request,
+}) => {
+  await buy(request, "MUSEO INVENTADO ES", "23:57", "900,00");
+  await buy(request, "MERIENDA INVENTADA ES", "23:56", "400,00");
+  const { dinner, payment } = await captureRefund(request);
+  const note = "Me lo debía desde octubre";
+  await request.put(`/api/movements/${payment}/splits`, { data: { refund_of: dinner, note } });
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Pantallas" })
+    .getByRole("button", { name: "Movimientos" })
+    .click();
+  const filters = page.getByRole("form", { name: "Filtros" });
+  await filters.getByLabel("Mes").fill("2026-11");
+  await filters.getByLabel("Texto").fill(MEMO);
+  await page.getByRole("button", { name: "Ver detalle" }).click();
+  const detail = page.getByRole("region", { name: "Detalle" });
+  const open = detail.getByRole("button", { name: "Es de otro gasto" });
+  await expect(detail).toContainText(note);
+
+  await open.click();
+  await detail.getByRole("button", { name: /MUSEO INVENTADO ES/ }).click();
+  await expect(said(page, `Confirmado Ana López G. ${PAID}`)).toBeVisible();
+  await expect(detail.getByRole("form", { name: "Es de otro gasto" })).toHaveCount(0);
+  await expect(detail).toContainText(note);
+
+  await open.click();
+  await detail.getByRole("button", { name: /MERIENDA INVENTADA ES/ }).click();
+  await detail.getByRole("button", { name: "Guardar y confirmar" }).click();
+  await expect(detail.getByRole("form", { name: "Repartir en partes" })).toHaveCount(0);
+  await expect(detail).toContainText(note);
+});

@@ -174,6 +174,8 @@ export function MovementDetail({
                 act(
                   write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar el gasto.", {
                     refund_of: expense,
+                    // Left out, the service would clear it.
+                    note: movement.note,
                   }),
                 )
               }
@@ -181,6 +183,7 @@ export function MovementDetail({
                 void act(
                   write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", {
                     parts,
+                    note: movement.note,
                   }),
                 )
               }
