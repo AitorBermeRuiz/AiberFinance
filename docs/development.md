@@ -139,7 +139,7 @@ make bench
 
 builds the web and measures what the owner waits for: reading each screen, capturing a notice, uploading a statement of 300 lines, and the size of the JavaScript the web starts with. It prints one table with each result beside its budget and fails when any is over. Each request is timed ten times on a fresh copy of the demo store, generated on a fixed day, with the made-up AI; its result is the median.
 
-It takes under a minute and is not part of `make check` nor of the pre-push hook: run it when a change could slow the app down. CI runs it in the `bench` job on every pull request and every push to main, and writes the table to the run's summary. A red `bench` blocks neither a merge nor a deploy, until its timings on GitHub's machines are known.
+It takes under a minute and is not part of `make check` nor of the pre-push hook: run it when a change could slow the app down. CI runs it in the `bench` job on every pull request that is not a draft, and on a push to main unless the pull request's own run already checked it, and writes the table to the run's summary. A red `bench` blocks neither a merge nor a deploy, until its timings on GitHub's machines are known.
 
 The budgets are at the top of `service/demo/benchmark.py` and are raised only with the owner's approval. To measure something else, add an entry to `MEASUREMENTS` there.
 
