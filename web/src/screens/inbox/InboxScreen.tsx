@@ -137,6 +137,13 @@ export function InboxScreen({
       true,
       write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", { parts }),
     );
+  const refundOf = (id: number, expense: number) =>
+    change(
+      true,
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar el gasto.", {
+        refund_of: expense,
+      }),
+    );
   // The rule confirms this expense and every other pending one it matches: they leave the list.
   const addRule = (match_text: string, category: string) =>
     change(
@@ -174,6 +181,7 @@ export function InboxScreen({
       onExpect={(expected) => expect(movement.id, expected)}
       onTransfer={(account) => transfer(movement.id, account)}
       onSplit={(parts) => split(movement.id, parts)}
+      onOther={(expense) => refundOf(movement.id, expense)}
       onAddRule={addRule}
       onRepeat={(frequency) => repeat(movement.id, frequency)}
     />

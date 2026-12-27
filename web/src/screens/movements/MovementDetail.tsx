@@ -4,6 +4,7 @@ import { useRead, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { RepeatForm, RuleForm } from "../inbox/MovementRow.tsx";
+import { isRefund, OtherExpenseForm } from "../inbox/OtherExpenseForm.tsx";
 
 type Category = components["schemas"]["Category"];
 type Change = components["schemas"]["Change"];
@@ -33,7 +34,7 @@ export function MovementDetail({
   useEffect(() => {
     if (revision > 0) void readAgain();
   }, [revision, readAgain]);
-  const [form, setForm] = useState<"repeat" | "rule" | null>(null);
+  const [form, setForm] = useState<"other" | "repeat" | "rule" | null>(null);
   if (read.state !== "read") {
     return (
       <section className="card" aria-label="Detalle" aria-busy={read.state === "reading"}>
@@ -130,6 +131,15 @@ export function MovementDetail({
       <ul className="rows">
         <li>
           <div className="actions">
+            {isRefund(movement) && (
+              <button
+                type="button"
+                aria-expanded={form === "other"}
+                onClick={() => setForm(form === "other" ? null : "other")}
+              >
+                Es de otro gasto
+              </button>
+            )}
             {canAddRule && !movement.recurring && (
               <button
                 type="button"
@@ -156,6 +166,26 @@ export function MovementDetail({
               No existió
             </WriteButton>
           </div>
+          {form === "other" && (
+            <OtherExpenseForm
+              movement={movement}
+              who={name ?? "Sin contacto"}
+              onChoose={(expense) =>
+                act(
+                  write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar el gasto.", {
+                    refund_of: expense,
+                  }),
+                )
+              }
+              onSplit={(parts) =>
+                void act(
+                  write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", {
+                    parts,
+                  }),
+                )
+              }
+            />
+          )}
           {form === "repeat" && (
             <RepeatForm
               onRepeat={(frequency: Frequency) =>
