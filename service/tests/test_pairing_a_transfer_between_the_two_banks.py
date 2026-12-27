@@ -174,8 +174,10 @@ def test_savings_with_no_line_of_theirs_in_the_other_bank_stay_with_inversiones(
         (("PRES.0000", ""), -138.0),
         (("CUOTA AGRUPADA EJEMPLO 01-11-2026", "Recibo de Seguros Ejemplo"), -138.0),
         (("NOMINA TRF", "0000-Empresa Ejemplo"), 138.0),
+        (("Bizum enviado", "Ana López G."), -138.0),
+        (("Cena", "BIZUM A: Ana López G."), -138.0),
     ],
-    ids=["receipt", "loan", "grouped receipt", "payroll"],
+    ids=["receipt", "loan", "grouped receipt", "payroll", "bizum", "bizum second"],
 )
 def test_a_caixabank_line_that_says_it_is_something_else_is_no_side(
     api: TestClient, named_first: bool, text: tuple[str, str], amount: float

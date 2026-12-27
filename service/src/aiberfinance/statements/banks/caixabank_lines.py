@@ -17,9 +17,11 @@ _PAYROLL = re.compile(r"(?:\d+-)?(?P<payer>.+)")
 # A receipt or a loan instalment ("PRES.<number>"); a receipt may write its day, as
 # "CUOTA AGRUPADA <creditor> 01-11-2026".
 _CHARGE = re.compile(r"RECIBO\b.*|PRES\.\d*", re.IGNORECASE)
-# A payroll, a receipt or a loan instalment in a stored text, where a space joins the two.
+# A payroll, a receipt or a loan instalment in a stored text, where a space joins the two;
+# and a Bizum, told by its name alone while no file shows its shape.
 _NO_TRANSFER = re.compile(
-    r"(?:NOMINA TRF|RECIBO|PRES\.\d*)(?: .*)?|.+ recibo de .*", re.IGNORECASE
+    r"(?:NOMINA TRF|RECIBO|PRES\.\d*)(?: .*)?|.+ recibo de .*|.*\bBIZUM\b.*",
+    re.IGNORECASE,
 )
 _WRITTEN_DAY = re.compile(r"(?P<d>\d{2})-(?P<m>\d{2})-(?P<y>\d{4})\b")
 
