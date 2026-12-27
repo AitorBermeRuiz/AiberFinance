@@ -17,6 +17,10 @@ _PAYROLL = re.compile(r"(?:\d+-)?(?P<payer>.+)")
 # A receipt or a loan instalment ("PRES.<number>"); a receipt may write its day, as
 # "CUOTA AGRUPADA <creditor> 01-11-2026".
 _CHARGE = re.compile(r"RECIBO\b.*|PRES\.\d*", re.IGNORECASE)
+# A payroll, a receipt or a loan instalment in a stored text, where a space joins the two.
+_NO_TRANSFER = re.compile(
+    r"(?:NOMINA TRF|RECIBO|PRES\.\d*)(?: .*)?|.+ recibo de .*", re.IGNORECASE
+)
 _WRITTEN_DAY = re.compile(r"(?P<d>\d{2})-(?P<m>\d{2})-(?P<y>\d{4})\b")
 
 
@@ -32,6 +36,11 @@ def read_line(text: str) -> LineShape | None:
     if second:  # what the owner wrote and, as second text, who it went to
         return LineShape(contact=trimmed(second), memo=trimmed(first))
     return None
+
+
+def says_no_transfer(text: str) -> bool:
+    """Whether a line's stored text says it is something else than a transfer."""
+    return _NO_TRANSFER.fullmatch(text) is not None
 
 
 def names_it(movement: dict[str, Any], line: dict[str, Any]) -> bool:

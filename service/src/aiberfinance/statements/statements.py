@@ -99,7 +99,8 @@ def upload_statements(
             under_way.files = []
 
 
-# The banks whose line shapes are read: each module's read_line and names_it.
+# The banks whose line shapes are read: each module's read_line, names_it and
+# says_no_transfer.
 _BANKS = {"openbank": openbank_lines, "caixabank": caixabank_lines}
 
 
@@ -174,7 +175,11 @@ def _upload(
         lines=lines,
         summary=lambda counted: _summary(file_name, account, counted),
         changed_at=now,
-        pair=partial(pair_own_transfers, owner_name=owner_name),
+        pair=partial(
+            pair_own_transfers,
+            owner_name=owner_name,
+            says_no_transfer=_says_no_transfer,
+        ),
         propose=partial(_propose, ai=answers, owner_name=owner_name),
         propose_payment=partial(propose_again, ai=answers),
         names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
@@ -322,8 +327,14 @@ def _line(
             "memo": shape.memo,
             "bizum_sent": shape.bizum_sent,
             "cash": shape.cash,
+            "no_transfer": _says_no_transfer(bank, line.text),
         },
     }
+
+
+def _says_no_transfer(bank: str, text: str) -> bool:
+    """Whether a stored line's text says it is something else than a transfer."""
+    return bank in _BANKS and _BANKS[bank].says_no_transfer(text)
 
 
 def separate(
@@ -348,7 +359,11 @@ def separate(
             row,
             summary=summary,
             changed_at=now,
-            pair=partial(pair_own_transfers, owner_name=owner_name),
+            pair=partial(
+                pair_own_transfers,
+                owner_name=owner_name,
+                says_no_transfer=_says_no_transfer,
+            ),
             propose=partial(_propose, ai=answers, owner_name=owner_name),
             propose_payment=partial(propose_again, ai=answers),
         ),

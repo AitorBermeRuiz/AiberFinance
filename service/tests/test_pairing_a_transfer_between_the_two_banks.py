@@ -2,6 +2,7 @@
 uploaded first and whatever the line that does not name the owner says (ADR 0003): its
 two lines are its two sides, and neither spends nor touches Inversiones."""
 
+import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import date
 from pathlib import Path
@@ -163,6 +164,75 @@ def test_savings_with_no_line_of_theirs_in_the_other_bank_stay_with_inversiones(
     assert_with_inversiones(api, named)
     assert movement(api, other)["transfer"] is None
     assert balance(api, "Inversiones") == savings - 13800
+
+
+@pytest.mark.parametrize("named_first", [True, False])
+@pytest.mark.parametrize(
+    ("text", "amount"),
+    [
+        (("RECIBO LUZ EJEMPLO", "0000 LUZ EJEMPLO"), -138.0),
+        (("PRES.0000", ""), -138.0),
+        (("CUOTA AGRUPADA EJEMPLO 01-11-2026", "Recibo de Seguros Ejemplo"), -138.0),
+        (("NOMINA TRF", "0000-Empresa Ejemplo"), 138.0),
+    ],
+    ids=["receipt", "loan", "grouped receipt", "payroll"],
+)
+def test_a_caixabank_line_that_says_it_is_something_else_is_no_side(
+    api: TestClient, named_first: bool, text: tuple[str, str], amount: float
+) -> None:
+    uploads: list[Callable[[], Json]] = [
+        lambda: openbank(api, (5, "138,00" if amount < 0 else "-138,00")),
+        lambda: caixabank(api, (5, amount), text=text),
+    ]
+    if not named_first:
+        uploads.reverse()
+
+    made = [m for send in uploads for m in send()["movements_created"]]
+
+    named, other = made if named_first else made[::-1]
+    assert_with_inversiones(api, named)
+    assert movement(api, other)["transfer"] is None
+
+
+@pytest.mark.parametrize("named_first", [True, False])
+@pytest.mark.parametrize(
+    ("text", "amount"),
+    [
+        ("BIZUM A FAVOR DE ANA L G CONCEPTO: cena", "-138,00"),
+        ("BIZUM DE ANA L G CONCEPTO cena", "138,00"),
+        ("RECIBO LUZ EJEMPLO Nº RECIBO 0000 REF. MANDATO 0000", "-138,00"),
+        ("COMPRA BIZUM TIENDA EJEMPLO 2026-11-05 PEDIDO 0000", "-138,00"),
+        ("DISPOSICION EN CAJERO EJEMPLO", "-138,00"),
+    ],
+    ids=["bizum sent", "bizum received", "receipt", "bizum purchase", "cash"],
+)
+def test_an_openbank_line_that_says_it_is_something_else_is_no_side(
+    api: TestClient, store_path: Path, named_first: bool, text: str, amount: str
+) -> None:
+    """A withdrawal is tried without its built-in rule: with it, it is a transfer with
+    Efectivo already."""
+    with sqlite3.connect(store_path) as connection:
+        connection.execute("DELETE FROM rule WHERE built_in_code = 'atm'")
+    uploads: list[Callable[[], Json]] = [
+        lambda: caixabank(
+            api,
+            (5, 138.0 if amount.startswith("-") else -138.0),
+            text=("Traspaso", OWNER),
+        ),
+        lambda: uploaded(
+            api,
+            "openbank.xls",
+            openbank_account_file(("05/11/2026", "05/11/2026", text, amount, "900,00")),
+        ),
+    ]
+    if not named_first:
+        uploads.reverse()
+
+    made = [m for send in uploads for m in send()["movements_created"]]
+
+    named, other = made if named_first else made[::-1]
+    assert_with_inversiones(api, named)
+    assert movement(api, other)["transfer"] is None
 
 
 @pytest.mark.parametrize("openbank_first", [True, False])

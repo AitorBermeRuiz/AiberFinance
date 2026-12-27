@@ -4,7 +4,7 @@ The other bank's line may not name them: its amount and day tell it."""
 
 import unicodedata
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import groupby
 from operator import itemgetter
 from typing import Any, NamedTuple
@@ -22,23 +22,32 @@ class OtherSides(NamedTuple):
 
 
 def pair_own_transfers(
-    store: Store, lines: Sequence[dict[str, Any]], owner_name: str
+    store: Store,
+    lines: Sequence[dict[str, Any]],
+    owner_name: str,
+    says_no_transfer: Callable[[str, str], bool],
 ) -> OtherSides:
     """The lines of one bank that are the other side of a movement another bank's line
     brought: of the opposite amount, within three days, and one of the two names the
-    owner. Of several the nearest pair goes first; at the same distance, none of them
-    is paired. All the lines at once, so their order in the file does not matter."""
-    near = sorted(
-        (days, position, movement_id, account_id)
+    owner. A line that says it is something else, as a Bizum or a receipt, is none
+    (says_no_transfer: from its bank and text). Of several the nearest pair goes first;
+    at the same distance, none of them is paired. All the lines at once, so their order
+    in the file does not matter."""
+    wanted = [
+        {
+            "position": position,
+            "account": line["account_id"],
+            "amount": line["amount_cents"],
+            "day": line["movement"]["day"].isoformat(),
+            "names_owner": _names_owner(line, owner_name),
+        }
         for position, line in enumerate(lines)
-        # A card's or a cash machine's line says itself what it is.
-        if not (line["movement"]["card_id"] or line["movement"]["cash"])
-        for movement_id, account_id, days in store.other_sides(
-            line["account_id"],
-            line["amount_cents"],
-            line["movement"]["day"],
-            names_owner=_names_owner(line, owner_name),
-        )
+        if not (line["movement"]["card_id"] or line["movement"]["no_transfer"])
+    ]
+    near = sorted(
+        (side["days"], side["position"], side["movement_id"], side["account_id"])
+        for side in store.other_sides(wanted)
+        if not says_no_transfer(side["bank"], side["text"])
     )
     sides = OtherSides({}, set(), set())
     settled: set[int] = set()  # the movements paired or tied
