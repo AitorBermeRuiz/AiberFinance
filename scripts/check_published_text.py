@@ -1,7 +1,7 @@
 """Claude Code hook: refuses a `gh` command that would publish a real value from the
 private samples.
 
-An issue, a PR or a comment is public the moment `gh` sends it, and no commit is made
+An issue, a PR or a comment is on GitHub the moment `gh` sends it, and no commit is made
 for the pre-commit hook to check. `.claude/settings.json` gives this script each Bash
 call that runs `gh`, as the JSON Claude Code writes on stdin. It checks the command's
 text and each file a `gh` invocation reads its text from: --body-file, --input, a

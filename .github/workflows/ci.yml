@@ -159,10 +159,13 @@ jobs:
       # Re-running this job alone skips `changes`, and would take the server back in time.
       - name: Stop if main has a newer commit
         run: |
-          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
             echo "::error::main has a newer commit, whose own run deploys it."
             exit 1
           fi
+        env:
+          GH_TOKEN: ${{ github.token }} # a private repo tells nobody else what main is at
       # A node with the tag tag:ci, gone when the job ends.
       - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
