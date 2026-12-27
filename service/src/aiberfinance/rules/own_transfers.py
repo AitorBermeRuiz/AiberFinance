@@ -14,10 +14,11 @@ from aiberfinance.store import Store
 
 
 class OtherSides(NamedTuple):
-    """By a line's position in its upload."""
+    """What the lines of an upload, by their position in it, are the other side of."""
 
     paired: dict[int, Proposal]  # a transfer with the movement of the other bank's line
     tied: set[int]  # two are as near as each other: the owner says
+    tied_with: set[int]  # the other bank's movements in those ties
 
 
 def pair_own_transfers(
@@ -39,7 +40,7 @@ def pair_own_transfers(
             names_owner=_names_owner(line, owner_name),
         )
     )
-    sides = OtherSides({}, set())
+    sides = OtherSides({}, set(), set())
     settled: set[int] = set()  # the movements paired or tied
     for _, as_near in groupby(near, key=itemgetter(0)):
         left = [
@@ -55,6 +56,7 @@ def pair_own_transfers(
             settled.add(movement_id)
             if of_line[position] > 1 or of_movement[movement_id] > 1:
                 sides.tied.add(position)
+                sides.tied_with.add(movement_id)
                 continue
             basis = (
                 "own_transfer"

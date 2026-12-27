@@ -384,16 +384,27 @@ def test_of_two_lines_at_the_same_distance_none_is_paired_and_the_inbox_asks(
         assert_with_inversiones(api, named)
 
 
+@pytest.mark.parametrize("openbank_first", [True, False])
 def test_a_tie_is_asked_even_when_a_rule_would_confirm_the_line(
-    api: TestClient,
+    api: TestClient, openbank_first: bool
 ) -> None:
-    openbank(api, (5, "-138,00"), (3, "-138,00"))
     rule = {"kind": "income", "match_text": "Carla Openbank", "category": "Nómina"}
     assert api.post("/api/rules", json=rule).is_success
+    uploads: list[Callable[[], Json]] = [
+        lambda: openbank(api, (5, "-138,00"), (3, "-138,00")),
+        lambda: caixabank(api, (4, 138.0)),
+    ]
+    if not openbank_first:
+        uploads.reverse()
+    first = uploads[0]()["movements_created"]
+    before = everything(api)
 
-    (tied,) = caixabank(api, (4, 138.0))["movements_created"]
+    second = uploads[1]()
 
-    assert movement(api, tied)["status"] == "pending"
+    made = first + second["movements_created"]
+    assert [movement(api, m)["status"] for m in made] == ["pending"] * 3
+    assert api.post(f"/api/changes/{second['change_id']}/undo").status_code == 200
+    assert everything(api) == before
 
 
 @pytest.mark.parametrize("openbank_first", [True, False])

@@ -37,6 +37,8 @@ class OtherSides(Protocol):
     def paired(self) -> "Mapping[int, LineProposed]": ...
     @property
     def tied(self) -> set[int]: ...
+    @property
+    def tied_with(self) -> set[int]: ...
 
 
 # (the store as the transaction sees it, the lines that joined no movement).
@@ -263,6 +265,16 @@ def _create_all(
     from aiberfinance.store.refund_rules import _Transaction  # as in _create
 
     sides = pair(_Transaction(connection), [row for _, row in lines])
+    # A tie is asked about, also when a rule had confirmed the other bank's line.
+    for movement in connection.execute(
+        "SELECT * FROM movement WHERE status = 'confirmed' "
+        "AND id IN (SELECT value FROM json_each(?))",
+        (json.dumps(sorted(sides.tied_with)),),
+    ).fetchall():
+        searched["movement"].append(dict(movement))
+        connection.execute(
+            "UPDATE movement SET status = 'pending' WHERE id = ?", (movement["id"],)
+        )
 
     # The other sides of transfers first: what they pair with is no expense to pay back.
     # Then a day's money out before its money in: a line that cancels an expense finds it
