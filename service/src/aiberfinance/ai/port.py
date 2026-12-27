@@ -18,8 +18,11 @@ DEADLINE_SECONDS = 5.0
 # has not compiled lately takes longer.
 UPLOAD_DEADLINE_SECONDS = 20.0
 _UPLOAD_TRIES = 2
-# How many questions an upload has waiting for their answer at a time.
+# How many of the questions noted beforehand wait for their answer at a time.
 _AT_A_TIME = 4
+# After this many questions in a row with no answer, the first one and a whole round, the
+# AI is taken as down and the rest are not asked: each could take both tries' time.
+_FAILED_IN_A_ROW = 1 + _AT_A_TIME
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,7 @@ class AnsweredBefore:
     def __init__(self, *, patient: bool = False) -> None:
         self._seconds = UPLOAD_DEADLINE_SECONDS if patient else None
         self._tries = _UPLOAD_TRIES if patient else 1
+        self._failed_in_a_row = 0
         self._answers: dict[ExpenseQuestion | RefundQuestion, object] = {}
 
     def classify_expense(self, question: ExpenseQuestion) -> str | None:
@@ -171,19 +175,32 @@ class AnsweredBefore:
         ]
 
     def _settle(self, ai: AI, question: ExpenseQuestion | RefundQuestion) -> object:
-        """The AI's answer, or its last failure."""
+        """The AI's answer, or its last failure; a failure too, without asking, once the
+        AI is taken as down."""
+        if self._failed_in_a_row >= _FAILED_IN_A_ROW:
+            return AIUnavailable("not asked: the ones before it had no answer")
+        answer: object
         try:
             if isinstance(question, ExpenseQuestion):
-                return _insisting(
+                answer = _insisting(
                     _EXPENSE,
                     lambda: _expense_category(ai, question, self._seconds),
                     self._tries,
                 )
-            return _insisting(
-                _REFUND, lambda: _refund(ai, question, self._seconds), self._tries
-            )
+            else:
+                answer = _insisting(
+                    _REFUND, lambda: _refund(ai, question, self._seconds), self._tries
+                )
         except AIUnavailable as failed:
+            self._failed_in_a_row += 1
+            if self._failed_in_a_row == _FAILED_IN_A_ROW:
+                _log.warning(
+                    "The AI failed %s questions in a row: it is not asked the rest.",
+                    _FAILED_IN_A_ROW,
+                )
             return failed
+        self._failed_in_a_row = 0
+        return answer
 
     def count(
         self, kind: type[ExpenseQuestion] | type[RefundQuestion]

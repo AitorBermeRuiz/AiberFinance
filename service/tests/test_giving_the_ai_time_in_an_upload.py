@@ -267,3 +267,26 @@ def test_separating_a_join_asks_once_as_the_owner_waits_for_it(
     assert api.post(f"/api/movements/{movement_id}/unjoin").status_code == 200
 
     assert len(ai.questions) == 1
+
+
+def test_an_upload_stops_asking_an_ai_that_answers_nothing(
+    api: TestClient, ai: FakeAI, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Each question to an AI that hangs takes both tries' time: asking them all would
+    # outlast the web's wait.
+    ai.fails = True
+    lines = [
+        card_purchase_line(f"{day:02}/10/2026", f"COMERCIO{day}", "-7,31", "900,00")
+        for day in range(1, 21)
+    ]
+
+    file = uploaded(api, openbank_account_file(PAYMENT, *reversed(lines)))
+
+    assert file["steps"]["expenses"] == {"total": 20, "asked": 20, "failed": 20}
+    assert file["steps"]["payments"]["failed"] == file["steps"]["payments"]["total"]
+    # The lone first one and the four at a time after it, and at most the three that
+    # had started when the last of those failed; twice each.
+    assert len({q.merchant for q in ai.questions}) <= 8
+    assert ai.refund_questions == []
+    assert any("not asked the rest" in warning for warning in ai_warnings(caplog))
+    assert payment_of(api)["proposal"]["reason"].startswith("La IA no ha respondido. ")
