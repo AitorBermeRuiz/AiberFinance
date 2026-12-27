@@ -110,7 +110,7 @@ runs, from the repo root, everything that must pass before a change lands:
 
 - the git hooks' size check and commit-message check (see below), with the service's linter, formatter, type checker and tests; the linter, formatter and type checker also read the containers' tests in `deploy/`;
 - the service's linter and formatter check (ruff), its strict type checker (mypy) and the API test suite (pytest);
-- the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest);
+- the web's linter and formatter check (Biome), type checker (tsc) and unit tests (Vitest), one of which holds every stylesheet to the tokens of [`DESIGN.md`](../DESIGN.md);
 - the contract check, which regenerates the web's API types and fails when they differ from the committed ones;
 - the end-to-end suite (Playwright), which starts the service on a freshly generated demo store and the built web app, opens them in a browser at an iPhone and a Mac size, and saves a screenshot of each screen at each size in `web/screenshots/`. Every test runs on its own copy of the demo store, on the fixed day `NOW` in `web/e2e/test.ts`, so the tests run in parallel and read the same on any day; a spec imports `test` and `expect` from `./test.ts`, never from `@playwright/test`.
 

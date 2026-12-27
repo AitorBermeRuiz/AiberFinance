@@ -9,5 +9,6 @@ const service = process.env.AIBERFINANCE_API ?? "http://127.0.0.1:8000";
 export default defineConfig({
   plugins: [react(), offlineWorker()],
   server: { proxy: { "/api": service } },
-  test: { include: ["src/**/*.test.{ts,tsx}"] },
+  // css: a test reads the stylesheets, which vitest would hand it empty.
+  test: { include: ["src/**/*.test.{ts,tsx}"], css: true },
 });
