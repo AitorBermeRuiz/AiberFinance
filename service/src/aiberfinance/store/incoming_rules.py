@@ -49,6 +49,8 @@ class Proposed(Protocol):
     @property
     def ai_parts(self) -> list[tuple[int | None, int]] | None: ...
     @property
+    def ai_failed(self) -> bool: ...
+    @property
     def other_account_id(self) -> int | None: ...
 
 
@@ -156,7 +158,9 @@ def apply_payment(
     ids = log_proposal(
         connection, payment_id, author, proposal.basis, proposal.rule_id, created
     )
-    ids += log_alternative(connection, payment_id, proposal.ai_parts, created)
+    ids += log_alternative(
+        connection, payment_id, proposal.ai_parts, proposal.ai_failed, created
+    )
     rows["proposal"] += [{"id": id_} for id_ in ids]
     if confirm_rule and proposal.basis == "rule":
         connection.execute(

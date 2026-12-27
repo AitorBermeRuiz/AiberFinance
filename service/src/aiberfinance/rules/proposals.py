@@ -34,6 +34,7 @@ class Proposal(NamedTuple):
     # The AI's parts of a payment, as parts are, logged beside the code's proposal
     # when they differ from it.
     ai_parts: list[tuple[int | None, int]] | None = None
+    ai_failed: bool = False  # a payment's: the AI was asked and did not answer
     other_account_id: int | None = None  # a transfer: the account of its other side
     # A transfer whose other side already exists as a movement of that account, which it
     # pairs with instead of creating one.
@@ -97,11 +98,18 @@ def reason(
     refund_of: dict[str, Any] | None = None,
     refund_merchant: str | None = None,
     other_account: str | None = None,
+    ai_failed: bool = False,
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund.
     refund_merchant: a waiting refund rule's, None when the rule is gone.
-    other_account: a proposed transfer's."""
+    other_account: a proposed transfer's. ai_failed: a payment's, decided without the
+    AI's answer."""
+    if ai_failed:
+        why = reason(
+            basis, category, merchant, memo, refund_of, refund_merchant, other_account
+        )
+        return f"La IA no ha respondido. {why}"
     if basis == "received_transfer":
         return (
             "Una transferencia recibida sin remitente se propone como traspaso desde "

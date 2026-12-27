@@ -78,10 +78,21 @@ def log_alternative(
     connection: sqlite3.Connection,
     movement_id: int,
     ai_parts: list[tuple[int | None, int]] | None,
+    ai_failed: bool,
     created: str,
 ) -> list[int]:
-    """Log the AI's alternative parts beside the code's; their ids for undo."""
+    """Log the AI's alternative parts beside the code's, or that it was asked and did not
+    answer: a row of the whole payment that proposes nothing. Their ids for undo."""
     ids = []
+    if ai_failed:
+        cursor = connection.execute(
+            "INSERT INTO proposal (movement_id, author, basis, amount_cents, kind, "
+            "created_at) SELECT id, 'ai', 'ai_unavailable', amount_cents, 'income', ? "
+            "FROM movement WHERE id = ?",
+            (created, movement_id),
+        )
+        assert cursor.lastrowid is not None
+        ids.append(cursor.lastrowid)
     for expense, cents in ai_parts or []:
         cursor = connection.execute(
             "INSERT INTO proposal (movement_id, author, basis, amount_cents, "
@@ -165,6 +176,7 @@ def insert_movement(
     asset_id: int | None = None,
     ai: str | None = None,
     ai_parts: list[tuple[int | None, int]] | None = None,
+    ai_failed: bool = False,
     other_account_id: int | None = None,
     status: str,
     created_at: datetime,
@@ -180,7 +192,7 @@ def insert_movement(
     the AI's when basis is one of AI_BASES; ai is the AI's expense category beside
     the code's proposal, and ai_parts the AI's parts of money in beside it, as
     parts are, (None, cents) in Otros ingresos: each logged as proposals of their
-    own. other_account_id, given, makes it a proposed transfer with that account
+    own. ai_failed: the AI was asked about money in and did not answer, logged too. other_account_id, given, makes it a proposed transfer with that account
     instead: no splits, and its other side created."""
     kind = "expense" if amount_cents < 0 else "income"
     cursor = connection.execute(
@@ -238,7 +250,7 @@ def insert_movement(
             "WHERE s.id = ?",
             (created, ai, split.lastrowid),
         )
-    log_alternative(connection, movement_id, ai_parts, created)
+    log_alternative(connection, movement_id, ai_parts, ai_failed, created)
     return movement_id
 
 
@@ -263,6 +275,7 @@ class MovementsStore(StoreBase):
         asset_id: int | None = None,
         ai: str | None = None,
         ai_parts: list[tuple[int | None, int]] | None = None,
+        ai_failed: bool = False,
         other_account_id: int | None = None,
         status: str,
         created_at: datetime,
@@ -291,6 +304,7 @@ class MovementsStore(StoreBase):
                 asset_id=asset_id,
                 ai=ai,
                 ai_parts=ai_parts,
+                ai_failed=ai_failed,
                 other_account_id=other_account_id,
                 status=status,
                 created_at=created_at,

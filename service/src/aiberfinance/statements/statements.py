@@ -163,7 +163,7 @@ def _upload(
             return refused("No hay una sola tarjeta de esa cuenta a la que subirlo.")
     lines = [_line(store, bank, account_id, line, card_id) for line in read.lines]
     covers_until = read.covers_until or now.date().isoformat()
-    answers = AnsweredBefore()
+    answers = AnsweredBefore(patient=True)
     steps.step = "classifying"
     upload = partial(
         store.import_statement,
@@ -245,7 +245,7 @@ def _upload(
         file_name=file_name,
         outcome="imported",
         change_id=change_id,
-        summary=_summary(file_name, account, counted),
+        summary=_summary(file_name, account, counted) + _unanswered(steps),
         lines_read=counted.read,
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
@@ -273,6 +273,16 @@ def _questions(
 ) -> AIQuestions:
     total, asked, failed = answers.count(kind)
     return AIQuestions(total=total, asked=asked, failed=failed)
+
+
+def _unanswered(steps: FileSteps) -> str:
+    """What the summary adds when the AI did not answer some question."""
+    failed = steps.expenses.failed + steps.payments.failed
+    if failed == 0:
+        return ""
+    if failed == 1:
+        return " La IA no ha respondido a 1 pregunta: se ha decidido sin ella."
+    return f" La IA no ha respondido a {failed} preguntas: se han decidido sin ella."
 
 
 def _next_month(month: str) -> str:
