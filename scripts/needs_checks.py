@@ -23,8 +23,9 @@ def git(*command: str) -> subprocess.CompletedProcess[str]:
 
 
 def passed(commit: str, check: str) -> bool:
-    runs = github(f"commits/{commit}/check-runs?check_name={check}&filter=all")
-    return any(run["conclusion"] == "success" for run in runs["check_runs"])
+    found = github(f"commits/{commit}/check-runs?check_name={check}&filter=all")
+    runs = sorted(found["check_runs"], key=lambda run: run["started_at"])
+    return bool(runs) and runs[-1]["conclusion"] == "success"
 
 
 def decide(commit: str) -> tuple[bool, str]:

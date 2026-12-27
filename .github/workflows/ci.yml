@@ -50,7 +50,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # The required check: the same `make check` you run locally.
+  # What a merge waits for, by hand, as this plan has no branch rules: the same `make check` you
+  # run locally.
   check:
     # scripts/needs_checks.py trusts this name: only what was checked merged into main has it.
     name: check${{ github.event_name == 'pull_request' && github.base_ref != 'main' && ' (stacked)' || '' }}

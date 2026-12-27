@@ -50,7 +50,12 @@ class Repo:
             if path == (
                 f"commits/{self.checked}/check-runs?check_name={check}&filter=all"
             ):
-                return {"check_runs": [{"conclusion": c} for c in conclusions]}
+                runs = [
+                    {"conclusion": c, "started_at": f"2026-01-01T00:00:0{second}Z"}
+                    for second, c in enumerate(conclusions)
+                ]
+                # GitHub gives the newest first.
+                return {"check_runs": runs[::-1]}
         raise AssertionError(path)
 
 
@@ -73,10 +78,16 @@ def test_a_pull_request_that_was_up_to_date_is_not_checked_twice(repo: Repo) -> 
     assert not checked_again(repo.merge("--no-ff"))
 
 
-def test_a_check_that_passed_when_run_again_counts(repo: Repo) -> None:
-    repo.conclusions["check"] = ["failure", "success"]
+@pytest.mark.parametrize(
+    ("conclusions", "again"),
+    [(["failure", "success"], False), (["success", "failure"], True)],
+)
+def test_the_last_time_a_check_ran_is_what_counts(
+    repo: Repo, conclusions: list[str | None], again: bool
+) -> None:
+    repo.conclusions["check"] = conclusions
 
-    assert not checked_again(repo.merge("--no-ff"))
+    assert checked_again(repo.merge("--no-ff")) is again
 
 
 def test_a_pull_request_main_had_moved_past_is_checked_again(repo: Repo) -> None:
