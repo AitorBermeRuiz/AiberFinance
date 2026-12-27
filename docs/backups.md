@@ -66,7 +66,7 @@ uv run --project service python scripts/open_backup.py aiberfinance-20261106T020
 
 It prints last month's expenses and income, by category and in total: compare them with the Summary (Resumen) of that month in the app. They differ only if you changed that month after the backup. Last month is the one before the backup was taken, as its name says, so an old backup shows a month it holds whole.
 
-The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. Keep the key outside the clone, as this repo is public. For a backup from another schema version, run it from the commit the service ran when it took it.
+The decrypted copy stays in memory and is never written to the disk, so nothing is left behind. With another key, a damaged file or a backup from another schema version it says so in one sentence and exits with 1. Keep the key outside the clone, so it can never be committed. For a backup from another schema version, run it from the commit the service ran when it took it.
 
 ## Restore one
 

@@ -2,7 +2,7 @@
 
     ship_commit.py COMMIT
 
-The server is in DEPLOY_HOST, DEPLOY_USER and DEPLOY_PATH. This repo's CI logs are public, so
+The server is in DEPLOY_HOST, DEPLOY_USER and DEPLOY_PATH. CI's logs stay on GitHub, so
 nothing the server or ssh says is printed: the server keeps its side in deploy.log.
 """
 

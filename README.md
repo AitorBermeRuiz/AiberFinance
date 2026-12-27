@@ -8,7 +8,6 @@
 Pay with your card, and the expense is waiting in your inbox with a category proposed. You just confirm.</p>
 
 <p>
-<a href="https://github.com/AitorBermeRuiz/AiberFinance/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AitorBermeRuiz/AiberFinance/ci.yml?branch=main&style=for-the-badge&labelColor=141715&color=d0ed91&label=CI" alt="CI"></a>
 <img src="https://img.shields.io/badge/Python-3.13-81a58f?style=for-the-badge&labelColor=141715" alt="Python 3.13">
 <img src="https://img.shields.io/badge/React-19-81a58f?style=for-the-badge&labelColor=141715" alt="React 19">
 <img src="https://img.shields.io/badge/SQLite-81a58f?style=for-the-badge&labelColor=141715" alt="SQLite">
@@ -100,7 +99,7 @@ flowchart LR
   service -. optional .-> ai["External AI"]
 ```
 
-The service is the only owner of the data, a single SQLite file. The part that receives the notices from the phone lives in a separate private repository; [the contract between both](docs/workflows-contract.md) is public.
+The service is the only owner of the data, a single SQLite file. The part that receives the notices from the phone lives in a separate private repository; [the contract between both](docs/workflows-contract.md) is in this one.
 
 ### What it reads
 
@@ -205,7 +204,7 @@ runs every linter, type checker and test, end to end included. [The development 
 
 ## License
 
-All rights reserved. The code is public to be read, not to be used: running, copying or reusing it needs the author's written permission. See [`LICENSE`](LICENSE).
+All rights reserved. The code may be read, not used: running, copying or reusing it needs the author's written permission. See [`LICENSE`](LICENSE).
 
 <div align="center">
 <br/>

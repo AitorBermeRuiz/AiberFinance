@@ -2,9 +2,9 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
-## This repo is public
+## Write as if this repo were public
 
-Everything filed here is world-readable (ADR 0010). Issues, comments and specs use made-up data with the real shape: never real amounts, account numbers, merchant names from the owner's statements, or anything copied from `.scratch/` or `design/`.
+The repo is private, but what is filed here is on GitHub for good and the repo may be opened one day (ADR 0010). Issues, comments and specs use made-up data with the real shape: never real amounts, account numbers, merchant names from the owner's statements, or anything copied from `.scratch/` or `design/`.
 
 ## Conventions
 

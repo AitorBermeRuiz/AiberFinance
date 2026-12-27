@@ -1,6 +1,6 @@
 """Refuses text that holds a real value from the private samples.
 
-This repo is public and its fixtures are made up; a real amount or name copied from a
+This repo's fixtures are made up, as if it were public; a real amount or name copied from a
 sample stays in history for good. The real values are every amount and every number of
 six or more digits in any sample, and the merchant and the contact of each notice.
 

@@ -1,7 +1,7 @@
 """Pre-commit check: refuse a staged file that .gitignore ignores.
 
 `.gitignore` alone keeps the private folders (`.scratch/`, `design/`) and `.env` out of
-this public repo, and `git add --force` gets past it. A planning note need hold no value
+this repo, and `git add --force` gets past it. A planning note need hold no value
 the private-values check knows, so here the path is what is refused.
 """
 
@@ -10,7 +10,7 @@ import sys
 from check_file_size import git
 
 HOW_TO_FIX = """
-They are private or generated, and this repo is public: unstage each one with
+They are private or generated, and must never reach GitHub: unstage each one with
 `git restore --staged <path>` and commit again. Do not bypass this with --no-verify."""
 
 
