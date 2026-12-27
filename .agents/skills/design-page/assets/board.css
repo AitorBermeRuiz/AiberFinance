@@ -1,0 +1,57 @@
+/* What every board starts from: the frame, whatever is pressed and the navigation, each part named by
+   the rules of DESIGN.md it answers. A board links it after the app's own tokens.css. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: var(--text-body) / 1.5 var(--font); }
+h1 { margin: 0; font: var(--regular) var(--text-title) / 1.1 var(--serif); }
+svg { width: var(--icon); height: var(--icon); fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--muted); }
+.amount { font-variant-numeric: tabular-nums; font-weight: var(--strong); text-align: right; }
+
+/* every-state, motion-answers: one rule for whatever is pressed. The state is a layer over the
+   surface, so it works on lime and on graphite alike. Declared as a percentage because a
+   gradient changes with a cut and a number does not. */
+@property --layer { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+button, summary {
+  min-height: var(--control);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--medium);
+  background-color: transparent;
+  background-image: linear-gradient(color-mix(in srgb, currentcolor var(--layer), transparent) 0 100%); /* raw: --layer is registered above, not a token */
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: --layer var(--fast) var(--ease), background-color var(--fast) var(--ease), scale var(--fast) var(--ease);
+}
+@media (hover: hover) {
+  :is(button, summary):hover { --layer: var(--hover); }
+}
+:is(button, summary):active { --layer: var(--pressed); }
+button:active { scale: 0.97; }
+:is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* navigation-in-view, floating-is-lifted: at the side on a wide window; on a phone, a bar fixed at
+   the bottom, in the bar material, with every destination in view. */
+.app { display: grid; grid-template-columns: var(--sidebar) 1fr; }
+nav { position: sticky; top: 0; align-self: start; display: grid; gap: var(--space-4); padding: var(--space-32) var(--space-16); }
+nav button { display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-12); color: var(--muted); }
+nav [aria-current] { color: var(--accent); background-color: var(--soft); }
+main { max-width: 760px; padding: var(--space-32) var(--page-margin); }
+
+@media (max-width: 1180px) { main { max-width: none; } }
+@media (max-width: 780px) {
+  .app { display: block; }
+  main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } /* raw: the bar's height */
+  nav {
+    position: fixed; inset: auto 0 0; z-index: 1; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0;
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    background: var(--bar); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur);
+    box-shadow: 0 -1px var(--soft);
+  }
+  nav button { flex-direction: column; justify-content: center; gap: var(--space-2); min-height: 52px; padding: 0; font-size: 11px; } /* raw: the least DESIGN.md allows */
+  nav [aria-current] { background-color: transparent; }
+}
+
+/* motion-is-optional: the tokens' times fall to nothing by themselves; this is what is left. */
+@media (prefers-reduced-motion: reduce) { button:active { scale: none; } }
