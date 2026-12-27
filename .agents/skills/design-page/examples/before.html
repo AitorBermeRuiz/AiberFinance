@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before: an inbox that breaks every rule the audit measures</title>
+<link rel="stylesheet" href="../../../../web/src/app/tokens.css">
+<!-- Not to copy: each comment names the rule of DESIGN.md that the line under it breaks. The
+     scripts/self-test.mjs run expects the audit to find them all here, and none in after.html. -->
+<style>
+  body { margin: 0; background: var(--bg); color: var(--ink); font: var(--text-body) var(--font); }
+  /* navigation-in-view: a strip that scrolls sideways and leaves with the page */
+  nav { display: flex; gap: 8px; overflow-x: auto; padding: 16px; width: 100vw; box-sizing: border-box; }
+  nav button { flex: none; width: 180px; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentcolor; }
+  /* every-state, motion-answers: no hover, press, focus, transition */
+  button { min-height: 44px; color: inherit; background: none; border: 1px solid var(--line); }
+  .primary { background: var(--accent); color: var(--on); }
+  li { padding: 16px; border-top: 1px solid var(--line); min-height: 160px; }
+  /* contrast: 3:1 */
+  .hint { color: #666; }
+  /* floating-is-lifted: it floats and looks part of the page */
+  .toast { position: fixed; bottom: 16px; right: 16px; background: var(--paper); padding: 16px; animation: slide 0.4s; }
+  /* motion-is-optional: it slides in for everyone */
+  @keyframes slide { from { transform: translateY(100px); } }
+</style>
+</head>
+<body>
+<nav>
+  <!-- one-icon-one-meaning -->
+  <button><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9H3z"/></svg> Resumen</button>
+  <button><svg viewBox="0 0 24 24"><path d="M1 5h14v14H5z"/></svg> Anual</button>
+  <button><svg viewBox="0 0 24 24"><path d="M2 5h14v14H5z"/></svg> Bandeja</button>
+  <button><svg viewBox="0 0 24 24"><path d="M3 5h14v14H5z"/></svg> Movimientos</button>
+  <button><svg viewBox="0 0 24 24"><path d="M4 5h14v14H5z"/></svg> Presupuesto</button>
+  <button><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9H3z"/></svg> Piso</button>
+  <button><svg viewBox="0 0 24 24"><path d="M6 5h14v14H5z"/></svg> Cuadre</button>
+  <button><svg viewBox="0 0 24 24"><path d="M7 5h14v14H5z"/></svg> Subir extracto</button>
+  <button><svg viewBox="0 0 24 24"><path d="M8 5h14v14H5z"/></svg> Ajustes</button>
+</nav>
+<main>
+  <h1>Bandeja</h1>
+  <!-- one-fact-once -->
+  <p>Gastos <b>1.115,18 €</b></p><p>Personal <b>1.115,18 €</b></p><p>Total <b>1.115,18 €</b></p>
+  <!-- plain-words -->
+  <p class="hint">Valor del piso: falta, #103</p>
+  <ul>
+    <!-- row-is-the-target, few-actions-per-row, one-main-action -->
+    <li><b>METRO EJEMPLO ES</b> <span>-1,87 €</span><br><small>2026-12-17</small> Transporte<br><button class="primary">Confirmar</button> <button>Cambiar categoría</button> <button>Es un traspaso</button> <button>Por cobrar</button></li>
+    <li><b>PELUQUERIA EJEMPLO ES</b> <span>-25,93 €</span><br><small>2026-12-19</small> Cuidado personal<br><button class="primary">Confirmar</button> <button>Cambiar categoría</button> <button>Es un traspaso</button> <button>Por cobrar</button></li>
+    <li><b>RESTAURANTE EJEMPLO ES</b> <span>-26,84 €</span><br><small>2026-12-19</small> Ocio<br><button class="primary">Confirmar</button> <button>Cambiar categoría</button> <button>Es un traspaso</button> <button>Por cobrar</button></li>
+    <li><b>BAR EJEMPLO ES</b> <span>-14,42 €</span><br><small>2026-12-21</small> Ocio<br><button class="primary">Confirmar</button> <button>Cambiar categoría</button> <button>Es un traspaso</button> <button>Por cobrar</button></li>
+    <li><b>SUPERMERCADO EJEMPLO ES</b> <span>-53,94 €</span><br><small>2026-12-22</small> Alimentación<br><button class="primary">Confirmar</button> <button>Cambiar categoría</button> <button>Es un traspaso</button> <button>Por cobrar</button></li>
+  </ul>
+</main>
+<div class="toast">Confirmado</div>
+</body>
+</html>

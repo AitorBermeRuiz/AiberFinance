@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 import { sizes } from "../e2e/sizes.ts";
 
 // Looks at the app `make verify-up` runs, so it starts no server of its own. The e2e helpers
@@ -16,5 +16,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  projects: sizes,
+  // The tablet falls between the two breakpoints of DESIGN.md: one column beside the side navigation.
+  projects: [
+    ...sizes,
+    { name: "ipad", use: { ...devices["iPad Pro 11"], defaultBrowserType: "chromium" } },
+  ],
 });

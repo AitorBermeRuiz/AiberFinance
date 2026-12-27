@@ -17,8 +17,3 @@
     opacity: 0.45;
   }
 }
-
-button[data-offline]:hover,
-button[data-dimmed]:hover {
-  filter: none;
-}

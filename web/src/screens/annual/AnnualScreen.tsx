@@ -31,7 +31,7 @@ export function AnnualScreen() {
           <p className="lede">Un año de un vistazo, o los últimos cinco años cerrados.</p>
         </div>
         {/* Always both, in place: the year picker dims in the five-year view, it never leaves. */}
-        <div className="annual-controls">
+        <div className="page-controls">
           <div className="views">
             {(["one", "five"] as const).map((name) => (
               <button

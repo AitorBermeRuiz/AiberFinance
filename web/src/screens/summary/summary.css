@@ -1,9 +1,9 @@
 /* The month shown, beside the page's title. */
 .period {
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 16px;
-  font-size: 13px;
+  border-radius: var(--radius-group);
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--text-control);
   white-space: nowrap;
 }
 
@@ -13,197 +13,43 @@
 
 .period small {
   display: block;
-  margin-top: 4px;
-  font-size: 11px;
+  margin-top: var(--space-4);
+  font-size: var(--text-small);
   color: var(--muted);
 }
 
 .context {
-  margin: -18px 0 14px;
-  font-size: 12px;
-}
-
-/* The month's three figures on one band. */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0 0 24px;
-  padding: 24px 28px;
-  border-radius: 18px;
-  background: var(--soft);
-}
-
-.stats > div + div {
-  padding-left: 28px;
-  border-left: 1px solid var(--line);
-}
-
-.stats dd {
-  margin: 8px 0 0;
-  font-size: 31px;
-  font-weight: 500;
-  letter-spacing: -1.2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.stats dd.muted {
-  font-size: 11px;
-  letter-spacing: 0;
-}
-
-.lime {
-  color: var(--accent);
-}
-
-.summary-grid {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 20px;
-}
-
-.summary-grid > .card {
-  margin-top: 0;
-  min-width: 0;
-}
-
-.summary-grid > .annual,
-.summary-grid > .daily {
-  grid-column: 1 / -1;
+  margin: calc(-1 * var(--space-16)) 0 var(--space-16);
+  font-size: var(--text-small);
 }
 
 .chart-heading {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-16);
 }
 
-.chart-heading .eyebrow {
-  font-size: 10px;
-}
-
-/* Spending by category: the ring and its legend side by side. */
-.donut-layout {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) 1fr;
-  align-items: center;
-  gap: 12px;
-}
-
-.donut {
-  position: relative;
-  width: 100%;
-  max-width: 245px;
-  margin: auto;
-}
-
-.donut circle {
-  fill: none;
-  stroke-width: 28;
-}
-
-.donut-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.donut-center strong {
-  margin-top: 3px;
-  font-size: 24px;
-  font-weight: 500;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 0;
-  font-size: 13px;
-}
-
-.legend small {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.legend strong,
-.summary-grid table {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.swatch,
-.chart-key i {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-
-/* The line and the bars. */
-.chart-metric {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.chart-metric strong {
-  font-size: 24px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-metric span,
+/* The bars of each month or year, as the annual screen draws them. */
 .chart-key,
 .chart-foot {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 
-.linechart,
 .barchart {
   display: block;
   width: 100%;
   height: auto;
-  margin-top: 12px;
+  margin-top: var(--space-12);
   overflow: visible;
 }
 
-.linechart text,
 .barchart text {
-  font: 12px var(--font);
+  font: 12px var(--font); /* raw: the svg's own units, as every size of a chart's text */
   fill: var(--muted);
 }
 
 .gridline {
   stroke: var(--line);
   opacity: 0.5;
-}
-
-.line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-
-.to-come {
-  fill: var(--bg);
-  opacity: 0.6;
 }
 
 .income,
@@ -227,123 +73,492 @@
 .chart-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: var(--space-24);
+}
+
+.swatch,
+.chart-key i {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-mark);
 }
 
 .chart-key span {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-8);
 }
 
 /* What the chart counts on the left, its figures on demand on the right. */
 .chart-foot {
   display: flex;
-  align-items: start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  margin-top: 16px;
+  gap: 0 var(--space-16);
+  margin-top: var(--space-16);
 }
 
 .chart-foot details[open] {
-  flex: 1;
-  min-width: 60%;
+  flex: 1 0 100%;
+  overflow-x: auto;
 }
 
 .chart-foot summary {
-  padding: 6px 0;
   color: var(--ink);
-  cursor: pointer;
+  white-space: nowrap;
 }
 
-.summary-grid table {
+/* The screen's name and its month on one line, close to the figure they are for. */
+.summary-heading {
+  align-items: baseline;
+  margin-bottom: var(--space-16);
+}
+
+.summary-heading > :first-child {
+  flex: 0 1 auto;
+  margin: 0;
+}
+
+.summary-heading p::first-letter {
+  text-transform: uppercase;
+}
+
+/* The month and the year, which are charts, take the wide column; the lists, the narrow one. */
+.summary-grid {
+  grid-template-rows: auto 1fr;
+}
+
+.summary-grid > :nth-child(2) {
+  grid-row: span 2;
+}
+
+/* The answer: what the month has spent, raised over everything else. */
+.spent {
+  background: var(--soft);
+}
+
+.spent-total {
+  font-size: var(--text-title);
+  font-weight: var(--medium);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.spent-total small {
+  font-size: var(--text-figure-large);
+  letter-spacing: 0;
+}
+
+.over {
+  color: var(--danger);
+}
+
+.spent .primary {
+  margin-top: var(--space-8);
+  padding-inline: var(--space-24);
+}
+
+/* The month day by day. The finger that slides over it sideways still scrolls the page up and
+   down; its days are written under the plot. */
+.pace {
+  position: relative;
+  height: 200px;
+  margin: var(--space-16) 0 var(--space-32);
+  border-radius: var(--radius-bar);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pace:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.pace svg {
+  display: block;
   width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
+  height: 100%;
 }
 
-.summary-grid caption {
-  margin-bottom: 10px;
+.pace polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pace polygon {
+  fill: var(--accent);
+  opacity: 0.12;
+}
+
+.pace > i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  border: 2px solid var(--soft);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.pace-budget {
+  position: absolute;
+  inset-inline: 0;
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--muted);
+}
+
+.pace-days {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--space-4);
+}
+
+.pace-budget,
+.pace-days {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+/* A panel of rows from edge to edge: what a row opens comes under it, and one that leads to
+   another screen points there. */
+.facts {
+  overflow: clip;
+  padding: var(--space-16) 0 0;
+}
+
+.facts:not(:has(h2)) {
+  padding-top: 0;
+}
+
+.facts h2 {
+  padding: 0 var(--panel) var(--space-12);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: var(--space-2) var(--space-12);
+  width: 100%;
+  min-height: var(--field);
+  padding: var(--space-12) var(--panel);
+  border: 0;
+  border-radius: 0;
+  font-weight: var(--medium);
   text-align: left;
+  list-style: none;
 }
 
-.summary-grid th,
-.summary-grid td {
-  padding: 8px 5px;
-  border-bottom: 1px solid var(--line);
+.facts > * + * .fact,
+.facts > * + .fact {
+  border-top: 1px solid var(--soft);
+}
+
+.fact::-webkit-details-marker {
+  display: none;
+}
+
+.fact:active {
+  scale: none;
+}
+
+.fact:focus-visible {
+  outline-offset: -2px;
+}
+
+.fact > small {
+  grid-column: 1 / -2;
+}
+
+.fact > small {
+  font-size: var(--text-control);
+  font-weight: var(--regular);
+}
+
+.fact > small:not(.over) {
+  color: var(--muted);
+}
+
+.facts .amount {
+  font-weight: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chevron: down for what opens here, up once open, to the right for what leads away. */
+summary.fact::after,
+.leads::after {
+  content: "";
+  grid-area: 1 / -2;
+  place-self: center;
+  width: 8px;
+  height: 8px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  translate: 0 -2px;
+  rotate: 45deg;
+  transition:
+    rotate var(--moderate) var(--ease),
+    translate var(--moderate) var(--ease);
+}
+
+[open] > summary.fact::after {
+  translate: 0 2px;
+  rotate: -135deg;
+}
+
+.leads::after {
+  translate: -2px 0;
+  rotate: -45deg;
+}
+
+/* A category's row: its colour in the bar, its name, its share and its amount. */
+.shares .fact {
+  grid-template-columns: 8px minmax(0, 1fr) auto minmax(72px, auto) 12px;
+}
+
+.shares .fact > small {
+  grid-column: 2 / -2;
+}
+
+.shares .amount {
   text-align: right;
 }
 
-.summary-grid tbody th {
-  font-weight: 400;
+.share {
+  font-size: var(--text-control);
+  font-weight: var(--regular);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
-.summary-grid th:first-child {
-  text-align: left;
+.share-bar {
+  display: flex;
+  gap: var(--space-2);
+  height: 12px;
+  margin: 0 var(--panel) var(--space-8);
+  border-radius: var(--radius-bar);
+  overflow: clip;
 }
 
-/* A legend's name takes the room its figure leaves. */
-.legend li > span:nth-child(2) {
+.share-bar i {
+  min-width: 3px;
+}
+
+.fact-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  padding: 0 var(--panel) var(--space-16);
+  font-size: var(--text-control);
+}
+
+.fact-body ul {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* As wide as the row above, whose figure ends before its chevron. */
+.fact-body li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-4) var(--space-24) var(--space-4) 0;
+}
+
+/* The year: each month is pressed as one column, its bars and its name. */
+.chosen {
+  margin: var(--space-12) 0 var(--space-4);
+  font-weight: var(--strong);
+}
+
+.chosen::first-letter {
+  text-transform: uppercase;
+}
+
+.against {
+  display: flex;
+  gap: var(--space-16);
+  margin: 0;
+}
+
+.against > div {
   flex: 1;
 }
 
-@media (max-width: 1120px) {
-  .donut-layout {
-    grid-template-columns: 1fr;
+.against dt {
+  font-size: var(--text-control);
+  color: var(--muted);
+}
+
+.against i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-8);
+  border-radius: var(--radius-mark);
+}
+
+.against dd {
+  margin: 0;
+  font-weight: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.months {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  width: calc(100% - 56px); /* the widest amount, "-1.000 €" */
+  height: 220px;
+  margin-top: var(--space-24);
+}
+
+/* The names of the months take the foot. */
+.axis {
+  position: absolute;
+  inset: 0 0 32px;
+}
+
+.axis div {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+.axis span {
+  position: absolute;
+  left: 100%;
+  padding-left: var(--space-8);
+  font-size: var(--text-small);
+  line-height: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.months button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-small);
+  line-height: 32px;
+  color: var(--muted);
+}
+
+.months button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent); /* the lines show through */
+  color: var(--accent);
+  font-weight: var(--strong);
+}
+
+.months .pair {
+  position: relative;
+  flex: 1;
+}
+
+.months i {
+  position: absolute;
+  left: 18%;
+  width: 28%;
+  border-radius: var(--radius-mark);
+}
+
+.months .expense {
+  left: 54%;
+}
+
+.months .sheets i {
+  opacity: 0.4;
+}
+
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+}
+
+.failed > * {
+  margin: 0;
+}
+
+/* The shape of what comes, once it takes long enough to be a wait. */
+.placeholders {
+  opacity: 0;
+  animation: placeholders-show var(--moderate) var(--ease-enter) 1s forwards;
+}
+
+.placeholders > :first-child {
+  background: var(--soft);
+}
+
+.placeholders > div {
+  height: 420px;
+  border-radius: var(--radius-panel);
+}
+
+.placeholders > :last-child {
+  background: var(--paper);
+}
+
+@keyframes placeholders-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1180px) {
+  .summary-grid > :nth-child(2) {
+    grid-row: auto;
+  }
+
+  /* The svg shrinks with its panel: its text is set larger, so it still reads at 11px or more. */
+  .barchart text {
+    font-size: 18px; /* raw: svg units */
   }
 }
 
 @media (max-width: 780px) {
-  .page-heading:has(.period) {
-    display: block;
+  .summary-heading {
+    gap: var(--space-12);
+    margin-bottom: var(--space-12);
   }
 
-  .period {
-    display: inline-block;
-    margin-top: 18px;
+  .spent .primary {
+    width: 100%;
+  }
+
+  .pace {
+    height: 128px;
+    margin-top: var(--space-12);
+  }
+
+  .months {
+    height: 190px;
+  }
+
+  .months .rest {
+    display: none;
   }
 
   .context {
     margin-top: 0;
   }
 
-  .stats {
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
-    padding: 20px;
-  }
-
-  .stats > div + div {
-    padding: 0;
-    border: 0;
-  }
-
-  .stats > div:nth-child(2) {
-    padding-left: 12px;
-    border-left: 1px solid var(--line);
-  }
-
-  .stats > div:last-child {
-    grid-column: 1 / -1;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-  }
-
-  .stats dd {
-    font-size: 24px;
-  }
-
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* The svg shrinks to the screen: its text is set larger so it reads at about 11px. */
-  .linechart text {
-    font-size: 30px;
-  }
-
   .barchart text {
-    font-size: 18px;
+    font-size: 20px; /* raw: svg units */
   }
 
   /* Twelve months scroll sideways rather than shrink past reading. */
@@ -358,8 +573,8 @@
   .chart-scroll[data-months]::after {
     content: "Desliza para ver los doce meses →";
     display: block;
-    padding-top: 10px;
-    font-size: 11px;
+    padding-top: var(--space-8);
+    font-size: var(--text-small);
     color: var(--muted);
   }
 
@@ -368,42 +583,7 @@
   }
 
   .chart-foot details {
-    margin-top: 8px;
+    margin-top: var(--space-8);
     overflow-x: auto;
   }
-}
-
-/* The difference in three lines, and what is still to go out beside it. */
-.difference {
-  margin-bottom: 24px;
-}
-
-.to-go-out {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 16px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.to-go-out small {
-  flex-basis: 100%;
-  color: var(--muted);
-}
-
-.note {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* What is left to review: small print under the squared state, not part of it. */
-.apart {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--soft);
-  font-size: 13px;
-  color: var(--muted);
 }

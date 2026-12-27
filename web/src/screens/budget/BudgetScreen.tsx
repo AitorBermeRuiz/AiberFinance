@@ -40,36 +40,36 @@ export function BudgetScreen({
           <h1>Presupuesto</h1>
           <p className="lede">Gasto neto por categoría, con los reembolsos ya descontados.</p>
         </div>
-        <label>
-          Mes
-          <input
-            type="month"
-            value={chosen === "" && budget.state === "read" ? budget.data.month : chosen}
-            onChange={(event) => setChosen(event.currentTarget.value)}
-          />
-        </label>
-        <button type="button" onClick={onOpenYear}>
-          Ver el año
-        </button>
+        <div className="page-controls">
+          <label>
+            Mes
+            <input
+              type="month"
+              value={chosen === "" && budget.state === "read" ? budget.data.month : chosen}
+              onChange={(event) => setChosen(event.currentTarget.value)}
+            />
+          </label>
+          <button type="button" onClick={onOpenYear}>
+            Ver el año
+          </button>
+        </div>
       </div>
       {budget.state === "read" && <PersonalBlock budget={budget.data} />}
-      <div className="splitview">
-        <section className="card">
-          <div className="panel-header">
-            <h2>Categorías</h2>
-            <p className="muted" role="status">
-              {describe(budget)}
-            </p>
-          </div>
-          {budget.state === "read" && (
-            <ul className="rows budget">
-              {budget.data.categories.map((row) => (
-                <CategoryRow key={row.category} row={row} sheets={budget.data.sheets} />
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <section className="card">
+        <div className="panel-header">
+          <h2>Categorías</h2>
+          <p className="muted" role="status">
+            {describe(budget)}
+          </p>
+        </div>
+        {budget.state === "read" && (
+          <ul className="rows budget">
+            {budget.data.categories.map((row) => (
+              <CategoryRow key={row.category} row={row} sheets={budget.data.sheets} />
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   );
 }

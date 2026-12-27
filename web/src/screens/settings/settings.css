@@ -1,7 +1,7 @@
 /* The tabs above the screen they show. */
 .settings-tabs {
   min-width: 0;
-  margin: 0 0 28px;
+  margin: 0 0 var(--space-24);
 }
 
 /* On phones the tabs sit two by two rather than hide one past the edge; an odd last one takes its row. */

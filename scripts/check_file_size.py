@@ -50,10 +50,11 @@ def staged_paths() -> list[str]:
 
 def worktree_paths() -> list[str]:
     """The files the working tree adds or changes against HEAD, staged or not, and the
-    new ones git does not ignore."""
+    new ones git does not ignore. A link has no size of its own."""
     changed = git("diff", "HEAD", "--name-only", "--diff-filter=ACMR", "-z")
     new = git("ls-files", "--others", "--exclude-standard", "-z")
-    return [path for path in (changed + new).decode().split("\0") if path]
+    paths = (changed + new).decode().split("\0")
+    return [path for path in paths if path and not Path(path).is_symlink()]
 
 
 def staged_content(path: str) -> bytes:
