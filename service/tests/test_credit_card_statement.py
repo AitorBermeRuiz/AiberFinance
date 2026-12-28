@@ -124,6 +124,31 @@ def test_the_virtual_card_shows_what_was_loaded_spent_and_left(
     )
 
 
+def test_money_taken_back_from_the_virtual_card_lowers_what_is_left_on_it(
+    api: TestClient,
+) -> None:
+    back = (
+        "05/11/2026",
+        "05/11/2026",
+        "DESCARGA TARJETA PREPAGO",
+        "17,83",
+        "1.050,33",
+    )
+    topup = (*TOPUP[:4], "1.032,50")
+    first = ("03/11/2026", "03/11/2026", "CARGO POR SERVICIO", "-540,00", "1.050,00")
+    upload(api, ("cuenta.xls", openbank_account_file(back, topup, first)))
+
+    (equation,) = reconciliation(api)["balance_equations"]
+
+    # The demo's virtual card starts with 30,00 on it.
+    assert (
+        equation["loaded_cents"],
+        equation["returned_cents"],
+        equation["left_cents"],
+    ) == (1750, 1783, 3000 + 1750 - 1783)
+    assert equation["holds"] is True
+
+
 def test_the_balance_equation_adds_up_with_the_bank_the_unsettled_and_the_virtual_card(
     api: TestClient, capture: Capture
 ) -> None:

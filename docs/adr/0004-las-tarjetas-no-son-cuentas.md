@@ -24,3 +24,7 @@ Una compra con la tarjeta de crédito o con la tarjeta virtual de prepago es un 
 ## Nota del 2026-12-03: las tarjetas tienen tabla propia
 
 En "Esquema del almacén" el dueño eligió guardar las tarjetas en una tabla, para que quepa una segunda tarjeta de crédito sin migrar. Nada de lo de arriba cambia: una tarjeta sigue sin ser una cuenta y sin tener saldo. La tabla guarda de qué cuenta paga, su clase, un nombre, sus cuatro últimas cifras, su día de arranque y su cifra inicial (lo sin liquidar en la de crédito; lo que queda en la virtual). Cada línea de liquidación o de carga dice a qué tarjeta corresponde. Quien lea el esquema y vea la tabla: no es una cuenta, a propósito.
+
+## Nota del 2026-12-28: el dinero que vuelve de la tarjeta virtual
+
+La descarga de la tarjeta virtual (`DESCARGA TARJETA PREPAGO` en Openbank) es la misma clase de línea que la carga, con el importe en positivo: tampoco crea movimiento, y baja lo que queda en la tarjeta.
