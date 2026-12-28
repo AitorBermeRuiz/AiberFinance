@@ -262,7 +262,7 @@ def test_a_payment_proposed_as_a_refund_of_the_line_is_searched_again(
 ) -> None:
     (expense,) = caixabank(api, (4, -138.0))["movements_created"]
     payment = capture(
-        "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
+        "Has recibido un Bizum de 25,00  EUR de Ana López G. por -"
     ).json()["movement_id"]
     assert movement(api, payment)["splits"][0]["refund_of"] == expense
     before = everything(api)
