@@ -143,6 +143,50 @@ def test_a_refund_from_a_shop_with_no_purchase_there_is_left_without_an_expense(
     assert found["proposal"]["basis"] == "unknown_expense"
 
 
+def test_a_refund_from_a_shop_with_no_purchase_there_is_not_split_among_others(
+    api: TestClient, capture: Capture
+) -> None:
+    purchase(capture, "04/11", "12,00", "RESTAURANTE EJEMPLO ES", "14:00")
+    purchase(capture, "04/11", "11,00", "RESTAURANTE EJEMPLO DOS ES", "15:00")
+    purchase(capture, "10/10", "41,13", "CINES EJEMPLO ES")  # has room for it
+
+    payment = refund_from(capture, "ZAPATERIA EJEMPLO ES")
+
+    found = movement(api, payment)
+    assert found["splits"] == INCOME
+    assert found["proposal"]["basis"] == "unknown_expense"
+
+
+def test_a_refund_from_a_shop_never_pays_an_expected_refund_of_another(
+    api: TestClient, capture: Capture
+) -> None:
+    dinner = purchase(capture, "03/11", "41,13", "RESTAURANTE EJEMPLO ES")
+    marked = api.put(
+        f"/api/movements/{dinner}/expected-refund", json={"amount_cents": 2000}
+    )
+    assert marked.status_code == 200, marked.text
+
+    payment = refund_from(capture, "ZAPATERIA EJEMPLO ES")
+
+    found = movement(api, payment)
+    assert found["splits"] == INCOME
+    assert found["proposal"]["basis"] == "unknown_expense"
+
+
+@pytest.mark.parametrize(("day", "is_split"), [("02/11", True), ("01/11", False)])
+def test_a_payment_with_no_memo_is_split_only_among_recent_expenses(
+    api: TestClient, capture: Capture, day: str, is_split: bool
+) -> None:
+    purchase(capture, day, "12,00", "RESTAURANTE EJEMPLO ES", "14:00")
+    purchase(capture, day, "11,00", "RESTAURANTE EJEMPLO DOS ES", "15:00")
+    purchase(capture, "10/10", "41,13", "CINES EJEMPLO ES")  # has room for it
+
+    found = movement(api, bizum(capture, "-"))
+
+    assert found["proposal"]["basis"] == ("series" if is_split else "unknown_expense")
+    assert (len(found["splits"]) == 2) is is_split
+
+
 def test_a_payment_without_an_expense_is_searched_again_when_its_expense_arrives(
     api: TestClient, capture: Capture
 ) -> None:

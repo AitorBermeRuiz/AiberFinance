@@ -97,17 +97,18 @@ def propose_incoming_payment(
             lambda *_: by_ai and by_ai._replace(basis="memo_amounts"),
             partial(_consecutive_expenses, time=time),
         ]
+    elif merchant:  # a shop gives back its own purchases, never another's
+        steps.append(partial(_same_merchant, merchant=merchant))
     else:
         steps += [
-            partial(_same_merchant, merchant=merchant),
             partial(_memo_names_a_merchant, memo=memo),
             partial(_contact_memory, contact=contact),
             _expected_refund_it_fits,
-            partial(_consecutive_expenses, time=time),
+            partial(_consecutive_expenses, time=time, only_recent=not memo),
             lambda *_: by_ai,
         ]
-    if not (memo or merchant):  # nothing it says rules the latest expense out
-        steps.append(_latest_expense_it_fits)
+        if not memo:  # nothing it says rules the latest expense out
+            steps.append(_latest_expense_it_fits)
     steps.append(_unknown_expense)
     proposal = next(
         (p for step in steps if (p := step(store, day, amount_cents))),
@@ -226,11 +227,9 @@ def _expected_refund_owed_exactly(
 
 
 def _same_merchant(
-    store: Store, day: date, amount_cents: int, merchant: str | None
+    store: Store, day: date, amount_cents: int, merchant: str
 ) -> Proposal | None:
     """Step 4 of a refund from a shop: the latest expense there the payment fits in."""
-    if merchant is None:
-        return None
     return _latest_at_merchant("same_merchant", store, day, amount_cents, merchant)
 
 
@@ -326,12 +325,18 @@ def _expected_refund_it_fits(
 
 
 def _consecutive_expenses(
-    store: Store, day: date, amount_cents: int, time: str | None
+    store: Store,
+    day: date,
+    amount_cents: int,
+    time: str | None,
+    *,
+    only_recent: bool = False,
 ) -> Proposal | None:
     """Step 7: from the last expense of 5 € or more before the payment, back through those of its category
     with 3 hours or less between one and the next; a cheaper one neither joins nor
     cuts. When the payment does not fit in the last but fits in what they all have
-    left, split among them as the owner's split would."""
+    left, split among them as the owner's split would. only_recent: the last must be of the
+    days a payment that says nothing is guessed in."""
     before = _expenses_before(store, day, time)
     expenses = [e for e in before if e["cost_cents"] >= 500]
     # A cheaper last expense the payment fits in also lets the order go on.
@@ -340,6 +345,8 @@ def _consecutive_expenses(
     ):
         # Nothing before it, or it fits in the last: the order goes on, so the AI and
         # the guess decide, as the prototype did. This step splits.
+        return None
+    if only_recent and expenses[0]["date"] < _guessed_since(day):
         return None
     consecutive = expenses[:1]
     for earlier in expenses[1:]:
@@ -381,11 +388,16 @@ def _moment(expense: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(f"{expense['date']}T{expense['time']}")
 
 
+def _guessed_since(day: date) -> str:
+    """The first day whose expenses are guessed for a payment that says nothing."""
+    return (day - timedelta(days=GUESS_DAYS)).isoformat()
+
+
 def _latest_expense_it_fits(
     store: Store, day: date, amount_cents: int
 ) -> Proposal | None:
     """Step 9: a guess, the most recent expense of the last days the payment fits in."""
-    since = (day - timedelta(days=GUESS_DAYS)).isoformat()
+    since = _guessed_since(day)
     return _refund_of_the_latest(
         "search",
         (
