@@ -62,6 +62,26 @@ def waiting_payments(
     ).fetchall()
 
 
+def payments_naming(
+    connection: sqlite3.Connection, expense_id: int
+) -> list[sqlite3.Row]:
+    """The pending payments proposed as paying back this expense, by the code or by the
+    AI beside it, to search again once it is no expense; the oldest first."""
+    return connection.execute(
+        """
+        SELECT p.* FROM movement p
+         WHERE p.status = 'pending'
+           AND p.pair_id IS NULL  -- made a transfer, it keeps its old proposal
+           AND (EXISTS (SELECT 1 FROM split s
+                         WHERE s.movement_id = p.id AND s.refund_of_id = :expense)
+                OR EXISTS (SELECT 1 FROM proposal r
+                            WHERE r.movement_id = p.id AND r.refund_of_id = :expense))
+         ORDER BY p.date, p.time, p.id
+        """,
+        {"expense": expense_id},
+    ).fetchall()
+
+
 def pay_back_waiting(
     connection: sqlite3.Connection,
     expense_id: int,

@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
@@ -27,6 +27,22 @@ class LineProposed(Proposed, Protocol):
     def ai(self) -> str | None: ...
     @property
     def pair_with(self) -> int | None: ...
+
+
+class OtherSides(Protocol):
+    """The lines that are the other side of a transfer with another bank's movement, by
+    their position, as the domain's OtherSides."""
+
+    @property
+    def paired(self) -> "Mapping[int, LineProposed]": ...
+    @property
+    def tied(self) -> set[int]: ...
+    @property
+    def tied_with(self) -> set[int]: ...
+
+
+# (the store as the transaction sees it, the lines that joined no movement).
+type PairLines = Callable[[Store, list[dict[str, Any]]], OtherSides]
 
 
 @dataclass(frozen=True)
@@ -71,6 +87,7 @@ class StatementsStore(StoreBase):
         lines: list[dict[str, Any]],
         summary: Callable[[LinesCounted], str],
         changed_at: datetime,
+        pair: PairLines,
         propose: "Callable[[Store, dict[str, Any]], LineProposed]",
         propose_payment: "Search",
         names_it: NamesIt,
@@ -80,8 +97,9 @@ class StatementsStore(StoreBase):
         """Store a statement and those of its lines not uploaded before, join each new
         line with a movement or else create one, source 'statement', as propose
         classifies it, and log it all as one undoable change; its id and the lines
-        counted. lines: oldest first, each with what statement_line keeps of it, the
-        day it joins around (its real day) and, under 'movement', what a movement
+        counted. A line that pair finds to be the other side of another bank's movement
+        is paired with it instead. lines: oldest first, each with what statement_line
+        keeps of it, the day it joins around (its real day) and, under 'movement', what a movement
         made from it holds: card_id, day, merchant, contact and memo. As a notice's
         movement does, each new one has the pending payments it may concern searched
         again with propose_payment. A joined movement takes from its line what
@@ -177,24 +195,15 @@ class StatementsStore(StoreBase):
                 "split": [],
                 "proposal": [],
             }
-            # A day's money out is created before its money in: a line that cancels an
-            # expense finds it recorded, whatever the file's order. Reported in file order.
-            made = {
-                line_id: _create(
-                    connection,
-                    line_id,
-                    row,
-                    propose,
-                    propose_payment,
-                    searched,
-                    changed_at,
-                )
-                for line_id, row in sorted(
-                    unjoined,
-                    key=lambda t: (t[1]["booking_date"], t[1]["amount_cents"] > 0),
-                )
-            }
-            created = [made[line_id] for line_id, _ in unjoined]
+            created = _create_all(
+                connection,
+                unjoined,
+                pair,
+                propose,
+                propose_payment,
+                searched,
+                changed_at,
+            )
             _settle_transfers(connection, [m["id"] for m in joined] + created, searched)
             counted = LinesCounted(
                 read=len(lines),
@@ -242,27 +251,82 @@ def _uploaded_before(
     return None if stored is None else dict(stored)
 
 
+def _create_all(
+    connection: sqlite3.Connection,
+    lines: list[tuple[int, dict[str, Any]]],
+    pair: PairLines,
+    propose: "Callable[[Store, dict[str, Any]], LineProposed]",
+    propose_payment: "Search",
+    searched: dict[str, list[dict[str, Any]]],
+    changed_at: datetime,
+) -> list[int]:
+    """The movements the lines that joined none bring, in the lines' order. lines: each
+    with its id."""
+    from aiberfinance.store.refund_rules import _Transaction  # as in _create
+
+    sides = pair(_Transaction(connection), [row for _, row in lines])
+    # A tie is asked about, also when a rule had confirmed the other bank's line.
+    for movement in connection.execute(
+        "SELECT * FROM movement WHERE status = 'confirmed' "
+        "AND id IN (SELECT value FROM json_each(?))",
+        (json.dumps(sorted(sides.tied_with)),),
+    ).fetchall():
+        searched["movement"].append(dict(movement))
+        connection.execute(
+            "UPDATE movement SET status = 'pending' WHERE id = ?", (movement["id"],)
+        )
+
+    # The other sides of transfers first: what they pair with is no expense to pay back.
+    # Then a day's money out before its money in: a line that cancels an expense finds it
+    # recorded, whatever the file's order.
+    def order(position: int) -> tuple[bool, str, bool]:
+        row = lines[position][1]
+        unpaired = position not in sides.paired
+        return unpaired, row["booking_date"], row["amount_cents"] > 0
+
+    made = {
+        position: _create(
+            connection,
+            *lines[position],
+            sides.paired.get(position),
+            position in sides.tied,
+            propose,
+            propose_payment,
+            searched,
+            changed_at,
+        )
+        for position in sorted(range(len(lines)), key=order)
+    }
+    return [made[position] for position in range(len(lines))]
+
+
 def _create(
     connection: sqlite3.Connection,
     line_id: int,
     row: dict[str, Any],
+    paired: LineProposed | None,
+    tied: bool,
     propose: "Callable[[Store, dict[str, Any]], LineProposed]",
     propose_payment: "Search",
     searched: dict[str, list[dict[str, Any]]],
     changed_at: datetime,
 ) -> int:
     """The movement a line that joined none brings, classified as a notice's, joined
-    to it; the pending payments it may concern searched again into searched."""
+    to it; the pending payments it may concern searched again into searched. paired: the
+    transfer it is a side of, already known. tied: it may be a side of two, so it waits
+    for the owner whatever a rule says."""
     # Here, not above: refund_rules reads the Store this module is part of.
     from aiberfinance.store.refund_rules import (
         _Transaction,
+        payments_naming,
         revisit_claims,
         search_again,
         waiting_payments,
     )
 
     made = row["movement"]
-    proposal = propose(_Transaction(connection), row)
+    proposal = paired or propose(_Transaction(connection), row)
+    settled = proposal.basis in ("rule", "built_in") and not tied
     movement_id = insert_movement(
         connection,
         account_id=row["account_id"],
@@ -285,13 +349,13 @@ def _create(
         ai_failed=proposal.ai_failed,
         other_account_id=proposal.other_account_id,
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
-        status="confirmed" if proposal.basis in ("rule", "built_in") else "pending",
+        status="confirmed" if settled else "pending",
         created_at=changed_at,
     )
     connection.execute(
         "UPDATE statement_line SET movement_id = ? WHERE id = ?", (movement_id, line_id)
     )
-    if proposal.basis == "built_in" and proposal.refund_of is not None:
+    if settled and proposal.basis == "built_in" and proposal.refund_of is not None:
         # The expense it cancels is settled too: no one has to look at either.
         expense = connection.execute(
             "SELECT * FROM movement WHERE id = ?", (proposal.refund_of,)
@@ -302,6 +366,8 @@ def _create(
         )
     if proposal.pair_with is not None:
         _pair_with_existing(connection, movement_id, proposal.pair_with, searched)
+        payments = payments_naming(connection, proposal.pair_with)
+        search_again(connection, payments, propose_payment, changed_at, searched)
     elif proposal.other_account_id is not None:  # a transfer expects and pays no refund
         pass
     elif row["amount_cents"] < 0:

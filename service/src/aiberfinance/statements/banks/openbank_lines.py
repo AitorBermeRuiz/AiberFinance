@@ -93,6 +93,12 @@ def read_line(text: str) -> LineShape | None:
     return None
 
 
+def says_no_transfer(text: str) -> bool:
+    """Whether a line's stored text says it is something else than a transfer: a
+    purchase, a Bizum, a receipt or cash. A shape not known here may be one."""
+    return read_line(text) is not None and not _TRANSFER.fullmatch(text)
+
+
 def read_card_line(text: str) -> LineShape | None:
     """A credit card file's line: the merchant, cut short by the bank, after the wallet
     that paid ("Apple pay: ") when there is one."""

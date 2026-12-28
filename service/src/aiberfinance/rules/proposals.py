@@ -22,7 +22,8 @@ class Proposal(NamedTuple):
     # 'memo_merchant', 'contact_memory', 'expected', 'search', 'series',
     # 'same_merchant' (a refund from a shop), 'unknown_expense' (nothing says which
     # expense a payment pays back), 'received_transfer' (a received transfer with no
-    # sender), 'own_transfer' (a line that names the owner),
+    # sender), 'own_transfer' (a line that names the owner), 'own_transfer_side' (the
+    # other bank's line of one),
     # 'ai_unavailable' when the AI failed and nothing else applies, or 'fallback' when
     # no step applies.
     basis: str
@@ -123,6 +124,11 @@ def reason(
     if basis == "own_transfer":
         return (
             f"El extracto lo nombra a ti: se propone como traspaso con {other_account}."
+        )
+    if basis == "own_transfer_side":
+        return (
+            "Es el otro lado de una transferencia tuya que el extracto de "
+            f"{other_account} nombra."
         )
     if basis == "memo_amounts":
         return "El concepto trae importes y la IA lo ha propuesto según ellos."
