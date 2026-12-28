@@ -21,18 +21,21 @@ class CannotMark(Exception):
     pass
 
 
-_NAMES = {
-    "settlement": "liquidación de la tarjeta",
-    "topup": "carga de la tarjeta virtual",
-}
 _REFUSALS = {
-    "not_normal": "Esa línea ya está marcada como liquidación o como carga.",
+    "not_normal": "Esa línea ya está marcada como liquidación, carga o descarga.",
     "no_card": "La cuenta de esa línea no tiene una sola tarjeta de esa clase.",
     "paired": "Esa línea es una transferencia con un movimiento de otro banco, que se borraría con ella.",
     "not_its_own": (
         "Esa línea está junta con un movimiento que no creó ella: sepárala antes."
     ),
 }
+
+
+def _name(kind: str, cents: int) -> str:
+    if kind == "settlement":
+        return "liquidación de la tarjeta"
+    # Money that comes into the account is money taken back from the virtual card.
+    return f"{'descarga' if cents > 0 else 'carga'} de la tarjeta virtual"
 
 
 def mark_line(
@@ -42,8 +45,8 @@ def mark_line(
 
     def said(line: dict[str, Any]) -> str:
         return (
-            f"Marcada como {_NAMES[marked.kind]} la línea «{line['text']}» de "
-            f"{euros(abs(line['amount_cents']))}."
+            f"Marcada como {_name(marked.kind, line['amount_cents'])} la línea "
+            f"«{line['text']}» de {euros(abs(line['amount_cents']))}."
         )
 
     done = store.mark_line(

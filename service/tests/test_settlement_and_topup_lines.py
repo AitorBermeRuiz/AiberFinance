@@ -33,6 +33,14 @@ TOPUP = (
     "-17,50",
     "1.002,50",
 )
+# Money that went back from the virtual card to the account: the top-up's opposite.
+MONEY_BACK = (
+    "03/11/2026",
+    "03/11/2026",
+    "DESCARGA TARJETA PREPAGO",
+    "17,83",
+    "1.037,83",
+)
 UNKNOWN = (
     "02/11/2026",
     "02/11/2026",
@@ -90,6 +98,16 @@ def test_a_top_up_line_is_kept_for_the_virtual_card_with_no_movement(
 
     assert file["movements_created"] == []
     assert stored_lines(store_path) == [("CARGA TARJET", "topup", "virtual", None)]
+
+
+def test_money_taken_back_from_the_virtual_card_is_kept_for_it_with_no_movement(
+    api: TestClient, store_path: Path
+) -> None:
+    file = imported(api, MONEY_BACK)
+
+    assert file["movements_created"] == []
+    assert stored_lines(store_path) == [("DESCARGA TAR", "topup", "virtual", None)]
+    assert api.get("/api/inbox").json()["count"] == 0
 
 
 def test_settlements_and_top_ups_change_no_month_total(api: TestClient) -> None:
@@ -167,6 +185,21 @@ def test_marking_a_line_as_a_top_up_is_undone_and_gives_the_expense_back(
     (kept,) = stored_lines(store_path)
     assert (kept[1], kept[2]) == ("normal", None)
     assert kept[3] is not None  # joined to its expense again
+
+
+def test_marking_a_line_of_money_that_came_in_says_it_came_back_from_the_card(
+    api: TestClient, store_path: Path
+) -> None:
+    day = "02/11/2026"
+    imported(api, (day, day, "ABONO POR SERVICIO EJEMPLO", "9,15", "1.020,00"))
+
+    answer = mark(api, line_id(store_path, "ABONO POR"), "topup")
+
+    assert answer.status_code == 200
+    assert answer.json()["summary"] == (
+        "Marcada como descarga de la tarjeta virtual la línea "
+        "«ABONO POR SERVICIO EJEMPLO» de 9,15 €."
+    )
 
 
 def test_a_line_joined_to_a_movement_it_did_not_create_cannot_be_marked(

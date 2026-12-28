@@ -93,8 +93,10 @@ export function BalanceEquationBlock({ equation }: { equation: Equation }) {
         ))}
         <li>
           <span className="muted">
-            Tarjeta virtual: cargado {formatCents(equation.loaded_cents)}, gastado{" "}
-            {formatCents(equation.spent_cents)}
+            Tarjeta virtual: cargado {formatCents(equation.loaded_cents)}
+            {equation.returned_cents > 0 &&
+              `, devuelto a la cuenta ${formatCents(equation.returned_cents)}`}
+            , gastado {formatCents(equation.spent_cents)}
           </span>
         </li>
       </ul>
