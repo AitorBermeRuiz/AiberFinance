@@ -12,8 +12,8 @@ from aiberfinance.ai.port import AIUnavailable
 
 class AnthropicProvider:
     def __init__(self, api_key: str, model: str) -> None:
-        # The core gives up at its deadline: a longer call or a retry would only spend
-        # money on an answer nobody reads.
+        # The core asks again when it has the time: a retry here would only spend money on
+        # an answer nobody reads.
         # An explicit address: the SDK would otherwise follow a shell's ANTHROPIC_BASE_URL
         # with the key and the expenses. Tests point it at their made-up API.
         self._client = Anthropic(
@@ -21,7 +21,6 @@ class AnthropicProvider:
             base_url=os.environ.get(
                 "AIBERFINANCE_ANTHROPIC_BASE_URL", "https://api.anthropic.com"
             ),
-            timeout=port.DEADLINE_SECONDS,
             max_retries=0,
         )
         self._model = model
@@ -34,6 +33,7 @@ class AnthropicProvider:
             system=instructions,
             messages=[{"role": "user", "content": content}],
             output_config={"format": {"type": "json_schema", "schema": schema}},
+            timeout=port.seconds_given(),
         )
         if message.stop_reason != "end_turn":  # a refusal or a cut answer
             # Only a reason the API has: the text goes to the log.

@@ -147,6 +147,7 @@ def enter_movement(
     parts: list[tuple[int | None, int]] | None = None
     alternative: str | None = None
     ai_parts: list[tuple[int | None, int]] | None = None
+    ai_failed = False
     if entry.category:  # chosen: no proposal to work out
         category, status = entry.category, "confirmed"
     else:
@@ -164,13 +165,14 @@ def enter_movement(
                 store, day=entry.date, amount_cents=entry.amount_cents, memo=memo, ai=ai
             )
         )
-        category, refund_of, parts, basis, alternative, ai_parts = (
+        category, refund_of, parts, basis, alternative, ai_parts, ai_failed = (
             proposal.category,
             proposal.refund_of,
             proposal.parts,
             proposal.basis,
             proposal.ai,
             proposal.ai_parts,
+            proposal.ai_failed,
         )
         status = "pending"
     try:
@@ -189,6 +191,7 @@ def enter_movement(
             asset_id=asset_id,
             ai=alternative,
             ai_parts=ai_parts,
+            ai_failed=ai_failed,
             status=status,
             created_at=now,
             then=on_arrival(memo, entry.amount_cents, entry.date, category, now, ai),

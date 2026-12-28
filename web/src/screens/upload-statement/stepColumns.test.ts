@@ -41,9 +41,19 @@ describe("the steps of a file", () => {
     const known = { step: "classifying", lines_read: 6, lines_new: 5, expenses } as const;
     expect(texts(known)[2]).toEqual([
       "5 líneas nuevas y 1 ya subida",
-      "Categorías con la IA: 2 de 4",
+      "Categorías con la IA: 1 de 4",
       "1 sin respuesta: se deciden sin la IA",
     ]);
+  });
+
+  test("a bar shows the questions without an answer apart from the answered ones", () => {
+    const payments = { total: 20, asked: 20, failed: 5 };
+    const known = { step: "saving", lines_read: 20, lines_new: 20, payments } as const;
+    const bar = stepColumns(steps(known))[2]?.lines[1];
+    expect(bar?.text).toBe("Cobros con la IA: 15 de 20");
+    expect(bar?.progress).toEqual({ answered: 15, failed: 5, total: 20 });
+    // Every question is settled: nothing is still being asked.
+    expect(bar?.tone).toBeUndefined();
   });
 
   test("a new format shows its columns and waits for the owner", () => {
