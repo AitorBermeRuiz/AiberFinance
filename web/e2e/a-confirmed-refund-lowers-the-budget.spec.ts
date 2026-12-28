@@ -10,8 +10,8 @@ const today = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Madrid",
 }).format(NOW);
 
-// A payment pays back the latest expense it fits: the purchase is bought at a demo merchant
-// whose memory puts it in Hogar, at the day's last minute, so it is the latest expense.
+// A payment pays back the latest expense its memo names: the purchase is bought at a demo merchant
+// whose memory puts it in Hogar, at the day's last minute, so it is the latest one there.
 const PURCHASE = {
   merchant: "MUEBLES EJEMPLO ES",
   category: "Hogar",
@@ -40,7 +40,7 @@ test("a received Bizum is proposed as the refund of a purchase, confirmed, and l
   page,
   request,
 }, testInfo) => {
-  const memo = "Mi parte";
+  const memo = "Mi parte de los muebles"; // it names the merchant
   await capture(
     request,
     `Openbank info: pago con tu tarjeta **0000 el ${today} ${PURCHASE.time} por ${PURCHASE.paid} EUR en ${PURCHASE.merchant}.`,

@@ -468,6 +468,7 @@ def _propose(
         store,
         day=made["day"],
         amount_cents=line["amount_cents"],
+        merchant=made["merchant"],
         memo=made["memo"],
         contact=made["contact"],
         ai=ai,

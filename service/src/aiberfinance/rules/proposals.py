@@ -20,8 +20,9 @@ class Proposal(NamedTuple):
     # after its asset's expected refunds), 'rule_waiting' (a refund rule whose
     # expense has not arrived), 'expected_exact',
     # 'memo_merchant', 'contact_memory', 'expected', 'search', 'series',
-    # 'received_transfer' (a received transfer with no sender), 'own_transfer' (a line
-    # that names the owner),
+    # 'same_merchant' (a refund from a shop), 'unknown_expense' (nothing says which
+    # expense a payment pays back), 'received_transfer' (a received transfer with no
+    # sender), 'own_transfer' (a line that names the owner),
     # 'ai_unavailable' when the AI failed and nothing else applies, or 'fallback' when
     # no step applies.
     basis: str
@@ -160,6 +161,11 @@ def reason(
     if basis == "memory":
         where = f"en {merchant}" if merchant else f"con el concepto «{memo}»"
         return f"La última vez {where} fue {category}."
+    if basis == "unknown_expense":
+        return (
+            "No sé qué gasto devuelve: mientras no lo elijas, cuenta en "
+            f"{OTROS_INGRESOS.category}."
+        )
     if basis == "fallback" and category == OTROS_INGRESOS.category:
         return (
             f"Ningún gasto de los últimos 30 días tiene sitio para él: va a {category}."
@@ -179,7 +185,8 @@ _WHY_THAT_EXPENSE = {
     "contact_memory": "la última vez que te pagó este importe fue un reembolso en "
     "ese comercio",
     "expected": "estaba por cobrar y este pago cabía en lo que le faltaba",
-    "search": "el gasto más reciente de los últimos 30 días donde cabe",
+    "same_merchant": "es el último gasto en ese comercio donde cabe",
+    "search": "es una suposición, por ser el gasto más reciente donde cabe",
     "ai": "lo propone la IA",
     "rule": "una regla tuya lo devuelve a ese comercio",
     "built_in": "las dos líneas del mismo comercio y día se anulan",

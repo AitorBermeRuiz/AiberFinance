@@ -162,10 +162,10 @@ def test_a_correction_that_read_the_expense_before_it_became_a_transfer_removes_
 def test_the_refunds_of_an_expense_turned_into_a_transfer_go_back_to_pending_and_undo_restores_all(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
-    other = purchase(capture, "01/11", "14,05", "BAR EJEMPLO ES")
-    dinner = purchase(capture, "02/11", "25,45", "CENA EJEMPLO ES")
-    first = bizum(capture, "12,45")
-    second = bizum(capture, "9,50")
+    other = purchase(capture, "02/11", "14,05", "BAR EJEMPLO ES")
+    dinner = purchase(capture, "03/11", "25,45", "CENA EJEMPLO ES")
+    first = bizum(capture, "12,45", memo="-")
+    second = bizum(capture, "9,50", memo="-")
     chosen = api.put(f"/api/movements/{second}/splits", json={"refund_of": dinner})
     assert chosen.status_code == 200
     assert movement(api, first)["splits"] == [refund(1245, dinner)]
@@ -248,7 +248,7 @@ def test_undoing_an_older_change_never_makes_a_refund_of_a_transfer(
     api: TestClient, capture: Capture, store_path: Path, older: str
 ) -> None:
     dinner = purchase(capture, "02/11", "58,93", "CENA EJEMPLO ES")
-    payment = bizum(capture, "12,71")
+    payment = bizum(capture, "12,71", memo="-")
     assert movement(api, payment)["splits"] == [refund(1271, dinner)]
     if older == "correct":
         answer = api.put(

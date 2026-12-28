@@ -129,6 +129,7 @@ def _capture(
             day=parsed.date,
             amount_cents=parsed.amount_cents,
             time=parsed.time,
+            merchant=merchant,
             memo=memo,
             contact=contact,
             ai=ai,

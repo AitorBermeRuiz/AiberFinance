@@ -37,9 +37,11 @@ def api(
         yield client
 
 
-def bizum(capture: Capture, amount: str, contact: str = TENANT) -> int:
-    """A made-up Bizum received today for amount ('650,00'); its id."""
-    notice = f"Has recibido un Bizum de {amount}  EUR de {contact} por Alquiler"
+def bizum(
+    capture: Capture, amount: str, contact: str = TENANT, memo: str = "Alquiler"
+) -> int:
+    """A made-up Bizum received today for amount ('650,00'); '-' is no memo. Its id."""
+    notice = f"Has recibido un Bizum de {amount}  EUR de {contact} por {memo}"
     movement_id: int = capture(notice).json()["movement_id"]
     return movement_id
 

@@ -5,6 +5,7 @@ import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 import { CategoryName } from "../categories/CategoryName.tsx";
+import { lacksExpense } from "./lacksExpense.ts";
 import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
@@ -108,6 +109,8 @@ export function MovementRow({
   const owed = movement.owed_cents ?? 0;
   // Rentas without its asset is refused whichever way it is confirmed: ask for the asset instead.
   const needsAsset = canChoose && movement.splits.some((s) => s.category === RENTAS && !s.asset);
+  // Its first action is then to choose the expense: confirmed as it is, it is income.
+  const choosesExpense = lacksExpense(movement);
   return (
     <li className={under ? "under" : undefined}>
       <span className="merchant">
@@ -132,8 +135,18 @@ export function MovementRow({
       </div>
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
+        {choosesExpense && (
+          <button
+            type="button"
+            className="primary"
+            aria-expanded={open === "split"}
+            onClick={() => toggle("split")}
+          >
+            Elegir gasto
+          </button>
+        )}
         <WriteButton
-          className="primary"
+          className={choosesExpense ? undefined : "primary"}
           onClick={needsAsset ? () => setOpen("category") : onConfirm}
         >
           Confirmar

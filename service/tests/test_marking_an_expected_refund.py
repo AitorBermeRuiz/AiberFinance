@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import httpx2
 import pytest
-from conftest import BIZUM_RECEIVED
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment import purchase
 
@@ -66,7 +66,7 @@ def test_a_free_amount_can_be_expected_back_up_to_what_the_expense_cost(
 def test_what_is_owed_goes_down_with_each_refund_and_the_mark_stays_once_collected(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
     api.put(f"/api/movements/{dinner}/expected-refund", json={"fraction": "1/2"})
 
     api.post(
@@ -74,7 +74,7 @@ def test_what_is_owed_goes_down_with_each_refund_and_the_mark_stays_once_collect
         json={"account": "Efectivo", "amount_cents": 800, "date": "2026-11-04"},
     )
     after_one = api.get(f"/api/movements/{dinner}").json()
-    capture(BIZUM_RECEIVED)  # 25 €: more than the 12,05 € still owed
+    capture(BIZUM_NO_MEMO)  # 25 €: more than the 12,05 € still owed
     collected = api.get(f"/api/movements/{dinner}").json()
 
     assert (after_one["refunded_cents"], after_one["owed_cents"]) == (800, 1205)

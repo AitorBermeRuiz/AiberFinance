@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, FakeAI
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CAPTURE_TOKEN, CARD_PURCHASE, FakeAI
 from fastapi.testclient import TestClient
 from test_entering_a_movement_by_hand import enter
 from test_managing_expense_rules import add_rule
@@ -113,6 +113,7 @@ def test_immediate_deletion_restores_the_original_destination_even_if_the_search
 ) -> None:
     bar = purchase(capture, "01/11", "40,13", "BAR EJEMPLO ES")
     pizza = purchase(capture, "02/11", "30,14", "PIZZA EJEMPLO ES")
+    ai.refund = [(pizza, 2500)]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     expect_back(api, bar, 3012)
     assert movement(api, payment)["splits"] == [refund(2500, pizza)]
@@ -139,7 +140,7 @@ def test_immediate_deletion_reverses_an_indirect_change_to_another_refund(
         headers={"X-Api-Token": CAPTURE_TOKEN},
         json={"amount_cents": 274},
     ).json()["movement_id"]
-    payment = bizum(capture, "1,37")
+    payment = bizum(capture, "1,37", memo="-")
     original = movement(api, payment)
     assert original["proposal"]["basis"] == "search"
     marked = api.put(f"/api/movements/{cash}/expected-refund", json={"fraction": "1/2"})
@@ -160,10 +161,10 @@ def test_immediate_deletion_reverses_an_indirect_change_to_another_refund(
 def test_deleting_rechecks_confirmed_mixed_and_pending_refunds_in_one_change(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
-    other = purchase(capture, "01/11", "14,05", "BAR EJEMPLO ES")
-    dinner = purchase(capture, "02/11", "25,45", "CENA EJEMPLO ES")
-    first = bizum(capture, "12,45")
-    second = bizum(capture, "9,50")
+    other = purchase(capture, "02/11", "14,05", "BAR EJEMPLO ES")
+    dinner = purchase(capture, "03/11", "25,45", "CENA EJEMPLO ES")
+    first = bizum(capture, "12,45", memo="-")
+    second = bizum(capture, "9,50", memo="-")
     parts = [
         {"refund_of": dinner, "amount_cents": 700},
         {"refund_of": other, "amount_cents": 345},
@@ -267,7 +268,7 @@ def test_undoing_a_delete_gives_back_the_expense_a_refund_was_proposed_for(
     api: TestClient, capture: Capture
 ) -> None:
     dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     api.put(f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"})
     proposed = api.get(f"/api/movements/{payment}").json()["proposal"]
     change_id = api.delete(f"/api/movements/{dinner}").json()["change_id"]

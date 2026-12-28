@@ -173,9 +173,9 @@ def test_what_fails_twice_falls_back_and_the_summary_and_the_inbox_say_so(
         "sin ella."
     )
     assert payment_of(api)["proposal"] == {
-        "basis": "search",
-        "reason": "La IA no ha respondido. Reembolso de FERRETERIA EJEMPLO del 02/11: "
-        "el gasto más reciente de los últimos 30 días donde cabe.",
+        "basis": "unknown_expense",
+        "reason": "La IA no ha respondido. No sé qué gasto devuelve: mientras no "
+        "lo elijas, cuenta en Otros ingresos.",
         "alternative": None,
     }
     # Once per try of each question, however many times the upload reads its answer.
