@@ -2,11 +2,12 @@ import type { components } from "../../api/schema.ts";
 
 type FileSteps = components["schemas"]["FileSteps"];
 
-/** One line of what a step does or found; with `progress`, how much of it is done. */
+/** One line of what a step does or found; with `progress`, how many of its questions the AI has
+ * answered and how many it failed to. */
 export type StepLine = {
   text: string;
   tone?: "now" | "bad";
-  progress?: { done: number; total: number };
+  progress?: { answered: number; failed: number; total: number };
   /** Which column of the file each datum is in. */
   columns?: { datum: string; header: string }[];
 };
@@ -100,14 +101,15 @@ const LINES: Record<
           (already > 0 ? ` y ${count(already, "ya subida", "ya subidas")}` : ""),
       },
     ];
-    for (const [what, { asked, total }] of [
+    for (const [what, { asked, failed, total }] of [
       ["Categorías", expenses],
       ["Cobros", payments],
     ] as const) {
       if (total === 0) continue;
+      const answered = asked - failed;
       lines.push({
-        text: `${what} con la IA: ${asked} de ${total}`,
-        progress: { done: asked, total },
+        text: `${what} con la IA: ${answered} de ${total}`,
+        progress: { answered, failed, total },
         ...(asked < total && { tone: "now" }),
       });
     }

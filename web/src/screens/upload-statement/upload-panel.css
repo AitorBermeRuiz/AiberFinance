@@ -151,7 +151,7 @@
 }
 
 .step-line .progress {
-  display: block;
+  display: flex;
   height: 6px;
   margin-top: var(--space-8);
   overflow: hidden;
@@ -165,6 +165,11 @@
   background: var(--accent);
   border-radius: var(--radius-bar);
   transition: width var(--slow) var(--ease);
+}
+
+/* The questions the AI did not answer: the line below says how many. */
+.step-line .progress .unanswered {
+  background: var(--fill);
 }
 
 /* What became of the file, below its steps. */

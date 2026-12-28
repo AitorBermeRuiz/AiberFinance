@@ -30,13 +30,17 @@ from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.own_transfers import pair_own_transfers, propose_savings
 from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trim
-from aiberfinance.statements.banks import caixabank_lines, openbank_lines
-from aiberfinance.statements.banks.openbank_lines import LineShape
 from aiberfinance.statements.category_changes import (
     categories_changed_since,
     spent_by_month,
 )
 from aiberfinance.statements.firm_surplus import FirmSurpluses
+from aiberfinance.statements.line_movements import (
+    BANKS,
+    read_movement_line,
+    says_no_transfer,
+    stored_line,
+)
 from aiberfinance.statements.schemas import (
     AIQuestions,
     FileSteps,
@@ -55,7 +59,6 @@ from aiberfinance.statements.schemas import (
 from aiberfinance.statements.statement_formats import StatementPreviews, propose_format
 from aiberfinance.statements.statement_lines import NoSuchLine
 from aiberfinance.statements.statement_reader import (
-    ReadLine,
     UnreadableLine,
     read_statement,
 )
@@ -97,11 +100,6 @@ def upload_statements(
     finally:
         if under_way is not None and under_way.files is steps:
             under_way.files = []
-
-
-# The banks whose line shapes are read: each module's read_line, names_it and
-# says_no_transfer.
-_BANKS = {"openbank": openbank_lines, "caixabank": caixabank_lines}
 
 
 def read_statements(store: Store) -> Statements:
@@ -162,9 +160,12 @@ def _upload(
         card_id = store.one_card(account_id, card_kind)
         if card_id is None:
             return refused("No hay una sola tarjeta de esa cuenta a la que subirlo.")
-    lines = [_line(store, bank, account_id, line, card_id) for line in read.lines]
+    lines = [
+        read_movement_line(store, bank, account_id, line, card_id)
+        for line in read.lines
+    ]
     covers_until = read.covers_until or now.date().isoformat()
-    answers = AnsweredBefore()
+    answers = AnsweredBefore(patient=True)
     steps.step = "classifying"
     upload = partial(
         store.import_statement,
@@ -178,11 +179,11 @@ def _upload(
         pair=partial(
             pair_own_transfers,
             owner_name=owner_name,
-            says_no_transfer=_says_no_transfer,
+            says_no_transfer=says_no_transfer,
         ),
         propose=partial(_propose, ai=answers, owner_name=owner_name),
         propose_payment=partial(propose_again, ai=answers),
-        names_it=_BANKS[bank].names_it if bank in _BANKS else lambda *_: False,
+        names_it=BANKS[bank].names_it if bank in BANKS else lambda *_: False,
         card={"card_id": card_id, **(read.figures or {})} if card_id else None,
     )
     # Only the gaps this upload opens: an older one was warned of then.
@@ -251,7 +252,7 @@ def _upload(
         file_name=file_name,
         outcome="imported",
         change_id=change_id,
-        summary=_summary(file_name, account, counted),
+        summary=_summary(file_name, account, counted) + _unanswered(steps),
         lines_read=counted.read,
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
@@ -281,6 +282,16 @@ def _questions(
     return AIQuestions(total=total, asked=asked, failed=failed)
 
 
+def _unanswered(steps: FileSteps) -> str:
+    """What the summary adds when the AI did not answer some question."""
+    failed = steps.expenses.failed + steps.payments.failed
+    if failed == 0:
+        return ""
+    if failed == 1:
+        return " La IA no ha respondido a 1 pregunta: se ha decidido sin ella."
+    return f" La IA no ha respondido a {failed} preguntas: se han decidido sin ella."
+
+
 def _next_month(month: str) -> str:
     year, number = int(month[:4]), int(month[5:])
     return f"{year + (number == 12):04}-{number % 12 + 1:02}"
@@ -297,46 +308,6 @@ def _months_between(first: str, last: str) -> list[str]:
     return months
 
 
-def _line(
-    store: Store, bank: str, account_id: int, line: ReadLine, card_id: int | None
-) -> dict[str, Any]:
-    """What the store keeps of a line, the day it joins around and, under 'movement',
-    what a movement made from it holds. Only the line shapes of the banks in _BANKS
-    are known; any other line is its whole text, dated by the statement."""
-    reads = _BANKS[bank].read_card_line if card_id and bank in _BANKS else None
-    reads = reads or (_BANKS[bank].read_line if bank in _BANKS else None)
-    shape = reads(line.raw_text) if reads else None
-    if shape is None:  # the text names a merchant when money goes out, else says why
-        shape = (
-            LineShape(merchant=line.text)
-            if line.amount_cents < 0
-            else LineShape(memo=line.text)
-        )
-    day = shape.day or date.fromisoformat(line.value_date or line.booking_date)
-    card = shape.card_last4 and store.card_by_last4(bank, shape.card_last4)
-    stored = {k: v for k, v in vars(line).items() if k != "raw_text"}
-    return stored | {
-        "kind": shape.kind or "normal",  # a settlement or a top-up has no movement
-        "day": day.isoformat(),
-        "movement": {
-            # The card only when it pays from this account: a guess could be another's.
-            "card_id": card_id or (card[0] if card and card[1] == account_id else None),
-            "day": day,
-            "merchant": shape.merchant,
-            "contact": shape.contact,
-            "memo": shape.memo,
-            "bizum_sent": shape.bizum_sent,
-            "cash": shape.cash,
-            "no_transfer": _says_no_transfer(bank, line.text),
-        },
-    }
-
-
-def _says_no_transfer(bank: str, text: str) -> bool:
-    """Whether a stored line's text says it is something else than a transfer."""
-    return bank in _BANKS and _BANKS[bank].says_no_transfer(text)
-
-
 def separate(
     store: Store, movement_id: int, now: datetime, ai: AI | None, owner_name: str = ""
 ) -> Separated:
@@ -349,7 +320,7 @@ def separate(
         raise NotJoined(
             "Ese movimiento no está juntado con ninguna línea del extracto."
         )
-    row = _stored(store, line)
+    row = stored_line(store, line)
     answers = AnsweredBefore()
     summary = f"Separada la línea del extracto de {describe(movement)}."
     separated = _answered_first(
@@ -362,7 +333,7 @@ def separate(
             pair=partial(
                 pair_own_transfers,
                 owner_name=owner_name,
-                says_no_transfer=_says_no_transfer,
+                says_no_transfer=says_no_transfer,
             ),
             propose=partial(_propose, ai=answers, owner_name=owner_name),
             propose_payment=partial(propose_again, ai=answers),
@@ -402,7 +373,7 @@ def join_by_hand(
         partial(
             store.join_by_hand,
             movement_id,
-            _stored(store, line),
+            stored_line(store, line),
             summary=summary,
             changed_at=now,
             redirect=on_removal(answers),
@@ -417,19 +388,6 @@ def join_by_hand(
     if isinstance(joined, str):
         raise CannotJoin(_NOT_JOINED[joined])
     return Change(change_id=joined, summary=summary)
-
-
-def _stored(store: Store, line: dict[str, Any]) -> dict[str, Any]:
-    """A stored line as an upload takes it, with its id. Stored, the text is trimmed:
-    it is read as the bank wrote it, bar a card's number."""
-    read = ReadLine(
-        **{k: line[k] for k in ReadLine.__dataclass_fields__ if k != "raw_text"},
-        raw_text=line["text"],
-    )
-    return _line(store, line["bank"], line["account_id"], read, line["card_id"]) | {
-        "id": line["id"],
-        "account_id": line["account_id"],
-    }
 
 
 def _answered_first[T](

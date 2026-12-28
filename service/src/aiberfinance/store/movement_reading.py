@@ -148,7 +148,15 @@ class MovementReadingStore(StoreBase):
                                       FROM proposal a
                                       LEFT JOIN category ka ON ka.id = a.category_id
                                      WHERE a.movement_id = m.id
-                                       AND a.author = 'ai') END,
+                                       AND a.author = 'ai'
+                                       AND a.basis <> 'ai_unavailable') END,
+                                 -- the AI did not answer about the money in;
+                                 -- of a proposal a later one replaced, nothing
+                                 'ai_failed', EXISTS (
+                                   SELECT 1 FROM proposal a
+                                    WHERE a.movement_id = m.id AND a.id > p.id
+                                      AND a.author = 'ai'
+                                      AND a.basis = 'ai_unavailable'),
                                  -- a refund's expense, as its reason names it
                                  'refund_of', (SELECT json_object(
                                      'who', coalesce(e.merchant, e.contact, e.memo),

@@ -97,6 +97,7 @@ class Movement(BaseModel):
                     proposed["refund_of"],
                     proposed["refund_merchant"],
                     proposed["other_account"],
+                    bool(proposed["ai_failed"]),
                 ),
                 alternative=alternative,
             )

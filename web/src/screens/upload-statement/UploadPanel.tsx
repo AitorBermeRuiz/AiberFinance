@@ -101,7 +101,11 @@ function Line({ line: { text, tone, progress, columns } }: { line: StepLine }) {
       {text}
       {progress && (
         <span className="progress">
-          <span style={{ width: `${(100 * progress.done) / progress.total}%` }} />
+          <span style={{ width: `${(100 * progress.answered) / progress.total}%` }} />
+          <span
+            className="unanswered"
+            style={{ width: `${(100 * progress.failed) / progress.total}%` }}
+          />
         </span>
       )}
       {columns && (

@@ -77,10 +77,11 @@ def propose_incoming_payment(
             if e["remaining_cents"] > 0
         ),
     )
+    ai_failed = False
     try:
         answer = ask_refund(ai, question)
     except AIUnavailable:
-        answer = None
+        answer, ai_failed = None, True
     by_ai = None if answer is None else _ais_proposal(answer, amount_cents)
     steps: list[Callable[[Store, date, int], Proposal | None]] = [
         lambda *_: ruled,
@@ -112,7 +113,7 @@ def propose_incoming_payment(
         # "not a refund" names no income category: any income the code proposed agrees
         or (answer == [] and all(e is None for e, _, _ in _as_parts(proposal, 0)))
     ):
-        return proposal
+        return proposal._replace(ai_failed=ai_failed)
     return proposal._replace(ai_parts=by_ai.parts or [(by_ai.refund_of, amount_cents)])
 
 
