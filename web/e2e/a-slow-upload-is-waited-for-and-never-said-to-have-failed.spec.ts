@@ -149,7 +149,7 @@ test("a notice that arrives during an upload shows when moving to the Bandeja", 
 async function openPayment(page: Page, request: APIRequestContext) {
   await captureNotice(
     request,
-    "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano",
+    "Has recibido un Bizum de 4,30  EUR de Ana López G. por copas lejano cine",
     todayAt("12:00"),
   );
   await page.goto("/");
@@ -221,7 +221,9 @@ test("a category form keeps the category it shows when an upload changes the pro
   await page.route("**/api/inbox", async (route) => {
     const response = await route.fetch();
     const inbox = await response.json();
-    const payment = inbox.movements.find((one: { memo: string }) => one.memo === "copas lejano");
+    const payment = inbox.movements.find(
+      (one: { memo: string }) => one.memo === "copas lejano cine",
+    );
     if (!ended) {
       payment.splits = [
         { ...payment.splits[0], kind: "income", category: income, refund_of: null },
