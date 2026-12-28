@@ -80,20 +80,27 @@ const LINES: Record<
     if (steps.template) lines.push({ text: `Guardada como «${steps.template}»` });
     return lines;
   },
-  reading({ lines_read }, state) {
+  reading({ lines_read, before_start }, state) {
     const lines: StepLine[] =
       lines_read === null ? [] : [{ text: count(lines_read, "línea leída", "líneas leídas") }];
+    if (before_start) {
+      const [one, many] = [
+        "anterior al arranque, descartada",
+        "anteriores al arranque, descartadas",
+      ];
+      lines.push({ text: count(before_start.lines, one, many) });
+    }
     if (state === "running") lines.push({ text: "Leyendo el fichero", tone: "now" });
     if (state === "yours") lines.push({ text: "Falta tu visto bueno", tone: "now" });
     if (state === "refused") lines.push({ text: "Se ha parado aquí", tone: "bad" });
     return lines;
   },
-  classifying({ lines_read, lines_new, expenses, payments }, state) {
+  classifying({ lines_read, before_start, lines_new, expenses, payments }, state) {
     if (lines_new === null) {
       // Without an AI it is known only once saved, a step later.
       return state === "running" ? [{ text: "Buscando qué hay de nuevo", tone: "now" }] : [];
     }
-    const already = (lines_read ?? lines_new) - lines_new;
+    const already = (lines_read ?? lines_new) - (before_start?.lines ?? 0) - lines_new;
     const lines: StepLine[] = [
       {
         text:

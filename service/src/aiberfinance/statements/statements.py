@@ -30,6 +30,11 @@ from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.own_transfers import pair_own_transfers, propose_savings
 from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trim
+from aiberfinance.statements.before_start import (
+    left_out_sentence,
+    nothing_since_start,
+    split_at_start,
+)
 from aiberfinance.statements.category_changes import (
     categories_changed_since,
     spent_by_month,
@@ -152,7 +157,7 @@ def _upload(
         return refused(
             "No hay una sola cuenta del banco de este extracto a la que subirlo."
         )
-    account = next(a["name"] for a in store.accounts() if a["id"] == account_id)
+    account = next(a for a in store.bank_accounts() if a["id"] == account_id)
     bank = template["definition"]["bank"]
     # A credit card's file: its card is the account's one of that kind.
     card_id = None
@@ -160,10 +165,20 @@ def _upload(
         card_id = store.one_card(account_id, card_kind)
         if card_id is None:
             return refused("No hay una sola tarjeta de esa cuenta a la que subirlo.")
+    starts = next((c for c in store.cards() if c["id"] == card_id), account)
+    kept, figures = read.lines, read.figures
+    if not file.load_before_start:
+        kept, figures, steps.before_start = split_at_start(read, starts["start_date"])
+        if steps.before_start and not kept:
+            return refused(nothing_since_start(steps.before_start, starts["name"]))
     lines = [
-        read_movement_line(store, bank, account_id, line, card_id)
-        for line in read.lines
+        read_movement_line(store, bank, account_id, line, card_id) for line in kept
     ]
+
+    def summarised(counted: LinesCounted) -> str:
+        said = _summary(file_name, account["name"], len(read.lines), counted)
+        return said + left_out_sentence(steps.before_start)
+
     covers_until = read.covers_until or now.date().isoformat()
     answers = AnsweredBefore(patient=True)
     steps.step = "classifying"
@@ -174,7 +189,7 @@ def _upload(
         file_name=file_name,
         covers_until=covers_until,
         lines=lines,
-        summary=lambda counted: _summary(file_name, account, counted),
+        summary=summarised,
         changed_at=now,
         pair=partial(
             pair_own_transfers,
@@ -184,7 +199,7 @@ def _upload(
         propose=partial(_propose, ai=answers, owner_name=owner_name),
         propose_payment=partial(propose_again, ai=answers),
         names_it=BANKS[bank].names_it if bank in BANKS else lambda *_: False,
-        card={"card_id": card_id, **(read.figures or {})} if card_id else None,
+        card={"card_id": card_id, **(figures or {})} if card_id else None,
     )
     # Only the gaps this upload opens: an older one was warned of then.
     missing_before = _stretches(store, account_id)
@@ -252,8 +267,8 @@ def _upload(
         file_name=file_name,
         outcome="imported",
         change_id=change_id,
-        summary=_summary(file_name, account, counted) + _unanswered(steps),
-        lines_read=counted.read,
+        summary=summarised(counted) + _unanswered(steps),
+        lines_read=len(read.lines),
         lines_already_uploaded=counted.already_uploaded,
         lines_joined=counted.joined,
         movements_created=counted.created,
@@ -452,14 +467,16 @@ def _written(day: str) -> str:
     return date.fromisoformat(day).strftime("%d/%m/%Y")
 
 
-def _summary(file_name: str, account: str, counted: LinesCounted) -> str:
+def _summary(file_name: str, account: str, read: int, counted: LinesCounted) -> str:
+    """read: the lines of the file, also those left out."""
+
     def count(n: int, one: str, many: str) -> str:
         return f"{n} {one if n == 1 else many}"
 
     already = counted.already_uploaded
     return (
         f"Subido {file_name} a {account}: "
-        f"{count(counted.read, 'línea leída', 'líneas leídas')}, "
+        f"{count(read, 'línea leída', 'líneas leídas')}, "
         f"{count(already, 'ya subida', 'ya subidas') + ', ' if already else ''}"
         f"{count(counted.joined, 'juntada', 'juntadas')}"
         f"{f' ({counted.corrected} con el importe corregido)' if counted.corrected else ''}"
