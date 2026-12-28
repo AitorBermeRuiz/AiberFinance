@@ -18,7 +18,7 @@ const thisMonth = () =>
     .slice(0, 7);
 
 /** What the owner called the movement, else what the bank wrote. */
-export function nameOf(movement: Movement): string {
+function nameOf(movement: Movement): string {
   return (
     movement.display_name ??
     movement.merchant ??
