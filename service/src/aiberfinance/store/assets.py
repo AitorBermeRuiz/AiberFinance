@@ -11,6 +11,12 @@ from aiberfinance.store.movement_reading import DISPLAY_NAME
 from aiberfinance.store.movements import REFUNDED
 from aiberfinance.store.recurring import CHARGE_OF
 
+# Whether split s, of category c, is income or an expense of the asset :asset, bar those that
+# count in no total. An income carries its asset; an expense is of the one its category points to.
+_OF_THE_ASSET = """c.counts_in_totals = 1 AND (
+                       (s.kind = 'income' AND s.asset_id = :asset)
+                    OR (s.kind = 'expense' AND c.asset_id = :asset))"""
+
 
 class AssetsStore(StoreBase):
     def assets(self) -> list[dict[str, Any]]:
@@ -193,14 +199,12 @@ class AssetsStore(StoreBase):
         """The years with a movement of the asset, income or expense, oldest first."""
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT DISTINCT CAST(substr(m.date, 1, 4) AS INTEGER) AS year
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE c.counts_in_totals = 1 AND (
-                       (s.kind = 'income' AND s.asset_id = :asset)
-                    OR (s.kind = 'expense' AND c.asset_id = :asset))
+                 WHERE {_OF_THE_ASSET}
                  ORDER BY year
                 """,
                 {"asset": asset_id},
@@ -212,14 +216,12 @@ class AssetsStore(StoreBase):
         whether one of them is a Sheets total."""
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT substr(m.date, 1, 7) AS month, max(m.source = 'sheets')
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE c.counts_in_totals = 1 AND (
-                       (s.kind = 'income' AND s.asset_id = :asset)
-                    OR (s.kind = 'expense' AND c.asset_id = :asset))
+                 WHERE {_OF_THE_ASSET}
                  GROUP BY month
                 """,
                 {"asset": asset_id},
@@ -230,14 +232,12 @@ class AssetsStore(StoreBase):
         """The accounts that hold any movement of the asset, income or expense."""
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT DISTINCT m.account_id
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE c.counts_in_totals = 1 AND (
-                       (s.kind = 'income' AND s.asset_id = :asset)
-                    OR (s.kind = 'expense' AND c.asset_id = :asset))
+                 WHERE {_OF_THE_ASSET}
                 """,
                 {"asset": asset_id},
             )
