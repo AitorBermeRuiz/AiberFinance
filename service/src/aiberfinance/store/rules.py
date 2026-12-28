@@ -5,12 +5,7 @@ from datetime import datetime
 from typing import Any, Literal, NamedTuple
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import (
-    Claims,
-    _log_change,
-    _rules_collide,
-    _RulesCollide,
-)
+from aiberfinance.store.changes import Claims, _log_change, _rules_collide
 from aiberfinance.store.incoming_rules import MOST_SPECIFIC as INCOMING_RULE
 from aiberfinance.store.incoming_rules import Propose, give_pending_payments
 
@@ -156,40 +151,10 @@ class RulesStore(StoreBase):
         when another rule reads the same text, in any case, and amount: an expense
         rule the merchant, an income or refund rule the contact. With a recurrence the
         rule is also a recurring payment; without one, a rule's frequency stays as it is."""
-        try:
-            return self._save_rule(
-                rule_id,
-                (kind, match_text, amount_cents, display_name, category),
-                (asset, refund_merchant, propose),
-                claims,
-                summary,
-                changed_at,
-                recurrence,
-            )
-        except _RulesCollide:  # raised inside the transaction: nothing is kept
-            return "collides"
-
-    def _save_rule(
-        self,
-        rule_id: int | None,
-        fields: tuple[str, str, int | None, str | None, str | None],
-        income_or_refund: tuple[str | None, str | None, Propose],
-        claims: Claims,
-        summary: str,
-        changed_at: datetime,
-        recurrence: Recurrence | None,
-    ) -> (
-        tuple[int, int, list[int]]
-        | Literal[
-            "no_rule", "no_category", "retired_category", "no_asset", "no_account"
-        ]
-    ):
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
-            kind, match_text, amount_cents, display_name, category = fields
-            asset, refund_merchant, propose = income_or_refund
             chosen = connection.execute(
                 "SELECT id, retired_from_month FROM category WHERE name = ? AND kind = ?",
                 (category, kind),
@@ -262,7 +227,8 @@ class RulesStore(StoreBase):
                     ),
                 )
             if _rules_collide(connection):
-                raise _RulesCollide
+                connection.rollback()  # nothing is kept
+                return "collides"
             before: dict[str, list[dict[str, Any]]] = {
                 "rule": [rule],
                 "movement": [],

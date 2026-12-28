@@ -205,10 +205,6 @@ def _rules_collide(connection: sqlite3.Connection) -> bool:
     )
 
 
-class _RulesCollide(Exception):
-    pass
-
-
 def _log_change(
     connection: sqlite3.Connection,
     action: str,
