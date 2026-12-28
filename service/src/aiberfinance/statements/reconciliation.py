@@ -59,23 +59,24 @@ def is_squared(reconciliation: Reconciliation) -> bool:
 def statements_until(store: Store) -> str | None:
     """The earliest day the latest upload of any bank account or credit card covers up
     to: how far the statements reach as a whole (None when none was uploaded)."""
-    credit_cards = [c for c in store.cards() if c["kind"] == "credit"]
-    days = [
-        str(x["uploaded_until"])
-        for x in [*store.bank_accounts(), *credit_cards]
-        if x["uploaded_until"] is not None
-    ]
-    return min(days, default=None)
+    return min(
+        (day for day in _uploaded_until_days(store) if day is not None), default=None
+    )
 
 
 def statements_missing(store: Store, day: date) -> bool:
     """Whether some bank account or credit card has no upload that covers up to the day:
     what only its statement brings may not be in yet."""
-    credit_cards = [c for c in store.cards() if c["kind"] == "credit"]
     return any(
-        (x["uploaded_until"] or "") < day.isoformat()
-        for x in [*store.bank_accounts(), *credit_cards]
+        (reached or "") < day.isoformat() for reached in _uploaded_until_days(store)
     )
+
+
+def _uploaded_until_days(store: Store) -> list[str | None]:
+    """The day the latest upload of each bank account and credit card, all that have
+    statements, covers up to; None for one with no upload."""
+    credit_cards = [c for c in store.cards() if c["kind"] == "credit"]
+    return [x["uploaded_until"] for x in [*store.bank_accounts(), *credit_cards]]
 
 
 def _unsettled(store: Store, card: dict[str, Any]) -> int:
