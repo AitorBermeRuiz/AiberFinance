@@ -1350,6 +1350,8 @@ export interface components {
             unsettled_cents: number;
             /** Loaded Cents */
             loaded_cents: number;
+            /** Returned Cents */
+            returned_cents: number;
             /** Spent Cents */
             spent_cents: number;
             /** Left Cents */
@@ -1921,7 +1923,7 @@ export interface components {
         /**
          * LineKind
          * @description What the line is: the settlement of the credit card or the top-up of the virtual
-         *     card.
+         *     card, which is money taken back from it when the amount is positive.
          */
         LineKind: {
             /**

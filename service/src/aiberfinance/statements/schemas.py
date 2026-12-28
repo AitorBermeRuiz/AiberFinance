@@ -190,8 +190,9 @@ class BalanceEquation(BaseModel):
     bank_balance_cents: int | None  # None while no line says it
     unsettled_cents: int
     loaded_cents: int  # onto the virtual card, by top-ups
+    returned_cents: int  # taken back from it to the account
     spent_cents: int  # with the virtual card
-    left_cents: int  # its opening figure plus what was loaded minus what was spent
+    left_cents: int  # its opening figure plus loaded minus returned and spent
     system_balance_cents: int
     holds: bool
 
@@ -206,7 +207,7 @@ class Reconciliation(BaseModel):
 
 class LineKind(BaseModel):
     """What the line is: the settlement of the credit card or the top-up of the virtual
-    card."""
+    card, which is money taken back from it when the amount is positive."""
 
     model_config = ConfigDict(extra="forbid")
 

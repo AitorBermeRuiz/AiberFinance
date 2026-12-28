@@ -137,11 +137,11 @@ class ReconciliationStore(StoreBase):
             return [dict(row) for row in rows]
 
     def card_flows(self, card_id: int) -> dict[str, int]:
-        """What the card's purchases (spent, a refund lowers it), settlements (settled)
-        and top-ups (loaded) since its start date add up to, all as positive amounts
-        of money leaving the account. Its opening figure holds what came before."""
+        """What the card's purchases (spent, a refund lowers it), settlements (settled),
+        top-ups (loaded) and money taken back from it (returned) since its start date
+        add up to, all as positive amounts. Its opening figure holds what came before."""
         with self._connect() as connection:
-            spent, settled, loaded = connection.execute(
+            spent, settled, loaded, returned = connection.execute(
                 """
                 SELECT
                   -coalesce((SELECT sum(m.amount_cents) FROM movement m
@@ -154,11 +154,22 @@ class ReconciliationStore(StoreBase):
                   -coalesce((SELECT sum(l.amount_cents) FROM statement_line l
                               JOIN card c ON c.id = l.for_card_id
                              WHERE l.for_card_id = :card AND l.kind = 'topup'
+                               AND l.amount_cents < 0
+                               AND l.booking_date >= c.start_date), 0),
+                  coalesce((SELECT sum(l.amount_cents) FROM statement_line l
+                              JOIN card c ON c.id = l.for_card_id
+                             WHERE l.for_card_id = :card AND l.kind = 'topup'
+                               AND l.amount_cents > 0
                                AND l.booking_date >= c.start_date), 0)
                 """,
                 {"card": card_id},
             ).fetchone()
-            return {"spent": spent, "settled": settled, "loaded": loaded}
+            return {
+                "spent": spent,
+                "settled": settled,
+                "loaded": loaded,
+                "returned": returned,
+            }
 
     def card_statement_sums(self, card_id: int, month: str) -> tuple[int, int] | None:
         """What the lines of the card's newest file with a line operated in the month
