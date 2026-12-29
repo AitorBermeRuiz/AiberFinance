@@ -8,9 +8,9 @@ from test_proposing_an_incoming_payment import expect_back, purchase
 Capture = Callable[..., httpx2.Response]
 
 
-def bizum(capture: Capture, amount: str) -> int:
-    """A made-up received Bizum of amount ('75,00'); its id."""
-    notice = f"Has recibido un Bizum de {amount}  EUR de Ana López G. por Cena y copas"
+def bizum(capture: Capture, amount: str, memo: str = "Cena y copas") -> int:
+    """A made-up received Bizum of amount ('75,00'); '-' is no memo. Its id."""
+    notice = f"Has recibido un Bizum de {amount}  EUR de Ana López G. por {memo}"
     movement_id: int = capture(notice).json()["movement_id"]
     return movement_id
 
@@ -195,9 +195,11 @@ def test_a_search_reaches_expenses_older_than_30_days(
 def test_a_payment_does_not_count_its_own_parts_against_what_is_left(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "90,00", "RESTAURANTE EJEMPLO ES")
-    first = bizum(capture, "25,00")
-    second = bizum(capture, "25,00")  # also proposed as a refund of the dinner
+    dinner = purchase(capture, "02/11", "90,00", "RESTAURANTE EJEMPLO ES")
+    first = bizum(capture, "25,00", memo="-")
+    second = bizum(
+        capture, "25,00", memo="-"
+    )  # also proposed as a refund of the dinner
 
     split = proposed_split(api, first, ticked=[dinner])
 
@@ -401,9 +403,9 @@ def test_two_amounts_typed_for_one_expense_are_refused(
 def test_undoing_saved_parts_puts_the_proposed_refund_back(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "90,00", "RESTAURANTE EJEMPLO ES")
-    drinks = purchase(capture, "02/11", "35,00", "BAR EJEMPLO ES")
-    payment = bizum(capture, "75,00")
+    dinner = purchase(capture, "02/11", "90,00", "RESTAURANTE EJEMPLO ES")
+    drinks = purchase(capture, "03/11", "35,00", "BAR EJEMPLO ES")
+    payment = bizum(capture, "75,00", memo="-")
     before = api.get(f"/api/movements/{payment}").json()
     change_id = save_parts(
         api,

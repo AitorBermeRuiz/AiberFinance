@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
 from fastapi.testclient import TestClient
 
 from aiberfinance.api import create_app
@@ -52,7 +52,7 @@ def test_the_net_still_to_review_is_part_of_spent_and_counted_once(
     api: TestClient, capture: Capture
 ) -> None:
     capture(CARD_PURCHASE.replace("12,40", "40,10"))
-    capture(BIZUM_RECEIVED)  # a pending refund of 25,00
+    capture(BIZUM_NO_MEMO)  # a pending refund of 25,00
 
     otros = row(api, "2026-11", "Otros")
     assert otros["spent_cents"] == 1510

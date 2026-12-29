@@ -1,5 +1,6 @@
 import { Fragment, type PointerEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
+import { lacksExpense } from "./lacksExpense.ts";
 import type { Form } from "./MovementRow.tsx";
 import { isRefund } from "./OtherExpenseForm.tsx";
 
@@ -9,9 +10,9 @@ type Movement = components["schemas"]["Movement"];
 const SWIPE_PIXELS = 80;
 
 /** The Inbox one by one, oldest first: a card to swipe. Right confirms; left opens the change
- * of category, or on a refund the list of other expenses. Saltar moves on and brings the card
- * back when the others are done. Each gesture is also a button of the row, so a mouse and a
- * screen reader do the same. renderRow draws the row, open on a form when asked. */
+ * of category, or on a refund, or a payment without its expense, the list of expenses. Saltar
+ * moves on and brings the card back when the others are done. Each gesture is also a button of the
+ * row, so a mouse and a screen reader do the same. renderRow draws the row, open on a form when asked. */
 export function OneByOneView({
   movements,
   onConfirm,
@@ -60,6 +61,7 @@ export function OneByOneView({
       </section>
     );
   }
+  const paysBack = lacksExpense(card) || isRefund(card);
   return (
     <section
       aria-label="Una a una"
@@ -79,7 +81,7 @@ export function OneByOneView({
       </p>
       <ul className="rows">
         <Fragment key={`${card.id}-${changing === card.id}`}>
-          {renderRow(card, changing === card.id ? (isRefund(card) ? "other" : "category") : null)}
+          {renderRow(card, changing === card.id ? (paysBack ? "other" : "category") : null)}
         </Fragment>
       </ul>
       <button type="button" className="link" onClick={() => setSkipped([...skipped, card.id])}>

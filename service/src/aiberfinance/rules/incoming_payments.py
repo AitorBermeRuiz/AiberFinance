@@ -26,6 +26,9 @@ from aiberfinance.rules.proposals import (
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
 
+# How many days before a payment that says nothing its expense is guessed.
+GUESS_DAYS = 3
+
 
 def propose_incoming_payment(
     store: Store,
@@ -33,13 +36,15 @@ def propose_incoming_payment(
     day: date,
     amount_cents: int,
     time: str | None = None,
+    merchant: str | None = None,
     memo: str | None = None,
     contact: str | None = None,
     ai: AI | None = None,
     received_transfer_in: int | None = None,
 ) -> Proposal:
     """The first step that applies, in order; Otros ingresos when none does. time,
-    when known, leaves out the expenses after the payment. The AI is asked every time:
+    when known, leaves out the expenses after the payment. merchant: the shop that gives
+    the money back, when one does. The AI is asked every time:
     when the code proposes, the AI's answer is logged beside it if it differs. Only a
     rule that confirms the payment alone, and a received transfer with no sender, are
     not asked about. received_transfer_in: the account such a transfer entered."""
@@ -91,17 +96,20 @@ def propose_incoming_payment(
         steps += [
             lambda *_: by_ai and by_ai._replace(basis="memo_amounts"),
             partial(_consecutive_expenses, time=time),
-            _latest_expense_it_fits,
         ]
+    elif merchant:  # a shop gives back its own purchases, never another's
+        steps.append(partial(_same_merchant, merchant=merchant))
     else:
         steps += [
             partial(_memo_names_a_merchant, memo=memo),
             partial(_contact_memory, contact=contact),
             _expected_refund_it_fits,
-            partial(_consecutive_expenses, time=time),
+            partial(_consecutive_expenses, time=time, only_recent=not memo),
             lambda *_: by_ai,
-            _latest_expense_it_fits,
         ]
+        if not memo:  # nothing it says rules the latest expense out
+            steps.append(_latest_expense_it_fits)
+    steps.append(_unknown_expense)
     proposal = next(
         (p for step in steps if (p := step(store, day, amount_cents))),
         OTROS_INGRESOS,
@@ -218,6 +226,13 @@ def _expected_refund_owed_exactly(
     )
 
 
+def _same_merchant(
+    store: Store, day: date, amount_cents: int, merchant: str
+) -> Proposal | None:
+    """Step 4 of a refund from a shop: the latest expense there the payment fits in."""
+    return _latest_at_merchant("same_merchant", store, day, amount_cents, merchant)
+
+
 def _memo_names_a_merchant(
     store: Store, day: date, amount_cents: int, memo: str | None
 ) -> Proposal | None:
@@ -277,9 +292,15 @@ def _contact_memory(
         return Proposal(category, "contact_memory")
     if merchant is None:  # its expense has no merchant, or is gone
         return None
+    return _latest_at_merchant("contact_memory", store, day, amount_cents, merchant)
+
+
+def _latest_at_merchant(
+    basis: str, store: Store, day: date, amount_cents: int, merchant: str
+) -> Proposal | None:
     key = merchant_key(merchant)
     return _refund_of_the_latest(
-        "contact_memory",
+        basis,
         (
             expense
             for expense in store.refund_candidates(day, amount_cents)
@@ -304,12 +325,18 @@ def _expected_refund_it_fits(
 
 
 def _consecutive_expenses(
-    store: Store, day: date, amount_cents: int, time: str | None
+    store: Store,
+    day: date,
+    amount_cents: int,
+    time: str | None,
+    *,
+    only_recent: bool = False,
 ) -> Proposal | None:
     """Step 7: from the last expense of 5 € or more before the payment, back through those of its category
     with 3 hours or less between one and the next; a cheaper one neither joins nor
     cuts. When the payment does not fit in the last but fits in what they all have
-    left, split among them as the owner's split would."""
+    left, split among them as the owner's split would. only_recent: the last must be of the
+    days a payment that says nothing is guessed in."""
     before = _expenses_before(store, day, time)
     expenses = [e for e in before if e["cost_cents"] >= 500]
     # A cheaper last expense the payment fits in also lets the order go on.
@@ -317,7 +344,9 @@ def _consecutive_expenses(
         e["remaining_cents"] >= amount_cents for e in (before[0], expenses[0])
     ):
         # Nothing before it, or it fits in the last: the order goes on, so the AI and
-        # the latest expense it fits decide, as the prototype did. This step splits.
+        # the guess decide, as the prototype did. This step splits.
+        return None
+    if only_recent and expenses[0]["date"] < _guessed_since(day):
         return None
     consecutive = expenses[:1]
     for earlier in expenses[1:]:
@@ -359,11 +388,32 @@ def _moment(expense: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(f"{expense['date']}T{expense['time']}")
 
 
+def _guessed_since(day: date) -> str:
+    """The first day whose expenses are guessed for a payment that says nothing."""
+    return (day - timedelta(days=GUESS_DAYS)).isoformat()
+
+
 def _latest_expense_it_fits(
     store: Store, day: date, amount_cents: int
 ) -> Proposal | None:
-    """Step 9: the most recent of the expenses the payment can pay back."""
-    return _refund_of_the_latest("search", store.refund_candidates(day, amount_cents))
+    """Step 9: a guess, the most recent expense of the last days the payment fits in."""
+    since = _guessed_since(day)
+    return _refund_of_the_latest(
+        "search",
+        (
+            expense
+            for expense in store.recent_expenses(day)
+            if expense["date"] >= since and expense["remaining_cents"] >= amount_cents
+        ),
+    )
+
+
+def _unknown_expense(store: Store, day: date, amount_cents: int) -> Proposal | None:
+    """Step 10: some expense has room for the payment and nothing says which one it pays
+    back, so the owner chooses. With no such expense, the order ends."""
+    if not store.refund_candidates(day, amount_cents):
+        return None
+    return OTROS_INGRESOS._replace(basis="unknown_expense")
 
 
 def _refund_of_the_latest(

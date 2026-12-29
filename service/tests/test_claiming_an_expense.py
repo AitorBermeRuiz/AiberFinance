@@ -19,10 +19,10 @@ LUIS = "Luis Pérez M."
 def test_a_manual_refund_takes_priority_over_a_proposal_and_undo_restores_both(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
-    other = purchase(capture, "01/11", "9,00", "BAR EJEMPLO ES")
+    other = purchase(capture, "02/11", "9,00", "BAR EJEMPLO ES")
     dinner = purchase(capture, "04/11", "10,00", "RESTAURANTE EJEMPLO ES")
-    ana = bizum(capture, "8,00")
-    luis = bizum(capture, "6,00", LUIS)
+    ana = bizum(capture, "8,00", memo="-")
+    luis = bizum(capture, "6,00", LUIS, "-")
     before = {m: movement(api, m) for m in (ana, luis, dinner, other)}
     assert before[ana]["splits"] == [refund(800, dinner)]
     assert before[luis]["splits"] == [refund(600, other)]
@@ -62,8 +62,8 @@ def test_a_bad_second_part_or_a_confirmed_reservation_refuses_the_whole_claim(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
     dinner = purchase(capture, "04/11", "10,37", "RESTAURANTE EJEMPLO ES")
-    ana = bizum(capture, "8,00")
-    luis = bizum(capture, "6,00", LUIS)
+    ana = bizum(capture, "8,00", memo="-")
+    luis = bizum(capture, "6,00", LUIS, "-")
     ai.refund_questions.clear()
     for confirmed in (False, True):
         if confirmed:
@@ -100,15 +100,15 @@ def test_even_a_claim_that_fits_rechecks_the_other_payment_once_and_is_reversibl
     api: TestClient, capture: Capture, ai: FakeAI, claim: str
 ) -> None:
     dinner = purchase(capture, "04/11", "14,00", "PLATAFORMA EJEMPLO ES")
-    ana = bizum(capture, "8,00")
+    ana = bizum(capture, "8,00", memo="-")
     if claim != "arrival":
-        luis = bizum(capture, "6,00", LUIS)
+        luis = bizum(capture, "6,00", LUIS, "-")
     before = movement(api, ana)
     assert before["splits"] == [refund(800, dinner)]
     ai.refund_questions.clear()
     ai.refund = [(dinner, 600)]
     if claim == "arrival":
-        luis = bizum(capture, "6,00", LUIS)
+        luis = bizum(capture, "6,00", LUIS, "-")
     elif claim == "confirm":
         change = api.post(f"/api/movements/{luis}/confirm").json()
     else:

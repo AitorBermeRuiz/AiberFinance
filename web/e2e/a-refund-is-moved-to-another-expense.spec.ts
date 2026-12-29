@@ -7,7 +7,7 @@ import { expect, test } from "./test.ts";
 // The payment arrives a minute after the dinner, the last expense before it, and is bigger than
 // any demo purchase: so it is proposed as the dinner's refund and fits in no other but these.
 const DINNER = "ASADOR INVENTADO ES";
-const MEMO = "Mi parte del plan";
+const MEMO = "Mi parte del asador";
 const PAID = "600,00 €";
 
 /** A card purchase of 19 November; its id. */

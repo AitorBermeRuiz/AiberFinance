@@ -19,8 +19,9 @@ const SHOWN = 6;
 export const isRefund = (movement: Movement) =>
   movement.splits.some((split) => split.kind === "refund");
 
-/** The expenses a refund may pay back instead, nearest in date first: pressing one saves it. One
- * with too little left opens the split among several, with it ticked. */
+/** The expenses a refund may pay back instead, or a payment without one pays back, nearest in date
+ * first: pressing one saves it. One with too little left opens the split among several, with it
+ * ticked. */
 export function OtherExpenseForm({
   movement,
   who,
@@ -39,6 +40,10 @@ export function OtherExpenseForm({
   const [splitWith, setSplitWith] = useState<number | null>(null);
   // The expense all of it pays back now. A payment of several may still go whole to one of them.
   const now = movement.splits.length === 1 ? (movement.splits[0]?.refund_of ?? null) : null;
+  // A payment that pays back none yet has no other: it is asked for its first.
+  const [title, search, none] = isRefund(movement)
+    ? ["Es de otro gasto", "Buscar otro gasto", "Ningún otro gasto"]
+    : ["Elegir gasto", "Buscar gasto", "Ningún gasto"];
   const searched = text.trim();
   const query = new URLSearchParams([
     ...(searched ? [["q", searched]] : []),
@@ -70,18 +75,14 @@ export function OtherExpenseForm({
     if (!(await onChoose(expense))) void readAgain();
   };
   return (
-    <form
-      className="wide"
-      aria-label="Es de otro gasto"
-      onSubmit={(event) => event.preventDefault()}
-    >
-      <h2>Es de otro gasto</h2>
+    <form className="wide" aria-label={title} onSubmit={(event) => event.preventDefault()}>
+      <h2>{title}</h2>
       <p className="muted">
         Elige el gasto que devuelve y queda confirmado. Aquí salen los de los 30 días anteriores;
         busca para ver cualquier otro.
       </p>
       <label>
-        Buscar otro gasto
+        {search}
         <input
           type="search"
           maxLength={200}
@@ -129,8 +130,8 @@ export function OtherExpenseForm({
       {shown.read.state === "read" && others.length === 0 && (
         <p className="muted" role="status">
           {shown.searched
-            ? `Ningún otro gasto con «${shown.searched}» al que le quede algo por devolver.`
-            : "Ningún otro gasto en los 30 días anteriores. Búscalo por su comercio o concepto."}
+            ? `${none} con «${shown.searched}» al que le quede algo por devolver.`
+            : `${none} en los 30 días anteriores. Búscalo por su comercio o concepto.`}
         </p>
       )}
       {listed.length < others.length && (

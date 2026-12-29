@@ -76,6 +76,7 @@ def propose_again(store: Store, payment: dict[str, Any], *, ai: AI | None) -> Pr
         day=date.fromisoformat(payment["date"]),
         time=payment["time"],
         amount_cents=payment["amount_cents"],
+        merchant=payment["merchant"],
         memo=payment["memo"],
         contact=payment["contact"],
         ai=ai,

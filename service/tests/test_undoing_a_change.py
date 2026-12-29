@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE, FakeAI
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CARD_PURCHASE, FakeAI
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment import purchase
 from test_proposing_an_incoming_payment_by_a_rule import income, movement
@@ -158,8 +158,8 @@ def test_undoing_a_delete_does_not_append_an_old_ai_alternative_to_a_new_one(
 def test_undoing_an_expense_correction_does_not_replace_a_new_ai_income_reason(
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
-    bar = purchase(capture, "01/11", "40,13", "BAR EJEMPLO ES")
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    bar = purchase(capture, "02/11", "40,13", "BAR EJEMPLO ES")
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     assert movement(api, payment)["proposal"]["basis"] == "search"
     correction = api.put(
         f"/api/movements/{bar}/splits", json={"category": "Alimentación"}
@@ -178,7 +178,7 @@ def test_undo_never_points_a_refund_at_an_expense_deleted_afterwards(
     api: TestClient, capture: Capture
 ) -> None:
     dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     corrected = api.put(
         f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"}
     ).json()["change_id"]
@@ -196,7 +196,7 @@ def test_undoing_the_delete_of_a_refund_whose_expense_is_gone_is_refused(
     api: TestClient, capture: Capture
 ) -> None:
     dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     deleted = api.delete(f"/api/movements/{payment}").json()["change_id"]
     api.delete(f"/api/movements/{dinner}")
 
@@ -211,12 +211,12 @@ def test_undo_never_refunds_an_expense_beyond_its_amount(
     api: TestClient, capture: Capture
 ) -> None:
     dinner = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    first = capture(BIZUM_RECEIVED).json()["movement_id"]
+    first = capture(BIZUM_NO_MEMO).json()["movement_id"]
     corrected = api.put(
         f"/api/movements/{first}/splits", json={"category": "Otros ingresos"}
     ).json()["change_id"]
     # From someone else, so memory does not take it: the dinner's refund, 15 € left.
-    capture(BIZUM_RECEIVED.replace("Ana López G.", "Luis Pérez M."))
+    capture(BIZUM_NO_MEMO.replace("Ana López G.", "Luis Pérez M."))
 
     answer = api.post(f"/api/changes/{corrected}/undo")
 

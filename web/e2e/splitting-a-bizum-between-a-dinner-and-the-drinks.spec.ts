@@ -3,10 +3,9 @@ import { screenshot } from "./screenshot.ts";
 import { captureNotice, capturePurchase, hold, openInbox, todayAt } from "./service.ts";
 import { expect, test } from "./test.ts";
 
-// A payment is proposed as the refund of the latest expense of the 30 days it fits in. The Bizum
-// is bigger than any demo purchase and arrives the minute of its purchases: its dinner, bought
-// after the drinks, is the last expense before it, so it is proposed as the dinner's refund and
-// not split among consecutive expenses. Each size has amounts of its own.
+// The Bizum's memo names the dinner's merchant, so it is proposed as the dinner's refund and not
+// split among consecutive expenses. It is bigger than any demo purchase and arrives the minute of
+// its own. Each size has amounts of its own.
 const SIZES = {
   iphone: {
     time: "00:03",
@@ -44,7 +43,7 @@ test("a Bizum is split between a dinner and the drinks as the service computes, 
   const name = testInfo.project.name.toUpperCase();
   const dinner = `RESTAURANTE EJEMPLO ${name} ES`;
   const drinks = `BAR EJEMPLO ${name} ES`;
-  const memo = `Cena y copas ${testInfo.project.name}`;
+  const memo = `Restaurante y copas ${testInfo.project.name}`;
   const drinksId = await capturePurchase(request, drinks, size.drinks, size.time);
   const dinnerId = await capturePurchase(request, dinner, size.dinner, size.time);
   const bizumId = await captureNotice(

@@ -52,6 +52,8 @@ CARD_PURCHASE = (
 # cents, so the privacy test can look for the card's and the account's digits in every
 # answer.
 BIZUM_RECEIVED = "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
+# With no memo, its expense is guessed: the latest of the 3 days before where it fits.
+BIZUM_NO_MEMO = BIZUM_RECEIVED.replace("por Cena", "por -")
 BIZUM_PURCHASE = (
     "Te informamos de que acabas de realizar una compra con BIZUM de 47,35  EUR en "
     "TIENDA EJEMPLO S.L."

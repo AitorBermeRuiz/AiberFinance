@@ -36,7 +36,8 @@ def test_the_days_add_up_net_of_a_later_refund_on_the_expenses_date(
 ) -> None:
     purchase(capture, "03/10", "12,40", "LIBRERIA EJEMPLO ES")
     purchase(capture, "25/10", "40,10", "RESTAURANTE EJEMPLO ES")
-    capture(BIZUM_RECEIVED)  # 5 November: 25,00 back of the dinner
+    # 5 November: 25,00 back of the dinner
+    capture(BIZUM_RECEIVED.replace("Cena", "Restaurante"))
 
     days = {d["date"]: d["spent_cents"] for d in summary(api, "2026-10")["days"]}
 

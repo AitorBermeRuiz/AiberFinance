@@ -81,7 +81,7 @@ def test_a_new_refund_rule_pays_back_the_latest_expense_at_its_merchant(
     purchase(capture, "31/10", "9,99", "PLATAFORMA EJEMPLO ES")
     latest = purchase(capture, "02/11", "9,99", "PLATAFORMA EJEMPLO ES")
     bar = purchase(capture, "04/11", "31,40", "BAR EJEMPLO ES")
-    pending = bizum(capture, "9,99")
+    pending = bizum(capture, "9,99", memo="-")
     before = movement(api, pending)
     assert before["splits"] == [refund(999, bar)]  # the search's, by itself
 
@@ -135,7 +135,7 @@ def test_a_new_refund_rule_with_no_expense_takes_the_payment_off_another_expense
     api: TestClient, capture: Capture
 ) -> None:
     groceries = purchase(capture, "03/11", "47,60", "SUPERMERCADO EJEMPLO ES")
-    pending = bizum(capture, "13,70")
+    pending = bizum(capture, "13,70", memo="-")
     before = (movement(api, pending), movement(api, groceries))
     assert before[0]["splits"] == [refund(1370, groceries)]  # the search's
 
