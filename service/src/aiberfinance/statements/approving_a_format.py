@@ -86,7 +86,9 @@ def accept_format(
     )
     previews.drop(preview_id)
     file = StatementFile(
-        name=waiting.file_name, content=base64.b64encode(waiting.content)
+        name=waiting.file_name,
+        content=base64.b64encode(waiting.file.content),
+        load_before_start=waiting.file.load_before_start,
     )
     return upload_statements(
         store,

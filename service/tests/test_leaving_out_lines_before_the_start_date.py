@@ -207,6 +207,21 @@ def test_the_same_file_again_adds_nothing(api: TestClient) -> None:
     assert loaded_again["lines_already_uploaded"] == 4
 
 
+def test_a_new_bank_file_sent_to_load_what_came_before_loads_it_once_approved(
+    api: TestClient, ai: FakeAI
+) -> None:
+    ai.template = PROPOSAL
+    (preview,) = upload(
+        api, (UNKNOWN_FILE_NAME, UNKNOWN_FORMAT), load_before_start=True
+    ).json()["files"]
+    new = {"name": "Banco Ejemplo", "start_date": "2026-11-05"}
+
+    (file,) = accept(api, preview["preview_id"], {"new_account": new}).json()["files"]
+
+    assert file["outcome"] == "imported"
+    assert len(file["movements_created"]) == 3
+
+
 def test_a_new_bank_file_approved_for_an_account_is_cut_at_its_start_date(
     api: TestClient, ai: FakeAI
 ) -> None:

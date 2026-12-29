@@ -143,7 +143,7 @@ def _upload(
             break
     else:
         if previews is not None and (
-            preview := propose_format(file.content, ai, previews, steps)
+            preview := propose_format(file, ai, previews, steps)
         ):
             return preview
         return refused(
