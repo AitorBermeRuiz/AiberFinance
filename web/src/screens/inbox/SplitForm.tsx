@@ -17,10 +17,13 @@ type Chosen = { ticked: number[]; typed: Map<number, number>; isProposed: boolea
 export function SplitForm({
   movement,
   who,
+  startWith,
   onSplit,
 }: {
   movement: Movement;
   who: string;
+  /** The expense it opens with ticked, instead of the proposed ones. */
+  startWith?: number;
   onSplit: (parts: Part[]) => void;
 }) {
   const refunds = movement.splits.filter((split) => split.refund_of !== null);
@@ -33,7 +36,9 @@ export function SplitForm({
   };
   // null while the owner changes nothing: the form then follows the proposal, which an upload may
   // change. It is held as shown while they type, and theirs once they choose something.
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(
+    startWith === undefined ? null : { ticked: [startWith], typed: new Map(), isProposed: false },
+  );
   const { ticked, typed, isProposed } = chosen ?? proposal;
   const [text, setText] = useState("");
   const query = new URLSearchParams([

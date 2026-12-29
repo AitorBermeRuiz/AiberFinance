@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
+import { shortDay } from "../../format/day.ts";
 import { budgetSentence } from "./budgetSentence.ts";
-import { shortDay } from "./shortDay.ts";
 
 type Schemas = components["schemas"];
 type Day = Schemas["DaySpent"];

@@ -25,10 +25,10 @@ test("a payment nothing links to an expense waits first in the inbox until the o
   await page.screenshot({ path: screenshot(testInfo, "inbox-no-expense"), fullPage: true });
 
   await row.getByRole("button", { name: "Elegir gasto" }).click();
-  await row.getByRole("checkbox", { name: petrol }).check();
-  await expect(row).toContainText("Repartido 18,35 € de 18,35 €");
+  const expenses = row.getByRole("form", { name: "Elegir gasto" });
+  await expect(expenses.getByRole("button", { name: petrol })).toBeVisible();
   await page.screenshot({ path: screenshot(testInfo, "inbox-choose-expense"), fullPage: true });
-  await row.getByRole("button", { name: "Guardar y confirmar" }).click();
+  await expenses.getByRole("button", { name: petrol }).click();
 
   await expect(page.getByRole("button", { name: "Deshacer el último cambio" })).toBeVisible();
   expect(await read(paymentId)).toMatchObject({
@@ -60,5 +60,5 @@ test("in the one by one view, swiping it left opens the list of expenses", async
   await page.mouse.move(amount.x + 20, amount.y + 10, { steps: 4 });
   await page.mouse.up();
 
-  await expect(card.getByRole("form", { name: "Repartir en partes" })).toBeVisible();
+  await expect(card.getByRole("form", { name: "Elegir gasto" })).toBeVisible();
 });

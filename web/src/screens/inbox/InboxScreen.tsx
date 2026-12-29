@@ -132,10 +132,20 @@ export function InboxScreen({
         account,
       }),
     );
-  const split = (id: number, parts: Part[]) =>
+  // The note stays: left out, the service would clear it. A refund that went back to pending, as
+  // when its expense is deleted, may have one.
+  const split = ({ id, note }: Movement, parts: Part[]) =>
     change(
       true,
-      write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", { parts }),
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", { parts, note }),
+    );
+  const refundOf = ({ id, note }: Movement, expense: number) =>
+    change(
+      true,
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar el gasto.", {
+        refund_of: expense,
+        note,
+      }),
     );
   // The rule confirms this expense and every other pending one it matches: they leave the list.
   const addRule = (match_text: string, category: string) =>
@@ -173,7 +183,8 @@ export function InboxScreen({
       }
       onExpect={(expected) => expect(movement.id, expected)}
       onTransfer={(account) => transfer(movement.id, account)}
-      onSplit={(parts) => split(movement.id, parts)}
+      onSplit={(parts) => split(movement, parts)}
+      onOther={(expense) => refundOf(movement, expense)}
       onAddRule={addRule}
       onRepeat={(frequency) => repeat(movement.id, frequency)}
     />
