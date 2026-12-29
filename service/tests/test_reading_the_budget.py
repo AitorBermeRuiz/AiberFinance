@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CARD_PURCHASE
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -69,7 +69,7 @@ def test_a_refund_lowers_its_expense_in_that_expense_category_and_month(
     api: TestClient, capture: Capture
 ) -> None:
     capture(CARD_PURCHASE.replace("12,40", "40,10"))
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     assert spent(api, "2026-11")["Otros"] == 1510  # pending, it counts as proposed
 
     api.post(f"/api/movements/{payment}/confirm")
@@ -81,7 +81,7 @@ def test_a_refund_arriving_the_next_month_lowers_the_month_of_its_expense(
     api: TestClient, capture: Capture
 ) -> None:
     capture(CARD_PURCHASE.replace("03/11", "25/10").replace("12,40", "40,10"))
-    capture(BIZUM_RECEIVED)  # 5 November
+    capture(BIZUM_RECEIVED.replace("Cena", "Supermercado"))  # 5 November
 
     assert spent(api, "2026-10")["Otros"] == 1510
     assert spent(api, "2026-11")["Otros"] == 0

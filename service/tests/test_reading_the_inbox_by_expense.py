@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx2
-from conftest import BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CARD_PURCHASE, TRANSFER_RECEIVED
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -16,7 +16,7 @@ def test_a_payment_proposed_as_a_refund_waits_under_its_expense(
     api: TestClient, capture: Capture
 ) -> None:
     expense = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     inbox = api.get("/api/inbox").json()
 
@@ -43,7 +43,7 @@ def test_a_confirmed_expense_is_shown_while_a_payment_for_it_waits(
     api: TestClient, capture: Capture
 ) -> None:
     expense = capture(CARD_PURCHASE.replace("12,40", "40,10")).json()["movement_id"]
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     api.post(f"/api/movements/{expense}/confirm")
 
     inbox = api.get("/api/inbox").json()
@@ -85,7 +85,7 @@ def test_a_refund_lowers_the_month_expenses_and_is_no_income(
     api: TestClient, capture: Capture
 ) -> None:
     capture(CARD_PURCHASE.replace("12,40", "40,10"))
-    capture(BIZUM_RECEIVED)
+    capture(BIZUM_NO_MEMO)
 
     month = api.get("/api/inbox").json()["month"]
 

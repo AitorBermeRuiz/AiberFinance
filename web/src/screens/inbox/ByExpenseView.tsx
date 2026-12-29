@@ -1,13 +1,15 @@
 import { Fragment, type ReactNode } from "react";
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
+import { lacksExpense } from "./lacksExpense.ts";
 
 type Inbox = components["schemas"]["Inbox"];
 type Movement = components["schemas"]["Movement"];
 
-/** The Inbox by expense: each expense with the payments proposed for it under it and what it
- * has left, then the movements no expense holds. One flat list, so a row is found by what it
- * says wherever it sits. renderRow draws a pending movement; under: it sits below its expense. */
+/** The Inbox by expense: first the payments that wait for the owner to choose theirs, then each
+ * expense with the payments proposed for it under it and what it has left, then the other movements
+ * no expense holds. One flat list, so a row is found by what it says wherever it sits. renderRow
+ * draws a pending movement; under: it sits below its expense. */
 export function ByExpenseView({
   inbox,
   renderRow,
@@ -17,6 +19,7 @@ export function ByExpenseView({
 }) {
   return (
     <ul className="rows" aria-label="Por revisar">
+      {inbox.others.filter(lacksExpense).map((payment) => renderRow(payment, false))}
       {inbox.by_expense.map(({ expense, payments }) => (
         <Fragment key={expense.id}>
           {expense.status === "pending" ? (
@@ -33,7 +36,9 @@ export function ByExpenseView({
           )}
         </Fragment>
       ))}
-      {inbox.others.map((movement) => renderRow(movement, false))}
+      {inbox.others
+        .filter((movement) => !lacksExpense(movement))
+        .map((movement) => renderRow(movement, false))}
     </ul>
   );
 }

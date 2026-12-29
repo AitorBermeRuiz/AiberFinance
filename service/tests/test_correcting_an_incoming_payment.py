@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import httpx2
-from conftest import BIZUM_RECEIVED
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED
 from fastapi.testclient import TestClient
 from test_proposing_an_incoming_payment import purchase
 
@@ -16,8 +16,8 @@ def spent(api: TestClient) -> dict[str, int]:
 def test_confirming_a_proposed_refund_keeps_it_and_can_be_undone(
     api: TestClient, capture: Capture
 ) -> None:
-    purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     answer = api.post(f"/api/movements/{payment}/confirm")
 
@@ -83,7 +83,7 @@ def test_undoing_a_correction_puts_the_proposed_refund_back(
     api: TestClient, capture: Capture
 ) -> None:
     dinner = purchase(capture, "03/11", "40,10", "RESTAURANTE EJEMPLO ES")
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
     before = api.get(f"/api/movements/{payment}").json()
     change_id = api.put(
         f"/api/movements/{payment}/splits", json={"category": "Otros ingresos"}

@@ -18,10 +18,10 @@ def test_a_late_notice_replaces_the_proposal_and_its_ai_alternative_and_undo_res
     api: TestClient, capture: Capture, ai: FakeAI
 ) -> None:
     old = purchase(capture, "04/11", "30,14", "BAR EJEMPLO ES")
+    ai.refund = [(old, 2500)]
     payment = capture(BIZUM_RECEIVED).json()["movement_id"]
     before = movement(api, payment)
     assert before["splits"] == [refund(2500, old)]
-    ai.refund = [(old, 2500)]
 
     dinner = purchase(capture, "03/11", "40,13", "CENA EJEMPLO ES")
 
@@ -55,7 +55,7 @@ def test_a_hand_entry_at_the_window_boundary_reserves_room_oldest_first(
     first = enter(api, amount_cents=800).json()["id"]
     ai.fails = True
 
-    expense = enter(api, date="2026-10-06", category=category).json()
+    expense = enter(api, date="2026-11-02", category=category).json()
 
     assert movement(api, first)["splits"] == [refund(800, expense["id"])]
     assert movement(api, later)["splits"] == [income(700, "Otros ingresos")]
@@ -74,7 +74,7 @@ def test_cash_rechecks_only_pending_payments_on_or_after_its_day(
     earlier = enter(api, amount_cents=600).json()
     confirmed = bizum(capture, "7,00")
     assert api.post(f"/api/movements/{confirmed}/confirm").status_code == 200
-    pending = bizum(capture, "8,00")
+    pending = bizum(capture, "8,00", memo="-")
     ai.refund_questions.clear()
     changes = api.get("/api/changes").json()
     purchase(capture, "04/10", "20,16", "BAR EJEMPLO ES")

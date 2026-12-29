@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import httpx2
 import pytest
-from conftest import BIZUM_RECEIVED, CARD_REFUND, FakeAI
+from conftest import BIZUM_NO_MEMO, BIZUM_RECEIVED, CARD_REFUND, FakeAI
 from fastapi.testclient import TestClient
 
 Capture = Callable[..., httpx2.Response]
@@ -80,7 +80,7 @@ def test_another_category_in_between_cuts_the_consecutive_expenses(
     expense(capture, ai, "04/11 22:00", "12,61", "TAXI EJEMPLO ES", "Transporte")
     expense(capture, ai, "04/11 23:30", "19,83", "BAR EJEMPLO ES", "Ocio")
 
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     movement = api.get(f"/api/movements/{payment}").json()
     assert movement["splits"] == [refund(dinner, 2500)]  # the latest it fits
@@ -150,7 +150,7 @@ def test_a_payment_that_fits_in_the_last_expense_goes_there(
     expense(capture, ai, "04/11 21:00", "41,37", "RESTAURANTE EJEMPLO ES", "Ocio")
     drinks = expense(capture, ai, "04/11 23:30", "30,77", "BAR EJEMPLO ES", "Ocio")
 
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     movement = api.get(f"/api/movements/{payment}").json()
     assert movement["splits"] == [refund(drinks, 2500)]
@@ -168,7 +168,7 @@ def test_a_payment_that_fits_in_a_later_expense_under_5_euros_is_not_split(
     )
     bus = expense(capture, ai, "04/11 23:00", "4,13", "BUS EJEMPLO ES", "Transporte")
 
-    small = BIZUM_RECEIVED.replace("25,00", "2,87")
+    small = BIZUM_NO_MEMO.replace("25,00", "2,87")
     payment = capture(small).json()["movement_id"]
 
     movement = api.get(f"/api/movements/{payment}").json()
