@@ -1,7 +1,6 @@
 """Proposing an incoming payment: the steps of the spec's order, the first that applies."""
 
 import re
-import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -16,12 +15,12 @@ from aiberfinance.ai.port import (
     ask_refund,
 )
 from aiberfinance.movements.splitting import split_payment
-from aiberfinance.rules.proposals import (
-    _LINKING_WORDS,
-    OTROS_INGRESOS,
-    Proposal,
+from aiberfinance.rules.proposals import OTROS_INGRESOS, Proposal
+from aiberfinance.shared.merchant_names import (
+    memo_misspells,
+    memo_spells,
     merchant_key,
-    merchant_name,
+    names_of,
 )
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
@@ -216,7 +215,7 @@ def _expected_refund_owed_exactly(
 ) -> Proposal | None:
     """Step 3: an expense marked expected refund that is still owed exactly the
     payment."""
-    return _refund_of_the_latest(
+    return _refund_of_the_first(
         "expected_exact",
         (
             expense
@@ -236,46 +235,30 @@ def _same_merchant(
 def _memo_names_a_merchant(
     store: Store, day: date, amount_cents: int, memo: str | None
 ) -> Proposal | None:
-    """Step 4: the latest expense the payment fits in whose merchant name, or the
-    display name of an expense rule for its merchant, has a word that starts with a
-    word of the memo ("cine" names "CINES EJEMPLO")."""
-    wanted = {w for w in _words(memo or "") if w.upper() not in _LINKING_WORDS}
-    if not wanted:
+    """Step 4: the latest expense the payment fits in whose merchant the memo names,
+    else the earliest of the 30 days after it: who pays may do it before the charge. A
+    misspelled name counts only when the memo spells the merchant of none of those
+    expenses, even one with no room left."""
+    if not memo:
         return None
-    # An income or refund rule's text is a contact, and its display name no merchant's.
-    rules = [r for r in store.rules() if r["kind"] == "expense"]
+    rules = store.rules()
 
-    def named(merchant: str) -> bool:
-        names = [merchant_name(merchant)] + [
-            r["display_name"]
-            for r in rules
-            if r["display_name"] and r["match_text"].casefold() in merchant.casefold()
-        ]
-        return any(
-            word.startswith(w)
-            for name in names
-            for word in _words(name)
-            for w in wanted
+    def named_in(
+        written_in: Callable[[str, list[str]], bool], cents: int
+    ) -> Iterable[dict[str, Any]]:
+        return (
+            expense
+            for read in (store.refund_candidates, store.refund_candidates_after)
+            for expense in read(day, cents)
+            if expense["merchant"]
+            and written_in(memo, names_of(expense["merchant"], rules))
         )
 
-    return _refund_of_the_latest(
+    spelled = any(named_in(memo_spells, 0))
+    return _refund_of_the_first(
         "memo_merchant",
-        (
-            expense
-            for expense in store.refund_candidates(day, amount_cents)
-            if expense["merchant"] and named(expense["merchant"])
-        ),
+        named_in(memo_spells if spelled else memo_misspells, amount_cents),
     )
-
-
-def _words(text: str) -> list[str]:
-    """The words of three characters or more that are not a number, in lower case and
-    without accents: bank texts come in capitals without them."""
-    plain = unicodedata.normalize("NFD", text.casefold())
-    plain = plain.encode("ascii", "ignore").decode()
-    return [
-        w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3 and not w.isdigit()
-    ]
 
 
 def _contact_memory(
@@ -299,7 +282,7 @@ def _latest_at_merchant(
     basis: str, store: Store, day: date, amount_cents: int, merchant: str
 ) -> Proposal | None:
     key = merchant_key(merchant)
-    return _refund_of_the_latest(
+    return _refund_of_the_first(
         basis,
         (
             expense
@@ -314,7 +297,7 @@ def _expected_refund_it_fits(
 ) -> Proposal | None:
     """Step 6: another expense marked expected refund, when the payment fits in what
     it is still owed. Never an asset's expense: only its tenant's rule settles those."""
-    return _refund_of_the_latest(
+    return _refund_of_the_first(
         "expected",
         (
             expense
@@ -398,7 +381,7 @@ def _latest_expense_it_fits(
 ) -> Proposal | None:
     """Step 9: a guess, the most recent expense of the last days the payment fits in."""
     since = _guessed_since(day)
-    return _refund_of_the_latest(
+    return _refund_of_the_first(
         "search",
         (
             expense
@@ -416,9 +399,9 @@ def _unknown_expense(store: Store, day: date, amount_cents: int) -> Proposal | N
     return OTROS_INGRESOS._replace(basis="unknown_expense")
 
 
-def _refund_of_the_latest(
+def _refund_of_the_first(
     basis: str, expenses: Iterable[dict[str, Any]]
 ) -> Proposal | None:
-    """The refund of the first of those expenses, which come the latest first."""
+    """The refund of the first of those expenses, which come in order of preference."""
     expense = next(iter(expenses), None)
     return Proposal(None, basis, refund_of=expense["id"]) if expense else None
