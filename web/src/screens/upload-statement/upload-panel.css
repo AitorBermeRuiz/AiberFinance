@@ -181,6 +181,11 @@
   border-top: 1px solid var(--soft);
 }
 
+.file-result .load-before {
+  justify-self: start;
+  margin: var(--space-8) 0;
+}
+
 @container (min-width: 720px) {
   .steps {
     display: grid;

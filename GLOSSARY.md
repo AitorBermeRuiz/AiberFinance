@@ -119,7 +119,7 @@ _English_: `opening balance`
 _Avoid_: ajuste, saldo de apertura
 
 **Día de arranque**:
-Día desde el que el sistema lleva el saldo de una cuenta o lo sin liquidar de una tarjeta. Un movimiento con fecha anterior es histórico: cuenta en los totales de su mes, pero no en el saldo.
+Día desde el que el sistema lleva el saldo de una cuenta o lo sin liquidar de una tarjeta. Un movimiento con fecha anterior es histórico: cuenta en los totales de su mes, pero no en el saldo. Al subir un extracto se descartan las líneas que el banco anotó antes de ese día, salvo que el dueño pida cargarlas.
 _English_: `start date`
 _Avoid_: fecha de alta, fecha de inicio
 
