@@ -8,6 +8,8 @@ The repo is private, but what is filed here is on GitHub for good and the repo m
 
 ## Conventions
 
+- **Acceptance criteria**: describe what someone can observe to tell the ticket is done. For example, if an invalid amount is rejected, the form explains what to correct, no movement appears in the list, and the balance stays the same.
+
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
