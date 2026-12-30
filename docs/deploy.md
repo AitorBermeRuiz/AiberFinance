@@ -1,6 +1,6 @@
 # Deploying
 
-A push to main deploys itself. Once every job of `.github/workflows/ci.yml` but `bench` is green, or was skipped because the pull request's own run passed it, two more run:
+A push to main deploys itself. Once every job of `.github/workflows/ci.yml` but `bench` and `screenshots` is green, or was skipped because the pull request's own run passed it, two more run:
 
 - `changes` compares main with the last commit deployed. It goes on only when `service/`, `web/`, `deploy/` or `.dockerignore` changed since then, or when the last deploy failed. A change whose own run never deployed goes with the next one.
 - `deploy` joins the private network as a temporary Tailscale node tagged `tag:ci`, and `scripts/ship_commit.py` sends the commit's files to the server over SSH. There, `deploy/on_server.sh` replaces the code, builds the images and starts them. The server fetches no code: only the images' base layers and packages come from the internet.
