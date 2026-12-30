@@ -19,6 +19,9 @@ _TOTALS = f"""
  WHERE c.counts_in_totals = 1
 """
 
+# Whether expense category c is personal: it counts in the totals and is not an asset's.
+_PERSONAL = "c.counts_in_totals = 1 AND c.asset_id IS NULL"
+
 # Whether the month :month ('YYYY-MM') holds a Sheets total.
 _IS_SHEETS_MONTH = """EXISTS (SELECT 1 FROM movement WHERE source = 'sheets'
                                           AND substr(date, 1, 7) = :month)"""
@@ -86,7 +89,7 @@ class BudgetStore(StoreBase):
                        ) AS spent_cents
                   FROM category c
                  WHERE c.kind = 'expense'
-                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                   AND {_PERSONAL}
                    AND (c.retired_from_month IS NULL OR c.retired_from_month > :month)
                  ORDER BY c.permanent, c.name
                 """,
@@ -101,10 +104,9 @@ class BudgetStore(StoreBase):
             return [
                 (name, retired)
                 for name, retired in connection.execute(
-                    """
-                    SELECT name, retired_from_month IS NOT NULL FROM category
-                     WHERE kind = 'expense' AND counts_in_totals = 1
-                       AND asset_id IS NULL
+                    f"""
+                    SELECT name, retired_from_month IS NOT NULL FROM category c
+                     WHERE kind = 'expense' AND {_PERSONAL}
                      ORDER BY permanent, name
                     """
                 )
@@ -124,8 +126,7 @@ class BudgetStore(StoreBase):
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE s.kind <> 'income' AND c.counts_in_totals = 1
-                   AND c.asset_id IS NULL
+                 WHERE s.kind <> 'income' AND {_PERSONAL}
                    AND month BETWEEN :first AND :last
                  GROUP BY c.name, month
                 """,
@@ -202,14 +203,14 @@ class BudgetStore(StoreBase):
         the ones spent_by_category counts, whichever category they are in."""
         with self._connect() as connection:
             [count] = connection.execute(
-                """
+                f"""
                 SELECT count(DISTINCT m.id)
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
                  WHERE s.kind = 'expense' AND m.status = 'pending'
                    AND substr(m.date, 1, 7) = :month
-                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                   AND {_PERSONAL}
                 """,
                 {"month": month},
             ).fetchone()
@@ -227,7 +228,7 @@ class BudgetStore(StoreBase):
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
                  WHERE s.kind <> 'income' AND substr(m.date, 1, 7) = :month
-                   AND c.counts_in_totals = 1 AND c.asset_id IS NULL
+                   AND {_PERSONAL}
                  GROUP BY m.date
                 """,
                 {"month": month},
