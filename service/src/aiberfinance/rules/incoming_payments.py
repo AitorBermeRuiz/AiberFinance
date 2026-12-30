@@ -24,6 +24,7 @@ from aiberfinance.shared.merchant_names import (
 )
 from aiberfinance.store import Store
 from aiberfinance.store.movements import AI_BASES
+from aiberfinance.store.pay_back import EARLY_DAYS
 
 # How many days before a payment that says nothing its expense is guessed.
 GUESS_DAYS = 3
@@ -236,7 +237,7 @@ def _memo_names_a_merchant(
     store: Store, day: date, amount_cents: int, memo: str | None
 ) -> Proposal | None:
     """Step 4: the latest expense the payment fits in whose merchant the memo names,
-    else the earliest of the 30 days after it: who pays may do it before the charge. A
+    else the earliest of the few days after it: who pays may do it before the charge. A
     misspelled name counts only when the memo spells the merchant of none of those
     expenses, even one with no room left."""
     if not memo:
@@ -248,7 +249,10 @@ def _memo_names_a_merchant(
     ) -> Iterable[dict[str, Any]]:
         return (
             expense
-            for read in (store.refund_candidates, store.refund_candidates_after)
+            for read in (
+                store.refund_candidates,
+                partial(store.refund_candidates_after, days=EARLY_DAYS),
+            )
             for expense in read(day, cents)
             if expense["merchant"]
             and written_in(memo, names_of(expense["merchant"], rules))

@@ -7,6 +7,10 @@ from typing import Any
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.movements import OWED, REFUNDED
 
+# How many days before its charge a payment is found by its memo: a longer reach would take
+# one too many to the next month's charge of the same subscription.
+EARLY_DAYS = 5
+
 
 class PayBackStore(StoreBase):
     def refund_candidates(self, day: date, amount_cents: int) -> list[dict[str, Any]]:
@@ -34,10 +38,10 @@ class PayBackStore(StoreBase):
             return [dict(row) for row in rows]
 
     def refund_candidates_after(
-        self, day: date, amount_cents: int
+        self, day: date, amount_cents: int, days: int = 30
     ) -> list[dict[str, Any]]:
-        """As refund_candidates, but those dated in the 30 days after the payment, the
-        earliest first: the window in which their arrival pays a waiting rule's
+        """As refund_candidates, but those dated in that many days after the payment, the
+        earliest first. 30 is the window in which their arrival pays a waiting rule's
         payment back."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
@@ -48,11 +52,15 @@ class PayBackStore(StoreBase):
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
-                 WHERE m.date > :day AND m.date <= date(:day, '+30 days')
+                 WHERE m.date > :day AND m.date <= date(:day, :reach)
                    AND -m.amount_cents - {REFUNDED} >= :amount
                  ORDER BY m.date, m.time, m.id
                 """,
-                {"day": day.isoformat(), "amount": amount_cents},
+                {
+                    "day": day.isoformat(),
+                    "amount": amount_cents,
+                    "reach": f"+{days} days",
+                },
             )
             return [dict(row) for row in rows]
 

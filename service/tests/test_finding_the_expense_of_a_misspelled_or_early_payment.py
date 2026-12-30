@@ -109,16 +109,32 @@ def test_an_earlier_expense_with_room_wins_over_a_later_one(
     assert movement(api, second)["splits"] == [refund(350, november)]
 
 
-def test_a_memo_does_not_reach_an_expense_more_than_30_days_later(
+@pytest.mark.parametrize("charge_first", [True, False])
+def test_a_memo_reaches_an_expense_up_to_5_days_later(
+    api: TestClient, capture: Capture, charge_first: bool
+) -> None:
+    if charge_first:
+        purchase(capture, "03/11", "21,00", "MUSICA EJEMPLO ES")
+    too_early = early(api, "2026-10-28", "musica")
+    in_time = early(api, "2026-10-29", "musica")
+    if not charge_first:
+        purchase(capture, "03/11", "21,00", "MUSICA EJEMPLO ES")
+
+    assert movement(api, too_early)["splits"] == [income(350, "Otros ingresos")]
+    assert basis(api, in_time) == "memo_merchant"
+
+
+def test_a_payment_too_many_does_not_go_to_the_next_months_charge(
     api: TestClient, capture: Capture
 ) -> None:
-    purchase(capture, "02/11", "21,00", "MUSICA EJEMPLO ES")
+    october = purchase(capture, "06/10", "3,50", "MUSICA EJEMPLO ES")
+    paid, again = (early(api, "2026-10-08", "musica") for _ in range(2))
 
-    payment = early(api, "2026-10-02", "musica")
-    in_time = early(api, "2026-10-03", "musica")
+    november = purchase(capture, "05/11", "3,50", "MUSICA EJEMPLO ES")
 
-    assert movement(api, payment)["splits"] == [income(350, "Otros ingresos")]
-    assert basis(api, in_time) == "memo_merchant"
+    assert movement(api, paid)["splits"] == [refund(350, october)]
+    assert movement(api, again)["splits"] == [income(350, "Otros ingresos")]
+    assert movement(api, november)["remaining_cents"] == 350
 
 
 def bizum_line(day: str, who: str, memo: str, amount: str) -> tuple[str, ...]:
