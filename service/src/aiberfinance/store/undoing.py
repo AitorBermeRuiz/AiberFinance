@@ -17,7 +17,6 @@ from aiberfinance.store.changes import (
     ChangesStore,
     _restore,
     _rules_collide,
-    _RulesCollide,
 )
 from aiberfinance.store.movements import REFUNDED
 
@@ -352,6 +351,10 @@ def _as_its_foreign_keys_left_it(
     ).fetchone():
         proposal = {**proposal, "rule_id": None}
     return proposal
+
+
+class _RulesCollide(Exception):
+    pass
 
 
 class _RefundGone(Exception):
