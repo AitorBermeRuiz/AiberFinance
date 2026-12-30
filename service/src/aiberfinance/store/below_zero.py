@@ -14,11 +14,12 @@ def keep_above_zero(
     before: Rows,
     *,
     propose: Search,
+    only_proposed: bool = False,
 ) -> None:
     """Make room in each category a change left below zero in a month. What is only
-    proposed gives way first, the newest first; then the refunds of the category go back
-    to pending with a new proposal, as an expense's do when it is deleted. Adds to
-    before, for undo, the rows the change had not touched yet."""
+    proposed gives way first; then the refunds of the category go back to pending with a
+    new proposal, as an expense's do when it is deleted. The newest first, and none once
+    the rest fit. only_proposed: no confirmed one goes back. Adds to before, for undo, the rows the change had not touched yet."""
     for category, month in months_below_zero(connection):
         touched: Rows = {"movement": [], "split": [], "proposal": []}
         for payment in _refunding(connection, category, month, "pending"):
@@ -27,17 +28,22 @@ def keep_above_zero(
             search_again(
                 connection, [payment], propose, changed_at, touched, confirm_rule=False
             )
-        if (category, month) in months_below_zero(connection):
-            payments = _refunding(connection, category, month, "confirmed")
+        confirmed = (
+            []
+            if only_proposed
+            else _refunding(connection, category, month, "confirmed")
+        )
+        for payment in confirmed:
+            if (category, month) not in months_below_zero(connection):
+                break
             # Logged here: a search that ends where it was logs nothing.
-            touched["movement"] += map(dict, payments)
-            # None of their old decisions should count as confirmed contact memory.
-            connection.executemany(
-                "UPDATE movement SET status = 'pending' WHERE id = ?",
-                [(payment["id"],) for payment in payments],
+            touched["movement"].append(dict(payment))
+            # Its old decision should not count as confirmed contact memory.
+            connection.execute(
+                "UPDATE movement SET status = 'pending' WHERE id = ?", (payment["id"],)
             )
             search_again(
-                connection, payments, propose, changed_at, touched, confirm_rule=False
+                connection, [payment], propose, changed_at, touched, confirm_rule=False
             )
         for table, rows in touched.items():
             logged = before.setdefault(table, [])
@@ -52,10 +58,9 @@ def _refunding(
     connection: sqlite3.Connection, category: int, month: str, status: str
 ) -> list[sqlite3.Row]:
     """The payments of that status that refund the category in the month and, of the
-    pending ones, those that refund one of its expenses too; the newest first when
-    pending, else the oldest."""
+    pending ones, those that refund one of its expenses too; the newest first."""
     return connection.execute(
-        f"""
+        """
         SELECT p.* FROM movement p
          WHERE p.status = :status AND EXISTS (
                SELECT 1 FROM split r
@@ -65,7 +70,7 @@ def _refunding(
                   AND (r.category_id = :category AND substr(p.date, 1, 7) = :month
                        OR :status = 'pending' AND of_e.category_id = :category
                           AND substr(e.date, 1, 7) = :month))
-         ORDER BY {"p.id DESC" if status == "pending" else "p.date, p.time, p.id"}
+         ORDER BY p.date DESC, p.time DESC, p.id DESC
         """,
         {"category": category, "month": month, "status": status},
     ).fetchall()

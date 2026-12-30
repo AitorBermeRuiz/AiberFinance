@@ -129,7 +129,7 @@ def create_app(
     )
     add_inbox_routes(app, store, now, ai=ai)
     add_movement_routes(app, store, now, ai=ai)
-    add_change_routes(app, store, now)
+    add_change_routes(app, store, now, ai=ai)
     add_rule_routes(app, store, now, ai=ai)
     add_recurring_routes(app, store, now, ai=ai)
     add_statement_routes(app, store, now, ai=ai, owner_name=owner_name)

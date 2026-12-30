@@ -1,8 +1,11 @@
 """Changes: what the owner did recently, and undoing any of it."""
 
 from datetime import datetime
+from functools import partial
 
+from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change, LoggedChange, RecentChanges
+from aiberfinance.movements.movements import on_settle
 from aiberfinance.store import Store
 
 
@@ -25,12 +28,17 @@ def read_recent_changes(store: Store) -> RecentChanges:
     )
 
 
-def undo_change(store: Store, change_id: int, now: datetime) -> Change:
+def undo_change(store: Store, change_id: int, now: datetime, ai: AI | None) -> Change:
     change = store.change(change_id)
     if change is None:
         raise NoSuchChange("Ese cambio no existe.")
     summary = f"Deshecho: {change['summary']}"
-    outcome = store.undo(change_id, summary=summary, changed_at=now)
+    outcome = store.undo(
+        change_id,
+        summary=summary,
+        changed_at=now,
+        settle=partial(on_settle(ai), only_proposed=True),
+    )
     if outcome == "already_undone":
         raise CannotUndo("Ese cambio ya está deshecho.")
     if outcome == "changed_after":

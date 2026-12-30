@@ -20,6 +20,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import initialize, invariant, rule
 from test_refunding_a_category_without_naming_the_expense import (
     FOOD,
+    bizum,
     choose,
     expense,
     movement,
@@ -68,6 +69,44 @@ def test_a_refund_that_still_fits_stays(api: TestClient) -> None:
 
     assert movement(api, refund)["status"] == "confirmed"
     assert spent(api) == 0
+
+
+def test_only_the_latest_refunds_that_no_longer_fit_go_back(api: TestClient) -> None:
+    groceries = expense(api, 5000)
+    expense(api, 5000)
+    first = refund_food(api, 4000)
+    latest = refund_food(api, 4000)
+
+    answer = api.delete(f"/api/movements/{groceries}")
+
+    assert movement(api, first)["status"] == "confirmed"
+    sent_back_and_undone(api, latest, answer, left=1000)
+
+
+def test_expenses_of_one_category_share_what_it_has_left_when_a_payment_is_split(
+    api: TestClient,
+) -> None:
+    food = [expense(api, 5000), expense(api, 5000)]
+    home = expense(api, 500, "Hogar")
+    refund_food(api, 9000)  # leaves 10 euros for the two
+    paid = payment(api, 2000)
+
+    def parts_among(**query: Any) -> list[dict[str, Any]]:
+        answer = api.get(f"/api/movements/{paid}/refund-candidates", params=query)
+        assert answer.status_code == 200, answer.text
+        return list(answer.json()["parts"])
+
+    def back(parts: list[dict[str, Any]], expenses: list[int]) -> int:
+        return sum(p["amount_cents"] for p in parts if p["refund_of"] in expenses)
+
+    shared = parts_among(ticked=[*food, home])
+    typed = parts_among(typed=[f"{food[0]}:800", f"{food[1]}:800"])
+
+    assert (back(shared, food), back(shared, [home])) == (1000, 500)
+    assert back(typed, food) == 1000
+    for parts in (shared, typed):
+        assert sum(p["amount_cents"] for p in parts) == 2000
+        assert choose(api, paid, parts=parts).status_code == 200
 
 
 def test_changing_the_category_of_an_expense_sends_the_refunds_back(
@@ -147,6 +186,24 @@ def test_undoing_what_a_later_refund_needs_is_refused(api: TestClient) -> None:
     )
     assert movement(api, refund)["status"] == "confirmed"
     assert spent(api) == 1000
+
+
+def test_undoing_moves_a_proposed_refund_out_of_the_way(
+    api: TestClient, capture: Capture
+) -> None:
+    expense(api, 2000)
+    corrected = choose(api, expense(api, 2000, "Hogar"), category=FOOD)
+    confirmed = bizum(capture, "20,00")
+    assert choose(api, confirmed, refund_category=FOOD).status_code == 200
+    proposed = bizum(capture, "20,00")
+    assert movement(api, proposed)["splits"][0]["category"] == FOOD
+
+    undo = api.post(f"/api/changes/{corrected.json()['change_id']}/undo")
+
+    assert undo.status_code == 200, undo.text
+    assert movement(api, confirmed)["status"] == "confirmed"
+    assert movement(api, proposed)["splits"][0]["category"] != FOOD
+    assert spent(api) == 0
 
 
 def test_retiring_a_category_takes_its_refunds_to_the_other(api: TestClient) -> None:

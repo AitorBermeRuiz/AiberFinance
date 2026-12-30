@@ -71,15 +71,15 @@ def propose_split(
     if len(amounts) < len(typed):  # one would be dropped without a word
         raise InvalidChoice("Un gasto no puede tener dos importes.")
     ticked = sorted(set(ticked) | amounts.keys())
+    expenses = store.split_candidates(
+        movement_id,
+        date.fromisoformat(payment.date),
+        text,
+        ticked,
+        payment.amount_cents,
+    )
     candidates = [
-        Candidate(**expense, ticked=expense["id"] in ticked)
-        for expense in store.split_candidates(
-            movement_id,
-            date.fromisoformat(payment.date),
-            text,
-            ticked,
-            payment.amount_cents,
-        )
+        Candidate(**expense, ticked=expense["id"] in ticked) for expense in expenses
     ]
     if set(ticked) - {candidate.id for candidate in candidates}:
         raise InvalidChoice("No hay ningún gasto con ese número.")
@@ -89,7 +89,7 @@ def propose_split(
         else Part(amount_cents=cents, category=OTROS_INGRESOS.category)
         for expense, cents in split_payment(
             payment.amount_cents,
-            [c.model_dump() for c in candidates if c.ticked],
+            [expense for expense in expenses if expense["id"] in ticked],
             amounts,
         )
     ]

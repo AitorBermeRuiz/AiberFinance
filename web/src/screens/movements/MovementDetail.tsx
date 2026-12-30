@@ -56,8 +56,8 @@ export function MovementDetail({
   const canAddRule =
     choices.length > 0 && isExpense && movement.splits.length === 1 && movement.merchant !== null;
 
-  // Money in that is no transfer pays something back, or is split among what it pays back.
-  const canPayBack = movement.amount_cents > 0 && !movement.transfer;
+  // As in the Inbox: a payment turned into a transfer is one again when it pays back a category.
+  const canPayBack = movement.amount_cents > 0 && movement.transfer?.side !== "created";
   const paysBack = isRefund(movement) || movement.splits.some(paysBackCategory);
   const split = (parts: ChosenPart[]) =>
     void act(

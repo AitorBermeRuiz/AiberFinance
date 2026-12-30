@@ -13,7 +13,7 @@ from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
 from aiberfinance.store.below_zero import keep_above_zero
-from aiberfinance.store.changes import Claims, Settle
+from aiberfinance.store.changes import Claims
 from aiberfinance.store.refund_rules import (
     pay_back_waiting,
     payment_arrived,
@@ -98,7 +98,7 @@ def on_removal(ai: AI | None) -> Redirect:
     return partial(redirect_refunds, propose=partial(propose_again, ai=ai))
 
 
-def on_settle(ai: AI | None) -> Settle:
+def on_settle(ai: AI | None) -> partial[None]:
     # shortcut: AI asked under the write lock, as on_removal does.
     return partial(keep_above_zero, propose=partial(propose_again, ai=ai))
 

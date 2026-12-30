@@ -8,7 +8,7 @@ from datetime import date
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.category_room import left_to_pay_back
+from aiberfinance.store.category_room import category_left_if_refunded, left_to_pay_back
 from aiberfinance.store.movements import OWED, REFUNDED
 
 # Exclude the parts that the owner is replacing.
@@ -81,19 +81,24 @@ class SearchesStore(StoreBase):
         first: the ticked ones, and those with something left that, given text, hold it
         in their merchant or memo in any case, of any date, or else are dated in the 30
         days up to the day. Each with its id, date, time, merchant (its memo when it has
-        none), remaining_cents and owed_cents, excluding the payment's own
+        none), remaining_cents, owed_cents, and its category and month
+        (category_month) with what they have left together (category_left_cents, None when
+        the category has no refund of its own there), excluding the payment's own
         parts. Keep other reservations when the payment fits without displacing them."""
         reserved = f"""CASE WHEN -m.amount_cents - {REFUNDED_BESIDES} >= :amount
                             THEN {REFUNDED_BESIDES} ELSE {CONFIRMED_BESIDES} END"""
         left = left_to_pay_back(reserved, CONFIRMED_BESIDES_IT)
         at_most = left_to_pay_back(CONFIRMED_BESIDES, CONFIRMED_BESIDES_IT)
+        shared = category_left_if_refunded(CONFIRMED_BESIDES_IT)
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
                 SELECT m.id, m.date, m.time, coalesce(m.merchant, m.memo) AS merchant,
                        {left} AS remaining_cents,
-                       max(m.expected_refund_cents - {reserved}, 0) AS owed_cents
+                       max(m.expected_refund_cents - {reserved}, 0) AS owed_cents,
+                       s.category_id || ' ' || substr(m.date, 1, 7) AS category_month,
+                       {shared} AS category_left_cents
                   FROM movement m
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                  WHERE m.id IN (SELECT value FROM json_each(:ticked))

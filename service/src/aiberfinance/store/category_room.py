@@ -25,19 +25,23 @@ def net_spent(category: str, month: str, counting: str = "1") -> str:
 
 def left_to_pay_back(refunded: str, counting: str = "1") -> str:
     """What expense m, whose split is s, has left: its cost without what it is refunded,
-    and no more than its category has left that month. That one is only worked out when
-    the category has refunds of its own there: without them it always has at least as
-    much. A fragment of SQL."""
-    month = "substr(m.date, 1, 7)"
+    and no more than its category has left that month. A fragment of SQL."""
     own = f"-m.amount_cents - {refunded}"
+    return f"min({own}, ifnull({category_left_if_refunded(counting)}, {own}))"
+
+
+def category_left_if_refunded(counting: str = "1") -> str:
+    """What the category of expense m, whose split is s, has left in its month, only
+    worked out when the category has refunds of its own there, else NULL: without them
+    it always has at least what its expenses have. A fragment of SQL."""
+    month = "substr(m.date, 1, 7)"
     return f"""(CASE WHEN EXISTS (
             SELECT 1 FROM split of_category
               JOIN movement paid ON paid.id = of_category.movement_id
              WHERE of_category.kind = 'refund'
                AND of_category.category_id = s.category_id
                AND substr(paid.date, 1, 7) = {month} AND {counting})
-        THEN min({own}, {net_spent("s.category_id", month, counting)})
-        ELSE {own} END)"""
+        THEN {net_spent("s.category_id", month, counting)} END)"""
 
 
 def months_below_zero(connection: sqlite3.Connection) -> list[tuple[int, str]]:
