@@ -1361,6 +1361,17 @@ export interface components {
             /** Holds */
             holds: boolean;
         };
+        /**
+         * BeforeStart
+         * @description The lines of a file left out because the bank booked them before the start date
+         *     of the account, or of the credit card, it goes to.
+         */
+        BeforeStart: {
+            /** Lines */
+            lines: number;
+            /** Start Date */
+            start_date: string;
+        };
         /** Budget */
         Budget: {
             /** Month */
@@ -1805,6 +1816,7 @@ export interface components {
             } | null;
             /** Lines Read */
             lines_read: number | null;
+            before_start?: components["schemas"]["BeforeStart"] | null;
             /** Lines New */
             lines_new: number | null;
             expenses: components["schemas"]["AIQuestions"];
@@ -2731,6 +2743,11 @@ export interface components {
              * Format: base64
              */
             content: string;
+            /**
+             * Load Before Start
+             * @default false
+             */
+            load_before_start: boolean;
         };
         /**
          * StatementLineRef

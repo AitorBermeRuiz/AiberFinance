@@ -366,13 +366,20 @@ def openbank_account_file(
     return (head + rows + _OPENBANK_TAIL).encode("iso-8859-1")
 
 
-def upload(api: TestClient, *files: tuple[str, bytes]) -> httpx2.Response:
-    """Upload statement files as the web does: each one's name and its bytes in base64."""
+def upload(
+    api: TestClient, *files: tuple[str, bytes], load_before_start: bool = False
+) -> httpx2.Response:
+    """Upload statement files as the web does: each one's name and its bytes in base64.
+    load_before_start: also their lines from before the start date."""
     return api.post(
         "/api/statements",
         json={
             "files": [
-                {"name": name, "content": base64.b64encode(content).decode()}
+                {
+                    "name": name,
+                    "content": base64.b64encode(content).decode(),
+                    "load_before_start": load_before_start,
+                }
                 for name, content in files
             ]
         },

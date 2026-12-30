@@ -46,6 +46,13 @@ describe("the steps of a file", () => {
     ]);
   });
 
+  test("the lines left out are told where the file is read, and are no line already uploaded", () => {
+    const before_start = { lines: 3, start_date: "2026-11-01" };
+    const known = { step: "saving", lines_read: 6, lines_new: 2, before_start } as const;
+    expect(texts(known)[1]).toEqual(["6 líneas leídas", "3 anteriores al arranque, descartadas"]);
+    expect(texts(known)[2]?.[0]).toBe("2 líneas nuevas y 1 ya subida");
+  });
+
   test("a bar shows the questions without an answer apart from the answered ones", () => {
     const payments = { total: 20, asked: 20, failed: 5 };
     const known = { step: "saving", lines_read: 20, lines_new: 20, payments } as const;

@@ -18,6 +18,14 @@ class AIQuestions(BaseModel):
     failed: int  # of the asked, those it did not answer: the fallbacks decide
 
 
+class BeforeStart(BaseModel):
+    """The lines of a file left out because the bank booked them before the start date
+    of the account, or of the credit card, it goes to."""
+
+    lines: int
+    start_date: str
+
+
 class FileSteps(BaseModel):
     """How far a file's upload has got and what each step found; what is not known yet
     is None. It stays at the step where it was refused or waits for approval."""
@@ -29,7 +37,8 @@ class FileSteps(BaseModel):
     template: str | None  # the name of the saved one that reads it
     asked_columns: bool  # no saved one did: the AI was asked for its columns
     columns: dict[str, str] | None  # the file's header of each datum, as it said
-    lines_read: int | None
+    lines_read: int | None  # all of the file's, also those left out
+    before_start: BeforeStart | None = None  # None too when they are loaded on purpose
     lines_new: int | None
     expenses: AIQuestions  # their category
     payments: AIQuestions  # what they pay back
@@ -220,6 +229,8 @@ class StatementFile(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     # A bank's file is tens of kilobytes; this leaves room for years of lines.
     content: Annotated[Base64Bytes, Field(max_length=5_000_000)]
+    # Also the lines booked before the start date, which are left out otherwise.
+    load_before_start: bool = False
 
 
 class StatementUpload(BaseModel):
@@ -250,7 +261,7 @@ class FirmSurplus(BaseModel):
 class ImportedFile(Change):
     file_name: str
     outcome: Literal["imported"]
-    lines_read: int
+    lines_read: int  # all of the file's, also those left out (steps.before_start)
     lines_already_uploaded: int  # by an earlier upload: kept once
     lines_joined: int
     movements_created: list[int]  # from the lines that joined none

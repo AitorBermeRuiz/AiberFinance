@@ -17,6 +17,7 @@ from aiberfinance.statements.schemas import (
     FileSteps,
     NeedsReviewFile,
     PreviewLine,
+    StatementFile,
     SuggestedAccount,
 )
 from aiberfinance.statements.statement_reader import (
@@ -35,8 +36,8 @@ _DATA = ("booking_date", "value_date", "text", "more_text", "amount", "balance")
 
 @dataclass(frozen=True)
 class Waiting:
-    file_name: str
-    content: bytes
+    file: StatementFile  # as it was sent
+    file_name: str  # trimmed
     template: dict[str, Any]  # without its bank: the account chosen says which
     steps: FileSteps  # so far: once approved, the upload goes on from them
 
@@ -65,13 +66,13 @@ class StatementPreviews:
 
 
 def propose_format(
-    content: bytes, ai: AI | None, previews: StatementPreviews, steps: FileSteps
+    file: StatementFile, ai: AI | None, previews: StatementPreviews, steps: FileSteps
 ) -> NeedsReviewFile | None:
     """The preview of a file the AI describes and code reads whole; None when it is no
     table, there is no AI, it does not answer or what it says does not read the file.
     Nothing is stored, and no store lock is held while the AI is waited for. steps: the
     file's, which tell how far this has got."""
-    opened = sample(content)
+    opened = sample(file.content)
     if opened is None:
         return None
     question = TemplateQuestion(
@@ -87,7 +88,7 @@ def propose_format(
         return None
     template = _template(opened, proposal)
     try:
-        read = read_statement(content, template | {"bank": ""})
+        read = read_statement(file.content, template | {"bank": ""})
     except UnreadableLine:
         return None
     if read is None or not read.lines:
@@ -96,7 +97,7 @@ def propose_format(
     steps.step = "reading"
     steps.lines_read = len(read.lines)
     steps.outcome = "needs_review"
-    waiting = Waiting(steps.file_name, content, template, steps)
+    waiting = Waiting(file, steps.file_name, template, steps)
     return NeedsReviewFile(
         file_name=steps.file_name,
         outcome="needs_review",

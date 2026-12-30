@@ -58,7 +58,8 @@ TWO_EXPENSES_AND_A_PAYMENT = openbank_account_file(PAYMENT, SHOP, CINEMA)
 
 
 def uploaded(api: TestClient, content: bytes) -> dict[str, Any]:
-    (file,) = upload(api, ("cuenta.xls", content)).json()["files"]
+    answer = upload(api, ("cuenta.xls", content), load_before_start=True)
+    (file,) = answer.json()["files"]
     assert file["outcome"] == "imported"
     assert isinstance(file, dict)
     return file
