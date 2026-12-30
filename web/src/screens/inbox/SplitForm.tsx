@@ -3,28 +3,35 @@ import type { components } from "../../api/schema.ts";
 import { type Read, useReading } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
+import { paysBackCategory } from "./refunds.ts";
 
 type Movement = components["schemas"]["Movement"];
 type PaymentSplit = components["schemas"]["PaymentSplit"];
 type Part = components["schemas"]["Part"];
+type ChosenPart = components["schemas"]["ChosenPart"];
+type Category = components["schemas"]["Category"];
 type Candidate = components["schemas"]["Candidate"];
 
 /** The expenses ticked and the cents typed for them, by expense. */
 type Chosen = { ticked: number[]; typed: Map<number, number>; isProposed: boolean };
 
 /** Money in split into parts among the expenses the owner ticks, with amounts they may type: the
- * service computes every part, and the form shows and saves what it last answered. */
+ * service computes every part, and the form shows and saves what it last answered. What they leave
+ * is income, or the refund of the expense category the owner chooses. */
 export function SplitForm({
   movement,
   who,
+  expenses,
   startWith,
   onSplit,
 }: {
   movement: Movement;
   who: string;
+  /** The expense categories, one of which the rest may pay back. */
+  expenses: Category[];
   /** The expense it opens with ticked, instead of the proposed ones. */
   startWith?: number;
-  onSplit: (parts: Part[]) => void;
+  onSplit: (parts: ChosenPart[]) => void;
 }) {
   const refunds = movement.splits.filter((split) => split.refund_of !== null);
   // The proposal, with the refund parts' own amounts: those are not the owner's, so their first
@@ -40,6 +47,12 @@ export function SplitForm({
     startWith === undefined ? null : { ticked: [startWith], typed: new Map(), isProposed: false },
   );
   const { ticked, typed, isProposed } = chosen ?? proposal;
+  // The category the rest pays back; empty, it is income. null until the owner says which: it is
+  // then what the payment has, unless that would take in an income of its own too.
+  const rests = movement.splits.filter((split) => split.refund_of === null);
+  const own = rests.length === 1 && rests[0] && paysBackCategory(rests[0]) ? rests[0].category : "";
+  const [picked, setPicked] = useState<string | null>(null);
+  const paidBack = picked ?? own ?? "";
   const [text, setText] = useState("");
   const query = new URLSearchParams([
     ...(text.trim() ? [["q", text.trim()]] : []),
@@ -84,7 +97,14 @@ export function SplitForm({
       aria-label="Repartir en partes"
       onSubmit={(event) => {
         event.preventDefault();
-        if (split && shown.query === query) onSplit(split.parts);
+        if (!split || shown.query !== query) return;
+        onSplit(
+          split.parts.map((part) =>
+            part === income && paidBack
+              ? { amount_cents: part.amount_cents, refund_category: paidBack }
+              : part,
+          ),
+        );
       }}
     >
       <h2>Repartir en partes</h2>
@@ -117,8 +137,26 @@ export function SplitForm({
             ))}
             {income && (
               <li>
-                <span className="merchant">Otros ingresos</span>
+                <span className="merchant">
+                  {paidBack ? `Reembolso de ${paidBack}` : "Otros ingresos"}
+                </span>
                 <span className="amount">{formatCents(income.amount_cents)}</span>
+                {expenses.length > 0 && (
+                  <label className="wide">
+                    El resto es
+                    <select
+                      value={paidBack}
+                      onChange={(event) => setPicked(event.currentTarget.value)}
+                    >
+                      <option value="">Otros ingresos</option>
+                      {expenses.map(({ name, description }) => (
+                        <option key={name} value={name} title={description}>
+                          Reembolso de {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </li>
             )}
           </ul>

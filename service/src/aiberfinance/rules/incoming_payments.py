@@ -87,6 +87,8 @@ def propose_incoming_payment(
         answer = ask_refund(ai, question)
     except AIUnavailable:
         answer, ai_failed = None, True
+    if answer and not store.fit_in_their_categories([*answer]):
+        answer = None  # each part has room in its expense, not all in their category
     by_ai = None if answer is None else _ais_proposal(answer, amount_cents)
     steps: list[Callable[[Store, date, int], Proposal | None]] = [
         lambda *_: ruled,
@@ -119,7 +121,11 @@ def propose_incoming_payment(
         or proposal.basis in AI_BASES
         or _as_parts(proposal, amount_cents) == _as_parts(by_ai, amount_cents)
         # "not a refund" names no income category: any income the code proposed agrees
-        or (answer == [] and all(e is None for e, _, _ in _as_parts(proposal, 0)))
+        or (
+            answer == []
+            and proposal.refund_category is None
+            and all(e is None for e, _, _ in _as_parts(proposal, 0))
+        )
     ):
         return proposal._replace(ai_failed=ai_failed)
     return proposal._replace(ai_parts=by_ai.parts or [(by_ai.refund_of, amount_cents)])
@@ -142,7 +148,8 @@ def _as_parts(
 ) -> set[tuple[int | None, str | None, int]]:
     """(expense id, category, cents) of each split the proposal makes."""
     parts = proposal.parts or [(proposal.refund_of, amount_cents)]
-    return {(e, None if e else proposal.category, cents) for e, cents in parts}
+    category = proposal.refund_category or proposal.category
+    return {(e, None if e else category, cents) for e, cents in parts}
 
 
 def _memo_amounts_sum(memo: str | None, amount_cents: int) -> bool:
@@ -198,11 +205,15 @@ def rule_proposal(
     )
     parts: list[tuple[int | None, int]] = []
     rest = amount_cents
+    taken: dict[tuple[int, str], int] = {}  # of each category's month
     for expense in owed:
-        if rest == 0:
-            break
-        cents = min(expense["owed_cents"], rest)
+        key = expense["category_id"], expense["month"]
+        left = expense["category_left_cents"] - taken.get(key, 0)
+        cents = min(expense["owed_cents"], rest, left)
+        if cents <= 0:
+            continue
         parts.append((expense["id"], cents))
+        taken[key] = taken.get(key, 0) + cents
         rest -= cents
     if not parts:
         return proposal
@@ -269,13 +280,19 @@ def _contact_memory(
     store: Store, day: date, amount_cents: int, contact: str | None
 ) -> Proposal | None:
     """Step 5: where the owner confirmed the last payment of this amount from the
-    contact: the same income category, or the refund of the latest expense the payment
-    fits in at the same merchant."""
+    contact: the same income category, the refund of the same expense category if it
+    has that much left in the month, or that of the latest expense the payment fits in
+    at the same merchant."""
     splits = store.confirmed_payment_splits(contact, amount_cents) if contact else []
     if len(splits) != 1:  # never paid it, or split: no one place to remember
         return None
-    category, merchant = splits[0]
+    kind, category, merchant = splits[0]
     if category is not None:
+        month = day.strftime("%Y-%m")
+        if kind == "refund":
+            if store.category_left(category, month) < amount_cents:
+                return None
+            return Proposal(None, "contact_memory", refund_category=category)
         return Proposal(category, "contact_memory")
     if merchant is None:  # its expense has no merchant, or is gone
         return None
@@ -354,11 +371,10 @@ def _consecutive_expenses(
         or sum(e["remaining_cents"] for e in consecutive) < amount_cents
     ):
         return None
-    return Proposal(
-        OTROS_INGRESOS.category,
-        "series",
-        parts=split_payment(amount_cents, consecutive, {}),
-    )
+    parts = split_payment(amount_cents, consecutive, {})
+    if not store.fit_in_their_categories(parts):
+        return None
+    return Proposal(OTROS_INGRESOS.category, "series", parts=parts)
 
 
 def _expenses_before(store: Store, day: date, time: str | None) -> list[dict[str, Any]]:

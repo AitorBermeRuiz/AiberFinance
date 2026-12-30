@@ -12,7 +12,8 @@ from aiberfinance.rules.incoming_payments import propose_incoming_payment
 from aiberfinance.rules.proposals import Proposal, propose_expense
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
-from aiberfinance.store.changes import Claims
+from aiberfinance.store.below_zero import keep_above_zero
+from aiberfinance.store.changes import Claims, Settle
 from aiberfinance.store.refund_rules import (
     pay_back_waiting,
     payment_arrived,
@@ -97,6 +98,11 @@ def on_removal(ai: AI | None) -> Redirect:
     return partial(redirect_refunds, propose=partial(propose_again, ai=ai))
 
 
+def on_settle(ai: AI | None) -> Settle:
+    # shortcut: AI asked under the write lock, as on_removal does.
+    return partial(keep_above_zero, propose=partial(propose_again, ai=ai))
+
+
 def on_arrival(
     who: str | None,
     amount_cents: int,
@@ -145,6 +151,7 @@ def enter_movement(
     category: str | None
     basis: str | None = None
     refund_of: int | None = None
+    refund_category: str | None = None
     parts: list[tuple[int | None, int]] | None = None
     alternative: str | None = None
     ai_parts: list[tuple[int | None, int]] | None = None
@@ -175,6 +182,7 @@ def enter_movement(
             proposal.ai_parts,
             proposal.ai_failed,
         )
+        refund_category = proposal.refund_category
         status = "pending"
     try:
         movement_id = store.add_movement(
@@ -187,6 +195,7 @@ def enter_movement(
             memo=memo,
             category=category,
             refund_of=refund_of,
+            refund_category=refund_category,
             parts=parts,
             basis=basis,
             asset_id=asset_id,
@@ -216,7 +225,11 @@ def delete_movement(
         )
     summary = f"Borrado {describe(deleted)}."
     change_id = store.delete(
-        movement_id, summary=summary, changed_at=now, redirect=on_removal(ai)
+        movement_id,
+        summary=summary,
+        changed_at=now,
+        redirect=on_removal(ai),
+        settle=on_settle(ai),
     )
     if change_id is None:  # deleted between the read and the delete
         raise NoSuchMovement("Ese movimiento no existe.")
@@ -232,7 +245,12 @@ def describe(movement: Movement) -> str:
         date.fromisoformat(movement.date),
         [f"Traspaso con {movement.transfer.other_account}"]
         if movement.transfer
-        else [s.category for s in movement.splits],
+        else [
+            f"Reembolso de {s.category}"
+            if s.kind == "refund" and s.category
+            else s.category
+            for s in movement.splits
+        ],
     )
 
 

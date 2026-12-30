@@ -3,9 +3,10 @@ asked about, whichever arrives second, so a second real payment is not swallowed
 
 from datetime import datetime
 
+from aiberfinance.ai.port import AI
 from aiberfinance.capture.schemas import SameAsAnswer, SameAsQuestion
 from aiberfinance.changes.schemas import Change
-from aiberfinance.movements.movements import describe, read_movement
+from aiberfinance.movements.movements import describe, on_settle, read_movement
 from aiberfinance.store import Store
 
 
@@ -30,13 +31,21 @@ def same_as_questions(store: Store) -> list[SameAsQuestion]:
 
 
 def same_as(
-    store: Store, notice_id: int, answer: SameAsAnswer, now: datetime
+    store: Store,
+    notice_id: int,
+    answer: SameAsAnswer,
+    now: datetime,
+    ai: AI | None = None,
 ) -> Change:
     """The notice and the hand entry are one movement: they are joined."""
     question = _question(store, notice_id, answer.entered)
     summary = f"Juntado el aviso con {describe(question.entered)}."
     change_id = store.join_entered(
-        question.notice.id, question.entered.id, summary=summary, changed_at=now
+        question.notice.id,
+        question.entered.id,
+        summary=summary,
+        changed_at=now,
+        settle=on_settle(ai),
     )
     if change_id is None:
         raise NoQuestion(NO_QUESTION)

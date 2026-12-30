@@ -7,7 +7,12 @@ from typing import Any, Literal
 
 from aiberfinance.store.accounts import card_for_line
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _lines_joined_to, _log_change, _rows_of
+from aiberfinance.store.changes import (
+    Settle,
+    _lines_joined_to,
+    _log_change,
+    _rows_of,
+)
 from aiberfinance.store.movements import create_other_side
 
 # Sends the refunds of a movement that stops being an expense back to pending.
@@ -24,15 +29,17 @@ class RemovalsStore(StoreBase):
         summary: str,
         changed_at: datetime,
         redirect: Redirect,
+        settle: Settle,
     ) -> int | None:
         """Delete a movement, with the other side of a transfer, and redirect its
-        refunds in one undoable change."""
+        refunds, and its category's with no room left, in one undoable change."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             before = remove_movement(connection, movement_id, changed_at, redirect)
             if before is None:
                 return None
+            settle(connection, changed_at, before)
             return _log_change(connection, "delete", summary, before, changed_at)
 
     def mark_line(
@@ -43,6 +50,7 @@ class RemovalsStore(StoreBase):
         summary: Callable[[dict[str, Any]], str],
         changed_at: datetime,
         redirect: Redirect,
+        settle: Settle,
     ) -> (
         tuple[int, str]
         | Literal["no_line", "not_normal", "no_card", "not_its_own", "paired"]
@@ -86,6 +94,7 @@ class RemovalsStore(StoreBase):
                 "movement_id = NULL WHERE id = ?",
                 (kind, card, line_id),
             )
+            settle(connection, changed_at, before)
             said = summary(dict(line))
             return _log_change(connection, "mark_line", said, before, changed_at), said
 
@@ -97,6 +106,7 @@ class RemovalsStore(StoreBase):
         summary: str,
         changed_at: datetime,
         redirect: Redirect,
+        settle: Settle,
     ) -> int | Literal["no_movement", "is_transfer"]:
         """Make a movement a transfer side: its splits go, its refunds are redirected
         and the other side is created in that account (ADR 0003), with the opposite
@@ -135,6 +145,7 @@ class RemovalsStore(StoreBase):
             if pair is not None:  # unpaired above: nothing points at it any more
                 before["statement_line"] = _lines_joined_to(connection, pair["id"])
                 connection.execute("DELETE FROM movement WHERE id = ?", (pair["id"],))
+            settle(connection, changed_at, before)
             return _log_change(connection, "transfer", summary, before, changed_at)
 
 

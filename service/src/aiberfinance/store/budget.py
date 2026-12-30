@@ -4,16 +4,15 @@ import sqlite3
 from typing import Any
 
 from aiberfinance.store.base import RENTAS, StoreBase
-from aiberfinance.store.movements import REFUNDED
+from aiberfinance.store.movements import COST
 
 # The expenses and the income of month_totals, for a query that picks the months.
-# The join leaves refund splits out: REFUNDED takes them off their expense.
+# The join leaves an expense's refunds out: COST takes them off it.
 _TOTALS = f"""
-       ifnull(sum(CASE WHEN s.kind = 'expense' AND c.asset_id IS NULL
-                       THEN s.amount_cents - {REFUNDED} END), 0),
+       ifnull(sum(CASE WHEN s.kind <> 'income' AND c.asset_id IS NULL
+                       THEN {COST} END), 0),
        ifnull(sum(CASE WHEN s.kind = 'income' THEN s.amount_cents
-                       WHEN c.asset_id IS NOT NULL
-                       THEN {REFUNDED} - s.amount_cents END), 0)
+                       WHEN c.asset_id IS NOT NULL THEN -{COST} END), 0)
   FROM split s
   JOIN movement m ON m.id = s.movement_id
   JOIN category c ON c.id = s.category_id
@@ -71,8 +70,8 @@ class BudgetStore(StoreBase):
 
     def spent_by_category(self, month: str) -> list[dict[str, Any]]:
         """Every personal expense category with what its expenses dated in this month
-        ('YYYY-MM') cost once their refunds are taken off, whenever those arrive;
-        pending or confirmed, both. Otros last. Like month_totals, a category pointing
+        ('YYYY-MM') cost once their refunds are taken off, whenever those arrive, and
+        its own refunds dated in it; pending or confirmed, both. Otros last. Like month_totals, a category pointing
         to an asset or counting in nothing is left out, so they add up to its expenses."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
@@ -80,9 +79,9 @@ class BudgetStore(StoreBase):
             rows = connection.execute(
                 f"""
                 SELECT c.name AS category,
-                       (SELECT ifnull(sum(s.amount_cents - {REFUNDED}), 0)
+                       (SELECT ifnull(sum({COST}), 0)
                           FROM split s JOIN movement m ON m.id = s.movement_id
-                         WHERE s.category_id = c.id AND s.kind = 'expense'
+                         WHERE s.category_id = c.id
                            AND substr(m.date, 1, 7) = :month
                        ) AS spent_cents
                   FROM category c
@@ -121,11 +120,11 @@ class BudgetStore(StoreBase):
             rows = connection.execute(
                 f"""
                 SELECT c.name, substr(m.date, 1, 7) AS month,
-                       sum(s.amount_cents - {REFUNDED})
+                       sum({COST})
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE s.kind = 'expense' AND c.counts_in_totals = 1
+                 WHERE s.kind <> 'income' AND c.counts_in_totals = 1
                    AND c.asset_id IS NULL
                    AND month BETWEEN :first AND :last
                  GROUP BY c.name, month
@@ -186,7 +185,7 @@ class BudgetStore(StoreBase):
         with self._connect() as connection:
             rows = connection.execute(
                 f"""
-                SELECT c.name, sum(s.amount_cents - {REFUNDED}), count(DISTINCT m.id)
+                SELECT c.name, sum({COST}), count(DISTINCT m.id)
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
@@ -218,16 +217,16 @@ class BudgetStore(StoreBase):
 
     def spent_by_day(self, month: str) -> dict[str, int]:
         """What the personal expenses of each day of this month ('YYYY-MM') with any
-        cost once their refunds are taken off, whenever those arrive; the same expenses
-        as spent_by_category."""
+        cost once their refunds are taken off, whenever those arrive, less the refunds
+        of a category dated that day; it adds up what spent_by_category does."""
         with self._connect() as connection:
             rows = connection.execute(
                 f"""
-                SELECT m.date, sum(s.amount_cents - {REFUNDED})
+                SELECT m.date, sum({COST})
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
+                 WHERE s.kind <> 'income' AND substr(m.date, 1, 7) = :month
                    AND c.counts_in_totals = 1 AND c.asset_id IS NULL
                  GROUP BY m.date
                 """,
@@ -284,13 +283,12 @@ class BudgetStore(StoreBase):
         with self._connect() as connection:
             rows = connection.execute(
                 f"""
-                SELECT a.name, sum(s.amount_cents - {REFUNDED})
+                SELECT a.name, sum({COST})
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
                   JOIN asset a ON a.id = c.asset_id
-                 WHERE s.kind = 'expense' AND substr(m.date, 1, 7) = :month
-                   AND c.counts_in_totals = 1
+                 WHERE substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
                  GROUP BY a.name
                 """,
                 {"month": month},

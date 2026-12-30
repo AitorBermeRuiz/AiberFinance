@@ -38,13 +38,13 @@ _Totales_: no cuenta en gastos ni en ingresos; solo cambia los saldos de las dos
 _Avoid_: transferencia interna, ahorro (como categoría de gasto), pata (por cada lado)
 
 **Reembolso**:
-Entrada de dinero, o parte de una, que devuelve todo o parte de un gasto concreto, venga de un contacto o de un comercio y por cualquier vía o cuenta. Solo existe vinculado a un gasto; un gasto admite varios y puede quedar en cero, nunca en negativo: lo que exceda es una parte de ingreso.
+Entrada de dinero, o parte de una, que devuelve todo o parte de lo gastado, venga de un contacto o de un comercio y por cualquier vía o cuenta. Lo normal es que esté vinculado a un gasto concreto; un gasto admite varios y puede quedar en cero, nunca en negativo: lo que exceda es otra parte. Cuando no se sabe cuál fue el gasto, es el reembolso de una categoría de gasto, y se puede vincular a su gasto más tarde. Una categoría tampoco acaba un mes por debajo de cero: no cabe un reembolso mayor de lo que le queda gastado ese mes.
 _English_: `refund`
-_Totales_: no cuenta en ingresos; resta del gasto al que está vinculado, dentro de la categoría de ese gasto y en el mes de ese gasto.
+_Totales_: no cuenta en ingresos; resta del gasto al que está vinculado, dentro de la categoría de ese gasto y en el mes de ese gasto. El de una categoría resta de lo gastado en ella en el mes en que llega.
 _Avoid_: devolución, abono, ingreso por Bizum
 
 **Parte**:
-Trozo en que se divide una entrada de dinero que mezcla cosas distintas. Cada parte tiene su importe y es un ingreso o un reembolso de un gasto; las partes suman el importe del movimiento. Un gasto no se divide: aunque la compra mezcle cosas, lleva una sola categoría.
+Trozo en que se divide una entrada de dinero que mezcla cosas distintas. Cada parte tiene su importe y es un ingreso, el reembolso de un gasto o el reembolso de una categoría de gasto; las partes suman el importe del movimiento. Un gasto no se divide: aunque la compra mezcle cosas, lleva una sola categoría.
 _English_: `split`
 _Totales_: cada parte cuenta según su clase; en el saldo cuenta el movimiento entero, una sola vez.
 _Avoid_: división, subapunte, desglose, gasto dividido
@@ -139,7 +139,7 @@ _English_: `merchant`
 _Avoid_: tienda, establecimiento, proveedor
 
 **Categoría**:
-Etiqueta única de un movimiento o de cada una de sus partes. Los gastos siempre llevan una, y solo una: una compra que mezcla cosas va entera a la categoría de lo que más pesa; los ingresos llevan una de una lista propia; los traspasos no llevan; los reembolsos no tienen propia y cuentan en la del gasto que reducen. Las de gasto son Alimentación, Ocio, Transporte, Ropa, Hogar, Suscripciones, Formación, Cuidado personal, Piso y Otros; las de ingreso, Nómina, Rentas y Otros ingresos. Cada una lleva una descripción que dice qué entra en ella. Los ingresos de Rentas llevan además un origen. Una categoría que el dueño quita queda retirada: sus movimientos pasan a otra y sus topes de los meses pasados se conservan.
+Etiqueta única de un movimiento o de cada una de sus partes. Los gastos siempre llevan una, y solo una: una compra que mezcla cosas va entera a la categoría de lo que más pesa; los ingresos llevan una de una lista propia; los traspasos no llevan; los reembolsos vinculados a un gasto no tienen propia y cuentan en la de ese gasto, y los que no tienen gasto llevan la de gasto que reducen. Las de gasto son Alimentación, Ocio, Transporte, Ropa, Hogar, Suscripciones, Formación, Cuidado personal, Piso y Otros; las de ingreso, Nómina, Rentas y Otros ingresos. Cada una lleva una descripción que dice qué entra en ella. Los ingresos de Rentas llevan además un origen. Una categoría que el dueño quita queda retirada: sus movimientos pasan a otra y sus topes de los meses pasados se conservan.
 _English_: `category`
 _Avoid_: etiqueta, tipo, concepto
 
@@ -183,7 +183,7 @@ _English_: `consecutive expenses`
 _Avoid_: serie (las reglas "de serie" son las que trae el sistema), racha, grupo de gastos
 
 **Memoria**:
-Lo que el dueño confirmó la última vez en el mismo caso: el mismo comercio en un gasto, el mismo contacto e importe en una entrada, el mismo concepto en un Bizum enviado o en lo apuntado a mano. Solo sirve para proponer; nunca confirma.
+Lo que el dueño confirmó la última vez en el mismo caso: el mismo comercio en un gasto, el mismo contacto e importe en una entrada (también si fue el reembolso de una categoría), el mismo concepto en un Bizum enviado o en lo apuntado a mano. Solo sirve para proponer; nunca confirma.
 _English_: `memory`
 _Avoid_: aprendizaje, historial
 
@@ -235,7 +235,7 @@ _Avoid_: aviso (eso lo manda el banco), alerta
 ### Totales
 
 **Gastos del mes**:
-Suma de los gastos con fecha en el mes, menos sus reembolsos, lleguen en el mes que lleguen. Sin traspasos y sin lo de la categoría Piso.
+Suma de los gastos con fecha en el mes, menos sus reembolsos, lleguen en el mes que lleguen, y menos los reembolsos de una categoría que llegan ese mes. Sin traspasos y sin lo de la categoría Piso.
 _English_: `month expenses`
 
 **Ingresos del mes**:
@@ -282,7 +282,7 @@ _English_: `surplus`
 _Avoid_: ahorro del mes, diferencia del mes (eso es ingresos menos gastos), remanente
 
 **Gastado**:
-Lo que una categoría de gasto lleva en un mes: sus gastos con fecha en ese mes menos sus reembolsos. Los pendientes cuentan con la categoría propuesta. Ni los traspasos ni los ingresos lo cambian.
+Lo que una categoría de gasto lleva en un mes: sus gastos con fecha en ese mes menos sus reembolsos, y menos los reembolsos de la propia categoría que llegan ese mes. Nunca es menos de cero. Los pendientes cuentan con la categoría propuesta. Ni los traspasos ni los ingresos lo cambian.
 _English_: `spent`
 _Totales_: la suma del gastado de todas las categorías, salvo Piso, es los gastos del mes.
 _Avoid_: consumido, utilizado

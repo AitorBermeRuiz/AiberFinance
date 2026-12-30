@@ -16,6 +16,7 @@ from aiberfinance.movements.movements import (
     NoSuchMovement,
     describe,
     on_removal,
+    on_settle,
     propose_again,
     read_movement,
 )
@@ -392,6 +393,7 @@ def join_by_hand(
             summary=summary,
             changed_at=now,
             redirect=on_removal(answers),
+            settle=on_settle(answers),
         ),
         answers,
         ai,

@@ -6,7 +6,7 @@ status: accepted
 
 Fecha: 2026-11-17
 
-Una entrada de dinero puede dividirse en partes. Cada parte tiene su importe y es un ingreso o un reembolso de un gasto concreto; las partes suman el importe recibido. En la cuenta sigue habiendo un solo movimiento, que es lo que cuenta en el saldo y lo que se compara con el extracto. La mayoría de las entradas tienen una sola parte.
+Una entrada de dinero puede dividirse en partes. Cada parte tiene su importe y es un ingreso o un reembolso de un gasto concreto (o de una categoría, corregido el 2026-12-30, ver abajo); las partes suman el importe recibido. En la cuenta sigue habiendo un solo movimiento, que es lo que cuenta en el saldo y lo que se compara con el extracto. La mayoría de las entradas tienen una sola parte.
 
 Esto corrige la regla con la que se cerró el vocabulario ("todo movimiento es de exactamente una clase"). El motivo son tres casos del día a día del dueño que esa regla no podía registrar bien (las cifras son inventadas):
 
@@ -44,3 +44,20 @@ La consecuencia "el código solo propone un gasto" dejó de ser cierta en "El pi
 - Una entrada sin pistas que llega después de varios gastos seguidos y no cabe en el último: se reparte entre ellos en proporción a lo que le queda a cada uno, saldando primero lo que esté por cobrar.
 
 La IA sigue repartiendo cuando el concepto trae importes que suman la entrada o cuando el código no encuentra nada. Si su reparto no coincide con el del código, el dueño lo ve como segunda opción. Un reparto del código se guarda igual que uno de la IA: no cambia nada del esquema.
+
+## Corrección del 2026-12-30: una parte puede devolver una categoría, sin decir el gasto
+
+Muchas veces el dueño sabe a qué se refiere un cobro y no qué compra devuelve: alguien le paga a los tres días "lo de la comida", que son varias cosas. Contarlo como ingreso sube los ingresos y deja la comida igual de cara; vincularlo a un gasto cambia una compra que no es la suya. Se decide:
+
+- Hay una tercera clase de parte: el reembolso de una categoría de gasto, sin gasto. Resta de lo gastado en esa categoría **en el mes en que llega el dinero**, porque no hay otro gasto que diga el mes. Nunca es un ingreso. En la categoría de un piso, baja lo pagado por ese piso.
+- El dueño puede vincularlo a su gasto más tarde. Pasa entonces a contar en el mes de ese gasto, como cualquier otro reembolso, y se puede deshacer.
+- **Una categoría nunca acaba un mes por debajo de cero.** Un reembolso mayor de lo que le queda gastado ese mes, descontados sus otros reembolsos, se rechaza diciendo cuánto queda y no se guarda nada: el dueño lo vincula a su gasto, lo reparte en partes o lo cuenta como ingreso. Un reembolso vinculado a un gasto también cuenta para ese límite: si la categoría ya se devolvió por otro lado, no cabe.
+- El límite se mantiene después. Si borrar un gasto, o cambiar su categoría, su fecha o su importe, dejara la categoría por debajo de cero, vuelven a pendiente los reembolsos sin gasto que ya no caben, empezando por el último, y se busca de nuevo qué devuelven. Lo que solo está propuesto cede antes que lo confirmado. Deshacer el cambio los deja como estaban, y no se puede deshacer uno si la categoría quedara por debajo de cero.
+- La memoria lo propone para el mismo contacto e importe, si cabe. No hay regla que lo confirme sola.
+
+En el almacén, esa parte es un `split` de clase `refund` con categoría y sin `refund_of_id`: el que está vinculado a un gasto sigue sin categoría propia. Eso cambia una comprobación del esquema y su versión, y por eso se hace antes de crear el almacén real.
+
+Descartado:
+
+- **Dejar la categoría en negativo.** Es uno de los defectos de la hoja antigua que el sistema viene a quitar.
+- **Guardar lo que cabe y contar el resto como ingreso**, como se hace con lo que excede de un gasto. Escondería un error de categoría o de mes, y el dueño ya puede repartir la entrada en partes si de verdad mezcla las dos cosas.

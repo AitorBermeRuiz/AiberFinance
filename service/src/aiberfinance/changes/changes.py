@@ -61,6 +61,11 @@ def undo_change(store: Store, change_id: int, now: datetime) -> Change:
             "No se puede deshacer: el gasto de ese reembolso ya no existe o ya no "
             "tiene sitio para él."
         )
+    if outcome == "category_below_zero":
+        raise CannotUndo(
+            "No se puede deshacer: una categoría quedaría por debajo de cero, por los "
+            "reembolsos que ya tiene ese mes."
+        )
     if outcome == "figures_changed_after":
         raise CannotUndo(
             "No se puede deshacer: la cuenta, la tarjeta o el piso ha cambiado después "

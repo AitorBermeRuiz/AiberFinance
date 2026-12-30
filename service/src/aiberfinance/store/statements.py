@@ -107,6 +107,9 @@ class StatementsStore(StoreBase):
         names. dry_run: all of it is rolled back, to learn what
         propose and propose_payment are asked. card: a credit card file's card_id,
         total, limit and available; its lines are the card's."""
+        # Here, not above: below_zero reads the Store this module is part of.
+        from aiberfinance.store.below_zero import keep_above_zero
+
         moment = changed_at.strftime("%Y-%m-%d %H:%M")
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -205,6 +208,7 @@ class StatementsStore(StoreBase):
                 changed_at,
             )
             _settle_transfers(connection, [m["id"] for m in joined] + created, searched)
+            keep_above_zero(connection, changed_at, searched, propose=propose_payment)
             counted = LinesCounted(
                 read=len(lines),
                 already_uploaded=len(already),
@@ -340,6 +344,7 @@ def _create(
         memo=made["memo"],
         category=proposal.category,
         refund_of=proposal.refund_of,
+        refund_category=proposal.refund_category,
         parts=proposal.parts,
         basis=proposal.basis,
         rule_id=proposal.rule_id,

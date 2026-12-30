@@ -5,6 +5,7 @@ from datetime import date
 from typing import Any
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.category_room import left_to_pay_back, net_spent
 from aiberfinance.store.movements import OWED, REFUNDED
 
 # How many days before its charge a payment is found by its memo: a longer reach would take
@@ -16,7 +17,8 @@ class PayBackStore(StoreBase):
     def refund_candidates(self, day: date, amount_cents: int) -> list[dict[str, Any]]:
         """The expenses an incoming payment of this day and amount can pay back, the
         latest first: dated in the 30 days before it, with at least that much left once
-        the refunds already pointing at them, pending ones too, are taken off. Each
+        the refunds already pointing at them, pending ones too, are taken off, and in
+        their category. Each
         with its id, merchant, owed_cents (what it is still owed of its expected
         refund, None when it is not marked) and of_asset (its category belongs to an
         asset)."""
@@ -30,7 +32,7 @@ class PayBackStore(StoreBase):
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
                  WHERE m.date BETWEEN date(:day, '-30 days') AND :day
-                   AND -m.amount_cents - {REFUNDED} >= :amount
+                   AND {left_to_pay_back(REFUNDED)} >= :amount
                  ORDER BY m.date DESC, m.time DESC, m.id DESC
                 """,
                 {"day": day.isoformat(), "amount": amount_cents},
@@ -53,7 +55,7 @@ class PayBackStore(StoreBase):
                   JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
                   JOIN category k ON k.id = s.category_id
                  WHERE m.date > :day AND m.date <= date(:day, :reach)
-                   AND -m.amount_cents - {REFUNDED} >= :amount
+                   AND {left_to_pay_back(REFUNDED)} >= :amount
                  ORDER BY m.date, m.time, m.id
                 """,
                 {
@@ -66,18 +68,21 @@ class PayBackStore(StoreBase):
 
     def owed_refunds_of_asset(self, asset_id: int, day: date) -> list[dict[str, Any]]:
         """The expenses in a category of the asset, dated up to day, still owed some
-        of their expected refund, the oldest first; each with its id and owed_cents."""
+        of their expected refund, the oldest first; each with its id, its owed_cents,
+        and its category_id and month with what that has left (category_left_cents)."""
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 f"""
-                SELECT m.id, {OWED} AS owed_cents
+                SELECT m.id, {OWED} AS owed_cents, s.category_id,
+                       substr(m.date, 1, 7) AS month,
+                       {net_spent("s.category_id", "substr(m.date, 1, 7)")}
+                         AS category_left_cents
                   FROM movement m
-                 WHERE m.date <= :day AND {OWED} > 0
-                   AND EXISTS (  -- once, however many of its splits are of the asset
-                       SELECT 1 FROM split s JOIN category k ON k.id = s.category_id
-                        WHERE s.movement_id = m.id AND s.kind = 'expense'
-                          AND k.asset_id = :asset)
+                  JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                  JOIN category k ON k.id = s.category_id
+                 WHERE m.date <= :day AND {OWED} > 0 AND k.asset_id = :asset
+                 GROUP BY m.id  -- once, however many of its splits are of the asset
                  ORDER BY m.date, m.time, m.id
                 """,
                 {"asset": asset_id, "day": day.isoformat()},

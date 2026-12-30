@@ -70,7 +70,8 @@ def read_summary(store: Store, month: str, today: date) -> Summary:
     day, total = date.fromisoformat(f"{month}-01"), 0
     while day.strftime("%Y-%m") == month and day <= today:
         total += spent.get(day.isoformat(), 0)
-        days.append(DaySpent(date=day.isoformat(), spent_cents=total))
+        # The refund of a category may come before what it pays back.
+        days.append(DaySpent(date=day.isoformat(), spent_cents=max(total, 0)))
         day += timedelta(days=1)
     sheets = store.sheets_by_month()
     year = []

@@ -3,19 +3,29 @@ import type { components } from "../../api/schema.ts";
 import { useReadAnew } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
-import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
+import { type Asset, RENTAS } from "../assets/AssetField.tsx";
 import { CategoryName } from "../categories/CategoryName.tsx";
+import { CategoryForm, preselected } from "./CategoryForm.tsx";
 import { lacksExpense } from "./lacksExpense.ts";
-import { isRefund, OtherExpenseForm } from "./OtherExpenseForm.tsx";
+import { OtherExpenseForm } from "./OtherExpenseForm.tsx";
+import { isRefund, paysBackCategory } from "./refunds.ts";
 import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
 type Category = components["schemas"]["Category"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
-type Part = components["schemas"]["Part"];
+type ChosenPart = components["schemas"]["ChosenPart"];
 type Frequency = components["schemas"]["Marked"]["frequency"];
 // The forms a row opens under it.
-export type Form = "category" | "expected" | "other" | "repeat" | "rule" | "split" | "transfer";
+export type Form =
+  | "category"
+  | "expected"
+  | "other"
+  | "refund"
+  | "repeat"
+  | "rule"
+  | "split"
+  | "transfer";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
@@ -28,6 +38,7 @@ export function MovementRow({
   accounts,
   onConfirm,
   onChoose,
+  onRefund,
   onExpect,
   onTransfer,
   onSplit,
@@ -50,12 +61,14 @@ export function MovementRow({
   accounts: string[] | null;
   onConfirm: () => void;
   onChoose: (category: string, note: string, asset: string | null) => void;
+  /** Makes money in the refund of that expense category, which confirms it. */
+  onRefund: (category: string, note: string) => void;
   /** Marks the expense expected refund, or clears the mark with neither field; whether it did. */
   onExpect: (expected: ExpectedRefund) => Promise<boolean>;
   /** Makes the movement a transfer with that account, which does not confirm it; whether it did. */
   onTransfer: (account: string) => Promise<boolean>;
   /** Splits money in into parts, which confirms it; whether it did. */
-  onSplit: (parts: Part[]) => Promise<boolean>;
+  onSplit: (parts: ChosenPart[]) => Promise<boolean>;
   /** Makes money in the refund of that expense, which confirms it; whether it did. */
   onOther: (expense: number) => Promise<boolean>;
   onAddRule: (match_text: string, category: string) => void;
@@ -76,7 +89,7 @@ export function MovementRow({
   const repeat = async (frequency: Frequency) => {
     if (await onRepeat(frequency)) setOpen(null);
   };
-  const split = async (parts: Part[]) => {
+  const split = async (parts: ChosenPart[]) => {
     if (await onSplit(parts)) setOpen(null);
   };
   // A transfer has no splits: it says the other account instead.
@@ -84,6 +97,7 @@ export function MovementRow({
     ? `Traspaso ${movement.transfer.direction === "out" ? "a" : "desde"} ${movement.transfer.other_account}`
     : movement.splits.flatMap((split, index) => [
         index > 0 ? ", " : "",
+        paysBackCategory(split) ? "Reembolso de " : "",
         split.category ? <CategoryName key={index} name={split.category} /> : "Reembolso",
       ]);
   const others = accounts?.filter((account) => account !== movement.account) ?? [];
@@ -101,6 +115,9 @@ export function MovementRow({
   // side has no splits; a category undoes the transfer, as the service removes its created side.
   const canChoose =
     choices.length > 0 && (movement.splits.length === 1 || movement.transfer?.side === "captured");
+  // A payment turned into a transfer is one again when it pays back a category.
+  const expenses = categories?.filter((category) => category.kind === "expense") ?? [];
+  const canRefund = moneyIn && expenses.length > 0 && movement.transfer?.side !== "created";
   const isExpense = movement.splits.some((split) => split.kind === "expense");
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule = canChoose && isExpense && movement.merchant !== null;
@@ -176,6 +193,16 @@ export function MovementRow({
             Es de otro gasto
           </button>
         )}
+        {!choosesExpense && !isRefund(movement) && movement.splits.some(paysBackCategory) && (
+          <button type="button" aria-expanded={open === "other"} onClick={() => toggle("other")}>
+            Elegir gasto
+          </button>
+        )}
+        {canRefund && (
+          <button type="button" aria-expanded={open === "refund"} onClick={() => toggle("refund")}>
+            Reembolsa una categoría
+          </button>
+        )}
         {canChoose && (
           <button
             type="button"
@@ -221,9 +248,26 @@ export function MovementRow({
       </div>
       {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
       {open === "transfer" && <TransferForm others={others} onTransfer={transfer} />}
-      {open === "split" && <SplitForm movement={movement} who={who} onSplit={split} />}
+      {open === "split" && (
+        <SplitForm movement={movement} who={who} expenses={expenses} onSplit={split} />
+      )}
       {open === "other" && (
-        <OtherExpenseForm movement={movement} who={who} onChoose={onOther} onSplit={split} />
+        <OtherExpenseForm
+          movement={movement}
+          who={who}
+          expenses={expenses}
+          onChoose={onOther}
+          onSplit={split}
+        />
+      )}
+      {open === "refund" && (
+        <CategoryForm
+          label="Reembolsa una categoría"
+          proposed={movement.splits[0]?.category ?? null}
+          proposedNote={movement.note ?? ""}
+          choices={expenses}
+          onChoose={onRefund}
+        />
       )}
       {open === "category" && (
         <CategoryForm
@@ -368,83 +412,6 @@ function TransferForm({
       </WriteButton>
     </form>
   );
-}
-
-/** Another category for a movement, and why. What it shows chosen is what it sends: the
- * proposed category or, when that is not one of the choices, the permanent one, listed last. */
-function CategoryForm({
-  proposed,
-  proposedAsset,
-  choices,
-  assets,
-  onChoose,
-}: {
-  proposed: string | null;
-  /** The asset the proposal carries, if any. */
-  proposedAsset: string;
-  choices: Category[];
-  assets: Asset[];
-  onChoose: (category: string, note: string, asset: string | null) => void;
-}) {
-  // null until the owner picks one, or types something for the one shown: an upload that ends may
-  // change the proposal, and with it the category, under what is typed.
-  const [picked, setPicked] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [asset, setAsset] = useState(proposedAsset);
-  const category = picked ?? preselected(proposed, choices);
-  const keepCategory = () => setPicked(category ?? null);
-  const typeAsset = (typed: string) => {
-    setAsset(typed);
-    keepCategory();
-  };
-  return (
-    <form
-      className="actions"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (category !== undefined)
-          onChoose(category, note, category === RENTAS ? asset || null : null);
-      }}
-    >
-      <label>
-        Categoría
-        <select
-          name="category"
-          value={category}
-          onChange={(event) => setPicked(event.currentTarget.value)}
-        >
-          {choices.map((choice) => (
-            <option key={choice.name} title={choice.description}>
-              {choice.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {category === RENTAS && <AssetField assets={assets} value={asset} onChange={typeAsset} />}
-      <label>
-        Nota
-        <input
-          name="note"
-          maxLength={500}
-          placeholder="Opcional"
-          value={note}
-          onChange={(event) => {
-            setNote(event.currentTarget.value);
-            keepCategory();
-          }}
-        />
-      </label>
-      <WriteButton type="submit" className="primary">
-        Guardar y confirmar
-      </WriteButton>
-    </form>
-  );
-}
-
-/** The proposed category when it is one of the choices; otherwise the permanent one, listed last. */
-function preselected(proposed: string | null, choices: Category[]): string | undefined {
-  const offered = choices.find((choice) => choice.name === proposed) ?? choices.at(-1);
-  return offered?.name;
 }
 
 /** A rule from an expense, shown as the service words it before it is created: the text it

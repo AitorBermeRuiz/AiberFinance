@@ -180,8 +180,10 @@ function Month({ month }: { month: AssetMonth }) {
                   {line.refunded_cents > 0 && (
                     <span className="muted">
                       {" "}
-                      · {formatCents(line.cost_cents)} − {formatCents(line.refunded_cents)}{" "}
-                      devueltos
+                      · {/* A refund of the category itself cost nothing: it only pays back. */}
+                      {line.cost_cents === 0
+                        ? "reembolso"
+                        : `${formatCents(line.cost_cents)} − ${formatCents(line.refunded_cents)} devueltos`}
                     </span>
                   )}
                 </span>

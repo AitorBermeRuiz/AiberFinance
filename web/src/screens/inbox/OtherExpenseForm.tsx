@@ -5,19 +5,17 @@ import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { shortDay } from "../../format/day.ts";
 import { nearestFirst } from "./nearestFirst.ts";
+import { isRefund } from "./refunds.ts";
 import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
 type PaymentSplit = components["schemas"]["PaymentSplit"];
 type Candidate = components["schemas"]["Candidate"];
-type Part = components["schemas"]["Part"];
+type Category = components["schemas"]["Category"];
+type ChosenPart = components["schemas"]["ChosenPart"];
 
 /** How many expenses show before the owner asks for the rest. */
 const SHOWN = 6;
-
-/** Whether money in pays back some expense, which may be the wrong one. */
-export const isRefund = (movement: Movement) =>
-  movement.splits.some((split) => split.kind === "refund");
 
 /** The expenses a refund may pay back instead, or a payment without one pays back, nearest in date
  * first: pressing one saves it. One with too little left opens the split among several, with it
@@ -25,14 +23,17 @@ export const isRefund = (movement: Movement) =>
 export function OtherExpenseForm({
   movement,
   who,
+  expenses,
   onChoose,
   onSplit,
 }: {
   movement: Movement;
   who: string;
+  /** The expense categories, which the split may pay back. */
+  expenses: Category[];
   /** Makes the whole payment the refund of that expense, which confirms it; whether it did. */
   onChoose: (expense: number) => Promise<boolean>;
-  onSplit: (parts: Part[]) => void;
+  onSplit: (parts: ChosenPart[]) => void;
 }) {
   const [text, setText] = useState("");
   const [showsAll, setShowsAll] = useState(false);
@@ -61,7 +62,15 @@ export function OtherExpenseForm({
     (read) => setShown({ searched, read }),
   );
   if (splitWith !== null)
-    return <SplitForm movement={movement} who={who} startWith={splitWith} onSplit={onSplit} />;
+    return (
+      <SplitForm
+        movement={movement}
+        who={who}
+        expenses={expenses}
+        startWith={splitWith}
+        onSplit={onSplit}
+      />
+    );
 
   const candidates = shown.read.state === "read" ? shown.read.data.candidates : [];
   const current = candidates.find((candidate) => candidate.id === now);

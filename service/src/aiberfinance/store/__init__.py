@@ -8,6 +8,7 @@ from aiberfinance.store.backup_dates import BackupDatesStore
 from aiberfinance.store.budget import BudgetStore
 from aiberfinance.store.built_in_rules import BuiltInRulesStore
 from aiberfinance.store.categories import CategoriesStore
+from aiberfinance.store.category_room import CategoryRoomStore
 from aiberfinance.store.corrections import CorrectionsStore
 from aiberfinance.store.joining import JoiningStore
 from aiberfinance.store.movement_reading import MovementReadingStore
@@ -38,6 +39,7 @@ class Store(
     BudgetStore,
     BuiltInRulesStore,
     CategoriesStore,
+    CategoryRoomStore,
     CorrectionsStore,
     JoiningStore,
     MovementReadingStore,

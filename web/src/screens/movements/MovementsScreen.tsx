@@ -6,6 +6,7 @@ import { useRead, type Written, whileReadAgain, write } from "../../api/service.
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { spanishMonth } from "../../format/month.ts";
+import { splitName } from "../inbox/refunds.ts";
 import { MovementDetail } from "./MovementDetail.tsx";
 
 type Movement = components["schemas"]["Movement"];
@@ -194,9 +195,7 @@ export function MovementsScreen({
                   <span className="amount">{formatCents(movement.amount_cents)}</span>
                   <span className="muted">{movement.date}</span>
                   <span className="muted">
-                    {movement.transfer
-                      ? "Traspaso"
-                      : movement.splits.map((split) => split.category ?? "Reembolso").join(", ")}
+                    {movement.transfer ? "Traspaso" : movement.splits.map(splitName).join(", ")}
                     {" · "}
                     {movement.status === "pending" ? "Pendiente" : "Confirmado"}
                     {movement.reconciled && " · Cuadrado"}

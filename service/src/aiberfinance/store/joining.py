@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _log_change
+from aiberfinance.store.changes import Settle, _log_change
 from aiberfinance.store.line_joining import _refresh
 from aiberfinance.store.removals import (
     Redirect,
@@ -41,6 +41,7 @@ class JoiningStore(StoreBase):
         summary: str,
         changed_at: datetime,
         redirect: Redirect,
+        settle: Settle,
         dry_run: bool = False,
     ) -> int | NotJoined:
         """Join the movement with the line as an upload would (_refresh), and delete
@@ -103,12 +104,15 @@ class JoiningStore(StoreBase):
             )
             refreshed: dict[str, list[dict[str, Any]]] = {"split": [], "proposal": []}
             _refresh(connection, dict(movement), line, moment, refreshed)
+            settled: dict[str, list[dict[str, Any]]] = {}
+            settle(connection, changed_at, settled)
             # The movement the line brought first, as delete logs it; then the line and
             # the movement as they were, which separating reads back.
             before = _first_of_each(
                 removed,
                 {"statement_line": [line_row], "movement": [dict(movement)]},
                 refreshed,
+                settled,
             )
             change_id = _log_change(connection, "join", summary, before, changed_at)
             if dry_run:

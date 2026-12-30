@@ -3,10 +3,14 @@ import type { components } from "../../api/schema.ts";
 import { useRead, type Written, write } from "../../api/service.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
+import { CategoryForm } from "../inbox/CategoryForm.tsx";
 import { RepeatForm, RuleForm } from "../inbox/MovementRow.tsx";
-import { isRefund, OtherExpenseForm } from "../inbox/OtherExpenseForm.tsx";
+import { OtherExpenseForm } from "../inbox/OtherExpenseForm.tsx";
+import { isRefund, paysBackCategory, splitName } from "../inbox/refunds.ts";
+import { SplitForm } from "../inbox/SplitForm.tsx";
 
 type Category = components["schemas"]["Category"];
+type ChosenPart = components["schemas"]["ChosenPart"];
 type Change = components["schemas"]["Change"];
 type Frequency = components["schemas"]["Marked"]["frequency"];
 
@@ -23,7 +27,7 @@ export function MovementDetail({
   id: number;
   /** Changes whenever any change was made: the detail then reads itself again. */
   revision: number;
-  /** Null until they arrive; the detail then offers no rule. */
+  /** Null until they arrive; the detail then offers no rule, nor the refund of a category. */
   categories: Category[] | null;
   /** Sends a change; whether the service made it. */
   onChange: (sent: Promise<Written<Change> | null>) => Promise<boolean>;
@@ -34,7 +38,7 @@ export function MovementDetail({
   useEffect(() => {
     if (revision > 0) void readAgain();
   }, [revision, readAgain]);
-  const [form, setForm] = useState<"other" | "repeat" | "rule" | null>(null);
+  const [form, setForm] = useState<"other" | "refund" | "repeat" | "rule" | "split" | null>(null);
   if (read.state !== "read") {
     return (
       <section className="card" aria-label="Detalle" aria-busy={read.state === "reading"}>
@@ -51,6 +55,18 @@ export function MovementDetail({
   // A rule looks for the bank's text, which only a captured expense has.
   const canAddRule =
     choices.length > 0 && isExpense && movement.splits.length === 1 && movement.merchant !== null;
+
+  // Money in that is no transfer pays something back, or is split among what it pays back.
+  const canPayBack = movement.amount_cents > 0 && !movement.transfer;
+  const paysBack = isRefund(movement) || movement.splits.some(paysBackCategory);
+  const split = (parts: ChosenPart[]) =>
+    void act(
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", {
+        parts,
+        // Left out, the service would clear it.
+        note: movement.note,
+      }),
+    );
 
   async function act(sent: Promise<Written<Change> | null>, gone = false) {
     const made = await onChange(sent);
@@ -88,9 +104,7 @@ export function MovementDetail({
           {movement.transfer
             ? `Traspaso ${movement.transfer.direction === "out" ? "a" : "desde"} ${movement.transfer.other_account}`
             : movement.splits
-                .map(
-                  (split) => `${split.category ?? "Reembolso"} ${formatCents(split.amount_cents)}`,
-                )
+                .map((split) => `${splitName(split)} ${formatCents(split.amount_cents)}`)
                 .join(", ")}
         </Fact>
         {movement.proposal && (
@@ -131,13 +145,31 @@ export function MovementDetail({
       <ul className="rows">
         <li>
           <div className="actions">
-            {isRefund(movement) && (
+            {paysBack && (
               <button
                 type="button"
                 aria-expanded={form === "other"}
                 onClick={() => setForm(form === "other" ? null : "other")}
               >
-                Es de otro gasto
+                {isRefund(movement) ? "Es de otro gasto" : "Elegir gasto"}
+              </button>
+            )}
+            {canPayBack && choices.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={form === "refund"}
+                onClick={() => setForm(form === "refund" ? null : "refund")}
+              >
+                Reembolsa una categoría
+              </button>
+            )}
+            {canPayBack && (
+              <button
+                type="button"
+                aria-expanded={form === "split"}
+                onClick={() => setForm(form === "split" ? null : "split")}
+              >
+                Repartir en partes
               </button>
             )}
             {canAddRule && !movement.recurring && (
@@ -170,6 +202,7 @@ export function MovementDetail({
             <OtherExpenseForm
               movement={movement}
               who={name ?? "Sin contacto"}
+              expenses={choices}
               onChoose={(expense) =>
                 act(
                   write("PUT", `/api/movements/${id}/splits`, "No se ha podido cambiar el gasto.", {
@@ -179,12 +212,31 @@ export function MovementDetail({
                   }),
                 )
               }
-              onSplit={(parts) =>
+              onSplit={split}
+            />
+          )}
+          {form === "split" && (
+            <SplitForm
+              movement={movement}
+              who={name ?? "Sin contacto"}
+              expenses={choices}
+              onSplit={split}
+            />
+          )}
+          {form === "refund" && (
+            <CategoryForm
+              label="Reembolsa una categoría"
+              proposed={movement.splits[0]?.category ?? null}
+              proposedNote={movement.note ?? ""}
+              choices={choices}
+              onChoose={(refund_category, note) =>
                 void act(
-                  write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", {
-                    parts,
-                    note: movement.note,
-                  }),
+                  write(
+                    "PUT",
+                    `/api/movements/${id}/splits`,
+                    "No se ha podido guardar el reembolso.",
+                    { refund_category, note },
+                  ),
                 )
               }
             />

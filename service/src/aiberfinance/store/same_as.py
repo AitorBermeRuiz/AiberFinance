@@ -6,7 +6,12 @@ from datetime import datetime
 from typing import Literal
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import _lines_joined_to, _log_change, _rows_of
+from aiberfinance.store.changes import (
+    Settle,
+    _lines_joined_to,
+    _log_change,
+    _rows_of,
+)
 from aiberfinance.store.movements import REFUNDED
 
 THEY_ARE_TWO = "they_are_two"
@@ -20,15 +25,28 @@ class SameAsStore(StoreBase):
             return _questions(connection)
 
     def join_entered(
-        self, notice_id: int, entered_id: int, *, summary: str, changed_at: datetime
+        self,
+        notice_id: int,
+        entered_id: int,
+        *,
+        summary: str,
+        changed_at: datetime,
+        settle: Settle,
     ) -> int | Literal["over_refunded"] | None:
         try:
-            return self._join_entered(notice_id, entered_id, summary, changed_at)
+            return self._join_entered(
+                notice_id, entered_id, summary, changed_at, settle
+            )
         except _OverRefunded:  # raised inside the transaction: nothing is kept
             return "over_refunded"
 
     def _join_entered(
-        self, notice_id: int, entered_id: int, summary: str, changed_at: datetime
+        self,
+        notice_id: int,
+        entered_id: int,
+        summary: str,
+        changed_at: datetime,
+        settle: Settle,
     ) -> int | None:
         """Join a notice with the hand entry it is, as a notice joins the created side
         of a transfer: the entry keeps its id, splits, status and note, and takes the
@@ -95,6 +113,7 @@ class SameAsStore(StoreBase):
                 (entered_id,),
             ).fetchone():
                 raise _OverRefunded
+            settle(connection, changed_at, before)
             return _log_change(connection, "join", summary, before, changed_at)
 
     def remember_they_are_two(

@@ -7,6 +7,7 @@ from typing import Any, Literal, NamedTuple
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import (
     Claims,
+    Settle,
     _log_change,
     _rules_collide,
     _RulesCollide,
@@ -133,6 +134,7 @@ class RulesStore(StoreBase):
         refund_merchant: str | None,
         propose: Propose,
         claims: Claims,
+        settle: Settle,
         summary: str,
         changed_at: datetime,
         recurrence: Recurrence | None = None,
@@ -161,7 +163,7 @@ class RulesStore(StoreBase):
                 rule_id,
                 (kind, match_text, amount_cents, display_name, category),
                 (asset, refund_merchant, propose),
-                claims,
+                (claims, settle),
                 summary,
                 changed_at,
                 recurrence,
@@ -174,7 +176,7 @@ class RulesStore(StoreBase):
         rule_id: int | None,
         fields: tuple[str, str, int | None, str | None, str | None],
         income_or_refund: tuple[str | None, str | None, Propose],
-        claims: Claims,
+        searches: tuple[Claims, Settle],
         summary: str,
         changed_at: datetime,
         recurrence: Recurrence | None,
@@ -190,6 +192,7 @@ class RulesStore(StoreBase):
             connection.execute("BEGIN IMMEDIATE")
             kind, match_text, amount_cents, display_name, category = fields
             asset, refund_merchant, propose = income_or_refund
+            claims, settle = searches
             chosen = connection.execute(
                 "SELECT id, retired_from_month FROM category WHERE name = ? AND kind = ?",
                 (category, kind),
@@ -291,6 +294,7 @@ class RulesStore(StoreBase):
                 )
                 claimants = [m["id"] for m in before["movement"]]
                 claims(connection, claimants, changed_at, before)
+            settle(connection, changed_at, before)
             action = "create_rule" if rule.keys() == {"id"} else "change_rule"
             change_id = _log_change(connection, action, summary, before, changed_at)
             return change_id, rule_id, confirmed
