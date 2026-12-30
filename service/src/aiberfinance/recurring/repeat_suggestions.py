@@ -7,7 +7,7 @@ from typing import Any
 
 from aiberfinance.changes.schemas import Change
 from aiberfinance.recurring.schemas import RepeatDismissal, RepeatSuggestion
-from aiberfinance.rules.proposals import merchant_key
+from aiberfinance.shared.merchant_names import merchant_key
 from aiberfinance.store import Store
 
 

@@ -114,3 +114,27 @@
   letter-spacing: -0.045em;
   line-height: 1.15;
 }
+
+/* The search of a list of expenses, clear of the text above it and of what it answers. */
+.rows form.wide > label {
+  margin-top: var(--space-16);
+}
+
+.rows form.wide > label + p {
+  margin: var(--space-12) 0;
+}
+
+/* A list whose rows are pressed whole: the row is a button. */
+.rows .pressed li {
+  padding: 0;
+}
+
+.rows .pressed button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-12);
+  width: 100%;
+  padding: var(--space-12) var(--space-8);
+  border-color: transparent;
+  text-align: left;
+}

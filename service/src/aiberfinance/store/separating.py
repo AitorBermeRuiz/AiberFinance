@@ -11,7 +11,8 @@ from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 from aiberfinance.store.statements import (
     LineProposed,
-    _create,
+    PairLines,
+    _create_all,
     _first_of_each,
     _pairs,
 )
@@ -43,6 +44,7 @@ class SeparatingStore(StoreBase):
         *,
         summary: str,
         changed_at: datetime,
+        pair: PairLines,
         propose: "Callable[[Store, dict[str, Any]], LineProposed]",
         propose_payment: "Search",
         dry_run: bool = False,
@@ -99,10 +101,10 @@ class SeparatingStore(StoreBase):
                 "split": [],
                 "proposal": [],
             }
-            created = _create(
+            (created,) = _create_all(
                 connection,
-                line["id"],
-                line,
+                [(line["id"], line)],
+                pair,
                 propose,
                 propose_payment,
                 searched,

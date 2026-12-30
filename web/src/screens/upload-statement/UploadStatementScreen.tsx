@@ -6,6 +6,7 @@ import { useWriteControl } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
 import { formatDay } from "../../format/day.ts";
 import { FirmSurpluses } from "./FirmSurpluses.tsx";
+import { LoadBeforeStart, type LoadingBefore, NOT_LOADING } from "./LoadBeforeStart.tsx";
 import { type Approval, ReviewNewFormat, suggestedApproval } from "./ReviewNewFormat.tsx";
 import { UNANSWERED } from "./sentences.ts";
 import { UploadPanel } from "./UploadPanel.tsx";
@@ -14,16 +15,27 @@ type AnsweredFile = components["schemas"]["UploadAnswer"]["files"][number];
 type NeedsReview = components["schemas"]["NeedsReviewFile"];
 type ImportedFile = components["schemas"]["ImportedFile"];
 type RecurringChange = components["schemas"]["RecurringChange"];
+type SentFile = components["schemas"]["StatementFile"];
 
 /** The last upload: whether it is on its way, what became of it (each file's answer, or why there
- * is none) and how the owner is approving its previews, by their id. */
+ * is none), how the owner is approving its previews, by their id, and what was sent, for loading
+ * what a file left out: as each file and its loading, by its position. */
 type LastUpload = {
   sent: boolean;
   files: AnsweredFile[];
   outcome: string;
   approvals: Record<number, Approval>;
+  contents: SentFile[];
+  loadings: Record<number, LoadingBefore>;
 };
-export const NO_UPLOAD: LastUpload = { sent: false, files: [], outcome: "", approvals: {} };
+export const NO_UPLOAD: LastUpload = {
+  sent: false,
+  files: [],
+  outcome: "",
+  approvals: {},
+  contents: [],
+  loadings: {},
+};
 
 /** Upload statement: the owner picks one or several files downloaded from the bank, in any
  * order, and reads what became of each; below, the files uploaded so far. The app keeps what
@@ -48,14 +60,26 @@ export function UploadStatementScreen({
   const steps = useUploadSteps();
   const approvalOf = (file: NeedsReview) =>
     last.approvals[file.preview_id] ?? suggestedApproval(file);
-  const isSent = (file: AnsweredFile) => file.outcome === "needs_review" && approvalOf(file).sent;
+  const loadingOf = (key: number) => last.loadings[key] ?? NOT_LOADING;
+  const isSent = (file: AnsweredFile, key: number) =>
+    file.outcome === "needs_review" ? approvalOf(file).sent : loadingOf(key).sent;
+  // A file's new answer takes the place of the one it had.
+  const replaceAnswer = (key: number, files: AnsweredFile[]) =>
+    setLast((before) => ({
+      ...before,
+      files: before.files.flatMap((one, i) => (i === key ? files : [one])),
+    }));
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const chosen = [...(input.files ?? [])];
     if (chosen.length === 0) return;
     const files = await Promise.all(
-      chosen.map(async (file) => ({ name: file.name, content: await base64(file) })),
+      chosen.map(async (file) => ({
+        name: file.name,
+        content: await base64(file),
+        load_before_start: false,
+      })),
     ).catch(() => null);
     input.value = ""; // so the same file can be chosen again
     if (files === null) {
@@ -79,10 +103,28 @@ export function UploadStatementScreen({
     }
     setLast(
       "made" in answer
-        ? { ...NO_UPLOAD, files: answer.made.files }
+        ? { ...NO_UPLOAD, files: answer.made.files, contents: files }
         : { ...NO_UPLOAD, outcome: answer.refused },
     );
     await whileReadAgain(readStatements());
+  }
+
+  /** Uploads the file again with the lines it left out: those it brought are known by now. */
+  async function loadBefore(key: number) {
+    const file = last.contents[key];
+    if (!file) return;
+    const loading = (now: LoadingBefore) =>
+      setLast((before) => ({ ...before, loadings: { ...before.loadings, [key]: now } }));
+    loading({ sent: true, refused: "" });
+    const answer = await write(
+      "POST",
+      "/api/statements",
+      { refused: "No se ha podido cargar lo anterior.", unanswered: UNANSWERED },
+      { files: [{ ...file, load_before_start: true }] },
+    );
+    if (answer !== null && "made" in answer) replaceAnswer(key, answer.made.files);
+    loading({ sent: false, refused: answer !== null && "refused" in answer ? answer.refused : "" });
+    if (answer !== null && "made" in answer) await whileReadAgain(readStatements());
   }
 
   return (
@@ -111,8 +153,10 @@ export function UploadStatementScreen({
               : last.files.map((file, key) => ({
                   // Two files may share a name; the answer keeps the order they were sent in.
                   key,
-                  // Approved, it is no longer the owner's turn, also before its steps are read.
-                  steps: isSent(file) ? (steps[0] ?? { ...file.steps, outcome: null }) : file.steps,
+                  // Sent again, it is no longer at its end, also before its steps are read.
+                  steps: isSent(file, key)
+                    ? (steps[0] ?? { ...file.steps, step: "reading", outcome: null })
+                    : file.steps,
                   result:
                     file.outcome === "needs_review" ? (
                       <ReviewNewFormat
@@ -130,11 +174,7 @@ export function UploadStatementScreen({
                           })
                         }
                         onApproved={async (files) => {
-                          // The approved file's own answer takes the place of its preview.
-                          setLast((before) => ({
-                            ...before,
-                            files: before.files.flatMap((one, i) => (i === key ? files : [one])),
-                          }));
+                          replaceAnswer(key, files);
                           await whileReadAgain(readStatements());
                         }}
                       />
@@ -143,6 +183,11 @@ export function UploadStatementScreen({
                         <span className="muted">
                           {file.outcome === "imported" ? file.summary : file.detail}
                         </span>
+                        <LoadBeforeStart
+                          file={file}
+                          refused={loadingOf(key).refused}
+                          load={() => void loadBefore(key)}
+                        />
                         {file.outcome === "imported" && file.warning && <span>{file.warning}</span>}
                         {file.outcome === "imported" && <BudgetChanges file={file} />}
                         {file.outcome === "imported" && <FirmSurpluses file={file} />}

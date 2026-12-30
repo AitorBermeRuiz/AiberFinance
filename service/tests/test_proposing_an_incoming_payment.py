@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx2
 from conftest import (
+    BIZUM_NO_MEMO,
     BIZUM_RECEIVED,
     CAPTURE_TOKEN,
     CARD_REFUND,
@@ -38,10 +39,10 @@ def test_a_received_bizum_is_proposed_as_the_refund_of_the_latest_expense_it_fit
     api: TestClient, capture: Capture
 ) -> None:
     purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")  # fits, but older
-    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
     purchase(capture, "04/11", "10,00", "BAR EJEMPLO ES")  # the latest: 25 € do not fit
 
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     movement = api.get(f"/api/movements/{payment}").json()
     assert movement["status"] == "pending"
@@ -50,8 +51,8 @@ def test_a_received_bizum_is_proposed_as_the_refund_of_the_latest_expense_it_fit
     ]
     assert movement["proposal"] == {
         "basis": "search",
-        "reason": "Reembolso de RESTAURANTE EJEMPLO ES del 01/11: el gasto más "
-        "reciente de los últimos 30 días donde cabe.",
+        "reason": "Reembolso de RESTAURANTE EJEMPLO ES del 02/11: es una "
+        "suposición, por ser el gasto más reciente donde cabe.",
         "alternative": None,
     }
 
@@ -91,8 +92,9 @@ def test_an_expense_30_days_before_and_one_of_exactly_the_amount_are_candidates(
     oldest = purchase(capture, "06/10", "90,00", "MUEBLES EJEMPLO ES")
     exact = purchase(capture, "04/11", "25,00", "BAR EJEMPLO ES")
 
-    first = capture(BIZUM_RECEIVED).json()["movement_id"]
-    second = capture(BIZUM_RECEIVED).json()["movement_id"]
+    both = BIZUM_RECEIVED.replace("Cena", "Muebles y bar")
+    first = capture(both).json()["movement_id"]
+    second = capture(both).json()["movement_id"]
 
     refunds = [
         api.get(f"/api/movements/{payment}").json()["splits"][0]["refund_of"]
@@ -104,10 +106,10 @@ def test_an_expense_30_days_before_and_one_of_exactly_the_amount_are_candidates(
 def test_a_pending_refund_already_counts_against_what_its_expense_has_left(
     api: TestClient, capture: Capture
 ) -> None:
-    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
 
-    first = capture(BIZUM_RECEIVED).json()["movement_id"]
-    second = capture(BIZUM_RECEIVED).json()["movement_id"]
+    first = capture(BIZUM_NO_MEMO).json()["movement_id"]
+    second = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     assert api.get(f"/api/movements/{first}").json()["splits"][0]["refund_of"] == dinner
     assert api.get(f"/api/movements/{second}").json()["proposal"] == (
@@ -128,7 +130,6 @@ def test_cash_received_with_plus_goes_through_the_same_search(
             "account": "Efectivo",
             "amount_cents": 2000,
             "date": "2026-11-04",
-            "memo": "Me devuelve Ana",
         },
     ).json()
 
@@ -222,10 +223,10 @@ def test_a_payment_bigger_than_what_is_owed_goes_to_the_latest_expense_it_fits(
     api: TestClient, capture: Capture
 ) -> None:
     cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
-    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 2499)
 
-    payment = capture(BIZUM_RECEIVED).json()["movement_id"]
+    payment = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     movement = api.get(f"/api/movements/{payment}").json()
     assert movement["splits"][0]["refund_of"] == dinner
@@ -236,11 +237,11 @@ def test_an_expected_refund_already_collected_is_no_longer_preferred(
     api: TestClient, capture: Capture
 ) -> None:
     cinema = purchase(capture, "31/10", "70,00", "CINES EJEMPLO ES")
-    dinner = purchase(capture, "01/11", "40,10", "RESTAURANTE EJEMPLO ES")
+    dinner = purchase(capture, "02/11", "40,10", "RESTAURANTE EJEMPLO ES")
     expect_back(api, cinema, 2500)
 
-    first = capture(BIZUM_RECEIVED).json()["movement_id"]
-    second = capture(BIZUM_RECEIVED).json()["movement_id"]
+    first = capture(BIZUM_NO_MEMO).json()["movement_id"]
+    second = capture(BIZUM_NO_MEMO).json()["movement_id"]
 
     refunds = [
         api.get(f"/api/movements/{payment}").json()["splits"][0]["refund_of"]

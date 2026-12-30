@@ -129,6 +129,7 @@ def _capture(
             day=parsed.date,
             amount_cents=parsed.amount_cents,
             time=parsed.time,
+            merchant=merchant,
             memo=memo,
             contact=contact,
             ai=ai,
@@ -153,6 +154,7 @@ def _capture(
         asset_id=proposal.asset_id,
         ai=proposal.ai,
         ai_parts=proposal.ai_parts,
+        ai_failed=proposal.ai_failed,
         other_account_id=proposal.other_account_id,
         # A rule's proposal that is not 'rule' still needs the owner: it waits.
         status="confirmed" if proposal.basis == "rule" else "pending",

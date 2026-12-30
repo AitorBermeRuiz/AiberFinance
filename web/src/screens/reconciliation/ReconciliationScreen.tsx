@@ -158,7 +158,9 @@ function AccountChecks({
                   >
                     {kind === "settlement"
                       ? "Es una liquidación"
-                      : "Es una carga de la tarjeta virtual"}
+                      : line.amount_cents > 0
+                        ? "Es una descarga de la tarjeta virtual"
+                        : "Es una carga de la tarjeta virtual"}
                   </WriteButton>
                 ))}
               </li>

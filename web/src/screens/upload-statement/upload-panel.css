@@ -151,7 +151,7 @@
 }
 
 .step-line .progress {
-  display: block;
+  display: flex;
   height: 6px;
   margin-top: var(--space-8);
   overflow: hidden;
@@ -167,6 +167,11 @@
   transition: width var(--slow) var(--ease);
 }
 
+/* The questions the AI did not answer: the line below says how many. */
+.step-line .progress .unanswered {
+  background: var(--fill);
+}
+
 /* What became of the file, below its steps. */
 .file-result {
   display: grid;
@@ -174,6 +179,11 @@
   margin-top: var(--space-16);
   padding-top: var(--space-16);
   border-top: 1px solid var(--soft);
+}
+
+.file-result .load-before {
+  justify-self: start;
+  margin: var(--space-8) 0;
 }
 
 @container (min-width: 720px) {
