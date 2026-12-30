@@ -185,17 +185,17 @@ def test_the_ai_says_a_payment_is_not_a_refund(
     }
 
 
-def test_when_the_ai_does_not_answer_the_latest_expense_it_fits_is_proposed(
+def test_when_the_ai_does_not_answer_the_payment_is_left_without_an_expense(
     api: TestClient, capture: Capture, ai: FakeAI, caplog: pytest.LogCaptureFixture
 ) -> None:
-    _, supermarket = cinema_and_supermarket(capture, ai)
+    cinema_and_supermarket(capture, ai)
     ai.fails = True
 
     payment = bizum(capture, "18,35", "peli")
 
     found = movement(api, payment)
-    assert found["splits"] == [refund(supermarket, 1835)]
-    assert found["proposal"]["basis"] == "search"
+    assert found["splits"] == [income(1835)]
+    assert found["proposal"]["basis"] == "unknown_expense"
     [warning] = ai_warnings(caplog)
     assert "propose a refund" in warning
 
@@ -297,8 +297,8 @@ def test_an_answer_that_does_not_fit_falls_back_as_no_answer(
     payment = bizum(capture, "18,35", "peli")
 
     found = movement(api, payment)
-    assert found["splits"] == [refund(supermarket, 1835)]
-    assert found["proposal"]["basis"] == "search"
+    assert found["splits"] == [income(1835)]
+    assert found["proposal"]["basis"] == "unknown_expense"
     [warning] = ai_warnings(caplog)
     assert "propose a refund" in warning
 

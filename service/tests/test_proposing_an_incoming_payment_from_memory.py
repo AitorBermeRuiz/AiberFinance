@@ -83,4 +83,4 @@ def test_a_contact_paying_the_same_again_is_proposed_in_the_same_income_category
         "alternative": None,
     }
     other = api.get(f"/api/movements/{someone_else}").json()
-    assert other["proposal"]["basis"] == "search"
+    assert other["proposal"]["basis"] == "unknown_expense"

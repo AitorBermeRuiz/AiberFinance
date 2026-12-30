@@ -10,7 +10,6 @@ from aiberfinance.budget.categories import CategoryRetired
 from aiberfinance.changes.schemas import Change
 from aiberfinance.movements.movements import euros, on_claim, read_movement
 from aiberfinance.rules.incoming_payments import rule_proposal
-from aiberfinance.rules.proposals import merchant_name
 from aiberfinance.rules.schemas import (
     NewRule,
     Rule,
@@ -19,6 +18,7 @@ from aiberfinance.rules.schemas import (
     Rules,
     RuleSuggestion,
 )
+from aiberfinance.shared.merchant_names import merchant_name
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
 from aiberfinance.store.rules import Recurrence

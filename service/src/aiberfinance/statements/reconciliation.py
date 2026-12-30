@@ -144,9 +144,10 @@ def _equation(
     unsettled = sum(_unsettled(store, c) for c in mine if c["kind"] == "credit")
     flows = [store.card_flows(c["id"]) for c in mine if c["kind"] == "virtual"]
     loaded = sum(f["loaded"] for f in flows)
+    returned = sum(f["returned"] for f in flows)
     spent = sum(f["spent"] for f in flows)
     left = sum(c["opening_cents"] for c in mine if c["kind"] == "virtual")
-    left += loaded - spent
+    left += loaded - returned - spent
     balances = store.balances(account["id"])
     bank, system = balances["bank"], int(balances["system"] or 0)
     return BalanceEquation(
@@ -154,6 +155,7 @@ def _equation(
         bank_balance_cents=bank,
         unsettled_cents=unsettled,
         loaded_cents=loaded,
+        returned_cents=returned,
         spent_cents=spent,
         left_cents=left,
         system_balance_cents=system,

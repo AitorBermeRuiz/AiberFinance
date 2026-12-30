@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema.ts";
 import { formatCents } from "../../format/cents.ts";
-import { shortDay } from "./shortDay.ts";
+import { shortDay } from "../../format/day.ts";
 
 type Summary = components["schemas"]["Summary"];
 

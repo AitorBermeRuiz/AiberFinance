@@ -56,7 +56,7 @@ _Totales_: no cuenta en nada, tampoco en el saldo.
 _Avoid_: pago de tarjeta, recibo de tarjeta
 
 **Carga de la tarjeta virtual**:
-Dinero que el dueño pasa de la cuenta a la tarjeta virtual antes de pagar con ella. Aparece como una línea en el extracto de la cuenta, pero no es un movimiento: el gasto es la compra.
+Dinero que el dueño pasa de la cuenta a la tarjeta virtual antes de pagar con ella. Aparece como una línea en el extracto de la cuenta, pero no es un movimiento: el gasto es la compra. Cuando el dinero vuelve de la tarjeta a la cuenta es una **descarga**: la misma clase de línea con el importe en positivo, que baja lo que queda en la tarjeta.
 _English_: `topup`
 _Totales_: no cuenta en nada, tampoco en el saldo.
 _Avoid_: recarga, traspaso a la tarjeta
@@ -119,7 +119,7 @@ _English_: `opening balance`
 _Avoid_: ajuste, saldo de apertura
 
 **Día de arranque**:
-Día desde el que el sistema lleva el saldo de una cuenta o lo sin liquidar de una tarjeta. Un movimiento con fecha anterior es histórico: cuenta en los totales de su mes, pero no en el saldo.
+Día desde el que el sistema lleva el saldo de una cuenta o lo sin liquidar de una tarjeta. Un movimiento con fecha anterior es histórico: cuenta en los totales de su mes, pero no en el saldo. Al subir un extracto se descartan las líneas que el banco anotó antes de ese día, salvo que el dueño pida cargarlas.
 _English_: `start date`
 _Avoid_: fecha de alta, fecha de inicio
 
@@ -151,7 +151,7 @@ _English_: `statement`
 _Avoid_: certificado, listado, descarga
 
 **Línea**:
-Fila de un extracto. Toda línea corresponde a un movimiento, salvo la liquidación de tarjeta y la carga de la tarjeta virtual.
+Fila de un extracto. Toda línea corresponde a un movimiento, salvo la liquidación de tarjeta y la carga o descarga de la tarjeta virtual.
 _English_: `statement line`
 _Avoid_: apunte, fila, registro
 

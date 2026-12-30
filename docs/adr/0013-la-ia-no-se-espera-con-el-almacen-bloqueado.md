@@ -16,5 +16,6 @@ Ninguna escritura que tenga el bloqueo de escritura del almacén (`BEGIN IMMEDIA
 ## Consequences
 
 - Una pregunta que la pasada en seco no vio se trata como una que la IA no sabe contestar: el movimiento cae en los respaldos (memoria, reglas u Otros).
+- Como nadie espera con el almacén bloqueado, las preguntas ya apuntadas se hacen de cuatro en cuatro, tras una primera sola, y dejan de hacerse si cinco seguidas quedan sin respuesta. Una subida de extracto puede darle además más tiempo a la IA que una captura: hasta 20 s por pregunta y un segundo intento si falla (issue #224). La captura sigue con sus 5 s y un solo intento, y separar o juntar una línea a mano también, porque el dueño espera la respuesta.
 - Lo fijan los tests que intentan escribir en el almacén mientras se pregunta a la IA y esperan encontrarlo libre (`test_creating_a_movement_from_a_line.py` y `test_separating_a_wrong_join.py`).
 - Una escritura nueva que pregunte a la IA sigue la misma forma.

@@ -52,6 +52,8 @@ CARD_PURCHASE = (
 # cents, so the privacy test can look for the card's and the account's digits in every
 # answer.
 BIZUM_RECEIVED = "Has recibido un Bizum de 25,00  EUR de Ana López G. por Cena"
+# With no memo, its expense is guessed: the latest of the 3 days before where it fits.
+BIZUM_NO_MEMO = BIZUM_RECEIVED.replace("por Cena", "por -")
 BIZUM_PURCHASE = (
     "Te informamos de que acabas de realizar una compra con BIZUM de 47,35  EUR en "
     "TIENDA EJEMPLO S.L."
@@ -364,13 +366,20 @@ def openbank_account_file(
     return (head + rows + _OPENBANK_TAIL).encode("iso-8859-1")
 
 
-def upload(api: TestClient, *files: tuple[str, bytes]) -> httpx2.Response:
-    """Upload statement files as the web does: each one's name and its bytes in base64."""
+def upload(
+    api: TestClient, *files: tuple[str, bytes], load_before_start: bool = False
+) -> httpx2.Response:
+    """Upload statement files as the web does: each one's name and its bytes in base64.
+    load_before_start: also their lines from before the start date."""
     return api.post(
         "/api/statements",
         json={
             "files": [
-                {"name": name, "content": base64.b64encode(content).decode()}
+                {
+                    "name": name,
+                    "content": base64.b64encode(content).decode(),
+                    "load_before_start": load_before_start,
+                }
                 for name, content in files
             ]
         },

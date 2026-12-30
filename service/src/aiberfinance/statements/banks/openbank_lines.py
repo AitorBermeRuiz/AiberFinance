@@ -18,7 +18,7 @@ class LineShape(NamedTuple):
     day: date | None = None  # the real day, when the text carries it
     card_last4: str | None = None  # the card that paid, to tell which one it was
     # A line that is no movement (ADR 0004): of the credit card's settlement or of the
-    # virtual card's top-up.
+    # virtual card's top-up, which also is the money taken back from it.
     kind: Literal["settlement", "topup"] | None = None
     bizum_sent: bool = False  # a Bizum the owner sent: its memo is the owner's words
     cash: bool = False  # a cash machine withdrawal or deposit
@@ -50,8 +50,9 @@ _SHAPES = [
 ]
 _NO_MEMO = "Sin concepto"
 # The lines that bring no movement. The settlement is seen in a real file ("RECOBRO DE
-# LIQUIDACION ..."); no real top-up has been seen, so its wording is a guess: replace it
-# with the bank's when a file shows it. Any other wording is marked by hand.
+# LIQUIDACION ..."), and so is the money taken back from the virtual card ("DESCARGA TARJETA
+# PREPAGO"), a top-up with the opposite sign. No real top-up has been seen, so its wording is
+# a guess: replace it with the bank's when a file shows it. Any other is marked by hand.
 # Cash machine lines. The withdrawal's wording is from an earlier sample; the deposit's is
 # a guess, to replace with the bank's when a file shows it.
 _CASH = re.compile(r"(?:DISPOSICION|INGRESO) EN (?:CAJERO|EFECTIVO)\b.*")
@@ -64,6 +65,7 @@ _NO_MOVEMENT: list[tuple[re.Pattern[str], Literal["settlement", "topup"]]] = [
         re.compile(r"(?:CARGA|RECARGA|TRASPASO A) (?:DE )?(?:LA )?TARJETA VIRTUAL\b.*"),
         "topup",
     ),
+    (re.compile(r"DESCARGA TARJETA PREPAGO\b.*"), "topup"),
 ]
 
 
@@ -91,6 +93,12 @@ def read_line(text: str) -> LineShape | None:
                 bizum_sent=text.startswith("BIZUM A FAVOR DE "),
             )
     return None
+
+
+def says_no_transfer(text: str) -> bool:
+    """Whether a line's stored text says it is something else than a transfer: a
+    purchase, a Bizum, a receipt or cash. A shape not known here may be one."""
+    return read_line(text) is not None and not _TRANSFER.fullmatch(text)
 
 
 def read_card_line(text: str) -> LineShape | None:

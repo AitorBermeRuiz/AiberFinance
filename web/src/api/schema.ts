@@ -1350,6 +1350,8 @@ export interface components {
             unsettled_cents: number;
             /** Loaded Cents */
             loaded_cents: number;
+            /** Returned Cents */
+            returned_cents: number;
             /** Spent Cents */
             spent_cents: number;
             /** Left Cents */
@@ -1358,6 +1360,17 @@ export interface components {
             system_balance_cents: number;
             /** Holds */
             holds: boolean;
+        };
+        /**
+         * BeforeStart
+         * @description The lines of a file left out because the bank booked them before the start date
+         *     of the account, or of the credit card, it goes to.
+         */
+        BeforeStart: {
+            /** Lines */
+            lines: number;
+            /** Start Date */
+            start_date: string;
         };
         /** Budget */
         Budget: {
@@ -1803,6 +1816,7 @@ export interface components {
             } | null;
             /** Lines Read */
             lines_read: number | null;
+            before_start?: components["schemas"]["BeforeStart"] | null;
             /** Lines New */
             lines_new: number | null;
             expenses: components["schemas"]["AIQuestions"];
@@ -1921,7 +1935,7 @@ export interface components {
         /**
          * LineKind
          * @description What the line is: the settlement of the credit card or the top-up of the virtual
-         *     card.
+         *     card, which is money taken back from it when the amount is positive.
          */
         LineKind: {
             /**
@@ -2729,6 +2743,11 @@ export interface components {
              * Format: base64
              */
             content: string;
+            /**
+             * Load Before Start
+             * @default false
+             */
+            load_before_start: boolean;
         };
         /**
          * StatementLineRef

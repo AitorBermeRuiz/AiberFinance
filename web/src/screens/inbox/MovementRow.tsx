@@ -5,6 +5,8 @@ import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents, parseCents } from "../../format/cents.ts";
 import { type Asset, AssetField, RENTAS } from "../assets/AssetField.tsx";
 import { CategoryName } from "../categories/CategoryName.tsx";
+import { lacksExpense } from "./lacksExpense.ts";
+import { isRefund, OtherExpenseForm } from "./OtherExpenseForm.tsx";
 import { SplitForm } from "./SplitForm.tsx";
 
 type Movement = components["schemas"]["Movement"];
@@ -13,7 +15,7 @@ type ExpectedRefund = components["schemas"]["ExpectedRefund"];
 type Part = components["schemas"]["Part"];
 type Frequency = components["schemas"]["Marked"]["frequency"];
 // The forms a row opens under it.
-export type Form = "category" | "expected" | "repeat" | "rule" | "split" | "transfer";
+export type Form = "category" | "expected" | "other" | "repeat" | "rule" | "split" | "transfer";
 
 const FRACTIONS = ["1/2", "2/3", "3/4"] as const;
 
@@ -29,6 +31,7 @@ export function MovementRow({
   onExpect,
   onTransfer,
   onSplit,
+  onOther,
   onAddRule,
   onRepeat,
 }: {
@@ -53,6 +56,8 @@ export function MovementRow({
   onTransfer: (account: string) => Promise<boolean>;
   /** Splits money in into parts, which confirms it; whether it did. */
   onSplit: (parts: Part[]) => Promise<boolean>;
+  /** Makes money in the refund of that expense, which confirms it; whether it did. */
+  onOther: (expense: number) => Promise<boolean>;
   onAddRule: (match_text: string, category: string) => void;
   /** Marks the expense as repeating, which makes its rule a recurring payment; whether it did. */
   onRepeat: (frequency: Frequency) => Promise<boolean>;
@@ -108,6 +113,8 @@ export function MovementRow({
   const owed = movement.owed_cents ?? 0;
   // Rentas without its asset is refused whichever way it is confirmed: ask for the asset instead.
   const needsAsset = canChoose && movement.splits.some((s) => s.category === RENTAS && !s.asset);
+  // Its first action is then to choose the expense: confirmed as it is, it is income.
+  const choosesExpense = lacksExpense(movement);
   return (
     <li className={under ? "under" : undefined}>
       <span className="merchant">
@@ -132,8 +139,18 @@ export function MovementRow({
       </div>
       {owed > 0 && <span className="wide">Por cobrar: {formatCents(owed)}</span>}
       <div className="actions">
+        {choosesExpense && (
+          <button
+            type="button"
+            className="primary"
+            aria-expanded={open === "other"}
+            onClick={() => toggle("other")}
+          >
+            Elegir gasto
+          </button>
+        )}
         <WriteButton
-          className="primary"
+          className={choosesExpense ? undefined : "primary"}
           onClick={needsAsset ? () => setOpen("category") : onConfirm}
         >
           Confirmar
@@ -153,6 +170,11 @@ export function MovementRow({
           <WriteButton onClick={() => void split(aiParts)}>
             {aiParts.map((part) => part.category ?? "Reembolso").join(", ")}, según la IA
           </WriteButton>
+        )}
+        {isRefund(movement) && (
+          <button type="button" aria-expanded={open === "other"} onClick={() => toggle("other")}>
+            Es de otro gasto
+          </button>
         )}
         {canChoose && (
           <button
@@ -200,6 +222,9 @@ export function MovementRow({
       {open === "expected" && <ExpectedRefundForm owed={owed} onExpect={expect} />}
       {open === "transfer" && <TransferForm others={others} onTransfer={transfer} />}
       {open === "split" && <SplitForm movement={movement} who={who} onSplit={split} />}
+      {open === "other" && (
+        <OtherExpenseForm movement={movement} who={who} onChoose={onOther} onSplit={split} />
+      )}
       {open === "category" && (
         <CategoryForm
           // A refund has no category, nor a transfer: the permanent one is preselected.

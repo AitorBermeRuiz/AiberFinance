@@ -12,6 +12,7 @@ def uploaded(api: TestClient, *lines: tuple[str, ...]) -> dict[str, Any]:
     (file,) = upload(
         api,
         ("extracto.xls", openbank_account_file(*lines, downloaded="06/11/2026 9:30h")),
+        load_before_start=True,
     ).json()["files"]
     assert file["outcome"] == "imported", file
     return dict(file)
