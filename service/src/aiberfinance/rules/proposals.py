@@ -15,7 +15,7 @@ from aiberfinance.store import Store
 
 
 class Proposal(NamedTuple):
-    category: str | None  # None for a refund: it counts in its expense's
+    category: str | None  # None for a refund: it counts in what it pays back
     # Where it comes from: 'rule', 'memory', 'ai', 'ai_split' (the AI split a payment),
     # 'memo_amounts' (the AI read the amounts in its memo), 'rule_expected' (a rule
     # after its asset's expected refunds), 'rule_waiting' (a refund rule whose
@@ -29,6 +29,8 @@ class Proposal(NamedTuple):
     # no step applies.
     basis: str
     refund_of: int | None = None  # the expense a refund pays back
+    # The expense category a refund pays back, when no one expense is known.
+    refund_category: str | None = None
     # A payment split among expenses: (expense id, cents), (None, cents) in category.
     parts: list[tuple[int | None, int]] | None = None
     rule_id: int | None = None  # the rule that classified it
@@ -102,15 +104,23 @@ def reason(
     refund_merchant: str | None = None,
     other_account: str | None = None,
     ai_failed: bool = False,
+    refunds: bool = False,
 ) -> str:
     """The proposal in one Spanish sentence for the owner. refund_of: the proposed
     expense's who and date, None when it was deleted or it is not a refund.
     refund_merchant: a waiting refund rule's, None when the rule is gone.
     other_account: a proposed transfer's. ai_failed: a payment's, decided without the
-    AI's answer."""
+    AI's answer. refunds: it pays back its category, or its expense."""
     if ai_failed:
         why = reason(
-            basis, category, merchant, memo, refund_of, refund_merchant, other_account
+            basis,
+            category,
+            merchant,
+            memo,
+            refund_of,
+            refund_merchant,
+            other_account,
+            refunds=refunds,
         )
         return f"La IA no ha respondido. {why}"
     if basis == "received_transfer":
@@ -147,6 +157,8 @@ def reason(
             "último: repartido entre ellos, primero lo que estuviera por cobrar y el "
             "resto en proporción a lo que le queda a cada uno."
         )
+    if basis == "contact_memory" and refunds:
+        return f"La última vez que te pagó este importe fue un reembolso de {category}."
     if basis == "contact_memory":
         return f"La última vez que te pagó este importe fue {category}."
     if basis == "rule_waiting" and refund_merchant is None:  # the rule is gone

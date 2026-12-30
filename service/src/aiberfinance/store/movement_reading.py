@@ -118,7 +118,7 @@ class MovementReadingStore(StoreBase):
                           LEFT JOIN asset a ON a.id = s.asset_id
                          WHERE s.movement_id = m.id) AS splits,
                        (SELECT json_object(
-                                 'basis', p.basis, 'category', k.name,
+                                 'basis', p.basis, 'kind', p.kind, 'category', k.name,
                                  -- the AI's category when it is not the code's
                                  'alternative', CASE WHEN p.author = 'code'
                                                       AND m.amount_cents < 0 THEN

@@ -54,6 +54,9 @@ class SeparatingStore(StoreBase):
         it; the line brings a movement of its own, as import_statement's do. line: as
         import_statement takes them, with its id. The change's id and the new
         movement's, or None when the line is no longer joined to the movement."""
+        # Here, not above: below_zero reads the Store this module is part of.
+        from aiberfinance.store.below_zero import keep_above_zero
+
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
@@ -110,6 +113,7 @@ class SeparatingStore(StoreBase):
                 searched,
                 changed_at,
             )
+            keep_above_zero(connection, changed_at, searched, propose=propose_payment)
             created_sides = [m for (m,) in _pairs(connection, [created])]
             before = _first_of_each(
                 {

@@ -51,7 +51,7 @@ def add_capture_routes(
     @app.post("/api/movements/{movement_id}/same-as")
     def join_same_as(movement_id: Id, answer: SameAsAnswer) -> Change:
         """movement_id is the notice's."""
-        return same_as(store, movement_id, answer, now())
+        return same_as(store, movement_id, answer, now(), ai)
 
     @app.post("/api/advance-notices/{notice_id}/accept")
     def accept_notice(notice_id: Id, answer: AdvanceNoticeAnswer) -> RuleChange:

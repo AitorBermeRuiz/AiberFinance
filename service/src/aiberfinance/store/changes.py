@@ -11,6 +11,10 @@ from aiberfinance.store.base import RENTAS, StoreBase
 type Claims = Callable[
     [sqlite3.Connection, list[int], datetime, dict[str, list[dict[str, Any]]]], None
 ]
+# Sends back to pending the refunds that a change left with no room in their category.
+type Settle = Callable[
+    [sqlite3.Connection, datetime, dict[str, list[dict[str, Any]]]], None
+]
 
 # The tables a change log entry may hold rows of; their names are spliced into SQL.
 UNDOABLE_TABLES = frozenset(

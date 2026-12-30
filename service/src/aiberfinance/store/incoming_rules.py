@@ -41,6 +41,8 @@ class Proposed(Protocol):
     @property
     def refund_of(self) -> int | None: ...
     @property
+    def refund_category(self) -> str | None: ...
+    @property
     def parts(self) -> list[tuple[int | None, int]] | None: ...
     @property
     def asset_id(self) -> int | None: ...
@@ -144,6 +146,7 @@ def apply_payment(
         "income",
         proposal.category,
         proposal.refund_of,
+        proposal.refund_category,
         proposal.parts,
         cents,
         proposal.asset_id,

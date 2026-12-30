@@ -8,14 +8,15 @@ from typing import Any, Literal
 from aiberfinance.store.base import StoreBase
 from aiberfinance.store.changes import _log_change
 from aiberfinance.store.movement_reading import DISPLAY_NAME
-from aiberfinance.store.movements import REFUNDED
+from aiberfinance.store.movements import COST, REFUNDED
 from aiberfinance.store.recurring import CHARGE_OF
 
-# Whether split s, of category c, is income or an expense of the asset :asset, bar those that
-# count in no total. An income carries its asset; an expense is of the one its category points to.
+# Whether split s, of category c, is income or an expense of the asset :asset, or the refund of
+# its category, bar those that count in no total. An income carries its asset; the others are of
+# the one their category points to.
 _OF_THE_ASSET = """c.counts_in_totals = 1 AND (
                        (s.kind = 'income' AND s.asset_id = :asset)
-                    OR (s.kind = 'expense' AND c.asset_id = :asset))"""
+                    OR c.asset_id = :asset)"""
 
 
 class AssetsStore(StoreBase):
@@ -163,7 +164,8 @@ class AssetsStore(StoreBase):
         """What the asset's categories spent in this month ('YYYY-MM'), one row per
         expense split, oldest first: date, the owner's name for it, its cost net of
         refunds (cents), its cost before them (cost_cents), what was paid back
-        (refunded_cents), and whether a yearly payment's rule classifies it.
+        (refunded_cents), and whether a yearly payment's rule classifies it. A refund of
+        the category is a row too, which cost nothing and lowers the rest.
         """
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
@@ -172,14 +174,16 @@ class AssetsStore(StoreBase):
                 SELECT m.date,
                        coalesce({DISPLAY_NAME}, m.merchant, m.contact, m.memo, '')
                          AS name,
-                       s.amount_cents - {REFUNDED} AS cents,
-                       s.amount_cents AS cost_cents, {REFUNDED} AS refunded_cents,
+                       {COST} AS cents,
+                       iif(s.kind = 'expense', s.amount_cents, 0) AS cost_cents,
+                       iif(s.kind = 'expense', {REFUNDED}, s.amount_cents)
+                         AS refunded_cents,
                        EXISTS (SELECT 1 FROM rule r
                                 WHERE r.frequency = 'yearly' AND {CHARGE_OF}) AS yearly
                   FROM split s
                   JOIN movement m ON m.id = s.movement_id
                   JOIN category c ON c.id = s.category_id
-                 WHERE s.kind = 'expense' AND c.asset_id = :asset
+                 WHERE c.asset_id = :asset
                    AND substr(m.date, 1, 7) = :month AND c.counts_in_totals = 1
                  ORDER BY m.date, m.id, s.id
                 """,

@@ -12,8 +12,9 @@ from aiberfinance.shared.bounds import Cents
 class Split(BaseModel):
     amount_cents: int
     kind: str
-    category: str | None  # none for a refund: it counts in its expense's
-    refund_of: int | None  # a refund's expense
+    # A refund's, the expense category it pays back; none when it counts in its expense's.
+    category: str | None
+    refund_of: int | None  # a refund's expense, when it pays back one
     # An income's: what paid it. Only an income in Rentas has one: the others say nothing.
     asset: str | None = Field(default=None, exclude_if=lambda asset: asset is None)
 
@@ -98,6 +99,7 @@ class Movement(BaseModel):
                     proposed["refund_merchant"],
                     proposed["other_account"],
                     bool(proposed["ai_failed"]),
+                    proposed["kind"] == "refund",
                 ),
                 alternative=alternative,
             )

@@ -7,11 +7,11 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 # The SHA-256 of schema.sql followed by built_in.sql at that version. A store keeps the
 # schema and built-in rows it was created with, so a change to either needs a new version;
 # a test holds the two together.
-SCHEMA_SHA256 = "b2cb51782891f6fa977ea93c645339a4492b140ed41a5c72b61a1e3b3a0b51f7"
+SCHEMA_SHA256 = "5d39695e950faf101e6b29f8f5bdc81f9a6c7fb90a48cf01f8edd3700bcc8a03"
 
 
 # The income category whose every income carries an asset (glossary: Rentas). Owner's

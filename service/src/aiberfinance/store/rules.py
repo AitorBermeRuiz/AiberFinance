@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any, Literal, NamedTuple
 
 from aiberfinance.store.base import StoreBase
-from aiberfinance.store.changes import Claims, _log_change, _rules_collide
+from aiberfinance.store.changes import Claims, Settle, _log_change, _rules_collide
 from aiberfinance.store.incoming_rules import MOST_SPECIFIC as INCOMING_RULE
 from aiberfinance.store.incoming_rules import Propose, give_pending_payments
 
@@ -128,6 +128,7 @@ class RulesStore(StoreBase):
         refund_merchant: str | None,
         propose: Propose,
         claims: Claims,
+        settle: Settle,
         summary: str,
         changed_at: datetime,
         recurrence: Recurrence | None = None,
@@ -257,6 +258,7 @@ class RulesStore(StoreBase):
                 )
                 claimants = [m["id"] for m in before["movement"]]
                 claims(connection, claimants, changed_at, before)
+            settle(connection, changed_at, before)
             action = "create_rule" if rule.keys() == {"id"} else "change_rule"
             change_id = _log_change(connection, action, summary, before, changed_at)
             return change_id, rule_id, confirmed

@@ -59,27 +59,44 @@ class Part(BaseModel):
         return self
 
 
-class ChosenPart(Part):
+class ChosenPart(BaseModel):
+    """A part the owner chose: a Part, or the refund of an expense category when no one
+    expense is known."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount_cents: PositiveCents
+    refund_of: Id | None = None
+    refund_category: str | None = None
+    category: str | None = None
     asset: str | None = None  # what paid it: its income in Rentas always has one
+
+    @model_validator(mode="after")
+    def one_choice(self) -> Self:
+        if [self.category, self.refund_of, self.refund_category].count(None) != 2:
+            raise ValueError("name a category, or the expense or category it pays back")
+        return self
 
 
 class SplitChoice(BaseModel):
     """What the owner chose for a movement, and why if they wish: a category of its
     direction (an income category says money in is income), or, for money in, the
-    expense it pays back or the parts it is split into."""
+    expense or the expense category it pays back or the parts it is split into."""
 
     model_config = ConfigDict(extra="forbid")
 
     category: str | None = None
     refund_of: Id | None = None  # the expense it pays back
+    refund_category: str | None = None  # else, the expense category it pays back
     parts: list[ChosenPart] | None = None
     asset: str | None = None  # of a category's income, as a part's is
     note: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def one_choice(self) -> Self:
-        if [self.category, self.refund_of, self.parts].count(None) != 2:
-            raise ValueError("choose a category, the expense it pays back or parts")
+        choices = [self.category, self.refund_of, self.refund_category, self.parts]
+        if choices.count(None) != 3:
+            raise ValueError("choose a category, what it pays back or parts")
         if self.parts is not None and self.asset is not None:
             raise ValueError("an asset goes in each part, not beside them")
         return self

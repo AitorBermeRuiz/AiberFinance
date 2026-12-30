@@ -2,23 +2,9 @@
 some banks do not let the owner choose the dates of a download. It is left out unless the
 owner asks for it."""
 
+from aiberfinance.shared.months import month_in_words
 from aiberfinance.statements.schemas import BeforeStart
 from aiberfinance.statements.statement_reader import ReadLine, ReadStatement
-
-_MONTHS = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-]
 
 
 def split_at_start(
@@ -64,5 +50,4 @@ def nothing_since_start(before: BeforeStart, name: str) -> str:
 
 def _in_words(day: str) -> str:
     """'2026-11-01' as '1 de noviembre de 2026'."""
-    year, month, date = day.split("-")
-    return f"{int(date)} de {_MONTHS[int(month) - 1]} de {year}"
+    return f"{int(day[8:])} de {month_in_words(day[:7])}"

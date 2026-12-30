@@ -148,6 +148,7 @@ def _capture(
         memo=memo,
         category=proposal.category,
         refund_of=proposal.refund_of,
+        refund_category=proposal.refund_category,
         parts=proposal.parts,
         basis=proposal.basis,
         rule_id=proposal.rule_id,

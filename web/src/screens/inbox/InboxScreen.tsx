@@ -17,7 +17,7 @@ type Inbox = components["schemas"]["Inbox"];
 type Movement = components["schemas"]["Movement"];
 type Change = components["schemas"]["Change"];
 type ExpectedRefund = components["schemas"]["ExpectedRefund"];
-type Part = components["schemas"]["Part"];
+type ChosenPart = components["schemas"]["ChosenPart"];
 type NoticeAnswer = components["schemas"]["AdvanceNoticeAnswer"];
 
 /** The inbox is the app's own read, so its number here and beside «Bandeja» are always the same. */
@@ -115,6 +115,14 @@ export function InboxScreen({
         asset,
       }),
     );
+  const refund = (id: number, refund_category: string, note: string) =>
+    change(
+      true,
+      write("PUT", `/api/movements/${id}/splits`, "No se ha podido guardar el reembolso.", {
+        refund_category,
+        note,
+      }),
+    );
   const expect = (id: number, expected: ExpectedRefund) =>
     change(
       true,
@@ -134,7 +142,7 @@ export function InboxScreen({
     );
   // The note stays: left out, the service would clear it. A refund that went back to pending, as
   // when its expense is deleted, may have one.
-  const split = ({ id, note }: Movement, parts: Part[]) =>
+  const split = ({ id, note }: Movement, parts: ChosenPart[]) =>
     change(
       true,
       write("PUT", `/api/movements/${id}/splits`, "No se ha podido repartir.", { parts, note }),
@@ -178,6 +186,7 @@ export function InboxScreen({
       assets={assets.state === "read" ? assets.data.assets : []}
       onConfirm={() => confirm(movement.id)}
       onChoose={(category, note, asset) => choose(movement.id, category, note, asset)}
+      onRefund={(category, note) => refund(movement.id, category, note)}
       accounts={
         accounts.state === "read" ? accounts.data.accounts.map((account) => account.name) : null
       }

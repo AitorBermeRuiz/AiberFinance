@@ -12,6 +12,11 @@ REFUNDED = """(SELECT ifnull(sum(r.amount_cents), 0)
 # What expense m is still owed of its expected refund, never stored: nothing once its
 # refunds reach the amount. NULL when it is not marked.
 OWED = f"max(m.expected_refund_cents - {REFUNDED}, 0)"
+# What split s of movement m adds to what its category spent: an expense, its cost once its
+# refunds are taken off; a refund of the category, less than nothing. A refund linked to an
+# expense has no category, so joining s with its category leaves it out.
+COST = f"""(CASE s.kind WHEN 'refund' THEN -s.amount_cents
+                 ELSE s.amount_cents - {REFUNDED} END)"""
 # The bases of a proposal the AI made.
 AI_BASES = ("ai", "ai_split", "memo_amounts")
 
@@ -22,6 +27,7 @@ def write_splits(
     kind: str,
     category: str | None,
     refund_of: int | None,
+    refund_category: str | None,
     parts: list[tuple[int | None, int]] | None,
     amount_cents: int,
     asset_id: int | None,
@@ -29,7 +35,14 @@ def write_splits(
     """Write a movement's splits as add_movement describes them; the last one's
     cursor. Raises LookupError, rolling the transaction back, for no such category."""
     for expense, cents in parts or [(refund_of, abs(amount_cents))]:
-        if expense is not None:
+        if refund_category is not None:
+            split = connection.execute(
+                "INSERT INTO split (movement_id, amount_cents, kind, category_id) "
+                "SELECT ?, ?, 'refund', id FROM category WHERE name = ? "
+                "AND kind = 'expense' AND retired_from_month IS NULL",
+                (movement_id, cents, refund_category),
+            )
+        elif expense is not None:
             split = connection.execute(
                 "INSERT INTO split (movement_id, amount_cents, kind, "
                 "refund_of_id) VALUES (?, ?, 'refund', ?)",
@@ -43,7 +56,9 @@ def write_splits(
                 (movement_id, cents, kind, asset_id, category, kind),
             )
         if split.rowcount != 1:  # raising rolls the movement back too
-            raise LookupError(f"the store has no {kind} category {category!r}")
+            raise LookupError(
+                f"the store has no {kind} category {refund_category or category!r}"
+            )
     return split
 
 
@@ -170,6 +185,7 @@ def insert_movement(
     memo: str | None = None,
     category: str | None,
     refund_of: int | None = None,
+    refund_category: str | None = None,
     parts: list[tuple[int | None, int]] | None = None,
     basis: str | None,
     rule_id: int | None = None,
@@ -183,8 +199,8 @@ def insert_movement(
 ) -> int:
     """Store a movement with its one split: an expense in an expense category when
     money goes out (amount_cents < 0), an income in an income category when it
-    comes in, or, given refund_of instead of a category, the refund of that
-    expense. parts, for money in, are its splits instead: (expense id, cents)
+    comes in, or, given refund_of or refund_category instead, the refund of that
+    expense or expense category. parts, for money in, are its splits instead: (expense id, cents)
     each, or (None, cents) of income in category. basis says why the code
     proposed it, and the splits are logged as its proposal, with the rule that
     classified it if any; None for history entered without one. asset_id is the
@@ -233,6 +249,7 @@ def insert_movement(
             kind,
             category,
             refund_of,
+            refund_category,
             parts,
             amount_cents,
             asset_id,
@@ -269,6 +286,7 @@ class MovementsStore(StoreBase):
         memo: str | None = None,
         category: str | None,
         refund_of: int | None = None,
+        refund_category: str | None = None,
         parts: list[tuple[int | None, int]] | None = None,
         basis: str | None,
         rule_id: int | None = None,
@@ -298,6 +316,7 @@ class MovementsStore(StoreBase):
                 memo=memo,
                 category=category,
                 refund_of=refund_of,
+                refund_category=refund_category,
                 parts=parts,
                 basis=basis,
                 rule_id=rule_id,

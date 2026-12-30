@@ -1654,12 +1654,18 @@ export interface components {
             /** Account */
             account?: string | null;
         };
-        /** ChosenPart */
+        /**
+         * ChosenPart
+         * @description A part the owner chose: a Part, or the refund of an expense category when no one
+         *     expense is known.
+         */
         ChosenPart: {
             /** Amount Cents */
             amount_cents: number;
             /** Refund Of */
             refund_of?: number | null;
+            /** Refund Category */
+            refund_category?: string | null;
             /** Category */
             category?: string | null;
             /** Asset */
@@ -2720,13 +2726,15 @@ export interface components {
          * SplitChoice
          * @description What the owner chose for a movement, and why if they wish: a category of its
          *     direction (an income category says money in is income), or, for money in, the
-         *     expense it pays back or the parts it is split into.
+         *     expense or the expense category it pays back or the parts it is split into.
          */
         SplitChoice: {
             /** Category */
             category?: string | null;
             /** Refund Of */
             refund_of?: number | null;
+            /** Refund Category */
+            refund_category?: string | null;
             /** Parts */
             parts?: components["schemas"]["ChosenPart"][] | null;
             /** Asset */

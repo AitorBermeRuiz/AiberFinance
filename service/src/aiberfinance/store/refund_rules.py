@@ -160,7 +160,12 @@ def payment_arrived(
 ) -> int | None:
     connection.row_factory = sqlite3.Row
     before: Rows = {"movement": [], "split": [], "proposal": []}
+    # Here, not above: below_zero searches with this module.
+    from aiberfinance.store.below_zero import keep_above_zero
+
     revisit_claims(connection, [payment_id], changed_at, before, propose=propose)
+    # Proposed before the store was locked, it may have lost its room meanwhile.
+    keep_above_zero(connection, changed_at, before, propose=propose)
     if not before["movement"]:
         return None
     return _log_change(

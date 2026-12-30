@@ -2,7 +2,7 @@ import { Fragment, type PointerEvent, type ReactNode, useState } from "react";
 import type { components } from "../../api/schema.ts";
 import { lacksExpense } from "./lacksExpense.ts";
 import type { Form } from "./MovementRow.tsx";
-import { isRefund } from "./OtherExpenseForm.tsx";
+import { isRefund, paysBackCategory } from "./refunds.ts";
 
 type Movement = components["schemas"]["Movement"];
 
@@ -61,7 +61,7 @@ export function OneByOneView({
       </section>
     );
   }
-  const paysBack = lacksExpense(card) || isRefund(card);
+  const paysBack = lacksExpense(card) || isRefund(card) || card.splits.some(paysBackCategory);
   return (
     <section
       aria-label="Una a una"

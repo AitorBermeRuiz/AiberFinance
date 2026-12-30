@@ -75,7 +75,10 @@ def read_budget(store: Store, month: str) -> Budget:
             spent_cents=c["spent_cents"],
             description=descriptions.get(c["category"], ""),
             cap_cents=caps.get(c["category"]),
-            net_to_review_cents=review.get(c["category"], (0, 0))[0],
+            # A refund of the category may pay back what is still to review.
+            net_to_review_cents=min(
+                review.get(c["category"], (0, 0))[0], c["spent_cents"]
+            ),
             expected_cents=expected.get(c["category"], 0),
             expected_passes_cap=(cap := caps.get(c["category"])) is not None
             and c["spent_cents"]

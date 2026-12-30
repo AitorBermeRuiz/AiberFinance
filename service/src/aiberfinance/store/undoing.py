@@ -11,10 +11,12 @@ from aiberfinance.store.account_rules import (
     AccountsCollide,
     account_problem,
 )
+from aiberfinance.store.category_room import months_below_zero
 from aiberfinance.store.changes import (
     CATEGORY_ACTIONS,
     UNDOABLE_TABLES,
     ChangesStore,
+    Settle,
     _restore,
     _rules_collide,
 )
@@ -23,7 +25,7 @@ from aiberfinance.store.movements import REFUNDED
 
 class UndoStore(ChangesStore):
     def undo(
-        self, change_id: int, *, summary: str, changed_at: datetime
+        self, change_id: int, *, summary: str, changed_at: datetime, settle: Settle
     ) -> (
         int
         | Literal[
@@ -32,6 +34,7 @@ class UndoStore(ChangesStore):
             "rule_changed_after",
             "is_an_undo",
             "refund_gone",
+            "category_below_zero",
             "rules_collide",
             "lines_used_after",
             "refunded_after",
@@ -50,13 +53,17 @@ class UndoStore(ChangesStore):
         so newer work is kept,
         when it is an undo itself: the owner redoes the change instead, when a refund
         it puts back would point at an expense deleted since or pay back more than
-        the expense cost, as other refunds took its place, or when a rule it puts
+        the expense cost, as other refunds took its place, when a category would end a
+        month below zero, as refunds of it were confirmed since (settle moves out of the
+        way those only proposed), or when a rule it puts
         back would equal one made since."""
         try:
-            return self._undo(change_id, summary, changed_at)
+            return self._undo(change_id, summary, changed_at, settle)
         # Raised inside the transaction, so nothing restored before it is kept.
         except _RefundGone:
             return "refund_gone"
+        except _CategoryBelowZero:
+            return "category_below_zero"
         except _RulesCollide:
             return "rules_collide"
         except _CategoryChanged:
@@ -74,7 +81,7 @@ class UndoStore(ChangesStore):
             return "category_changed_after"
 
     def _undo(
-        self, change_id: int, summary: str, changed_at: datetime
+        self, change_id: int, summary: str, changed_at: datetime, settle: Settle
     ) -> (
         int
         | Literal[
@@ -172,7 +179,7 @@ class UndoStore(ChangesStore):
             before: dict[str, list[dict[str, Any]]] = json.loads(before_json)
             before.pop("expense_id", None)
             movements = {row["id"] for row in before.get("movement", [])}
-            rows_before_undo = {}
+            rows_before_undo: dict[str, list[dict[str, Any]]] = {}
             for table, rows in before.items():
                 if table == "remembered":  # what the change remembered is forgotten
                     for logged in rows:
@@ -275,6 +282,9 @@ class UndoStore(ChangesStore):
             ).fetchone()
             if over_refunded:
                 raise _RefundGone
+            settle(connection, changed_at, rows_before_undo)
+            if months_below_zero(connection):
+                raise _CategoryBelowZero
             moment = changed_at.strftime("%Y-%m-%d %H:%M")
             connection.execute(
                 "UPDATE change_log SET undone_at = ? WHERE id = ?", (moment, change_id)
@@ -358,6 +368,10 @@ class _RulesCollide(Exception):
 
 
 class _RefundGone(Exception):
+    pass
+
+
+class _CategoryBelowZero(Exception):
     pass
 
 

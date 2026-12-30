@@ -28,15 +28,18 @@ from aiberfinance.movements.movements import (
     euros,
     on_claim,
     on_removal,
+    on_settle,
     read_movement,
 )
 from aiberfinance.movements.schemas import Movement, Split
 from aiberfinance.movements.splitting import split_payment
 from aiberfinance.recurring.repeat_suggestions import repeat_suggestions
 from aiberfinance.rules.proposals import OTROS_INGRESOS
+from aiberfinance.shared.months import month_in_words
 from aiberfinance.shared.trimming import trimmed
 from aiberfinance.store import Store
 from aiberfinance.store.base import RENTAS
+from aiberfinance.store.corrections import ChosenSplit, NoRoomInCategory
 
 
 class NotPending(Exception):
@@ -68,15 +71,15 @@ def propose_split(
     if len(amounts) < len(typed):  # one would be dropped without a word
         raise InvalidChoice("Un gasto no puede tener dos importes.")
     ticked = sorted(set(ticked) | amounts.keys())
+    expenses = store.split_candidates(
+        movement_id,
+        date.fromisoformat(payment.date),
+        text,
+        ticked,
+        payment.amount_cents,
+    )
     candidates = [
-        Candidate(**expense, ticked=expense["id"] in ticked)
-        for expense in store.split_candidates(
-            movement_id,
-            date.fromisoformat(payment.date),
-            text,
-            ticked,
-            payment.amount_cents,
-        )
+        Candidate(**expense, ticked=expense["id"] in ticked) for expense in expenses
     ]
     if set(ticked) - {candidate.id for candidate in candidates}:
         raise InvalidChoice("No hay ningún gasto con ese número.")
@@ -86,7 +89,7 @@ def propose_split(
         else Part(amount_cents=cents, category=OTROS_INGRESOS.category)
         for expense, cents in split_payment(
             payment.amount_cents,
-            [c.model_dump() for c in candidates if c.ticked],
+            [expense for expense in expenses if expense["id"] in ticked],
             amounts,
         )
     ]
@@ -174,12 +177,14 @@ def choose_split(
         )
     parts: list[ChosenPart]
     if choice.parts is None:
-        if choice.refund_of is not None and chosen.amount_cents < 0:
+        refunds = choice.refund_of is not None or choice.refund_category is not None
+        if refunds and chosen.amount_cents < 0:
             raise CannotChoose("Solo una entrada de dinero puede ser un reembolso.")
         parts = [
             ChosenPart(
                 amount_cents=abs(chosen.amount_cents),
                 refund_of=choice.refund_of,
+                refund_category=choice.refund_category,
                 category=choice.category,
                 asset=choice.asset,
             )
@@ -210,8 +215,8 @@ def choose_split(
     chosen.splits = [
         Split(
             amount_cents=part.amount_cents,
-            kind="refund" if part.refund_of else kind,
-            category=part.category,
+            kind="refund" if part.refund_of or part.refund_category else kind,
+            category=part.category or part.refund_category,
             refund_of=part.refund_of,
         )
         for part in parts
@@ -220,11 +225,18 @@ def choose_split(
     outcome = store.choose_split(
         movement_id,
         parts=[
-            (part.category, part.refund_of, part.amount_cents, part.asset)
+            ChosenSplit(
+                part.amount_cents,
+                part.category,
+                part.asset,
+                part.refund_of,
+                part.refund_category,
+            )
             for part in parts
         ],
         note=trimmed(choice.note),
         claims=on_claim(ai),
+        settle=on_settle(ai),
         summary=summary,
         changed_at=now,
     )
@@ -234,10 +246,20 @@ def choose_split(
         raise CannotChoose("Un traspaso no se corrige: deshazlo o bórralo.")
     if isinstance(outcome, int):
         return Change(change_id=outcome, summary=summary)
+    if isinstance(outcome, NoRoomInCategory):
+        raise CannotChoose(
+            f"En {outcome.category} quedan {euros(outcome.left_cents)} gastados en "
+            f"{month_in_words(outcome.month)}: no cabe un reembolso de "
+            f"{euros(parts[outcome.part].amount_cents)}."
+        )
     problem, index = outcome
     part = parts[index]
     if problem == "retired_category":
-        raise CategoryRetired(part.category or "")
+        raise CategoryRetired(part.category or part.refund_category or "")
+    if problem == "no_expense_category":
+        raise InvalidChoice(
+            f"No hay ninguna categoría de gasto «{part.refund_category}»."
+        )
     if problem == "no_category":
         direction = "gasto" if chosen.amount_cents < 0 else "ingreso"
         raise InvalidChoice(
@@ -316,6 +338,7 @@ def turn_into_transfer(
         summary=summary,
         changed_at=now,
         redirect=on_removal(ai),
+        settle=on_settle(ai),
     )
     if outcome == "no_movement":  # deleted between the read and the transfer
         raise NoSuchMovement("Ese movimiento no existe.")

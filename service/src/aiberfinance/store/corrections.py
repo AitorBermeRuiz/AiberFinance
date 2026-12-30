@@ -2,16 +2,39 @@
 
 import sqlite3
 from datetime import datetime
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from aiberfinance.store.base import StoreBase
+from aiberfinance.store.category_room import net_spent
 from aiberfinance.store.changes import (
     Claims,
+    Settle,
     _lines_joined_to,
     _log_change,
     _rows_of,
 )
-from aiberfinance.store.searches import CONFIRMED_BESIDES
+from aiberfinance.store.searches import CONFIRMED_BESIDES, CONFIRMED_BESIDES_IT
+
+
+class ChosenSplit(NamedTuple):
+    """A part the owner chose: a category of the movement's direction (an expense's for
+    money out, an income's for money in, with its asset if rent), the expense it pays
+    back, or the expense category it pays back when no one expense is known."""
+
+    amount_cents: int
+    category: str | None = None
+    asset: str | None = None
+    refund_of: int | None = None
+    refund_category: str | None = None
+
+
+class NoRoomInCategory(NamedTuple):
+    """The part at that position pays back more than its category has left that month."""
+
+    part: int
+    category: str
+    month: str
+    left_cents: int
 
 
 class CorrectionsStore(StoreBase):
@@ -19,17 +42,20 @@ class CorrectionsStore(StoreBase):
         self,
         movement_id: int,
         *,
-        parts: list[tuple[str | None, int | None, int, str | None]],
+        parts: list[ChosenSplit],
         note: str | None,
         claims: Claims,
+        settle: Settle,
         summary: str,
         changed_at: datetime,
     ) -> (
         int
         | Literal["no_movement", "transfer"]
+        | NoRoomInCategory
         | tuple[
             Literal[
                 "no_category",
+                "no_expense_category",
                 "retired_category",
                 "no_asset",
                 "no_expense",
@@ -40,10 +66,10 @@ class CorrectionsStore(StoreBase):
     ):
         """Make the splits of a movement the parts the owner chose and confirm the
         movement with the owner's note, pending or not, logging the change for undo;
-        the change id, or what is wrong with a part and its index. Each part is
-        (category, refund_of, amount_cents, asset): a category of the movement's direction,
-        expense for money out and income for money in, or refund_of: the expense it
-        pays back, which needs that much left besides what this payment paid of it.
+        the change id, or what is wrong with a part and its index. An expense, and the
+        category of what is paid back in its month, need that much left besides what
+        this payment paid of them and what is only proposed, which gives way. What an
+        expense's correction leaves with no room goes back to pending.
         A captured transfer side stops being one: its created side is removed."""
         with self._connect() as connection, connection:  # the second commits all
             connection.row_factory = sqlite3.Row
@@ -64,8 +90,23 @@ class CorrectionsStore(StoreBase):
                 return "transfer"
             kind = "expense" if found["amount_cents"] < 0 else "income"
             splits: list[tuple[int, str, int | None, int | None, int | None]] = []
-            for index, (category, refund_of, cents, asset) in enumerate(parts):
-                if refund_of is None:
+            # What the parts before take of each category's month.
+            taken: dict[tuple[int, str], int] = {}
+            for index, part in enumerate(parts):
+                cents, category, asset, refund_of, refund_category = part
+                if refund_category is not None:
+                    paid_back = connection.execute(
+                        "SELECT k.id, k.name, k.retired_from_month, "
+                        "substr(m.date, 1, 7) AS month FROM category k, movement m "
+                        "WHERE k.name = ? AND k.kind = 'expense' AND m.id = ?",
+                        (refund_category, movement_id),
+                    ).fetchone()
+                    if paid_back is None:
+                        return "no_expense_category", index
+                    if paid_back["retired_from_month"] is not None:
+                        return "retired_category", index
+                    splits.append((cents, "refund", paid_back["id"], None, None))
+                elif refund_of is None:
                     chosen = connection.execute(
                         "SELECT id, retired_from_month FROM category "
                         "WHERE name = ? AND kind = ?",
@@ -85,20 +126,32 @@ class CorrectionsStore(StoreBase):
                         asset_id = owned["id"]
                     splits.append((cents, kind, chosen["id"], None, asset_id))
                     continue
-                expense = connection.execute(
-                    f"""
-                    SELECT -m.amount_cents - {CONFIRMED_BESIDES} AS left
-                      FROM movement m
-                      JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
-                     WHERE m.id = :expense
-                    """,
-                    {"payment": movement_id, "expense": refund_of},
+                else:
+                    paid_back = connection.execute(
+                        f"""
+                        SELECT k.id, k.name, substr(m.date, 1, 7) AS month,
+                               -m.amount_cents - {CONFIRMED_BESIDES} AS left
+                          FROM movement m
+                          JOIN split s ON s.movement_id = m.id AND s.kind = 'expense'
+                          JOIN category k ON k.id = s.category_id
+                         WHERE m.id = :expense
+                        """,
+                        {"payment": movement_id, "expense": refund_of},
+                    ).fetchone()
+                    if paid_back is None:
+                        return "no_expense", index
+                    if paid_back["left"] < cents:
+                        return "does_not_fit", index
+                    splits.append((cents, "refund", None, refund_of, None))
+                key = paid_back["id"], paid_back["month"]
+                [left] = connection.execute(
+                    "SELECT " + net_spent(":category", ":month", CONFIRMED_BESIDES_IT),
+                    {"payment": movement_id, "category": key[0], "month": key[1]},
                 ).fetchone()
-                if expense is None:
-                    return "no_expense", index
-                if expense["left"] < cents:
-                    return "does_not_fit", index
-                splits.append((cents, "refund", None, refund_of, None))
+                left -= taken.get(key, 0)
+                if left < cents:
+                    return NoRoomInCategory(index, paid_back["name"], key[1], left)
+                taken[key] = taken.get(key, 0) + cents
             before = _rows_of(connection, movement_id)
             if pair is not None:
                 before["movement"] += _rows_of(connection, found["pair_id"])["movement"]
@@ -128,4 +181,5 @@ class CorrectionsStore(StoreBase):
             )
             if kind == "income":
                 claims(connection, [movement_id], changed_at, before)
+            settle(connection, changed_at, before)
             return _log_change(connection, "correct", summary, before, changed_at)

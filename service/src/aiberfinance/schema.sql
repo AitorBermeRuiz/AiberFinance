@@ -153,16 +153,20 @@ CREATE TABLE split (
   movement_id   INTEGER NOT NULL REFERENCES movement(id) ON DELETE CASCADE,
   amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0), -- always positive
   kind          TEXT NOT NULL CHECK (kind IN ('expense', 'income', 'refund')),
-  category_id   INTEGER REFERENCES category(id), -- expense and income; a refund counts in its expense's
-  refund_of_id  INTEGER REFERENCES movement(id), -- refund: the (whole) expense it pays back
+  -- Expense and income: its category. A refund counts in its expense's; with no
+  -- expense, this is the expense category it pays back.
+  category_id   INTEGER REFERENCES category(id),
+  refund_of_id  INTEGER REFERENCES movement(id), -- refund: the (whole) expense it pays back, if known
   asset_id      INTEGER REFERENCES asset(id),    -- rent income: its asset
-  CHECK ((kind = 'refund') = (refund_of_id IS NOT NULL)),
-  CHECK ((kind = 'refund') = (category_id IS NULL)),
+  CHECK (refund_of_id IS NULL OR kind = 'refund'),
+  CHECK ((refund_of_id IS NULL) = (category_id IS NOT NULL)),
   CHECK (asset_id IS NULL OR kind = 'income')
 ) STRICT;
 
 CREATE INDEX split_movement ON split (movement_id);
 CREATE INDEX split_refund_of ON split (refund_of_id);
+-- The refunds of a category: few, and looked for on every search of an expense.
+CREATE INDEX split_category_refund ON split (category_id) WHERE kind = 'refund';
 
 -- ───────────────────── Statements and lines ─────────────────────
 

@@ -1,6 +1,7 @@
 import type { components } from "../../api/schema.ts";
 import { WriteButton } from "../../controls/WriteButton.tsx";
 import { formatCents } from "../../format/cents.ts";
+import { splitName } from "./refunds.ts";
 
 type SameAsQuestion = components["schemas"]["SameAsQuestion"];
 
@@ -26,9 +27,7 @@ export function SameAsCard({
       <span className="merchant">{entered.memo ?? "Sin concepto"}</span>
       <span className="amount">{formatCents(entered.amount_cents)}</span>
       <span className="muted">Apuntado a mano del {entered.date}</span>
-      <span className="muted">
-        {entered.splits.map((split) => split.category ?? "Reembolso").join(", ")}
-      </span>
+      <span className="muted">{entered.splits.map(splitName).join(", ")}</span>
       <div className="actions">
         <WriteButton className="primary" onClick={onSame}>
           Es el mismo

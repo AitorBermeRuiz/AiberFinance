@@ -7,7 +7,7 @@ from typing import Any
 
 from aiberfinance.ai.port import AI
 from aiberfinance.changes.schemas import Change
-from aiberfinance.movements.movements import euros, on_removal
+from aiberfinance.movements.movements import euros, on_removal, on_settle
 from aiberfinance.shared.bounds import Id
 from aiberfinance.statements.schemas import LineKind
 from aiberfinance.store import Store
@@ -50,7 +50,12 @@ def mark_line(
         )
 
     done = store.mark_line(
-        line_id, marked.kind, summary=said, changed_at=now, redirect=on_removal(ai)
+        line_id,
+        marked.kind,
+        summary=said,
+        changed_at=now,
+        redirect=on_removal(ai),
+        settle=on_settle(ai),
     )
     if done == "no_line":
         raise NoSuchLine("Esa línea no existe.")

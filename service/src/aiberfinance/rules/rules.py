@@ -8,7 +8,7 @@ from aiberfinance.ai.port import AI
 from aiberfinance.assets.assets import asset_problem
 from aiberfinance.budget.categories import CategoryRetired
 from aiberfinance.changes.schemas import Change
-from aiberfinance.movements.movements import euros, on_claim, read_movement
+from aiberfinance.movements.movements import euros, on_claim, on_settle, read_movement
 from aiberfinance.rules.incoming_payments import rule_proposal
 from aiberfinance.rules.schemas import (
     NewRule,
@@ -149,6 +149,7 @@ def save_rule(
         refund_merchant=fields["refund_merchant"],
         propose=rule_proposal,
         claims=on_claim(ai),
+        settle=on_settle(ai),
         summary=summary,
         changed_at=now,
         recurrence=recurrence,
