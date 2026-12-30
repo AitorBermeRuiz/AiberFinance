@@ -10,6 +10,7 @@ from aiberfinance.ai.port import (
     ExpenseQuestion,
     ask_expense_category,
 )
+from aiberfinance.shared.merchant_names import merchant_key
 from aiberfinance.store import Store
 
 
@@ -222,35 +223,6 @@ def _memory(store: Store, merchant: str | None, memo: str | None) -> Proposal | 
     # year; look by the key in SQL if the capture budget is ever at risk.
     category = store.latest_expense_category(column, lambda seen: key(seen) == wanted)
     return Proposal(category, "memory") if category else None
-
-
-def merchant_name(merchant: str) -> str:
-    """The words of a bank's merchant text that name the merchant, as written: the first
-    word and, if it is made of letters only after the '*' that follows a payment
-    service, the next one that is not an article or a preposition, without the country
-    code a card notice ends with. What varies between charges comes later: the city, or
-    a reference, a phone number or a web address, which also end the name when they
-    come second. The name is contained in every charge's text, so a rule can look for
-    it: stored texts are trimmed, which leaves their words one space apart."""
-    first, *rest = merchant.split()
-    if rest and len(rest[-1]) == 2 and rest[-1].isalpha():
-        rest.pop()  # the country code
-    for index, word in enumerate(rest):
-        if word.upper() not in _LINKING_WORDS:
-            named = word.lstrip("*").isalpha()
-            return " ".join([first, *rest[: index + 1]]) if named else first
-    return first
-
-
-def merchant_key(merchant: str) -> tuple[str, ...]:
-    """Two charges are at the same merchant when their names share the words that are
-    not an article or a preposition, in any case and without the '*'."""
-    first, *rest = merchant_name(merchant).upper().split()
-    return (first, *(w.lstrip("*") for w in rest if w not in _LINKING_WORDS))
-
-
-# "PANADERIA LA ESPIGA" and "PANADERIA LA ROSA" are two bakeries.
-_LINKING_WORDS = {"DE", "DEL", "EL", "LA", "LAS", "LOS"}
 
 
 def _memo_key(memo: str) -> tuple[str, ...]:

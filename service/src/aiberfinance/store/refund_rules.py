@@ -7,9 +7,11 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 
+from aiberfinance.shared.merchant_names import memo_misspells, memo_spells, names_of
 from aiberfinance.store import Store
 from aiberfinance.store.changes import _log_change, _restore, _rows_of
 from aiberfinance.store.incoming_rules import Proposed, apply_payment, release_payment
+from aiberfinance.store.pay_back import EARLY_DAYS
 
 type Search = Callable[[Store, dict[str, Any]], Proposed]
 type Rows = dict[str, list[dict[str, Any]]]
@@ -42,12 +44,15 @@ def waiting_payments(
     connection: sqlite3.Connection, expense_id: int
 ) -> list[sqlite3.Row]:
     """The pending payments an expense just arrived may pay back, to search again:
-    within 30 days, matching refund rules first, then oldest first."""
+    within 30 days, matching refund rules first, then oldest first. One dated before the
+    expense only when a refund rule names the merchant, or its memo a few days before."""
     connection.row_factory = sqlite3.Row
-    return connection.execute(
+    payments = connection.execute(
         """
         SELECT p.id, p.account_id, p.source, p.date, p.time, p.amount_cents,
-               p.merchant, p.memo, p.contact
+               p.merchant, p.memo, p.contact, e.merchant AS expense_merchant,
+               p.date >= e.date OR r.id IS NOT NULL AS concerned,
+               p.date >= date(e.date, :early) AS near
           FROM movement e JOIN movement p ON p.status = 'pending'
            AND p.amount_cents > 0 AND p.pair_id IS NULL  -- a transfer side pays none
            AND p.date BETWEEN date(e.date, '-30 days') AND date(e.date, '+30 days')
@@ -55,11 +60,23 @@ def waiting_payments(
            AND casefold(p.contact) = casefold(r.match_text)
            AND p.amount_cents = r.amount_cents
            AND instr(casefold(e.merchant), casefold(r.refund_merchant)) > 0
-         WHERE e.id = ? AND (p.date >= e.date OR r.id IS NOT NULL)
+         WHERE e.id = :expense
          ORDER BY r.id IS NULL, p.date, p.time, p.id
         """,
-        (expense_id,),
+        {"expense": expense_id, "early": f"-{EARLY_DAYS} days"},
     ).fetchall()
+    rules = _Transaction(connection).rules()
+
+    def named(payment: sqlite3.Row) -> bool:
+        # A shop's refund is searched by its shop, never by a memo.
+        if payment["merchant"] or not (payment["memo"] and payment["expense_merchant"]):
+            return False
+        names = names_of(payment["expense_merchant"], rules)
+        return memo_spells(payment["memo"], names) or memo_misspells(
+            payment["memo"], names
+        )
+
+    return [p for p in payments if p["concerned"] or (p["near"] and named(p))]
 
 
 def payments_naming(
@@ -91,7 +108,8 @@ def pay_back_waiting(
     changed_at: datetime,
 ) -> int | None:
     """Revisit the 30-day window, matching rules first, then oldest first. Only a
-    matching refund rule can reach forward from a payment to a later expense."""
+    matching refund rule, or for a few days a memo that names the merchant, can reach
+    forward from a payment to a later expense."""
     waiting = waiting_payments(connection, expense_id)
     before: Rows = {"movement": [], "split": [], "proposal": []}
     only_rules = search_again(connection, waiting, propose, changed_at, before)
