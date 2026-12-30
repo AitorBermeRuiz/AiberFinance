@@ -41,9 +41,12 @@ contract-check: $(WEB_DEPS)
 # The browser lives outside node_modules, so it is checked on every run; installed, it is a no-op.
 # The suite's ports are fixed, so it runs under a lock in the git folder every worktree shares:
 # the suites of two worktrees take turns.
+# CI gives each of its machines a share of the suite: `make e2e E2E_SHARD=1/4`. Set to nothing here,
+# so one left in the shell's environment never shrinks a local run.
+E2E_SHARD =
 e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
-	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
+	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e $(if $(E2E_SHARD),-- --shard=$(E2E_SHARD))
 
 # Takes the README's screenshots again, into docs/assets/. Run it after a change they would show.
 .PHONY: readme-shots
