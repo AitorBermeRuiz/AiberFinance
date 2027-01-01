@@ -45,7 +45,8 @@ e2e: $(WEB_DEPS)
 	cd web && npx playwright install chromium
 	$(SCRIPTS)/run_locked.py "$$(git rev-parse --git-common-dir)/e2e.lock" $(WEB) e2e
 
-# Takes the README's screenshots again, into docs/assets/. Run it after a change they would show.
+# Takes the README's screenshots and the images of docs/FEATURES.md again, into docs/assets/. Run
+# it after a change they would show. The GIFs need ffmpeg: without it they are skipped.
 .PHONY: readme-shots
 readme-shots: $(WEB_DEPS)
 	cd web && npx playwright install chromium

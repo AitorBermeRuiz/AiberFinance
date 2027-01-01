@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **Una app que se abre sin conexión.** Instálala en el iPhone o en el Mac: sin conexión enseña los últimos datos que vio, y para cambiar algo hay que volver a tenerla.
 - **Pocos recordatorios.** A las 8:00 y a las 18:00, si algo espera en la bandeja, cada dispositivo que los quiera dice cuántas cosas son, y nada más. El último día del mes, si sobra dinero, uno más dice cuánto.
 
-También lleva un piso alquilado aparte de tus gastos personales: alquiler cobrado, facturas pagadas, resultado y rentabilidad.
+También lleva un piso alquilado aparte de tus gastos personales: alquiler cobrado, facturas pagadas, resultado y rentabilidad. [El recorrido por la app](docs/FEATURES.es.md) enseña todo esto en marcha.
 
 <table>
 <tr>
@@ -99,7 +99,7 @@ flowchart LR
   service -. opcional .-> ai["IA externa"]
 ```
 
-El servicio es el único dueño de los datos, un solo fichero SQLite. La parte que recibe los avisos del móvil vive en otro repositorio, privado; [el contrato entre los dos](docs/workflows-contract.md) está en este, en inglés.
+El servicio es el único dueño de los datos, un solo fichero SQLite. La parte que recibe los avisos del móvil vive en otro repositorio, privado; [el contrato entre los dos](docs/workflows-contract.md) está en este, en inglés. [La arquitectura](docs/ARCHITECTURE.es.md) sigue una compra por el código y da el motivo de cada decisión importante.
 
 ### Qué sabe leer
 
@@ -108,7 +108,7 @@ El servicio es el único dueño de los datos, un solo fichero SQLite. La parte q
 | Avisos de Openbank | Pagos con tarjeta, transferencias, Bizum y avisos previos de recibos |
 | Correos de alerta de CaixaBank | Transferencias enviadas |
 | Extractos de Openbank y CaixaBank | De serie |
-| Extracto de otro banco (CSV, Excel o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee los ficheros de ese banco sin ayuda |
+| Extracto de otro banco (CSV, Excel `.xls` o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee los ficheros de ese banco sin ayuda |
 
 ## Probar la demo
 
