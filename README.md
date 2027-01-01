@@ -108,7 +108,7 @@ The service is the only owner of the data, a single SQLite file. The part that r
 | Openbank notices | Card payments, transfers, Bizum and advance notices of direct debits |
 | CaixaBank alert emails | Transfers made |
 | Openbank and CaixaBank statements | Built in |
-| Another bank's statement (CSV, Excel or HTML table) | The AI proposes how to read the columns, you approve a preview, and from then on the code reads that bank's files by itself |
+| Another bank's statement (CSV, Excel `.xls` or HTML table) | The AI proposes how to read the columns, you approve a preview, and from then on the code reads that bank's files by itself |
 
 ## Run the demo
 

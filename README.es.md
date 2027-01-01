@@ -108,7 +108,7 @@ El servicio es el único dueño de los datos, un solo fichero SQLite. La parte q
 | Avisos de Openbank | Pagos con tarjeta, transferencias, Bizum y avisos previos de recibos |
 | Correos de alerta de CaixaBank | Transferencias enviadas |
 | Extractos de Openbank y CaixaBank | De serie |
-| Extracto de otro banco (CSV, Excel o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee los ficheros de ese banco sin ayuda |
+| Extracto de otro banco (CSV, Excel `.xls` o tabla HTML) | La IA propone cómo leer las columnas, tú apruebas una vista previa y, desde entonces, el código lee los ficheros de ese banco sin ayuda |
 
 ## Probar la demo
 
