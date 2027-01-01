@@ -99,7 +99,7 @@ flowchart LR
   service -. optional .-> ai["External AI"]
 ```
 
-The service is the only owner of the data, a single SQLite file. The part that receives the notices from the phone lives in a separate private repository; [the contract between both](docs/workflows-contract.md) is in this one.
+The service is the only owner of the data, a single SQLite file. The part that receives the notices from the phone lives in a separate private repository; [the contract between both](docs/workflows-contract.md) is in this one. [The architecture](docs/ARCHITECTURE.md) follows a purchase through the code and gives the reason for each main decision.
 
 ### What it reads
 

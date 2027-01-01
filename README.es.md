@@ -99,7 +99,7 @@ flowchart LR
   service -. opcional .-> ai["IA externa"]
 ```
 
-El servicio es el único dueño de los datos, un solo fichero SQLite. La parte que recibe los avisos del móvil vive en otro repositorio, privado; [el contrato entre los dos](docs/workflows-contract.md) está en este, en inglés.
+El servicio es el único dueño de los datos, un solo fichero SQLite. La parte que recibe los avisos del móvil vive en otro repositorio, privado; [el contrato entre los dos](docs/workflows-contract.md) está en este, en inglés. [La arquitectura](docs/ARCHITECTURE.es.md) sigue una compra por el código y da el motivo de cada decisión importante.
 
 ### Qué sabe leer
 
