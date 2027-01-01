@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **Una app que se abre sin conexión.** Instálala en el iPhone o en el Mac: sin conexión enseña los últimos datos que vio, y para cambiar algo hay que volver a tenerla.
 - **Pocos recordatorios.** A las 8:00 y a las 18:00, si algo espera en la bandeja, cada dispositivo que los quiera dice cuántas cosas son, y nada más. El último día del mes, si sobra dinero, uno más dice cuánto.
 
-También lleva un piso alquilado aparte de tus gastos personales: alquiler cobrado, facturas pagadas, resultado y rentabilidad.
+También lleva un piso alquilado aparte de tus gastos personales: alquiler cobrado, facturas pagadas, resultado y rentabilidad. [El recorrido por la app](docs/FEATURES.es.md) enseña todo esto en marcha.
 
 <table>
 <tr>

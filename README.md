@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/58ee3e95-cc35-4516-a99d-46bac3b93cdf
 - **An app that opens offline.** Install it on the iPhone or the Mac: with no connection it shows the last data it saw, and to change something you need to be back online.
 - **Few reminders.** At 8:00 and 18:00, if something waits in the inbox, each device that wants them says how many things, and nothing else. On the last day of the month, if money is left over, one more says how much.
 
-It also follows a rented flat apart from your personal spending: rent collected, bills paid, result and return.
+It also follows a rented flat apart from your personal spending: rent collected, bills paid, result and return. [The feature tour](docs/FEATURES.md) shows each of these at work.
 
 <table>
 <tr>
